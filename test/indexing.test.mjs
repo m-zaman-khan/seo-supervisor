@@ -324,6 +324,21 @@ test("a sitemap URL whose page is canonical to another URL is sitemap-noncanonic
   assert.match(findingOf(r, "sitemap-noncanonical").evidence[0].detail, /canonical → https:\/\/site\.example\/b\//);
 });
 
+test("sitemap-url-disallowed matches a sitemap URL's path and query, as Google does", async () => {
+  const r = await crawlSite(
+    { "/": page("Boiler repairs in Leeds"), "/list/": page("Price list") },
+    {
+      robots: `User-agent: *\nDisallow: /*?print\nSitemap: ${O}/sitemap.xml\n`,
+      files: { "/sitemap.xml": smFile("/", "/list/", "/list/?print=1") },
+      args: ["--include-query"],
+    },
+  );
+  assert.deepEqual(
+    findingOf(r, "sitemap-url-disallowed")?.evidence.map(e => e.url),
+    [`${O}/list/?print=1`],
+  );
+});
+
 test("a small, well-linked site without a sitemap gets the low sitemap-missing-small; a big, capped or deep one keeps sitemap-missing", async () => {
   const pages = {
     "/": page("Boiler repairs in Leeds", '<a href="/about/">About</a>'),
