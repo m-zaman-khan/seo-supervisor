@@ -111,3 +111,34 @@ test("pages Search Console shows that robots.txt blocks for Googlebot are search
   );
   assert.ok(!of(null)["search-page-blocked"]);
 });
+
+test("robots-blocks-assets tests the files pages load: CSS and JS for Googlebot, images for Googlebot-Image", async () => {
+  const pages = {
+    "/": page(
+      "Boiler repairs in Leeds",
+      '<img src="/uploads/a.png" alt="A"> <img src="/media/b.png" alt="B">' + links("/cart/"),
+      '<link rel="stylesheet" href="/static/site.css"><script src="/_next/static/app.js" defer></script>',
+    ),
+    // Blocked, so what it loads doesn't count.
+    "/cart/": page("Your basket", "", '<link rel="stylesheet" href="/static/cart.css">'),
+  };
+  // Googlebot has its own group, so the `*` rules aren't its; Googlebot-Image has none, so they're its.
+  const r = await crawlSite(pages, {
+    robots:
+      "User-agent: *\nDisallow: /uploads/\nDisallow: /_next/\nDisallow: /assets/\n\nUser-agent: Googlebot\nDisallow: /static/\nDisallow: /media/\nDisallow: /cart/\n",
+  });
+  const f = findingOf(r, "robots-blocks-assets");
+  assert.deepEqual(
+    f.evidence.map(e => [new URL(e.url).pathname, e.detail.replace(/https?:\/\/[^/]+/, "")]),
+    [
+      ["/", "stylesheet /static/site.css"],
+      ["/", "image /uploads/a.png, by User-agent: *, which Googlebot-Image follows when it has no group of its own"],
+    ],
+  );
+  assert.deepEqual([f.rule, f.severity], ["MAP-05", "medium"]);
+  // Googlebot-Image's own group keeps images out of Google Images on purpose.
+  const own = await crawlSite(pages, {
+    robots: "User-agent: Googlebot-Image\nDisallow: /uploads/\n\nUser-agent: *\nAllow: /\n",
+  });
+  assert.ok(!findingOf(own, "robots-blocks-assets"));
+});

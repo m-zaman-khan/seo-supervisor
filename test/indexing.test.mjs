@@ -80,16 +80,6 @@ test("robots.txt is judged by Googlebot's most specific group, not only User-age
   assert.ok(
     robotsOf("User-agent: *\nDisallow: /\n\nUser-agent: Bingbot\nAllow: /\n").findings.has("robots-blocks-all"),
   );
-  assert.ok(
-    !robotsOf("User-agent: *\nDisallow: /_next/\n\nUser-agent: Googlebot\nAllow: /\n").findings.has(
-      "robots-blocks-assets",
-    ),
-  );
-  assert.ok(
-    robotsOf("User-agent: *\nAllow: /\n\nUser-agent: Googlebot\nDisallow: /_next/\n").findings.has(
-      "robots-blocks-assets",
-    ),
-  );
 });
 
 test("robots.txt lines crawlers skip or misread are flagged with their line numbers", () => {

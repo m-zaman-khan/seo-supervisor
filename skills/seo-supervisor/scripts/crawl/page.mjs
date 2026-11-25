@@ -650,6 +650,28 @@ export function analyze(url, html, headers, xRobotsLines, site) {
   )
     rec.watchVideo = players[0];
 
+  // The stylesheets, scripts and images the page loads, as crawl URLs, for the robots.txt checks.
+  {
+    const urls = hs => [
+      ...new Set(
+        hs
+          .map(h => h?.trim() && resolve(h.trim()))
+          .filter(x => x && /^https?:$/.test(x.protocol))
+          .map(x => toCrawl(x.href)),
+      ),
+    ];
+    const code = html.replace(/<!--[\s\S]*?-->/g, " ");
+    rec.loads = {
+      css: urls(
+        tagsOf(code, "link")
+          .filter(l => /(^|\s)stylesheet(\s|$)/i.test(l.rel || ""))
+          .map(l => l.href),
+      ),
+      js: urls(tagsOf(code, "script").map(s => s.src)),
+      img: urls(imgs.map(i => i.src)),
+    };
+  }
+
   // hreflang from the HTML, Link header and sitemap is merged before the checks run, noting where sources disagree.
   Object.assign(
     rec,

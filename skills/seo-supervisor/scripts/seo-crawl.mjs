@@ -29,7 +29,15 @@ import {
 } from "./crawl/fetch.mjs";
 import { createCrawler } from "./crawl/queue.mjs";
 import { serveFolder } from "./crawl/folder.mjs";
-import { checkRobots, versionedNote, aiBotAccess, aiRobotRules, allowedBy, groupOf } from "./checks/robots.mjs";
+import {
+  checkRobots,
+  versionedNote,
+  aiBotAccess,
+  aiRobotRules,
+  allowedBy,
+  blockedFiles,
+  groupOf,
+} from "./checks/robots.mjs";
 import { SITEMAP_KEEP, findSitemaps, checkSitemapFiles, checkSitemapEntries } from "./checks/sitemap.mjs";
 import { probeSite } from "./checks/probes.mjs";
 import { checkPages } from "./checks/site-pages.mjs";
@@ -578,6 +586,7 @@ const site = {
   selfHosts,
 };
 const { checkedPages, images, shareImages, titleWords, brandWords, acronyms, localBusiness } = checkPages(site);
+blockedFiles(site);
 // Runs before the Googlebot test. Each image is asked once; extra.images reuses the rows.
 const { imageRows, imageInfo } = await checkAssets(site, { images, shareImages });
 const { inbound } = checkLinks(site);

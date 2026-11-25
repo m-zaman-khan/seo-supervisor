@@ -2,6 +2,7 @@
 // robots.txt checks, and the AI crawler access the report shows. Parsing and matching live in lib/robots.mjs.
 import { AI_BOTS, signalPlacement, aiRobots } from "./agents.mjs";
 import { quote } from "../lib/findings.mjs";
+import { pathKey } from "../crawl/fetch.mjs";
 import { allowedBy, googleField, groupFor, groupOf, keyAndValue, parseRobots } from "../lib/robots.mjs";
 export { allowedBy, groupFor, groupOf, parseRobots, ruleRe } from "../lib/robots.mjs";
 
@@ -55,9 +56,6 @@ export function checkRobots(robotsRes, { add, evalRules, startOrigin: START_ORIG
         : "User-agent: *, which Googlebot follows as it has no group of its own,";
     if (google && !allowedBy(google, "/"))
       add("robots-blocks-all", START_ORIGIN + "/robots.txt", `${which} is not allowed to crawl /`);
-    for (const p of ["/_next/static/x.js", "/assets/x.js", "/static/x.css", "/x.css", "/x.js"])
-      if (google && !allowedBy(google, p) && allowedBy(google, "/"))
-        add("robots-blocks-assets", START_ORIGIN + "/robots.txt", `blocks ${p.replace(/x\.(js|css)$/, "")}`);
     // Only a bot's own group counts here; a block by `User-agent: *` shows in the AI bot table instead.
     for (const [bot, , , , { alias } = {}] of AI_BOTS) {
       const g = ownGroup(robots, bot, alias);
@@ -78,6 +76,36 @@ export function checkRobots(robotsRes, { add, evalRules, startOrigin: START_ORIG
       }
   }
   return { robots, robotsDown, star };
+}
+
+// The files pages meant to rank load, against robots.txt: stylesheets and scripts for Googlebot, images for
+// Googlebot-Image, which follows its own group or `*`, never Googlebot's. Images its own group blocks are kept out of
+// Google Images on purpose, and a site Googlebot can't crawl at all is robots-blocks-all's.
+// https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt#order-of-precedence-for-user-agents
+// https://developers.google.com/search/docs/crawling-indexing/robots/intro
+export function blockedFiles({ htmlPages, robots, indexable, add }) {
+  if (!robots) return;
+  const used = new Map(); // file URL -> [kind, the first page loading it]
+  for (const p of htmlPages)
+    if (p.loads && indexable(p))
+      for (const [kind, files] of Object.entries(p.loads))
+        for (const f of files) if (!used.has(f)) used.set(f, [kind, p.finalUrl]);
+  judgeFiles(robots, used, add);
+}
+const KIND = { css: "stylesheet", js: "script", img: "image" };
+function judgeFiles(robots, used, add) {
+  const google = groupOf(robots.google, "googlebot"),
+    image = groupFor(robots.google, "googlebot-image") ? null : groupFor(robots.google, "*");
+  if (!google || !allowedBy(google, "/")) return;
+  for (const [f, [kind, page]] of used) {
+    const g = kind === "img" ? image : google;
+    if (g && !allowedBy(g, pathKey(f)))
+      add(
+        "robots-blocks-assets",
+        page,
+        `${KIND[kind]} ${f}${kind === "img" ? ", by User-agent: *, which Googlebot-Image follows when it has no group of its own" : ""}`,
+      );
+  }
 }
 
 // Google skips the fields in OTHER_FIELDS, but other crawlers read them.

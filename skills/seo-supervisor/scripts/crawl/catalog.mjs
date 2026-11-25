@@ -1113,9 +1113,9 @@ export const CHECKS = {
   "robots-blocks-assets": [
     "MAP-05",
     "medium",
-    n => `robots.txt blocks ${n} asset path(s) needed to render pages`,
-    "Google renders pages with their CSS and JavaScript. Blocking them can make pages look broken to Google.",
-    `Remove Disallow rules for script, style and framework asset paths. ${RECRAWL}`,
+    n => `robots.txt blocks ${n} file(s) the pages load`,
+    "Google renders pages with their CSS and JavaScript, so a blocked stylesheet or script can make a page look broken or empty to Google. Images are fetched by Googlebot-Image, which follows its own group in robots.txt, or `User-agent: *` when it has none, never Googlebot's: a `*` rule can keep the site's images out of Google Images while Googlebot still crawls the pages.",
+    `Remove the Disallow rules that cover these files. To keep images out of Google Images on purpose, give Googlebot-Image a group of its own; this check leaves those alone. ${RECRAWL}`,
   ],
   // Google skips lines it can't read but forgives a missing colon and a few misspellings; RFC 9309 crawlers don't.
   // https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt
