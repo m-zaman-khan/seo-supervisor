@@ -468,6 +468,7 @@ const mdHome = await probeSite({
   notes,
   follow,
   get,
+  toCrawl,
   pages,
 });
 

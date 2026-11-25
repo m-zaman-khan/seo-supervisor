@@ -1217,6 +1217,13 @@ export const CHECKS = {
     "Google's product rich results support only pages that focus on a single product (or variants of one product), and Google recommends marking up product pages rather than pages that list products. Three or more separate Product items on one page (our own line) usually means a category, search or list page. It's a possible issue: a page can describe a few products on purpose. Products listed in an ItemList, and variants in a ProductGroup or naming their group, aren't counted.",
     "Keep each product's markup on its own page. On a category or list page, remove the Product items, or list them in an ItemList, the markup Google reads for lists.",
   ],
+  "llms-txt-links": [
+    "MAP-07",
+    "low",
+    n => `llms.txt has ${n} link(s) to pages on the site that are broken, redirect or are noindex`,
+    "llms.txt is a map that AI tools and coding assistants follow to the site's key pages. A broken link sends them nowhere, a link to a redirect sends them on an extra step to the real address, and a noindex page is one the site keeps out of search, so it's most likely listed by mistake. Only links to this site are checked; the ones the crawl didn't reach are asked once, up to 20 (our own cap).",
+    "Point each link at the page's final address, one that answers 200, and remove pages that are gone or kept out of search on purpose. Building llms.txt from the same data as the sitemap keeps the two in step.",
+  ],
   "product-aggregate-offer": [
     "SHOP-05",
     "medium",

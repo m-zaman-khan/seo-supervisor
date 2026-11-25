@@ -1,9 +1,10 @@
 // @ts-check
 // Probes run after the crawl: soft 404, llms.txt, Markdown negotiation, security.txt and security headers.
-import { devServer, isLocal } from "../crawl/fetch.mjs";
+import { clean, devServer, isLocal, urlOr } from "../crawl/fetch.mjs";
 import { pool } from "../crawl/queue.mjs";
 import { quote } from "../lib/findings.mjs";
 import { tagsOf } from "../lib/html.mjs";
+import { challengeOf } from "./bots.mjs";
 
 const noindexed = r =>
   /\b(noindex|none)\b/i.test(r.headers?.get?.("x-robots-tag") || "") ||
@@ -44,6 +45,32 @@ export function securityTxtProblems({ body = "", ct = "", finalUrl = "" }, { now
   ].filter(Boolean);
 }
 
+const LLMS_ASK = 20; // local cap
+// llms.txt's links to this site: from the crawl when it reached them, else asked once (up to LLMS_ASK). A rate limit
+// or a bot challenge isn't judged.
+async function llmsLinks(body, { at, origin, pages, follow, toCrawl, conc, add, notes }) {
+  const own = new Map();
+  for (const [, href] of body.matchAll(/\]\(\s*<?([^)\s>]+)/g)) {
+    const x = urlOr(href, at),
+      u = x && /^https?:$/.test(x.protocol) ? clean(toCrawl(x.href)) : null;
+    if (u && new URL(u).origin === origin && u !== at && !own.has(u)) own.set(u, href);
+  }
+  const ask = [...own.keys()].filter(u => !pages.has(u));
+  if (ask.length > LLMS_ASK)
+    notes.push(
+      `llms.txt links to ${ask.length} pages on the site that the crawl didn't reach; the first ${LLMS_ASK} were checked (our own cap).`,
+    );
+  const asked = new Map(await pool(ask.slice(0, LLMS_ASK), conc, async u => [u, await follow(u)]));
+  for (const [u, href] of own) {
+    const r = pages.get(u) ?? asked.get(u);
+    if (!r || r.status === 429 || challengeOf(r)) continue;
+    if (!r.status || r.status >= 400)
+      add("llms-txt-links", at, `links to ${href}: ${r.status ? `status ${r.status}` : `no answer (${r.error})`}`);
+    else if (r.chain?.length > 1) add("llms-txt-links", at, `links to ${href}, which redirects to ${r.finalUrl}`);
+    else if (r.noindex ?? noindexed(r)) add("llms-txt-links", at, `links to ${href}, which is noindex`);
+  }
+}
+
 // Returns the start page's Markdown, or null, for site-hygiene.mjs markdownCheck. checkLive is --check-live, which
 // reads HSTS on the live origin itself; pages (the crawl's records) give the top sections to probe.
 export async function probeSite({
@@ -59,6 +86,7 @@ export async function probeSite({
   notes,
   follow,
   get,
+  toCrawl = u => u,
   pages = new Map(),
 }) {
   evalRules("CRAWL-05", "URL-02", "TRUST-01");
@@ -99,9 +127,20 @@ export async function probeSite({
     f => f(),
   );
   // A missing llms.txt is only low and never a ranking fix: Google says it neither harms nor helps rankings. An HTML
-  // page there counts as missing.
-  evalRules("MAP-07");
-  if (llms.status !== 200 || /<html/i.test(llms.body || ""))
+  // page there counts as missing, but a 403, a 406 or a bot challenge is the crawler being refused, so it's not checked.
+  const wall = challengeOf(llms),
+    refused = wall
+      ? `answered with a bot challenge (from ${wall})`
+      : [403, 406].includes(llms.status)
+        ? `answered ${llms.status}`
+        : "";
+  if (!refused) evalRules("MAP-07");
+  if (refused)
+    skip(
+      "MAP-07",
+      `/llms.txt wasn't checked: the server ${refused} to the crawler, so the file may be there for other visitors. Open ${START_ORIGIN}/llms.txt in a browser, or let the crawler through, then run it again.`,
+    );
+  else if (llms.status !== 200 || /<html/i.test(llms.body || ""))
     add(
       "llms-txt-missing",
       START_ORIGIN + "/llms.txt",
@@ -113,6 +152,16 @@ export async function probeSite({
       !/\[[^\]]+\]\([^)\s]+\)/.test(llms.body) && "no Markdown links",
     ].filter(Boolean);
     if (problems.length) add("llms-structure", START_ORIGIN + "/llms.txt", problems.join(", "));
+    await llmsLinks(llms.body, {
+      at: START_ORIGIN + "/llms.txt",
+      origin: START_ORIGIN,
+      pages,
+      follow,
+      toCrawl,
+      conc: CONC,
+      add,
+      notes,
+    });
   }
   // A Markdown response must vary on Accept so caches keep it apart from the HTML. AI-05 counts as checked only when
   // the site serves Markdown; otherwise the code-level check decides it. mdHome saves markdownCheck a second fetch.
