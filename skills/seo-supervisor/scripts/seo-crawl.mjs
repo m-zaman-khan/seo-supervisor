@@ -925,7 +925,7 @@ checkCoverage(site, {
 aiBotAccess({ robots, robotsRes, star }, { add, extra, startOrigin: START_ORIGIN });
 bingAiPrefs(site);
 // Comment links, Back traps, paywalls, late head tags, site identity.
-pageSignals(site);
+pageSignals(site, { capped, section: SECTION });
 
 aiRobotRules({ robots, robotsRes }, { add, extra, startOrigin: START_ORIGIN });
 

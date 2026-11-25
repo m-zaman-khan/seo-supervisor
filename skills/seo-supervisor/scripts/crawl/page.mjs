@@ -24,7 +24,7 @@ import { VALUED, agentFeatures, bingAiRules } from "../checks/agents.mjs";
 import { writingText, writingFeatures } from "../checks/writing.mjs";
 import { linkHreflang, mergeHreflang, languageFeatures } from "../checks/hreflang.mjs";
 import { insecureResources } from "../checks/technical.mjs";
-import { ugcLinks, backTrap, paywallLeak, lateHead } from "../checks/page.mjs";
+import { ugcLinks, backTrap, paywallLeak, lateHead, schemaIds } from "../checks/page.mjs";
 import { fragmentLinks } from "../checks/crawl.mjs";
 import { analyticsTwice, secretsIn, hiddenLinks, appPromo } from "../checks/hygiene.mjs";
 import { SUPERSEDED, placeholderIn, merchantProblems, sellsWithOffer, reviewEventProblems } from "../checks/schema.mjs";
@@ -556,8 +556,12 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     ...new Set([...anchors.map(a => a.href), ...imgs.map(i => i.src)].filter(h => h?.trim() && !resolve(h.trim()))),
   ];
 
-  // Inputs for checks/page.mjs. identity takes the business (not Service) and WebSite nodes' @id and name.
-  const idNodes = pred => nodes.filter(n => typesOf(n).some(pred)).map(n => ({ id: n["@id"], name: n.name }));
+  // Inputs for checks/page.mjs. identity takes the business (not Service) and WebSite nodes' @id, name and details, the
+  // types of every top-level node with an @id, and the @ids described and referenced.
+  const idNodes = pred =>
+    nodes
+      .filter(n => typesOf(n).some(pred))
+      .map(n => ({ id: n["@id"], name: n.name, telephone: n.telephone, logo: n.logo, sameAs: n.sameAs }));
   const late = lateHead(html, headStop.at);
   rec.pageChecks = {
     ugc: ugcLinks(body)
@@ -570,7 +574,14 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     // The element that ended Google's head early (an <img>, an <iframe>), when tags came after it.
     lateAt: late.length && !/^<(\/head|body)>$/.test(headStop.by) ? headStop.by : null,
     relCanon: canon.relative, // a canonical written without a scheme (canonical-relative, URL-04)
-    identity: { org: idNodes(isBusinessType), site: idNodes(t => t === "WebSite") },
+    identity: {
+      org: idNodes(isBusinessType),
+      site: idNodes(t => t === "WebSite"),
+      typed: nodes
+        .filter(n => typeof n["@id"] === "string")
+        .map(n => ({ id: n["@id"], types: typesOf(n).map(String) })),
+      ...schemaIds(nodes),
+    },
   };
 
   // Fragment targets (every id, and <a name>) and the links that jump to one, for checks/crawl.mjs.

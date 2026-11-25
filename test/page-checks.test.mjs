@@ -8,9 +8,12 @@ import { SCRIPTS, node, tmp } from "./helpers.mjs";
 import {
   backTrap,
   identityDrift,
+  identityNoId,
   lateHead,
   paywallLeak,
+  schemaIds,
   ugcLinks,
+  undefinedIds,
 } from "../skills/seo-supervisor/scripts/checks/page.mjs";
 
 const COPY =
@@ -284,10 +287,129 @@ test("identityDrift: an Organization or WebSite whose @id or name differs from t
   );
 });
 
+test("identityDrift: one @id with another phone, logo or sameAs, or a type that doesn't fit the others", () => {
+  const ID = "https://s/#org",
+    base = {
+      telephone: "+44 113 496 0000",
+      logo: "https://s/logo.png",
+      sameAs: ["https://x.com/acme", "https://www.linkedin.com/company/acme/"],
+    };
+  const at = (url, extra = {}, types = ["Organization"]) => ({
+    url,
+    org: [{ id: ID, name: "Acme", ...extra }],
+    site: [],
+    typed: [{ id: ID, types }],
+  });
+  const drift = identityDrift([
+    at("https://s/", base),
+    at("https://s/a/", {
+      telephone: "0113 496 0000",
+      logo: { "@type": "ImageObject", url: "/logo.png" },
+      sameAs: ["https://www.linkedin.com/company/acme", "https://x.com/acme/"],
+    }),
+    at("https://s/b/", base, ["Plumber"]),
+    at("https://s/c/", { telephone: "+44 113 496 0999" }),
+    at("https://s/d/", { ...base, logo: "https://s/old-logo.png", sameAs: ["https://x.com/acme"] }),
+    { url: "https://s/e/", org: [], site: [], typed: [{ id: ID, types: ["Person"] }] },
+  ]);
+  assert.deepEqual(
+    [...drift],
+    [
+      [
+        "https://s/c/",
+        "Organization telephone “+44 113 496 0999” for https://s/#org, where other pages say “+44 113 496 0000”",
+      ],
+      [
+        "https://s/d/",
+        "Organization logo https://s/old-logo.png for https://s/#org, where other pages use https://s/logo.png; Organization sameAs for https://s/#org leaves out https://www.linkedin.com/company/acme, which other pages list",
+      ],
+      ["https://s/e/", "@id https://s/#org has @type Person here, where other pages give Organization"],
+    ],
+    "the national form of the number, a relative logo, reordered sameAs and a Plumber (an Organization) agree",
+  );
+});
+
+test("identityNoId: the site's Organization or WebSite with no @id, on two or more pages or under the site's name", () => {
+  const o = (id, name) => ({ id, name });
+  assert.deepEqual(
+    [
+      ...identityNoId([
+        { url: "/", org: [o("https://s/#org", "Acme")], site: [o(null, "Acme site")] },
+        { url: "/a/", org: [o("https://s/#org", "Acme")], site: [o(null, "Acme site")] },
+        { url: "/b/", org: [o(null, "Acme")], site: [] },
+        { url: "/partner/", org: [o("https://s/#org", "Acme"), o(null, "Partner Ltd")], site: [] },
+        { url: "/none/", org: [], site: [] },
+      ]),
+    ],
+    [
+      ["/b/", "Organization “Acme” has no @id"],
+      ["/", "WebSite “Acme site” has no @id"],
+      ["/a/", "WebSite “Acme site” has no @id"],
+    ],
+    "a partner named on one page isn't the site's",
+  );
+  assert.deepEqual(
+    [
+      ...identityNoId([
+        { url: "/", org: [o(null, "Acme")], site: [] },
+        { url: "/a/", org: [o(null, "Acme")], site: [] },
+        { url: "/b/", org: [o(null, "Acme Ltd")], site: [] },
+      ]),
+    ],
+    [
+      ["/", "Organization “Acme” has no @id"],
+      ["/a/", "Organization “Acme” has no @id"],
+    ],
+  );
+});
+
+test("schemaIds: the @ids nodes describe, and bare references to an @id, at any depth", () => {
+  assert.deepEqual(
+    schemaIds([
+      {
+        "@type": "WebSite",
+        "@id": "#web",
+        publisher: { "@id": "#org" },
+        author: [{ "@id": "#jo", name: "Jo" }],
+        about: { "@id": "#org" },
+      },
+    ]),
+    { declared: ["#web", "#jo"], refs: ["#org"] },
+  );
+});
+
+test("undefinedIds: a reference with a #part on this site that no crawled page describes", () => {
+  const onSite = u => new URL(u).host === "s",
+    crawled = u => ["https://s/", "https://s/blog/post/"].includes(u);
+  const pages = [
+    { url: "https://s/", judged: true, declared: ["https://s/#org", "#web"], refs: ["https://s/#org"] },
+    {
+      url: "https://s/blog/post/",
+      judged: true,
+      declared: [],
+      refs: [
+        "#org",
+        "https://s/#web",
+        "https://s/#logo",
+        "https://s/about/#team",
+        "https://other/#org",
+        "_:b0",
+        "https://s/blog/post/",
+      ],
+    },
+    { url: "https://s/draft/", judged: false, declared: [], refs: ["https://s/#gone"] },
+  ];
+  assert.deepEqual(
+    [...undefinedIds(pages, { onSite, crawled })],
+    [["https://s/blog/post/", "no crawled page describes https://s/blog/post/#org, https://s/#logo"]],
+    "#org on a post is the post's own node; /about/ wasn't crawled; other sites, blank nodes and page URLs aren't judged",
+  );
+});
+
 // ---------- the crawl ----------
 test("the crawl flags each check on its own page, at low severity under the owning rule, and the clean pages stay clean", async () => {
   const late = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${ld(ORG, SITE)}</head><body><main><h1>Boiler servicing prices</h1><p>${COPY}</p></main><title>Boiler servicing prices in Leeds</title><meta name="description" content="What a boiler service costs in Leeds."><link rel="canonical" href="https://site.example/late/"></body></html>`;
-  const links = ["/ugc/", "/ugc-ok/", "/back/", "/spa/", "/paid/", "/teaser/", "/late/", "/name/"]
+  const links = ["/ugc/", "/ugc-ok/", "/back/", "/spa/", "/paid/", "/teaser/", "/late/", "/name/", "/noid/", "/ref/"]
     .map(p => `<a href="${p}">Page ${p}</a>`)
     .join(" ");
   const r = await crawlSite({
@@ -316,6 +438,13 @@ test("the crawl flags each check on its own page, at low severity under the owni
     }),
     "/late/": late,
     "/name/": page("About Leeds Heating", { graph: [{ ...ORG, name: "Leeds Heating Company Ltd" }, SITE] }),
+    "/noid/": page("Our boiler engineers", {
+      graph: [{ "@type": "Organization", name: ORG.name, url: ORG.url }, SITE],
+    }),
+    // A relative @id names a node of the page it's on, which this page doesn't have.
+    "/ref/": page("Boiler care guide", {
+      graph: [ORG, SITE, { "@type": "Article", headline: "Boiler care guide", publisher: { "@id": "#organization" } }],
+    }),
   });
   const expect = {
     "ugc-link-followed": ["CONTENT-11", "/ugc/", /1 link\(s\), e\.g\. https:\/\/spam\.example\/pills/],
@@ -323,6 +452,12 @@ test("the crawl flags each check on its own page, at low severity under the owni
     "paywall-text-sent": ["REND-06", "/paid/", /about 300 words inside \.paywall/],
     "head-tags-late": ["REND-08", "/late/", /title, description, canonical/],
     "site-identity-differs": ["SCHEMA-02", "/name/", /“Leeds Heating Company Ltd”/],
+    "site-identity-no-id": ["SCHEMA-02", "/noid/", /^Organization “Leeds Heating Co” has no @id$/],
+    "schema-id-undefined": [
+      "SCHEMA-02",
+      "/ref/",
+      /^no crawled page describes http:\/\/127\.0\.0\.1:\d+\/ref\/#organization$/,
+    ],
   };
   for (const [check, [rule, path, detail]] of Object.entries(expect)) {
     const f = findingOf(r, check);

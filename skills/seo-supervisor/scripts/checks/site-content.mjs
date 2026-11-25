@@ -1,7 +1,8 @@
 // @ts-check
 import { SHOP_FIELDS } from "../crawl/catalog.mjs";
 import { norm } from "../lib/html.mjs";
-import { identityDrift } from "./page.mjs";
+import { clean } from "../crawl/fetch.mjs";
+import { identityDrift, identityNoId, undefinedIds } from "./page.mjs";
 import { brandTail, sectionOf, templatedDescs, templatedShare } from "./content.mjs";
 import { quote } from "../lib/findings.mjs";
 
@@ -33,9 +34,11 @@ export function descStartsWithTitle(site) {
   }
 }
 
-// Findings from page.mjs's per-page checks. CONTENT-11 stays under NOT_CRAWLABLE.
-export function pageSignals(site) {
-  const { htmlPages, add, indexable, selfHosts, bareHost } = site;
+// Findings from page.mjs's per-page checks. CONTENT-11 stays under NOT_CRAWLABLE. An @id no page describes is judged
+// only when the crawl read every page it found (not capped by --max, not one section), and on a site with no page built
+// only in the browser, whose schema may come from JavaScript.
+export function pageSignals(site, { capped = false, section = false } = {}) {
+  const { htmlPages, add, indexable, selfHosts, bareHost, byPage, finalOf, toCrawl } = site;
   const read = htmlPages.filter(p => p.pageChecks && indexable(p) && !p.clientOnly);
   for (const { finalUrl: u, pageChecks: r } of read) {
     const away = r.ugc.filter(h => !selfHosts.has(bareHost(new URL(h).host)));
@@ -45,8 +48,16 @@ export function pageSignals(site) {
     if (r.late.length) add("head-tags-late", u, `in the body: ${r.late.join(", ")}`);
     if (r.relCanon) add("canonical-relative", u, r.relCanon);
   }
-  for (const [u, d] of identityDrift(read.map(p => ({ url: p.finalUrl, ...p.pageChecks.identity }))))
-    add("site-identity-differs", u, d);
+  const ids = read.map(p => ({ url: p.finalUrl, ...p.pageChecks.identity }));
+  for (const [u, d] of identityDrift(ids)) add("site-identity-differs", u, d);
+  for (const [u, d] of identityNoId(ids)) add("site-identity-no-id", u, d);
+  if (capped || section || htmlPages.some(p => p.clientOnly)) return;
+  const all = htmlPages
+    .filter(p => p.pageChecks)
+    .map(p => ({ url: p.finalUrl, judged: read.includes(p), ...p.pageChecks.identity }));
+  const onSite = h => selfHosts.has(bareHost(new URL(h).host)),
+    crawled = h => byPage.has(finalOf(clean(toCrawl(h))));
+  for (const [u, d] of undefinedIds(all, { onSite, crawled })) add("schema-id-undefined", u, d);
 }
 
 // One finding per check per page. An H1 shared by 3+ product pages counts as reused unless it names one of their

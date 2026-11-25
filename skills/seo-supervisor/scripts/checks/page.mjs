@@ -1,6 +1,7 @@
 // @ts-check
 // Per-page checks for seo-crawl.mjs. Thresholds are local, and HTML is read with regexes, as in the crawler.
 import { attrs, headEndOf } from "../lib/html.mjs";
+import { isA } from "../lib/business.mjs";
 
 const PAID_WORDS = 150; // local threshold for paid text sent in full
 export const CHECKS = {
@@ -58,9 +59,25 @@ export const CHECKS = {
   "site-identity-differs": [
     "SCHEMA-02",
     "low",
-    n => `${n} page(s) describe the site's organization or website with a different @id or name`,
-    "Organization and WebSite structured data say who runs the site and what it's called. Each should be one node with the same `@id` and name on every page, so that every page points at the same organization and site. On these pages the node uses a different `@id` from the one most pages use, or the same `@id` with a different name, so the pages disagree about who runs the site. A relative `@id` such as `#organization` is read against the page it's on, so on `/about/` it names `/about/#organization`, another node from the home page's.",
-    "Output the Organization and WebSite nodes from one place, such as the root layout, with fixed `@id`s (`https://your-site/#organization`, `https://your-site/#website`), and take their names from one setting.",
+    n => `${n} page(s) describe the site's organization or website with a different @id, name or details`,
+    "Organization and WebSite structured data say who runs the site and what it's called. Each should be one node with the same `@id` and name on every page, so that every page points at the same organization and site. On these pages the node uses a different `@id` from the one most pages use, or the same `@id` with a different name, phone number, logo or sameAs list, or with a type that doesn't fit the one other pages give (Organization and Plumber fit; Organization and Person don't). So the pages disagree about who runs the site. A phone number is compared on its last 7 digits, so +44 113 496 0000 and 0113 496 0000 count as one. A relative `@id` such as `#organization` is read against the page it's on, so on `/about/` it names `/about/#organization`, another node from the home page's.",
+    "Output the Organization and WebSite nodes from one place, such as the root layout, with fixed `@id`s (`https://your-site/#organization`, `https://your-site/#website`), and take their name, phone, logo and profiles from one setting.",
+  ],
+  // An @id identifies a node, so other nodes and pages can point at it.
+  // https://www.w3.org/TR/json-ld11/#node-identifiers
+  "site-identity-no-id": [
+    "SCHEMA-02",
+    "low",
+    n => `${n} page(s) describe the site's organization or website without an @id`,
+    "These pages give an Organization (or business) or WebSite node with no `@id`, though it carries the name the site's node with an `@id` has, or appears the same way on other pages. JSON-LD tells nodes apart by their `@id`: without one, each page's copy is a separate node that nothing else can point at, so an article's `publisher` or the WebSite's `publisher` can't name it, and nothing ties the copies on different pages together. Google doesn't require an `@id`, so no rich result depends on it.",
+    "Give the node a fixed, absolute `@id`, the same on every page (`https://your-site/#organization`, `https://your-site/#website`), and output it from one place such as the root layout.",
+  ],
+  "schema-id-undefined": [
+    "SCHEMA-02",
+    "low",
+    n => `${n} page(s) point at a structured-data @id that no crawled page describes`,
+    'Structured data on these pages refers to a node by its `@id` alone, such as `"publisher": { "@id": "https://your-site/#organization" }`, but no page the crawl read has a node with that `@id`, so there\'s no name, logo or other detail behind the reference. A relative `@id` is a common cause: `#organization` is read against the page it\'s on, so on `/blog/post/` it names `/blog/post/#organization`, not the home page\'s node. Only an `@id` with a `#` part on this site is judged, when the page it belongs to was crawled and the crawl read every page it found (no --max cut-off, --include or --exclude).',
+    "Point the reference at the `@id` the node really has, written in full (`https://your-site/#organization`), or add a node with that `@id` from the root layout, so every page has it.",
   ],
 };
 
@@ -197,27 +214,165 @@ const idOf = (id, page) => {
   return id.trim();
 };
 const nameOf = s => (typeof s === "string" && s.trim() ? s.replace(/\s+/g, " ").trim() : null);
-// pages: [{ url, org: [{ id, name }], site: [{ id, name }] }]. The site's @id is the one most pages use, and its name
-// the one most of those give. A node with neither is another organization (a partner, a client), and without @ids one
-// organization can't be told from two, so neither is flagged. Returns url -> detail.
+const KINDS = [
+  ["org", "Organization"],
+  ["site", "WebSite"],
+];
+const notes = () => {
+  const out = new Map();
+  return { out, note: (url, s) => out.set(url, out.has(url) ? `${out.get(url)}; ${s}` : s) };
+};
+const list = x => [].concat(x ?? []);
+// An ImageObject's @id first, so a logo given in full on one page and by reference on another is one logo.
+const urlIn = (v, page) => {
+  const x = list(v)[0],
+    s = typeof x === "string" ? x : (x?.["@id"] ?? x?.url ?? x?.contentUrl);
+  return typeof s === "string" && s.trim() ? idOf(s, page) : null;
+};
+// A phone number compares on its last 7 digits, so +44 113 496 0000 and 0113 496 0000 are one number.
+/** @type {[string, (v: any, page: string) => any, (mine: string, theirs: string, id: string) => string][]} */
+const DETAILS = [
+  [
+    "telephone",
+    v => {
+      const s = list(v).find(x => typeof x === "string"),
+        d = s ? s.replace(/\D/g, "") : "";
+      return d.length >= 7 && [d.slice(-7), s.trim()];
+    },
+    (mine, theirs, id) => `telephone “${mine}” for ${id}, where other pages say “${theirs}”`,
+  ],
+  [
+    "logo",
+    (v, page) => (u => u && [u, u])(urlIn(v, page)),
+    (mine, theirs, id) => `logo ${mine} for ${id}, where other pages use ${theirs}`,
+  ],
+  [
+    "sameAs",
+    v => {
+      const l = list(v).filter(s => typeof s === "string" && s.trim());
+      const k = [...new Set(l.map(s => s.trim().toLowerCase().replace(/\/+$/, "")))].sort().join(" ");
+      return k && [k, k];
+    },
+    (mine, theirs, id) => {
+      const a = mine.split(" "),
+        b = theirs.split(" "),
+        gone = b.find(x => !a.includes(x));
+      return gone
+        ? `sameAs for ${id} leaves out ${gone}, which other pages list`
+        : `sameAs for ${id} adds ${a.find(x => !b.includes(x))}, which other pages don't list`;
+    },
+  ],
+];
+const term = t =>
+  String(t)
+    .trim()
+    .replace(/^(?:https?:\/\/schema\.org\/|schema:)/, "");
+// Types fit when each is the same as, or a parent or child of, one of the others: Organization and Plumber fit,
+// Organization and Person don't.
+const fits = (a, b) => a.every(x => b.some(y => isA(x, y) || isA(y, x)));
+// pages: [{ url, org: [{ id, name, telephone, logo, sameAs }], site: [the same], typed: [{ id, types }] }]. The site's
+// @id is the one most pages use, and its name the one most of those give. A node with neither is another organization
+// (a partner, a client), and without @ids one organization can't be told from two, so neither is flagged. Each @id's
+// details and types are held to what most pages give. Returns url -> detail.
 export function identityDrift(pages) {
-  const out = new Map(),
-    note = (url, s) => out.set(url, out.has(url) ? `${out.get(url)}; ${s}` : s);
-  for (const [kind, label] of [
-    ["org", "Organization"],
-    ["site", "WebSite"],
-  ]) {
-    const nodes = pages.map(p => p[kind].map(x => ({ id: idOf(x.id, p.url), name: nameOf(x.name) })));
+  const { out, note } = notes();
+  for (const [kind, label] of KINDS) {
+    const nodes = pages.map(p => p[kind].map(x => ({ ...x, id: idOf(x.id, p.url), name: nameOf(x.name) })));
     const [id, onPages] = tally(nodes.flatMap(ns => [...new Set(ns.map(x => x.id).filter(Boolean))]));
-    if (!id || onPages < 2) continue;
     const [name] = tally(nodes.flatMap(ns => [...new Set(ns.filter(x => x.id === id && x.name).map(x => x.name))]));
-    nodes.forEach((ns, i) => {
-      if (ns.some(x => x.id === id && (!name || !x.name || x.name === name))) return;
-      const renamed = ns.find(x => x.id === id),
-        moved = name && ns.find(x => x.id && x.name === name);
-      if (renamed) note(pages[i].url, `${label} name “${renamed.name}” for ${id}, where other pages say “${name}”`);
-      else if (moved) note(pages[i].url, `${label} @id ${moved.id}, where other pages use ${id}`);
+    if (id && onPages >= 2)
+      nodes.forEach((ns, i) => {
+        if (ns.some(x => x.id === id && (!name || !x.name || x.name === name))) return;
+        const renamed = ns.find(x => x.id === id),
+          moved = name && ns.find(x => x.id && x.name === name);
+        if (renamed) note(pages[i].url, `${label} name “${renamed.name}” for ${id}, where other pages say “${name}”`);
+        else if (moved) note(pages[i].url, `${label} @id ${moved.id}, where other pages use ${id}`);
+      });
+    for (const did of new Set(nodes.flat().map(x => x.id))) {
+      if (!did) continue;
+      for (const [field, read, say] of DETAILS) {
+        const got = nodes.map((ns, i) =>
+          ns
+            .filter(x => x.id === did && x[field] != null)
+            .map(x => read(x[field], pages[i].url))
+            .filter(Boolean),
+        );
+        const [top] = tally(got.flatMap(g => [...new Set(g.map(([k]) => k))]));
+        if (!top) continue;
+        const theirs = got.flat().find(([k]) => k === top)[1];
+        got.forEach((g, i) => {
+          if (g.length && !g.some(([k]) => k === top)) note(pages[i].url, `${label} ${say(g[0][1], theirs, did)}`);
+        });
+      }
+    }
+  }
+  const ids = new Set(pages.flatMap(p => [...p.org, ...p.site].map(x => idOf(x.id, p.url)).filter(Boolean)));
+  const typed = pages.map(p => (p.typed || []).map(x => ({ id: idOf(x.id, p.url), types: x.types.map(term) })));
+  for (const did of ids) {
+    const sets = typed.map(ts => [...new Set(ts.filter(x => x.id === did).map(x => [...x.types].sort().join(", ")))]);
+    const [top] = tally(sets.flat());
+    if (!top) continue;
+    const want = top.split(", ");
+    sets.forEach((s, i) => {
+      if (s.length && !s.some(k => fits(k.split(", "), want) && fits(want, k.split(", "))))
+        note(pages[i].url, `@id ${did} has @type ${s[0]} here, where other pages give ${top}`);
     });
+  }
+  return out;
+}
+
+/** The site's Organization and WebSite nodes that have no @id, url -> detail. A node is the site's when it carries the
+ *  name the site's nodes with an @id have, or has its name (or none) on two or more pages. pages as identityDrift's. */
+export function identityNoId(pages) {
+  const { out, note } = notes();
+  for (const [kind, label] of KINDS) {
+    const nodes = pages.map(p => p[kind].map(x => ({ id: idOf(x.id, p.url), name: nameOf(x.name) })));
+    const [site] = tally(nodes.flatMap(ns => [...new Set(ns.filter(x => x.id && x.name).map(x => x.name))]));
+    const bare = nodes.map(ns => [...new Set(ns.filter(x => !x.id).map(x => x.name ?? ""))]),
+      count = new Map();
+    for (const k of bare.flat()) count.set(k, (count.get(k) || 0) + 1);
+    bare.forEach((ks, i) => {
+      const k = ks.find(k => k === site || count.get(k) >= 2);
+      if (k != null) note(pages[i].url, `${label}${k ? ` “${k}”` : ""} has no @id`);
+    });
+  }
+  return out;
+}
+
+/** The @ids that nodes describe (an object with an @id and more), and bare references ({ "@id" } alone), at any depth,
+ *  as written. */
+export function schemaIds(nodes) {
+  const declared = new Set(),
+    refs = new Set(),
+    seen = new Set();
+  const walk = (o, d) => {
+    if (!o || typeof o !== "object" || d > 12 || seen.has(o)) return;
+    seen.add(o);
+    if (!Array.isArray(o) && typeof o["@id"] === "string")
+      (Object.keys(o).some(k => k !== "@id") ? declared : refs).add(o["@id"]);
+    Object.values(o).forEach(x => walk(x, d + 1));
+  };
+  nodes.forEach(n => walk(n, 0));
+  return { declared: [...declared], refs: [...refs] };
+}
+
+/** References on judged pages to an @id with a #part on this site (onSite) that no page describes, url -> detail.
+ *  Blank nodes and plain page URLs aren't judged, nor is an @id whose page the crawl didn't read (crawled).
+ *  pages: [{ url, judged, declared, refs }], with each page's schemaIds. */
+export function undefinedIds(pages, { onSite, crawled }) {
+  const iri = (id, url) => (typeof id === "string" && !id.trim().startsWith("_:") ? idOf(id, url) : null);
+  const known = new Set(pages.flatMap(p => p.declared.map(id => iri(id, p.url))));
+  const out = new Map();
+  for (const p of pages) {
+    if (!p.judged) continue;
+    const miss = [...new Set(p.refs.map(id => iri(id, p.url)))].filter(
+      h => h && URL.canParse(h) && new URL(h).hash.length > 1 && onSite(h) && crawled(h.split("#")[0]) && !known.has(h),
+    );
+    if (miss.length)
+      out.set(
+        p.url,
+        `no crawled page describes ${miss.slice(0, 3).join(", ")}${miss.length > 3 ? ` and ${miss.length - 3} more` : ""}`,
+      );
   }
   return out;
 }
