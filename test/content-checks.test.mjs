@@ -19,6 +19,7 @@ import {
   invisibleChar,
   fakeContact,
   unrenderedMarkup,
+  placeholderText,
   pageDates,
   dateProblems,
 } from "../skills/seo-supervisor/scripts/checks/content.mjs";
@@ -881,6 +882,66 @@ test("crawler: made-up contact details, placeholder images and unrendered markup
     "https://www.example.com",
   );
   assert.ok(!own.findings.some(f => f.check === "placeholder-contact"), "example.com's own address is real for it");
+});
+
+test("placeholderText: script and template leftovers in the text, title, description and H1", () => {
+  const body = (text, html = `<p>${text}</p>`) => placeholderText([], text, html);
+  for (const [s, hit] of [
+    ["Hello [object Object], welcome back", "“[object Object]”"],
+    ["Dear {% if user %}{{ user.name }}{% endif %}", "“{% if user %}”"],
+    ["Total: {{ price | currency }}", "“{{ price | currency }}”"],
+    ["Only ${count} left in stock", "“${count}”"],
+    ["FIXME: add the opening hours", "“FIXME”"],
+    ["Now only $NaN", "“$NaN”"],
+    ["Lorem ipsum dolor sit amet", "“Lorem ipsum”"],
+  ])
+    assert.equal(body(s), hit, s);
+  assert.equal(placeholderText([], "Welcome", "<h2><%= title %></h2><p>Welcome</p>"), "“<%= title %>”");
+  assert.equal(placeholderText([], "Price undefined", "<p>Price <span>undefined</span></p>"), "“undefined”");
+  for (const [field, v] of [
+    ["title", "undefined | Northwind Plumbing"],
+    ["title", "Boiler repair – NaN"],
+    ["title", "[object Object] - Northwind"],
+    ["title", "{{ page.title }} | Northwind"],
+    ["description", "null"],
+    ["H1", "undefined"],
+  ])
+    assert.equal(placeholderText([[field, v]], "Fine text.", "<p>Fine text.</p>"), `${field} “${v}”`, v);
+  for (const t of [
+    "Undefined behaviour in C, explained",
+    "Null and void: when a contract fails",
+    "Nan's apple pie",
+    "We price {each job} before we start",
+    "Pay $50 now, and the rest {after}",
+  ])
+    assert.equal(placeholderText([["title", t]], t, `<p>${t}</p>`), null, t);
+  assert.equal(
+    placeholderText(
+      [],
+      "a null result, NaN in a sum and undefined behaviour",
+      "<p>a null result, NaN in a sum and undefined behaviour</p>",
+    ),
+    null,
+    "the words in a sentence aren't leftovers",
+  );
+});
+
+test("crawler: script and template leftovers are placeholder-text, in the title too; code samples stay quiet", async () => {
+  const r = await crawlPages(
+    {
+      "/": doc("Boiler repairs in Leeds", "<p>Only ${count} engineers on call.</p>"),
+      "/prices/": doc("undefined | Northwind", "<p>Fixed prices for every job.</p>"),
+      "/guide/": doc(
+        "Writing templates",
+        "<pre><code>{% for p in posts %}{{ p.title | upcase }}{% endfor %} TODO</code></pre>",
+      ),
+    },
+    "https://www.northwind.test",
+  );
+  assert.deepEqual(evidenceOf(r, "placeholder-text"), {
+    "/": "“${count}”",
+    "/prices/": "title “undefined | Northwind”",
+  });
 });
 
 // ---------- dates that disagree ----------

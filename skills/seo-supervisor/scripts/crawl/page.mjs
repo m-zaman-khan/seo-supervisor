@@ -57,6 +57,7 @@ import {
   fakeContact,
   PLACEHOLDER_IMG,
   unrenderedMarkup,
+  placeholderText,
 } from "../checks/content.mjs";
 import { localFeatures } from "../checks/local.mjs";
 
@@ -162,8 +163,6 @@ export function analyze(url, html, headers, xRobotsLines, site) {
   const meta = n => metas.find(m => (m.name || m.property || "").toLowerCase() === n)?.content;
   const titleM = head.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i) || body.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
   const titleCount = (stripNonContent(head).match(/<title\b/gi) || []).length; // an inline SVG's <title> isn't one, nor is a script's
-  const PH =
-    /\b[Ll]orem [Ii]psum\b|\bTODO\b|\bTBD\b|\{\{\s*[\w.]+\s*\}\}|\[(?:[A-Z][A-Z _]{2,29})\]|�|\b(?:We|You|They|It|Don|Can|Isn|Won|Doesn|Didn|That|There)\?(?:ve|re|s|t|ll|d)\b/;
   const allMetas = tagsOf(html, "meta"),
     headLinks = tagsOf(head, "link");
   const googleHeadLinks =
@@ -273,9 +272,9 @@ export function analyze(url, html, headers, xRobotsLines, site) {
   const uses = r => (r.top ? types.includes(r.type) : nodes.some(n => deepHas(n, o => typesOf(o).includes(r.type))));
   const deprecated = RETIRED.filter(uses).map(r => r.type),
     kept = KEPT.filter(uses).map(r => r.type);
-  const phMatch = text.match(PH);
   // Code samples and form hints show example details on purpose.
-  const prose = textOf(body.replace(/<(pre|code|kbd|samp|textarea|form)\b[\s\S]*?<\/\1\s*>/gi, " "));
+  const proseHtml = body.replace(/<(pre|code|kbd|samp|textarea|form)\b[\s\S]*?<\/\1\s*>/gi, " "),
+    prose = textOf(proseHtml);
   const MAIN = /<main\b[^>]*>([\s\S]*?)<\/main>/i,
     mainM = body.match(MAIN),
     mainOf = b => (mainM ? (b.match(MAIN)?.[1] ?? "") : b.replace(/<(header|nav|footer|aside)\b[\s\S]*?<\/\1>/gi, " "));
@@ -527,7 +526,15 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     unconfirmed: VERIFY ? ctx(text, VERIFY) : null,
     shingles,
     titleCount,
-    placeholder: phMatch ? phMatch[0] : null,
+    placeholder: placeholderText(
+      [
+        ["title", titleM ? textOf(titleM[1]) : null],
+        ["description", meta("description")],
+        ...headings.filter(h => h.level === 1).map(h => ["H1", h.text]),
+      ],
+      prose,
+      proseHtml,
+    ),
     fakeContact: fakeContact(
       prose,
       anchors.map(a => a.href),

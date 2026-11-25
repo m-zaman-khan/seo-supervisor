@@ -355,6 +355,30 @@ export function dateProblems(d, now = Date.now()) {
   return out;
 }
 
+// ---------- placeholder-text (CONTENT-09) ----------
+// Title-link names half-empty titles as a common problem. The patterns are a local list.
+// https://developers.google.com/search/docs/appearance/title-link
+const PH = new RegExp(
+  [
+    String.raw`\b[Ll]orem [Ii]psum\b|\bTODO\b|\bTBD\b|\bFIXME\b|\[(?:[A-Z][A-Z _]{2,29})\]`,
+    String.raw`\{\{[^{}]{1,80}\}\}|\{%[^%]{0,80}%\}|\$\{[^{}]{1,80}\}|\[object [A-Z]\w*\]|[$€£¥]\s?NaN\b`,
+    String.raw`�|\b(?:We|You|They|It|Don|Can|Isn|Won|Doesn|Didn|That|There)\?(?:ve|re|s|t|ll|d)\b`,
+  ].join("|"),
+);
+// textOf drops <%= x %> as a tag, but browsers show it as text.
+const SERVER_TAG = /<%[\s\S]{0,80}?%>|>\s*(?:undefined|NaN)\s*</;
+// null is a word in prose and data tables, so it counts only as a whole field or title part.
+const BARE = /^(?:undefined|null|NaN)$/,
+  TITLE_PARTS = /\s+[|:·•»–—-]\s+|\s*[|·•»]\s*/;
+/** Placeholder or template text, as the finding's detail: a field's whole value ("title “undefined | Acme”"), else
+ * the first match in the visible text, or null. fields are [label, value]; html is the visible body. */
+export function placeholderText(fields, text, html) {
+  for (const [label, v] of fields)
+    if (v && (PH.test(v) || v.split(TITLE_PARTS).some(s => BARE.test(s.trim())))) return `${label} “${v.slice(0, 80)}”`;
+  const m = text.match(PH) ?? html.match(SERVER_TAG);
+  return m ? `“${m[0].replace(/^>\s*|\s*<$/g, "")}”` : null;
+}
+
 // ---------- placeholders beyond placeholder-text (CONTENT-09) ----------
 // RFC 2606 reserves the example domains; NANPA keeps 555-0100 to 555-0199 for fiction. The rest is a local list.
 // https://www.rfc-editor.org/rfc/rfc2606

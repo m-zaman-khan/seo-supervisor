@@ -441,8 +441,8 @@ export const CHECKS = {
     "CONTENT-09",
     "high",
     n => `${n} page(s) show placeholder, test or broken-encoding text`,
-    "Lorem ipsum, TODO, template tokens or mangled characters on a live page look unfinished to visitors and quality reviewers.",
-    "Replace the text with real content and add a build check that fails on these strings.",
+    "Lorem ipsum, TODO or FIXME notes, template code that never ran ({{ name }}, {% if %}, <%= title %>, ${price}), a script's [object Object], or undefined, null or NaN where a value should be, and mangled characters on a live page look unfinished to visitors and quality reviewers. The title, the description and the H1 are read too: Google lists a title with a part missing as a common problem, and then takes the title link from other text on the page. The patterns are our own, and code samples in <pre> and <code> aren't read.",
+    "Replace the text with real content. For template code or undefined, fix the template or the data it reads, so the value is filled in when the page is built. Add these strings to a build check that fails.",
   ],
   // RFC 2606 reserves the example domains; NANPA keeps 555-0100 to 555-0199 for fiction. The rest is a local list.
   // https://www.rfc-editor.org/rfc/rfc2606
