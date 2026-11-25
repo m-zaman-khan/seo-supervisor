@@ -11,7 +11,7 @@ import { SCRIPTS, node, tmp } from "./helpers.mjs";
 import { createFetcher, isLocal, isPublic as fetchIsPublic } from "../skills/seo-supervisor/scripts/crawl/fetch.mjs";
 import { isPublic as netIsPublic } from "../skills/seo-supervisor/scripts/lib/net.mjs";
 import { probeSite } from "../skills/seo-supervisor/scripts/checks/probes.mjs";
-import { challengeOf } from "../skills/seo-supervisor/scripts/checks/bots.mjs";
+import { blockOf, challengeOf } from "../skills/seo-supervisor/scripts/checks/bots.mjs";
 
 const ORIGIN = "https://site.example";
 // Over 50 distinct main words, so the Markdown comparison takes the page.
@@ -508,6 +508,57 @@ test("a bot challenge is told by its header, or by markers no real page carries:
     [null, null, null, null, null],
     "pages that load Cloudflare's detections or write about challenges",
   );
+});
+
+const CF_1020 = `<!DOCTYPE html><html lang="en-US"><head><title>Access denied | site.example used Cloudflare to restrict access</title></head><body><div id="cf-wrapper"><h1><span>Error</span> <span class="cf-error-code">1020</span></h1><h2>Access denied</h2><h2>What happened?</h2><p>This website is using a security service to protect itself from online attacks.</p><p>Cloudflare Ray ID: <strong>8e1f2a3b4c5d6e7f</strong> • Your IP: 192.0.2.1 • Performance &amp; security by Cloudflare</p></div></body></html>`;
+const VERCEL_PAGE = `<!doctype html><html><head><title>Vercel Security Checkpoint</title></head><body><p>We're verifying your browser</p><script src="/.well-known/vercel/security/static/challenge.v2.min.js"></script></body></html>`;
+test("Cloudflare's Error 1020 and Vercel's deny are firewall blocks, and Vercel's Security Checkpoint is a challenge; look-alikes are neither", () => {
+  const ray = { "cf-ray": "8e1f2a3b4c5d6e7f-LHR" };
+  assert.deepEqual(
+    [
+      answer(403, CF_1020, ray),
+      answer(403, "", { "x-vercel-mitigated": "deny", "x-vercel-id": "lhr1::abc" }),
+      answer(403, "<p>Forbidden</p>", ray),
+      answer(403, CF_1020),
+      answer(200, ARTICLE("How to fix Cloudflare Error 1020", "Error 1020: Access denied"), ray),
+    ].map(blockOf),
+    ["Cloudflare's firewall (Error 1020)", "Vercel's firewall", null, null, null],
+  );
+  assert.deepEqual(
+    [
+      answer(429, VERCEL_PAGE, { "x-vercel-mitigated": "challenge" }),
+      answer(403, VERCEL_PAGE),
+      answer(200, ARTICLE("Vercel Security Checkpoint explained", "Vercel Security Checkpoint")),
+    ].map(challengeOf),
+    ["Vercel", "Vercel", null],
+  );
+});
+
+test("pages a firewall blocks aren't read as pages, nor reported as broken: a note says who blocked them", async () => {
+  const before = (req, res) => {
+    const p = pathOf(req.url);
+    if (p === "/a/")
+      return !!res.writeHead(403, { "Content-Type": "text/html", "cf-ray": "8e1f2a3b4c5d6e7f-LHR" }).end(CF_1020);
+    if (p === "/b/") return !!res.writeHead(403, { "Content-Type": "text/html", "x-vercel-mitigated": "deny" }).end("");
+    return false;
+  };
+  const r = await crawlSite(
+    { "/": page("Boiler repairs in Leeds", links("/a/", "/b/", "/d/")), "/d/": page("Leak detection") },
+    { before },
+  );
+  assert.deepEqual(r.pages.map(p => pathOf(p.url)).sort(), ["/", "/d/"], "a block page isn't a page");
+  assert.deepEqual(r.errors, [], "nor a broken page");
+  assert.ok(
+    !r.findings.some(f => f.evidence.some(e => /\/(a|b)\/$/.test(e.url) || /\/(a|b)\//.test(e.detail || ""))),
+    JSON.stringify(r.findings.map(f => [f.check, f.evidence])),
+  );
+  const note = r.notes.find(n => /blocked by/.test(n)) ?? "";
+  assert.match(
+    note,
+    /^2 page\(s\) were blocked by Cloudflare's firewall \(Error 1020\) and Vercel's firewall instead of answering, e\.g\. ".*\/(a|b)\/", so they weren't checked/,
+    r.notes.join("\n"),
+  );
+  assert.ok(!r.notes.some(n => /bot challenge/.test(n)), "a block isn't a challenge");
 });
 
 test("a bot challenge with no telltale header isn't read as a page either, and the note names who sent it", async () => {

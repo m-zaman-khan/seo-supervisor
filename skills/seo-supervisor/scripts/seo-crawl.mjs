@@ -401,11 +401,21 @@ const { fetched, capped } = crawler; // final from here: the queue runs no more
 // A page over the read limit (crawl/queue.mjs) isn't read, but it's surely past Googlebot's 2 MB too (REND-08).
 for (const p of pages.values())
   if (p.over) add("html-over-2mb", p.finalUrl, `over ${PAGE_MAX / 1048576} MB once unpacked, so it wasn't read`);
-// Pages a bot challenge answered instead (crawl/queue.mjs): not checked, and not reported as broken either.
-if (crawler.challenges.length)
-  notes.push(
-    `${crawler.challenges.length} page(s) answered with a bot challenge (from ${new Intl.ListFormat("en-GB").format([...new Set(crawler.challenges.map(c => c.by))].sort())}) instead of the page, e.g. ${quote(crawler.challenges[0].url)}, so they weren't checked. Let the crawler through (allow this machine's address, or the user agent ${UA}) or crawl a staging copy, then run it again.`,
-  );
+// Pages a bot challenge or a firewall block answered instead (crawl/queue.mjs): not checked, and not reported as
+// broken either.
+{
+  const who = list => new Intl.ListFormat("en-GB").format([...new Set(list.map(c => c.by))].sort()),
+    challenged = crawler.challenges.filter(c => !c.block),
+    blocked = crawler.challenges.filter(c => c.block);
+  if (challenged.length)
+    notes.push(
+      `${challenged.length} page(s) answered with a bot challenge (from ${who(challenged)}) instead of the page, e.g. ${quote(challenged[0].url)}, so they weren't checked. Let the crawler through (allow this machine's address, or the user agent ${UA}) or crawl a staging copy, then run it again.`,
+    );
+  if (blocked.length)
+    notes.push(
+      `${blocked.length} page(s) were blocked by ${who(blocked)} instead of answering, e.g. ${quote(blocked[0].url)}, so they weren't checked, nor reported as broken. Find the rule that blocked them (Cloudflare's Security Events list each block by its Ray ID; Vercel's Firewall tab lists denied requests), let this machine's address or the user agent ${UA} through, then run it again.`,
+    );
+}
 
 // Soft 404, llms.txt, Markdown, security.txt and the home page's security headers.
 const mdHome = await probeSite({

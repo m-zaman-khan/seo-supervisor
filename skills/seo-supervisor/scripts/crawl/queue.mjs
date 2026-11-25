@@ -4,7 +4,7 @@ import { FILE_EXT, tagsOf } from "../lib/html.mjs";
 import { quote } from "../lib/findings.mjs";
 import { PAGE_MAX, clean, pageOf, urlOr } from "./fetch.mjs";
 import { agentRule, analyze, productImages } from "./page.mjs";
-import { challengeOf } from "../checks/bots.mjs";
+import { blockOf, challengeOf } from "../checks/bots.mjs";
 
 /** Runs fn over items, at most conc at once, so the checks' own requests keep to --concurrency. Results come back in
  * item order, so findings don't depend on which answer came first.
@@ -47,7 +47,7 @@ export function createCrawler({
   const pages = new Map(); // requested crawl URL -> record
   const queue = [];
   const seen = new Set(),
-    challenges = []; // { url, by }: the URLs a bot challenge answered, and who sent it
+    challenges = []; // { url, by, block? }: the URLs a bot challenge or a firewall block answered, and who sent it
   let fetched = 0,
     capped = false;
   function enqueue(u, from) {
@@ -83,11 +83,12 @@ export function createCrawler({
   ];
   async function crawlOne(u) {
     const r = await follow(u);
-    // A bot challenge isn't the page, so it stays out of the records and is never reported as broken; seo-crawl.mjs
-    // notes it as not checked.
-    const by = challengeOf(r);
-    if (by) {
-      challenges.push({ url: r.finalUrl, by });
+    // A bot challenge or a firewall's block page isn't the page, so it stays out of the records and is never reported
+    // as broken; seo-crawl.mjs notes it as not checked.
+    const by = challengeOf(r),
+      block = by ? null : blockOf(r);
+    if (by || block) {
+      challenges.push(block ? { url: r.finalUrl, by: block, block: true } : { url: r.finalUrl, by });
       return;
     }
     const rec = {

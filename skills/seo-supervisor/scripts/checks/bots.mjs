@@ -37,6 +37,9 @@ export function challengeOf(r) {
   if (/^(challenge|captcha)$/i.test(h.get("x-amzn-waf-action") || "")) return "AWS WAF";
   if (/^challenge$/i.test(h.get("sg-captcha") || "") || /^https?:\/\/[^/]+\/\.well-known\/sgcaptcha\//.test(r.finalUrl))
     return "SiteGround";
+  // Vercel's challenge page is its Security Checkpoint; the x-vercel-mitigated header it comes with isn't documented.
+  // https://vercel.com/docs/vercel-firewall/firewall-concepts
+  if (/^challenge$/i.test(h.get("x-vercel-mitigated") || "")) return "Vercel";
   const by =
     /<title>\s*Just a moment\.\.\.\s*<\/title>/i.test(body) && /\b_cf_chl_opt\b/.test(body)
       ? "Cloudflare"
@@ -44,8 +47,21 @@ export function challengeOf(r) {
         ? "Imunify360"
         : /\/\.well-known\/sgcaptcha\//.test(body)
           ? "SiteGround"
-          : null;
+          : /<title>\s*Vercel Security Checkpoint\s*<\/title>/i.test(body)
+            ? "Vercel"
+            : null;
   return by && wordsOf(textOf(stripNonContent(body))).length < 50 ? by : null;
+}
+// Whose firewall refused the request with a block page, or null: Cloudflare's Error 1020 (a 403 with its Ray ID)
+// and Vercel's deny (a 403, marked by the same undocumented header as its challenge).
+// https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/error-1020/
+// https://vercel.com/docs/vercel-firewall/firewall-concepts
+export function blockOf(r) {
+  if (r.status !== 403) return null;
+  if (/^deny$/i.test(r.headers.get("x-vercel-mitigated") || "")) return "Vercel's firewall";
+  if (r.headers.has("cf-ray") && /\bError\s*1020\b/i.test(textOf(stripNonContent(r.body || r.peek || ""))))
+    return "Cloudflare's firewall (Error 1020)";
+  return null;
 }
 const challenged = r => !!challengeOf(r) || /\/cdn-cgi\/challenge-platform\//.test(r.body || "");
 // A 429 or 5xx is asked once more a second later, so a rate limit or flaky backend hitting one side isn't judged.
