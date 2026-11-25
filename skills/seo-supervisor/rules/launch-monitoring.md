@@ -26,7 +26,23 @@
   - reused FAQ questions
   - placeholder and banned strings
   - a slug changed without a redirect
-- When a rule fires, rewrite the content; never weaken the rule. The crawler can also run in CI against a preview deployment: fail the job when `seo-crawl.json` has blocker or high findings. After each production deploy, `scripts/deploy-check.mjs` is the quick tripwire (LAUNCH-02 step 6).
+- When a rule fires, rewrite the content; never weaken the rule. After each production deploy, `scripts/deploy-check.mjs` is the quick tripwire (LAUNCH-02 step 6).
+- **The full crawl as a CI gate:** crawl a preview deployment, then render it with `--fail-on`. Without `--fail-on` the renderer's exit code never depends on the findings.
+  - `--fail-on high` exits 1 while any finding at high or worse is open (the levels are blocker, high, medium and low). Rule IDs and check ids can be added (`--fail-on high,TRUST-07,cert-expiring`): each fails while it's open, and also when the crawl couldn't check it, so a skipped check never passes by default.
+  - It exits 2 when the audit couldn't run (the crawl read no pages), and prints every reason on one line.
+  - Won't-fix findings never fail it, and `seo-audit/settings.json`'s check settings apply. A crawl in CI isn't reviewed by an agent, so turn off or lower a check there if the site means it (a noindex section, say), rather than dropping the gate.
+  - A GitHub Actions step, after the preview is up (`PREVIEW_URL` is the preview's address):
+    ```yaml
+    - name: SEO gate
+      run: |
+        node .agents/skills/seo-supervisor/scripts/seo-crawl.mjs --url "$PREVIEW_URL" --site-origin https://www.example.com --out seo-audit/seo-crawl.json
+        node .agents/skills/seo-supervisor/scripts/render-report.mjs seo-audit/seo-crawl.json --fail-on high
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: seo-report
+        path: seo-audit/
+    ```
 
 ### LAUNCH-04 · Measure what visitors do · medium
 - Analytics events on the actions that matter (form submit, tool run, call click, add to cart, next-step link clicks). Never send what a visitor typed, secrets or scanned domains. Tool sites: use the event list in TOOL-12.

@@ -5,7 +5,8 @@
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve, basename } from "node:path";
-import { SEV, bandOf } from "./lib/score.mjs";
+import { SEV, bandOf, isOpen, knownChecks } from "./lib/score.mjs";
+import { CHECKS } from "./crawl/catalog.mjs";
 import { isMain } from "./lib/is-main.mjs";
 import { Fail, runMain } from "./lib/cli.mjs";
 import { parseArgs } from "./lib/args.mjs";
@@ -42,7 +43,8 @@ import { byTab, deeper } from "./report/panel.mjs";
  * @param {any} raw the parsed JSON
  * @param {{ dir?: string, mdFile?: string | null }} [opts] dir: the audit's folder, whose settings.json applies;
  *   mdFile: the Markdown file's name for the page to mention, or null for no Markdown (md is then null too)
- * @returns {{ html: string, md: string | null, receipt: string[] }} receipt: the lines printed before "Wrote:"
+ * @returns {{ html: string, md: string | null, receipt: string[], model: any }} receipt: the lines printed before
+ *   "Wrote:"; model: what --fail-on reads
  */
 export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
   const { raw: full, notShown } = loadSources(raw, dir),
@@ -246,7 +248,28 @@ export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
       `Check settings (settings.json): ${settingsSummary()}. The score leaves turned-off checks out.`,
     ...checkSettings.warnings.map(w => `Settings warning: ${w}`),
   ].filter(Boolean);
-  return { html, md, receipt };
+  return { html, md, receipt, model: m };
+}
+
+/**
+ * The --fail-on gate's reasons, none when it passes. A level fails on any open finding at it or worse; a rule ID or
+ * check id fails when it's open or couldn't be checked. Won't-fix findings are decided, so they never count.
+ * @param {ReturnType<typeof buildModel>} m @param {string[]} words levels, rule IDs and check ids
+ */
+export function gate({ findings, notChecked }, words) {
+  const level = Math.max(-1, ...words.map(w => SEV.indexOf(w))),
+    rules = new Set(words.map(w => CHECKS[w]?.[0] || w));
+  return [
+    ...findings
+      .filter(
+        f =>
+          isOpen(f) &&
+          f.status !== "wont-fix" &&
+          (SEV.indexOf(f.severity) <= level || words.includes(f.rule) || words.includes(f.check)),
+      )
+      .map(f => `${f.id} ${SEV_LABEL[f.severity].toLowerCase()}: ${f.title}`),
+    ...notChecked.filter(n => rules.has(n?.rule)).map(n => `${n.rule} couldn't be checked: ${n.reason}`),
+  ].map(s => String(s).replace(/\s+/g, " ").trim());
 }
 
 // Prints the page with its print styles: every tab in turn, findings open, light colours. The browser modules load
@@ -294,13 +317,39 @@ async function printPdf(htmlPath, pdf) {
 }
 
 // Exits 0 when written, 1 when only the PDF failed, 2 on a usage error or an input that's missing or isn't JSON.
-const USAGE =
-  "Usage: node render-report.mjs <audit.json|seo-crawl.json|content-scan.json> [--out report.html] [--md report.md] [--no-md] [--pdf]";
+// --fail-on adds 1 for what it gates and 2 for an audit that couldn't run; the report is written first either way.
+const USAGE = `Usage: node render-report.mjs <audit.json|seo-crawl.json|content-scan.json> [--out report.html] [--md report.md] [--no-md] [--pdf] [--fail-on <level,IDs>]
+
+--fail-on high   for CI: exit 1 when a finding at that level or worse is open (blocker, high, medium
+                 or low), or when a rule (TRUST-07) or check (cert-expired) it names is open or
+                 couldn't be checked; exit 2 when the audit couldn't run. Every reason is on one line.`;
 async function main(argv) {
   // The input file is the one word that isn't an option, wherever it sits (--out x.html audit.json works too).
-  const args = parseArgs(argv, { flags: ["out", "md"], booleans: ["no-md", "pdf"], positionals: 1, usage: USAGE }),
+  const args = parseArgs(argv, {
+      flags: ["out", "md", "fail-on"],
+      booleans: ["no-md", "pdf"],
+      positionals: 1,
+      usage: USAGE,
+    }),
     inPath = args._[0];
-  if (!inPath || args.out === true || args.md === true) throw new Fail(USAGE);
+  if (!inPath || args.out === true || args.md === true || args["fail-on"] === true)
+    throw new Fail(USAGE.slice(0, USAGE.indexOf("\n")));
+  const failOn =
+    typeof args["fail-on"] === "string"
+      ? args["fail-on"]
+          .split(",")
+          .map(w => w.trim())
+          .filter(Boolean)
+          .map(w => (/^[a-z]+-\d+$/i.test(w) ? w.toUpperCase() : w.toLowerCase()))
+      : null;
+  if (failOn) {
+    const known = knownChecks(),
+      bad = failOn.find(w => !SEV.includes(w) && !/^[A-Z]+-\d+$/.test(w) && !known.has(w));
+    if (!failOn.length || bad !== undefined)
+      throw new Fail(
+        `render-report: --fail-on takes blocker, high, medium or low, rule IDs like TRUST-07 and check ids like cert-expired, comma-separated${bad ? ` (got “${bad}”)` : ""}.`,
+      );
+  }
   const outPath = resolve(args.out || inPath.replace(/\.json$/i, "") + ".html");
   const mdPath = args["no-md"] ? null : resolve(args.md || outPath.replace(/\.html?$/i, "") + ".md");
   const text = readFileSync(inPath, "utf8");
@@ -312,7 +361,7 @@ async function main(argv) {
   }
   if (!raw || typeof raw !== "object" || Array.isArray(raw))
     throw new Fail(`render-report: ${inPath} isn't an audit: it should hold one JSON object (report-format.md).`);
-  const { html, md, receipt } = render(raw, {
+  const { html, md, receipt, model } = render(raw, {
     dir: dirname(resolve(inPath)),
     mdFile: mdPath ? basename(mdPath) : null,
   });
@@ -331,10 +380,23 @@ async function main(argv) {
       .filter(Boolean)
       .join("\n"),
   );
-  if (pdfError) {
-    console.error(`render-report: ${pdfError}`);
-    return 1;
+  if (pdfError) console.error(`render-report: ${pdfError}`);
+  if (failOn) {
+    const spec = failOn.join(",");
+    if (!model.overall || model.run.pagesCrawled === 0) {
+      const e = raw.errors?.[0];
+      throw new Fail(
+        `render-report: --fail-on ${spec}: the audit couldn't run: ${model.run.pagesCrawled === 0 ? "the crawl read no pages" : "it has no checked rules"}${e?.url ? ` (${e.url} answered ${e.status ? `status ${e.status}` : "nothing"})` : ""}.`,
+      );
+    }
+    const reasons = gate(model, failOn);
+    if (reasons.length) {
+      console.error(`render-report: --fail-on ${spec} failed: ${reasons.join("; ")}`);
+      return 1;
+    }
+    console.log(`render-report: --fail-on ${spec} passed.`);
   }
+  if (pdfError) return 1;
 }
 
 if (isMain(import.meta.url)) await runMain(() => main(process.argv.slice(2)));

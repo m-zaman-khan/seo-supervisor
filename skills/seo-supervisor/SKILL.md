@@ -308,6 +308,8 @@ Launch mode edits nothing. Among the launch-day steps, list IndexNow: once the s
 
 After launch, suggest `node <skill-dir>/scripts/deploy-check.mjs --site <origin>` (or `npx seo-supervisor deploy-check --site <origin>`) as a CI step after each deploy: about ten seconds, exit 1 on a blocker (home page down or noindex, robots.txt blocking Googlebot from the site or failing, the certificate expired or about to). It doesn't replace the audit. If the owner has connected Google (`google.mjs connect`), add `--search-console` (and `--since <deploy time, ISO with zone>`, within the last 2 days): it shows Google Search clicks for the hours since the deploy beside the same hours a week before, warns on a fall of 30% or more (our own line), and never changes the exit code. Hourly data is fresh and noisy: treat a warning as a reason to look at what the deploy changed, not as proof.
 
+For the full crawl as a CI gate (on each pull request's preview, say), offer `render-report.mjs seo-audit/seo-crawl.json --fail-on high` after the crawl: exit 1 while a finding at that level or worse is open, exit 2 when the audit couldn't run, every reason on one line. Rule IDs and check ids can be added (`--fail-on high,TRUST-07`); each also fails when it couldn't be checked. Without `--fail-on`, the renderer's exit code stays as it was. The GitHub Actions step is in `rules/launch-monitoring.md` (LAUNCH-03). Set it up only on the owner's yes.
+
 ### 8. Setup mode
 
 For a site with no SEO yet. Follow `planning.md` exactly.
