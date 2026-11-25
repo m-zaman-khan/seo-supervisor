@@ -12,7 +12,7 @@ export const dataforseo = {
   optional: true,
   script: "keyword-data.mjs",
   secret: "API password",
-  adds: "monthly searches, keyword difficulty, cost per click and intent for your keyword ideas, and the keywords a competitor ranks for that you don't (node keyword-data.mjs)",
+  adds: "monthly searches, keyword difficulty, cost per click and intent for your keyword ideas, keyword ideas from seed topics, searches in one city or region, and the keywords a competitor ranks for that you don't (node keyword-data.mjs)",
   where: "app.dataforseo.com/api-access",
   fields: [
     {

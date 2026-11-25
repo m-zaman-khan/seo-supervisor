@@ -317,12 +317,14 @@ export function keywordIdeasPanel({ raw }) {
   };
 }
 
+const SEED_FROM = { ideas: "keyword ideas", suggestions: "keyword suggestions", related: "related keywords" };
 // keywordData is keyword-data.json; text from the service is escaped.
 export function keywordDataPanel({ raw }) {
   const k = obj(raw.keywordData);
   const rows = arr(k?.keywords).filter(r => isText(r.keyword)),
-    rivals = arr(k?.competitors).filter(c => isText(c.domain) && arr(c.keywords).length);
-  if (!rows.length && !rivals.length) return null;
+    rivals = arr(k?.competitors).filter(c => isText(c.domain) && arr(c.keywords).length),
+    ideas = arr(k?.ideas).filter(r => isText(r.keyword));
+  if (!rows.length && !rivals.length && !ideas.length) return null;
   const n = v => (fin(v) ? num(v) : "–"),
     name = isText(k.serviceName) ? k.serviceName : "keyword data";
   const country =
@@ -379,6 +381,27 @@ export function keywordDataPanel({ raw }) {
         : []),
       ...(missing.length
         ? [{ p: `No data for ${plural(missing.length, "keyword")}: ${missing.slice(0, 20).join(", ")}.` }]
+        : []),
+      ...(ideas.length
+        ? [
+            {
+              sub: `Ideas from your seed topics (${num(ideas.length)})`,
+              heading: "Ideas from your seed topics",
+              blocks: [
+                {
+                  p: `From ${name}'s keyword ideas and suggestions for ${(Array.isArray(k.seeds) ? k.seeds : []).filter(isText).slice(0, 10).join(", ")}: searches made around those topics, most searched first. Only the ones you pick become targets.`,
+                },
+                {
+                  head: ["Keyword", "Searches a month", "Difficulty", "From"],
+                  align: ["---", "--:", "--:", "---"],
+                  cap: 10,
+                  rows: ideas
+                    .slice(0, MD_MAX)
+                    .map(r => [r.keyword, n(r.volume), n(r.difficulty), SEED_FROM[r.from] || "–"]),
+                },
+              ],
+            },
+          ]
         : []),
       ...rivals.map(c => {
         const list = arr(c.keywords).filter(r => isText(r.keyword)),

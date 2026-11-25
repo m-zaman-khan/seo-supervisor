@@ -16,10 +16,15 @@ const DFS_BATCH = 700,
   DFS_TASK = 0.012,
   DFS_ITEM = 0.00012, // dataforseo.com/pricing, Nov 2026
   ADS_LIVE = 0.09; // a Google Ads Live request of up to 1,000 keywords, the same price list
+// keyword_ideas takes up to 200 seeds; the 100 ideas and 5 seeds asked for suggestions are local caps.
+// https://docs.dataforseo.com/v3/dataforseo_labs/google/keyword_ideas/live/
+const MAX_SEEDS = 200,
+  SEED_IDEAS = 100,
+  SUGGEST_SEEDS = 5;
 const SEMRUSH_UNITS = 20; // per request: developer.semrush.com/api/v4/seo/keyword-reports
 const IDEA_GROUPS = ["almostThere", "gaps", "questions", "extra"];
 const USAGE =
-  "usage: node keyword-data.mjs --site https://www.example.com (--ideas seo-audit/keyword-ideas.json | --keywords keywords.txt) [--competitors a.com,b.com] [--service dataforseo|semrush] [--country US] [--location Leeds] [--language en] [--out seo-audit/keyword-data.json] [--yes]";
+  "usage: node keyword-data.mjs --site https://www.example.com (--ideas seo-audit/keyword-ideas.json | --keywords keywords.txt | --seeds 'boiler repair, radiator valves') [--competitors a.com,b.com] [--service dataforseo|semrush] [--country US] [--location Leeds] [--language en] [--out seo-audit/keyword-data.json] [--yes]";
 const fail = msg => {
   throw new Fail("keyword-data: " + msg);
 };
@@ -87,8 +92,21 @@ function pickPlace(list, asked, region) {
   );
 }
 
+const metricsOf = it => {
+  const main = it?.search_intent_info?.main_intent;
+  return typeof it?.keyword === "string"
+    ? {
+        keyword: it.keyword.toLowerCase(),
+        volume: num(it.keyword_info?.search_volume),
+        difficulty: num(it.keyword_properties?.keyword_difficulty),
+        cpc: num(it.keyword_info?.cpc),
+        intent: typeof main === "string" ? [main] : [],
+      }
+    : null;
+};
+
 // Both fill `got`, so what was read before a refusal is kept.
-async function askDataforseo({ keywords, competitors, domain, place, local, k, endpoint, log, got }) {
+async function askDataforseo({ keywords, seeds, competitors, domain, place, local, k, endpoint, log, got }) {
   const headers = {
     authorization: "Basic " + Buffer.from(`${k.login}:${k.key}`).toString("base64"),
     "content-type": "application/json",
@@ -105,10 +123,9 @@ async function askDataforseo({ keywords, competitors, domain, place, local, k, e
     got.spent.usd = Math.round((got.spent.usd + (num(b.cost) ?? 0)) * 1e6) / 1e6;
     return Array.isArray(b.tasks[0].result) ? b.tasks[0].result : [];
   };
-  const post = async (path, task) => {
-    const items = (await ask(`dataforseo_labs/google/${path}/live`, task))[0]?.items;
-    return Array.isArray(items) ? items : [];
-  };
+  // keyword_suggestions may send its items in a later result than the first.
+  const post = async (path, task) =>
+    (await ask(`dataforseo_labs/google/${path}/live`, task)).flatMap(r => (Array.isArray(r?.items) ? r.items : []));
   // Labs is country-wide, so a place's volumes come from Google Ads alone: a keyword it has no figure for keeps none.
   // https://docs.dataforseo.com/v3/keywords_data/google_ads/search_volume/live/
   if (local) {
@@ -136,17 +153,32 @@ async function askDataforseo({ keywords, competitors, domain, place, local, k, e
   }
   for (let i = 0; i < keywords.length; i += DFS_BATCH) {
     for (const it of await post("keyword_overview", { keywords: keywords.slice(i, i + DFS_BATCH), ...place })) {
-      if (typeof it?.keyword !== "string") continue;
-      const main = it.search_intent_info?.main_intent;
-      got.rows.push({
-        keyword: it.keyword.toLowerCase(),
-        volume: num(it.keyword_info?.search_volume),
-        difficulty: num(it.keyword_properties?.keyword_difficulty),
-        cpc: num(it.keyword_info?.cpc),
-        intent: typeof main === "string" ? [main] : [],
-      });
+      const m = metricsOf(it);
+      if (m) got.rows.push(m);
     }
     log(`keyword metrics: ${Math.min(i + DFS_BATCH, keywords.length)} of ${keywords.length} keywords asked`);
+  }
+  // Half from keyword_ideas, half from keyword_suggestions (phrase match), and related_keywords for a seed with no
+  // suggestions. Labs data only, never the search results (SERP) API.
+  // https://docs.dataforseo.com/v3/dataforseo_labs/google/keyword_suggestions/live/
+  // https://docs.dataforseo.com/v3/dataforseo_labs/google/related_keywords/live/
+  if (seeds.length) {
+    const each = seedEach(seeds),
+      add = (it, from) => {
+        const m = metricsOf(it);
+        if (m && !seeds.includes(m.keyword) && !got.ideas.some(i => i.keyword === m.keyword))
+          got.ideas.push({ ...m, from });
+      };
+    for (const it of await post("keyword_ideas", { keywords: seeds, ...place, limit: SEED_IDEAS / 2 }))
+      add(it, "ideas");
+    for (const seed of seeds.slice(0, SUGGEST_SEEDS)) {
+      const items = await post("keyword_suggestions", { keyword: seed, exact_match: true, ...place, limit: each });
+      if (items.length) for (const it of items) add(it, "suggestions");
+      else
+        for (const it of await post("related_keywords", { keyword: seed, depth: 2, ...place, limit: each }))
+          add(it?.keyword_data, "related");
+    }
+    log(`keyword ideas: ${got.ideas.length} from ${plural(seeds.length, "seed topic")}`);
   }
   for (const rival of competitors) {
     const items = await post("domain_intersection", {
@@ -170,6 +202,13 @@ async function askDataforseo({ keywords, competitors, domain, place, local, k, e
     });
   }
 }
+
+// Suggestions (or related keywords) asked for each seed, so the seeds share half the ideas.
+const seedEach = seeds => Math.ceil(SEED_IDEAS / 2 / Math.min(seeds.length, SUGGEST_SEEDS));
+const seedCost = seeds => {
+  const n = Math.min(seeds.length, SUGGEST_SEEDS);
+  return seeds.length ? (1 + 2 * n) * DFS_TASK + (SEED_IDEAS / 2 + 2 * n * seedEach(seeds)) * DFS_ITEM : 0;
+};
 
 async function askSemrush({ keywords, country, k, endpoint, log, got }) {
   for (const [i, keyword] of keywords.entries()) {
@@ -196,14 +235,14 @@ async function askSemrush({ keywords, country, k, endpoint, log, got }) {
 
 function main(argv) {
   const args = parseArgs(argv, {
-    flags: ["site", "ideas", "keywords", "competitors", "service", "country", "location", "language", "out"],
+    flags: ["site", "ideas", "keywords", "seeds", "competitors", "service", "country", "location", "language", "out"],
     booleans: ["yes"],
     aliases: { rivals: "competitors" },
     positionals: 0,
     usage: USAGE,
   });
   const str = k => (typeof args[k] === "string" ? args[k] : null);
-  if (!str("site") || !(str("ideas") || str("keywords"))) throw new Fail(USAGE);
+  if (!str("site") || !(str("ideas") || str("keywords") || str("seeds"))) throw new Fail(USAGE);
   let site;
   try {
     site = new URL(str("site"));
@@ -245,8 +284,24 @@ function main(argv) {
     fail(
       "--location and --competitors don't go together: competitor keywords are for the whole country. Run them separately.",
     );
+  const seeds = [
+    ...new Set(
+      (str("seeds") || "")
+        .split(",")
+        .map(t => t.trim().replace(/\s+/g, " ").toLowerCase())
+        .filter(Boolean),
+    ),
+  ];
+  if (seeds.length && id === "semrush")
+    fail("--seeds needs DataForSEO: ideas from seed topics come from DataForSEO's keyword data.");
+  if (seeds.length && location)
+    fail(
+      "--seeds and --location don't go together: ideas from seed topics are for the whole country. Run them separately.",
+    );
+  if (seeds.length > MAX_SEEDS)
+    fail(`at most ${MAX_SEEDS} seed topics a run, DataForSEO's limit (got ${seeds.length}).`);
   let keywords = keywordsFrom(str("ideas"), str("keywords"));
-  if (!keywords.length) fail("no keywords to ask about: the ideas and the keyword file are empty.");
+  if (!keywords.length && !seeds.length) fail("no keywords to ask about: the ideas and the keyword file are empty.");
   if (id === "dataforseo") {
     const long = keywords.filter(w => w.length > 80 || w.split(" ").length > 10);
     if (long.length)
@@ -288,12 +343,23 @@ function main(argv) {
         : id === "dataforseo"
           ? [
               `keyword-data: dry run, nothing sent. With --yes it would ask DataForSEO, with the API login ${k.login} and its password ${saved}, for ${region} (${iso}), in ${language}:`,
-              `  POST ${endpoint}/dataforseo_labs/google/keyword_overview/live: ${plural(keywords.length, "keyword")}${keywords.length > DFS_BATCH ? `, in ${Math.ceil(keywords.length / DFS_BATCH)} requests` : ""}`,
+              ...(keywords.length
+                ? [
+                    `  POST ${endpoint}/dataforseo_labs/google/keyword_overview/live: ${plural(keywords.length, "keyword")}${keywords.length > DFS_BATCH ? `, in ${Math.ceil(keywords.length / DFS_BATCH)} requests` : ""}`,
+                  ]
+                : []),
+              ...(seeds.length
+                ? [
+                    `  POST ${endpoint}/dataforseo_labs/google/keyword_ideas/live: up to ${SEED_IDEAS / 2} ideas from ${plural(seeds.length, "seed topic")}`,
+                    `  POST ${endpoint}/dataforseo_labs/google/keyword_suggestions/live: up to ${seedEach(seeds)} searches that contain each seed, one request a seed${seeds.length > SUGGEST_SEEDS ? ` (the first ${SUGGEST_SEEDS}, our own cap)` : ""}`,
+                    `  POST ${endpoint}/dataforseo_labs/google/related_keywords/live: up to ${seedEach(seeds)} related searches instead, for a seed with no suggestions`,
+                  ]
+                : []),
               ...gaps.map(
                 r =>
                   `  POST ${endpoint}/dataforseo_labs/google/domain_intersection/live: up to ${GAP_ROWS} keywords ${r} ranks for and ${domain} doesn't`,
               ),
-              `  DataForSEO bills your balance: at most ${dollars(Math.ceil(keywords.length / DFS_BATCH) * DFS_TASK + keywords.length * DFS_ITEM + gaps.length * (DFS_TASK + GAP_ROWS * DFS_ITEM))} ($${DFS_TASK} a request and $${DFS_ITEM} a keyword or row, its price list on 25 Nov 2026).`,
+              `  DataForSEO bills your balance: at most ${dollars(Math.ceil(keywords.length / DFS_BATCH) * DFS_TASK + keywords.length * DFS_ITEM + gaps.length * (DFS_TASK + GAP_ROWS * DFS_ITEM) + seedCost(seeds))} ($${DFS_TASK} a request and $${DFS_ITEM} a keyword or row, its price list on 25 Nov 2026).`,
             ]
           : [
               `keyword-data: dry run, nothing sent. With --yes it would ask Semrush, with your key ${saved}, for ${region} (${iso}):`,
@@ -303,10 +369,14 @@ function main(argv) {
     console.log(
       [
         ...lines,
-        "The keywords, exactly as they would be sent:",
-        ...keywords.map((w, i) => `  ${i + 1}. ${w}`),
+        ...(keywords.length
+          ? ["The keywords, exactly as they would be sent:", ...keywords.map((w, i) => `  ${i + 1}. ${w}`)]
+          : []),
+        ...(seeds.length
+          ? ["The seed topics, exactly as they would be sent:", ...seeds.map((w, i) => `  ${i + 1}. ${w}`)]
+          : []),
         ...notes,
-        `Your keywords${gaps.length ? " and the domain names" : ""} go to ${s.name} at your cost, so re-run with --yes once the owner agrees.`,
+        `Your ${keywords.length ? "keywords" : "seed topics"}${gaps.length ? " and the domain names" : ""} go to ${s.name} at your cost, so re-run with --yes once the owner agrees.`,
       ].join("\n"),
     );
     return 0;
@@ -320,6 +390,7 @@ function main(argv) {
     k,
     endpoint,
     keywords,
+    seeds,
     gaps,
     domain,
     siteUrl,
@@ -331,14 +402,15 @@ function main(argv) {
   });
 }
 
-async function run({ id, k, endpoint, keywords, gaps, domain, siteUrl, iso, language, location, notes, out }) {
+async function run({ id, k, endpoint, keywords, seeds, gaps, domain, siteUrl, iso, language, location, notes, out }) {
   const log = msg => console.error("keyword-data: " + msg);
-  const got = { rows: [], competitorRows: [], spent: id === "dataforseo" ? { usd: 0 } : { units: 0 } };
+  const got = { rows: [], ideas: [], competitorRows: [], spent: id === "dataforseo" ? { usd: 0 } : { units: 0 } };
   let error = null;
   try {
     if (id === "dataforseo")
       await askDataforseo({
         keywords,
+        seeds,
         competitors: gaps,
         domain,
         place: { location_name: new Intl.DisplayNames(["en"], { type: "region" }).of(iso), language_code: language },
@@ -365,6 +437,7 @@ async function run({ id, k, endpoint, keywords, gaps, domain, siteUrl, iso, lang
     ...(got.location && { location: got.location }),
     keywords: got.rows.sort((a, b) => (b.volume ?? -1) - (a.volume ?? -1)),
     notFound: error ? [] : keywords.filter(w => !found.has(w)),
+    ...(seeds.length > 0 && { seeds, ideas: got.ideas.sort((a, b) => (b.volume ?? -1) - (a.volume ?? -1)) }),
     competitors: got.competitorRows,
     spent: got.spent,
     ...(error && { error }),
@@ -373,9 +446,14 @@ async function run({ id, k, endpoint, keywords, gaps, domain, siteUrl, iso, lang
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, JSON.stringify(result, null, 2));
   if (error) console.log("keyword-data: " + error);
-  console.log(
-    `keyword-data: ${got.rows.filter(r => r.volume !== null).length} of ${plural(keywords.length, "keyword")} have data, from ${SERVICES[id].name}${got.location ? `, for ${got.location}` : ""}.`,
-  );
+  if (seeds.length)
+    console.log(
+      `keyword-data: ${plural(got.ideas.length, "keyword idea")} from ${plural(seeds.length, "seed topic")}, from DataForSEO.`,
+    );
+  if (keywords.length)
+    console.log(
+      `keyword-data: ${got.rows.filter(r => r.volume !== null).length} of ${plural(keywords.length, "keyword")} have data, from ${SERVICES[id].name}${got.location ? `, for ${got.location}` : ""}.`,
+    );
   for (const c of got.competitorRows)
     console.log(
       `keyword-data: ${c.domain} ranks for ${plural(c.keywords.length, "keyword")} ${domain} doesn't (the top ${GAP_ROWS} by searches).`,

@@ -419,6 +419,86 @@ test("--location stops before spending when the place matches several or none, a
   }
 });
 
+// ---------- keyword ideas from seed topics ----------
+const seeds = (home, srv, keys, extra = []) =>
+  node([DATA, "--site", SITE, "--seeds", "Boiler repair, radiator valves", "--out", join(home, "kd.json"), ...extra], {
+    env: envFor(home, srv, keys),
+  });
+
+test("--seeds: the dry run names the ideas, suggestions and fallback requests with the most they can cost, and sends nothing", async () => {
+  const home = tmp(),
+    srv = await fake({});
+  try {
+    const r = await seeds(home, srv, DFS);
+    assert.match(r.stdout, /dry run, nothing sent/);
+    assert.match(r.stdout, /keyword_ideas\/live: up to 50 ideas from 2 seed topics/);
+    assert.match(r.stdout, /keyword_suggestions\/live: up to 25 searches that contain each seed, one request a seed/);
+    assert.match(r.stdout, /related_keywords\/live[^\n]*a seed with no suggestions/);
+    assert.match(r.stdout, /at most \$0\.08/);
+    for (const k of ["1. boiler repair", "2. radiator valves"]) assert.ok(r.stdout.includes(k), k);
+    assert.doesNotMatch(r.stdout, /keyword_overview|serp/i, "no metrics request and never the search results API");
+    assert.equal(srv.hits.length, 0);
+  } finally {
+    await srv.close();
+  }
+});
+
+test("--seeds blends keyword ideas and suggestions half each, falls back to related keywords, and keeps each idea once", async () => {
+  const home = tmp();
+  const srv = await fake({
+    "/dfs": hit =>
+      hit.path.endsWith("/keyword_ideas/live")
+        ? ok(0.0132, [
+            overview("combi boiler service", 900, 30, 2.1, "commercial"),
+            overview("boiler repair", 4400, 45, 3.5, "commercial"),
+            overview("boiler repair near me", 2900, 40, 3.9, "transactional"),
+          ])
+        : hit.path.endsWith("/keyword_suggestions/live")
+          ? hit.body[0].keyword === "boiler repair"
+            ? ok(0.0121, [overview("boiler repair near me", 2900, 40, 3.9, "transactional")])
+            : ok(0.012, [])
+          : ok(0.0121, [
+              {
+                keyword_data: {
+                  keyword: "thermostatic radiator valves",
+                  keyword_info: { search_volume: 1300, cpc: 0.8 },
+                  keyword_properties: { keyword_difficulty: 12 },
+                  search_intent_info: { main_intent: "commercial" },
+                },
+              },
+            ]),
+  });
+  try {
+    const r = await seeds(home, srv, DFS, ["--yes"]);
+    const place = { location_name: "United States", language_code: "en" };
+    assert.deepEqual(
+      srv.hits.map(h => [h.path.split("/").at(-2), h.body]),
+      [
+        ["keyword_ideas", [{ keywords: ["boiler repair", "radiator valves"], ...place, limit: 50 }]],
+        ["keyword_suggestions", [{ keyword: "boiler repair", exact_match: true, ...place, limit: 25 }]],
+        ["keyword_suggestions", [{ keyword: "radiator valves", exact_match: true, ...place, limit: 25 }]],
+        ["related_keywords", [{ keyword: "radiator valves", depth: 2, ...place, limit: 25 }]],
+      ],
+    );
+    const j = JSON.parse(readFileSync(join(home, "kd.json"), "utf8"));
+    assert.deepEqual(j.seeds, ["boiler repair", "radiator valves"]);
+    assert.deepEqual(
+      j.ideas.map(i => [i.keyword, i.volume, i.difficulty, i.from]),
+      [
+        ["boiler repair near me", 2900, 40, "ideas"],
+        ["thermostatic radiator valves", 1300, 12, "related"],
+        ["combi boiler service", 900, 30, "ideas"],
+      ],
+      "most searched first, each once, the seed itself left out",
+    );
+    assert.deepEqual(j.keywords, []);
+    assert.equal(j.spent.usd, 0.0494);
+    assert.match(r.stdout, /3 keyword ideas from 2 seed topics/);
+  } finally {
+    await srv.close();
+  }
+});
+
 test("bad input is refused before anything is sent", async () => {
   const home = tmp(),
     env = envFor(home, null, DFS);
@@ -429,6 +509,9 @@ test("bad input is refused before anything is sent", async () => {
     [["--site", SITE, ...inputs(home), "--competitors", "a.com,b.com,c.com,d.com"], /at most 3 competitors/],
     [["--site", SITE, ...inputs(home), "--location", "Leeds", "--competitors", "a.com"], /--location[^\n]*country/],
     [["--site", SITE, ...inputs(home), "--location", "Leeds", "--service", "semrush"], /--location needs DataForSEO/],
+    [["--site", SITE, "--seeds", "boiler repair", "--service", "semrush"], /--seeds needs DataForSEO/],
+    [["--site", SITE, "--seeds", "boiler repair", "--location", "Leeds"], /--seeds[^\n]*country/],
+    [["--site", SITE, "--seeds", Array.from({ length: 201 }, (_, i) => `topic ${i}`).join(",")], /at most 200 seed/],
   ])
     await assert.rejects(node([DATA, ...args], { env }), e => e.code === 2 && re.test(e.stderr));
 });
@@ -512,6 +595,32 @@ test("the report shows local volumes for their place, with no data where Google 
   assert.doesNotMatch(html, /<th[^>]*>Difficulty</, "Google Ads has no difficulty or intent");
   assert.match(md, /\| how much is a boiler service \| no data \|/);
   assert.match(html, /320 searches a month in Leeds, England, United Kingdom/);
+});
+
+test("the report lists the ideas from seed topics, with where each came from", async () => {
+  const kd = {
+    ...KD,
+    keywords: [],
+    notFound: [],
+    competitors: [],
+    seeds: ["boiler repair"],
+    ideas: [
+      {
+        keyword: `boiler repair near me ${XSS}`,
+        volume: 2900,
+        difficulty: 40,
+        cpc: 3.9,
+        intent: ["transactional"],
+        from: "ideas",
+      },
+      { keyword: "thermostatic radiator valves", volume: 1300, difficulty: 12, cpc: 0.8, intent: [], from: "related" },
+    ],
+  };
+  const { html, md } = await render({ keywordData: kd });
+  assert.match(html, /Ideas from your seed topics \(2\)/);
+  assert.match(html, /From DataForSEO&#39;s keyword ideas and suggestions for boiler repair/);
+  assert.ok(html.includes("boiler repair near me &lt;img") && !html.includes(XSS), "escaped");
+  assert.match(md, /\| thermostatic radiator valves \| 1,300 \| 12 \| related keywords \|/);
 });
 
 test("the report reads keyword-data.json next to the audit, for the same site only", async () => {
