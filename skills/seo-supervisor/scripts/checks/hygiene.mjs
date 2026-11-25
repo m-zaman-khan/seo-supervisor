@@ -1,6 +1,8 @@
 // @ts-check
 // Duplicate analytics tags, exposed secret keys, CSS-hidden links and app link files. Every cut-off is a local choice.
 // HTML is read with regexes, as in the crawler; swap in a real parser if a site breaks them.
+import { isPublic } from "../lib/net.mjs";
+import { ANTHROPIC_KEY, OPENAI_KEY } from "../lib/redact.mjs";
 
 export const HIDDEN_MIN = 3; // links to other sites hidden on one page before it's flagged
 export const PDF_PAGES = 3; // pages linking one PDF before the report lists it
@@ -19,17 +21,24 @@ export const CHECKS = {
     "These pages set up the same Google Analytics 4 measurement ID (G-…) in two separate scripts, or load the same Google Tag Manager container (GTM-…) twice. Google's Analytics help says the same Google tag set up two or more times on a page \"may cause duplicate data or mixed settings\": visits and events can be counted twice, which inflates the numbers you see and import. For Tag Manager, Google's tag guide says to avoid installing redundant tags or tag management systems. It's fine if the Google tag's setting \"Ignore duplicate instances of on-page configuration\" is on, which Google turns on when two tags are combined: the crawler can't see that setting, nor tags added inside Tag Manager.",
     "Keep one copy. A theme or plugin often adds the tag while it's also pasted into the layout or added through Tag Manager, so remove the others. Then open Google Analytics' Realtime report and check that one visit shows one page view.",
   ],
-  // Key prefixes each provider documents as secret, and RFC 7468's private-key labels.
+  // Key prefixes each provider documents as secret, RFC 7468's private-key labels, and passwords in database URLs.
   // https://docs.stripe.com/keys
   // https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/about-authentication-to-github
   // https://docs.slack.dev/authentication/tokens
+  // https://developers.openai.com/api/reference/overview#authentication
+  // https://platform.claude.com/docs/en/manage-claude/authentication
+  // https://www.twilio.com/docs/sendgrid/ui/account-and-settings/api-keys
+  // https://github.blog/changelog/2021-09-23-npm-has-a-new-access-token-format
+  // https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens
+  // https://supabase.com/docs/guides/api/api-keys
   // https://www.rfc-editor.org/rfc/rfc7468
+  // https://www.rfc-editor.org/rfc/rfc3986#section-3.2.1
   "secret-key-exposed": [
     "TRUST-01",
     "high",
     n => `${n} page(s) send a secret key to every visitor`,
-    `The HTML of these pages, or a script file on your site that they load, holds a key that its provider says must stay secret. Anyone who opens the page source or the script can copy it and act as you: take payments, read data or post messages, depending on the key. A key in a script file usually got there when the site was built, from a setting meant for the server. Only key formats that are always secret are flagged: Stripe live secret and restricted keys (sk_live_, rk_live_), GitHub tokens (ghp_, github_pat_, gho_, ghu_, ghs_, ghr_), Slack tokens (xoxb-, xoxp-, xapp-, xwfp-) and private-key blocks. Keys made for browsers, such as Google and Firebase web API keys and Stripe publishable keys (pk_live_), aren't. Only script files on your own site are read, never other sites', up to our own limits of ${JS_CAPS.files} files, ${JS_CAPS.each / 1048576} MB each and ${JS_CAPS.all / 1048576} MB in all. The evidence shows only the key's type and first characters.`,
-    "Treat it as an emergency. First revoke the key with its provider (Stripe's API keys page, GitHub's token settings, the Slack app's settings) and make a new one: taking it off the page isn't enough, because copies and caches may already exist. Then keep the new key on the server only, read from an environment variable, and check that the build doesn't copy server settings into the page.",
+    `The HTML of these pages, or a script file on your site that they load, holds a key that its provider says must stay secret. Anyone who opens the page source or the script can copy it and act as you: take payments, read data or post messages, depending on the key. A key in a script file usually got there when the site was built, from a setting meant for the server. Only key formats that are always secret are flagged: Stripe live secret and restricted keys (sk_live_, rk_live_), GitHub tokens (ghp_, github_pat_, gho_, ghu_, ghs_, ghr_), Slack tokens (xoxb-, xoxp-, xapp-, xwfp-), OpenAI and Anthropic API keys (sk-, sk-proj-, sk-ant-api03-), SendGrid API keys (SG.), npm tokens (npm_), Shopify access tokens (shpat_, shppa_), Supabase secret and service-role keys, private-key blocks, and database addresses with a password in them (postgres://user:password@host and the like). Keys made for browsers, such as Google and Firebase web API keys, Supabase publishable and anon keys and Stripe publishable keys (pk_live_), aren't. Only script files on your own site are read, never other sites', up to our own limits of ${JS_CAPS.files} files, ${JS_CAPS.each / 1048576} MB each and ${JS_CAPS.all / 1048576} MB in all. The evidence shows only the key's type and first characters.`,
+    "Treat it as an emergency. First revoke the key with its provider (Stripe's API keys page, GitHub's token settings, the Slack app's settings, the OpenAI, Anthropic, SendGrid, npm, Shopify or Supabase dashboard; for a database, change the password) and make a new one: taking it off the page isn't enough, because copies and caches may already exist. Then keep the new key on the server only, read from an environment variable, and check that the build doesn't copy server settings into the page.",
   ],
   // Google's spam policies count CSS-hidden links as content injection, and allow menus, tabs and panels that show and
   // hide content.
@@ -106,17 +115,45 @@ export function analyticsTwice(html) {
 
 // ---------- secret keys in the HTML and the site's own script files (TRUST-01) ----------
 // Formats documented as secret (sources at secret-key-exposed). Keys made for browsers are left out on purpose: Google
-// and Firebase API keys, Firebase web config, Stripe publishable keys. So are Stripe test keys, which tutorials show
-// and which can't move money, and Stripe organization keys, whose live form isn't documented.
+// and Firebase API keys, Firebase web config, Stripe publishable keys, Supabase publishable and anon keys. So are Stripe
+// test keys, which tutorials show and which can't move money, and Stripe organization keys, whose live form isn't
+// documented. A Supabase service-role key is a JWT whose role claim is service_role; the anon key is a JWT too.
 // https://firebase.google.com/docs/projects/api-keys
+// https://supabase.com/docs/guides/auth/jwt-fields
 const KEYS = [
   ["a private key", /-----BEGIN ((?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?)-----([\s\S]{0,12000}?)-----END \1-----/g],
   ["a Stripe live secret key", /\bsk_live_[A-Za-z0-9]{20,}/g, true],
   ["a Stripe live restricted key", /\brk_live_[A-Za-z0-9]{20,}/g, true],
   ["a GitHub token", /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})/g, true],
   ["a Slack token", /\b(?:xox[bp]|xapp|xwfp|xoxe\.xox[bp]|xoxe\.xapp)-[A-Za-z0-9-]{20,}/g],
+  ["an OpenAI API key", OPENAI_KEY, true],
+  ["an Anthropic API key", ANTHROPIC_KEY, true],
+  ["a SendGrid API key", /\bSG\.[\w-]{16,32}\.[\w-]{30,64}/g, true],
+  ["an npm access token", /\bnpm_[A-Za-z0-9]{36}\b/g],
+  ["a Shopify access token", /\bshp(?:at|pa)_[A-Za-z0-9]{32,}\b/g],
+  ["a Supabase secret key", /\bsb_secret_[\w-]{20,}/g],
+  ["a Supabase service-role key", /\beyJ[\w-]{10,}\.(eyJ[\w-]{10,})\.[\w-]{20,}/g],
+  [
+    "a database address with its password",
+    /\b(postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?):\/\/[^\s:@/"'`<>]+:([^\s@/"'`<>]{8,})@([\w.-]+)/g,
+  ],
 ];
-const PREFIX = /^(?:[sr]k_live_|gh[pousr]_|github_pat_|xoxe\.(?:xox[bp]|xapp)-|xox[bp]-|xapp-|xwfp-)/;
+const PREFIX =
+  /^(?:[sr]k_live_|gh[pousr]_|github_pat_|xoxe\.(?:xox[bp]|xapp)-|xox[bp]-|xapp-|xwfp-|sk-(?:proj-|admin-|ant-api03-)?|SG\.|npm_|shp(?:at|pa)_|sb_secret_)/;
+// A tutorial's database address: a sample password, or a host only the author's machine can reach.
+const SAMPLE_PASSWORD =
+  /^(?:[x*.…_-]+|<[^>]*>|\[[^\]]*\]|\{\{?[^}]*\}?\}|\$\{?\w+\}?|%\w+%)$|pass(?:word)?|secret|changeme|your|example|^(?:admin|root|test|postgres|mysql|mongo|redis)\d*$/i;
+const realDbUrl = (password, host) =>
+  !SAMPLE_PASSWORD.test(password) &&
+  isPublic(`http://${host}/`) &&
+  !/(?:^|\.)example(?:\.(?:com|net|org))?$/i.test(host);
+const claimsOf = part => {
+  try {
+    return JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+};
 // Rules out placeholders such as sk_live_xxxx or ghp_YOUR_TOKEN; base62 keys (bothCases) need both letter cases.
 // Shape only: add GitHub's token checksum if made-up keys that look real get flagged.
 const realKey = (tail, bothCases) =>
@@ -135,6 +172,14 @@ export function secretsIn(html) {
         const body = m[2].replace(/\\[nr]/g, "\n").replace(/^[\w-]+:.*$/gm, "");
         if (/\.\.\.|…/.test(body) || (body.match(/[A-Za-z0-9+/]/g) || []).length < 60) continue;
         out.push({ label, shown: `BEGIN ${m[1]}`, raw: m[0] });
+        continue;
+      }
+      if (label === "a Supabase service-role key") {
+        if (claimsOf(m[1])?.role === "service_role") out.push({ label, shown: "eyJh…", raw: m[0] });
+        continue;
+      }
+      if (label === "a database address with its password") {
+        if (realDbUrl(m[2], m[3])) out.push({ label, shown: `${m[1]}://…@${m[3]}`, raw: m[0] });
         continue;
       }
       const prefix = PREFIX.exec(m[0])?.[0] ?? "",

@@ -115,6 +115,61 @@ test("secretsIn: keys always secret are found and masked to their type and first
     assert.deepEqual(secretsIn(html), [], why);
 });
 
+const RANDOM = "Zx9Kd2LmPq7Rt4Vw8YbN3Cf6Gj1Ae5Hs0Ui";
+const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
+const jwt = claims => [b64({ alg: "HS256", typ: "JWT" }), b64(claims), "S1gnature" + RANDOM].join(".");
+test("secretsIn: AI, email, npm, Shopify and Supabase secret keys, and database URLs with a password; their public keys and samples aren't", () => {
+  const keys = {
+    openai: "sk-" + "proj-" + RANDOM + "_" + RANDOM,
+    openaiOld: "sk-" + RANDOM + "T3Blbk" + RANDOM.slice(0, 10),
+    anthropic: "sk-" + "ant-api03-" + RANDOM + "-" + RANDOM,
+    sendgrid: "S" + "G." + RANDOM.slice(0, 22) + "." + RANDOM + RANDOM.slice(0, 8),
+    npm: "np" + "m_" + RANDOM + "7",
+    shopify: "shp" + "at_" + "3f9a1c7e5b2d8f4a6c0e9b1d7a3f5c8e",
+    supabase: "sb_" + "secret_" + RANDOM,
+    serviceRole: jwt({ iss: "supabase", ref: "abcdefghijklmnop", role: "service_role", iat: 1700000000 }),
+    postgres: "postgres" + "ql://app_user:Qm7" + "vT2xK9pLw4@db.abcdefghijklmnop.supabase.co:5432/postgres",
+    mongo: "mongodb" + "+srv://admin:Rk4" + "Lp9Wz2Mx7@cluster0.ab1cd.mongodb.net/shop",
+  };
+  const found = secretsIn(`<script>${Object.values(keys).map(k => `"${k}"`)}</script>`);
+  assert.deepEqual(
+    found.map(s => `${s.label} (${s.shown})`),
+    [
+      "an OpenAI API key (sk-proj-Zx9K…)",
+      "an OpenAI API key (sk-Zx9K…)",
+      "an Anthropic API key (sk-ant-api03-Zx9K…)",
+      "a SendGrid API key (SG.Zx9K…)",
+      "an npm access token (npm_Zx9K…)",
+      "a Shopify access token (shpat_3f9a…)",
+      "a Supabase secret key (sb_secret_Zx9K…)",
+      "a Supabase service-role key (eyJh…)",
+      "a database address with its password (postgresql://…@db.abcdefghijklmnop.supabase.co)",
+      "a database address with its password (mongodb+srv://…@cluster0.ab1cd.mongodb.net)",
+    ],
+  );
+  for (const k of Object.values(keys)) assert.ok(!found.some(s => s.shown.includes(k)), "the shown form hides the key");
+  for (const [why, html] of [
+    ["a Supabase anon key", `<script>createClient(url, "${jwt({ iss: "supabase", role: "anon" })}")</script>`],
+    ["a Supabase publishable key", `<script>createClient(url, "${"sb_" + "publishable_" + RANDOM}")</script>`],
+    ["a user's own session token", `<script>var t = "${jwt({ sub: "1234", role: "authenticated" })}"</script>`],
+    [
+      "sample database URLs",
+      [
+        "postgres://user:password@localhost:5432/app",
+        "postgresql://postgres:postgres@db.example.com/app",
+        "mysql://root:Qm7vT2xK9pLw4@127.0.0.1/app",
+        "mongodb://admin:${MONGO_PASSWORD}@mongo.internal/app",
+        "redis://default:Qm7vT2xK9pLw4@cache.example.org:6379",
+        "postgres://app:Qm7vT2xK9pLw4@db:5432/app",
+      ].join(" "),
+    ],
+    ["a database URL with no password", "postgres://app@db.abcdefghijklmnop.supabase.co/postgres"],
+    ["an OpenAI-like word in a path", '<a href="/blog/sk-guide-internationalization1">Guide</a>'],
+    ["placeholders", `<code>${"sk-" + "proj-" + "x".repeat(40)} ${"np" + "m_" + "X".repeat(36)}</code>`],
+  ])
+    assert.deepEqual(secretsIn(html), [], why);
+});
+
 // ---------- links hidden with CSS ----------
 const LINKS = (n, host = "spam") =>
   Array.from({ length: n }, (_, i) => `<a href="https://${host}${i}.example/p">cheap ${i}</a>`).join(" ");

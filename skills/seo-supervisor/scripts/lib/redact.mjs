@@ -22,6 +22,8 @@ const SECRET_PARAM =
 // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html
 // https://posthog.com/docs/api
 // https://docs.perplexity.ai/guides/api-key-management
+export const OPENAI_KEY = /(?<![\w/-])sk-(?:(?:proj|admin)-[\w-]{20,}|[A-Za-z0-9]{20,}(?![\w-]))/g,
+  ANTHROPIC_KEY = /(?<![\w/-])sk-ant-api03-[\w-]{20,}/g;
 const TOKENS = [
   /\b(Bearer\s+)[\w.~+/-]+=*/gi,
   /\b(Authorization:\s*Basic\s+)[A-Za-z0-9+/]+=*/gi,
@@ -37,7 +39,8 @@ const TOKENS = [
   /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g,
   /\bphx_\w{16,}/g,
   /\bpplx-[A-Za-z0-9]{16,}/g,
-  /(?<![\w/-])sk-(?:(?:proj|admin|ant-api03)-[\w-]{20,}|[A-Za-z0-9]{20,}(?![\w-]))/g,
+  OPENAI_KEY,
+  ANTHROPIC_KEY,
 ];
 // A login in a web address (https://user:password@host): the user name and password go.
 const USERINFO = /\b([a-z][a-z0-9+.-]*:\/\/)[^\s/?#@"'<>]+@/gi;
