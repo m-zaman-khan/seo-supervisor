@@ -878,6 +878,20 @@ export function analyze(url, html, headers, xRobotsLines, site) {
   nodes.forEach(n => pick(n, 0));
   rec.schemaImages = [...schemaImages];
   rec.sameAs = [...sameAs];
+  // JSON-LD addresses on the old domain after a move (--old-origin), www or not, for old-domain-named.
+  if (site.oldHost) {
+    const bare = h => h.replace(/^www\./, ""),
+      on = new Set(),
+      walk = (v, d) => {
+        if (on.size >= 20 || d > 12) return;
+        if (typeof v === "string") {
+          const x = /^https?:\/\//i.test(v) ? urlOr(v.trim()) : null;
+          if (x && bare(x.host) === bare(site.oldHost)) on.add(x.href);
+        } else if (v && typeof v === "object") Object.values(v).forEach(w => walk(w, d + 1));
+      };
+    walk(nodes, 0);
+    rec.oldSchemaUrls = [...on];
+  }
 
   // Per Product: merchant listing problems, a missing required image, no adult label on a page rated adult for
   // SafeSearch, and the recommended fields given. A stand-in brand doesn't count as one.

@@ -882,6 +882,13 @@ export const CHECKS = {
     "Each of these old URLs has a new URL (its pair in the list, the target of its redirect rule, or after a domain move the same path on the new domain), but the redirect lands on a different page, so visitors and search engines don't reach the page meant to replace the old one.",
     "Point each redirect at its new URL, in one hop. After a domain move, redirect every path to the same path on the new domain, unless the list maps it elsewhere. If the list is out of date, fix the list. In a rules file the first rule that matches wins, so a broader rule above it can send the path elsewhere.",
   ],
+  "old-domain-named": [
+    "URL-07",
+    "medium",
+    n => `${n} page(s) still point at the old domain`,
+    "After a move, Google asks for the new site's internal links and hreflang to use the new URLs. These pages still name the old domain in a link, an hreflang tag, og:url or the structured data, so visitors and search engines go through a redirect every time, and shares and structured data keep naming the old address.",
+    "Change each address to its URL on this site: the links in templates, menus and content, the hreflang tags, og:url and the URLs in the structured data. A search and replace of the old domain in the content and templates finds most of them.",
+  ],
   "moved-page-lost": [
     "URL-07",
     "medium",

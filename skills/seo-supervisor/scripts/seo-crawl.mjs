@@ -49,6 +49,7 @@ import {
   checkSkipped,
   slashStyle,
   oldUrls,
+  oldDomainNamed,
   outboundLinks,
   linkedOnce,
   linkStrength,
@@ -362,7 +363,15 @@ const sitemapHreflang = u =>
     clean(u),
   ) || [];
 // analyze()'s context (crawl/page.mjs). toCrawl and sitemapHreflang are passed as functions: their data arrives later.
-const page = { start: START, startOrigin: START_ORIGIN, banned: BANNED, verify: VERIFY, toCrawl, sitemapHreflang };
+const page = {
+  start: START,
+  startOrigin: START_ORIGIN,
+  banned: BANNED,
+  verify: VERIFY,
+  toCrawl,
+  sitemapHreflang,
+  oldHost: OLD_ORIGIN && new URL(OLD_ORIGIN).host,
+};
 
 // ---------- crawl ----------
 const crawler = createCrawler({
@@ -626,6 +635,7 @@ if (site.busy.length)
   notes.push(
     `${site.busy.length} address(es) still answered 429 (too many requests), or 503 with Retry-After (server busy), after the crawler paused and asked again, e.g. ${quote(site.busy[0])}, so they weren't checked and aren't reported as broken. Run the crawl again later, or with a lower --concurrency.`,
   );
+if (OLD_ORIGIN) oldDomainNamed(site, OLD_ORIGIN);
 
 // ---------- live origin: certificate, http→https and other-host redirects, HSTS ----------
 // One deeper page tests whether the other host's redirect keeps the path.

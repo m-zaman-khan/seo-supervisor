@@ -454,6 +454,35 @@ async function viaRefresh(r, follow) {
   return { ...next, chain: [...r.chain.slice(0, -1), { ...r.chain.at(-1), refresh: m.delay }, ...next.chain], raw: r };
 }
 
+// Pages still naming the old domain after a move. The guide names internal links and hreflang; og:url and JSON-LD
+// are links too. A move between www, http and https on one of the site's own hosts has no other domain to look for.
+// https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes
+export function oldDomainNamed(site, OLD) {
+  const { htmlPages, add, startOrigin, expectOrigin, bareHost } = site;
+  const old = new URL(OLD).host,
+    own = [startOrigin, expectOrigin].map(o => new URL(o).host);
+  if (own.includes(old)) return;
+  const named = u => {
+    const h = u && urlOr(u)?.host;
+    return !!h && (h === old || (bareHost(h) === bareHost(old) && !own.some(o => bareHost(o) === bareHost(h))));
+  };
+  for (const p of htmlPages) {
+    const at = s => (s ? urlOr(String(s).trim(), p.base)?.href : null),
+      links = [...new Set(p.anchors.map(a => at(a.href)).filter(named))],
+      hreflang = (p.hreflang || []).map(h => [h.lang, at(h.href)]).filter(([, u]) => named(u)),
+      og = named(at(p.ogUrl)) ? at(p.ogUrl) : null,
+      schema = (p.oldSchemaUrls || []).filter(named);
+    const where = [
+      links.length && `${links.length} link${links.length === 1 ? "" : "s"}`,
+      hreflang.length && `the hreflang for ${[...new Set(hreflang.map(([l]) => l))].join(", ")}`,
+      og && "og:url",
+      schema.length && "structured data",
+    ].filter(Boolean);
+    const eg = [...links, ...hreflang.map(([, u]) => u), og, ...schema].find(Boolean);
+    if (eg) add("old-domain-named", p.finalUrl, `${old} in ${new Intl.ListFormat("en-GB").format(where)}, e.g. ${eg}`);
+  }
+}
+
 // Each moved page against its old page, by path, from the newest earlier crawl that has it. Lost is a title or H1 the
 // old page had, a structured data type it had (retired ones aside), or indexing (expected before launch).
 function movedPagesLost(moved, { earlier, byPage, add, notes, ignoreNoindex, first }) {

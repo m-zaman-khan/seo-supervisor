@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { serve } from "./serve.mjs";
 import { SCRIPTS, node, tmp } from "./helpers.mjs";
 import { CHECKS } from "../skills/seo-supervisor/scripts/crawl/catalog.mjs";
-import { oldUrls } from "../skills/seo-supervisor/scripts/checks/links.mjs";
+import { oldDomainNamed, oldUrls } from "../skills/seo-supervisor/scripts/checks/links.mjs";
 import { readRedirectRules } from "../skills/seo-supervisor/scripts/checks/redirect-rules.mjs";
 import { deployCheck } from "../skills/seo-supervisor/scripts/deploy-check.mjs";
 
@@ -563,6 +563,70 @@ test("--old-origin end to end: the old server is asked, and its redirects are ju
   } finally {
     await old.close();
   }
+});
+
+test("--old-origin flags pages that still name the old domain in links, hreflang, og:url or structured data", async () => {
+  const list = join(tmp(), "old.txt");
+  writeFileSync(list, "/a/\n");
+  let newOrigin = "";
+  const old = await serve(tmp(), {
+    before(req, res) {
+      res.writeHead(301, { Location: newOrigin + req.url }).end();
+      return true;
+    },
+  });
+  try {
+    const head = `<meta property="og:url" content="${old.url}/"><link rel="alternate" hreflang="de" href="${old.url}/de/"><script type="application/ld+json">{"@type":"Organization","url":"${O}/","logo":{"@type":"ImageObject","url":"${old.url}/logo.png"}}</script></head>`;
+    const r = await crawl(
+      {
+        "/": html(
+          "Boiler repairs in Leeds",
+          undefined,
+          `<a href="/a/">A</a><a href="${old.url}/a/">Old A</a><a href="${old.url}/b/">Old B</a><a href="${old.url}/b/">Again</a>`,
+        ).replace("</head>", head),
+        "/a/": html("Boilers"),
+      },
+      {},
+      ["--urls", list, "--old-origin", old.url],
+      undefined,
+      u => (newOrigin = u),
+    );
+    const f = r.findings.find(x => x.check === "old-domain-named");
+    assert.deepEqual(
+      f?.evidence.map(e => [new URL(e.url).pathname, e.detail]),
+      [
+        [
+          "/",
+          `${new URL(old.url).host} in 2 links, the hreflang for de, og:url and structured data, e.g. ${old.url}/a/`,
+        ],
+      ],
+    );
+    assert.deepEqual(CHECKS["old-domain-named"].slice(0, 2), ["URL-07", "medium"]);
+  } finally {
+    await old.close();
+  }
+});
+
+test("a move from www to the bare domain flags only the old www host", () => {
+  const page = (path, hrefs) => ({
+    finalUrl: O + path,
+    base: O + path,
+    anchors: hrefs.map(href => ({ href, text: "x" })),
+    hreflang: [],
+    ogUrl: null,
+    oldSchemaUrls: [],
+  });
+  const htmlPages = [page("/", ["https://site.example/a", "/b"]), page("/c", ["http://www.site.example/c"])];
+  const named = old => {
+    const st = store();
+    oldDomainNamed(
+      { htmlPages, add: st.add, startOrigin: O, expectOrigin: O, bareHost: h => h.replace(/^www\./, "") },
+      old,
+    );
+    return (st.findings.get("old-domain-named")?.evidence || []).map(e => e.url);
+  };
+  assert.deepEqual(named("https://www.site.example"), [O + "/c"]);
+  assert.deepEqual(named("http://site.example"), [], "an http-to-https move has no other domain to look for");
 });
 
 test("--old-origin needs --urls, and a full address that isn't the crawled site", async () => {
