@@ -45,7 +45,8 @@ export function attrs(tag) {
 }
 // Where Google stops reading the head: </head>, <body> or the first element other than title, meta, link, script,
 // style, base, noscript or template. What a script, style, template, noscript or title holds, and comments, don't
-// count. Returns the index and the tag that ended it ("</head>", "<body>", "<img>"), or { at: -1, by: null }.
+// count. Returns the index and the tag that ended it as written, spaces collapsed ("</head>", "<img src=x>"), or
+// { at: -1, by: null }.
 // https://developers.google.com/search/docs/crawling-indexing/valid-page-metadata
 const HEAD_OK = /^(html|head|title|meta|link|script|style|base|noscript|template)$/,
   RAW = /^(script|style|template|noscript|title)$/;
@@ -54,7 +55,7 @@ export function headEndOf(html) {
   for (let m; (m = tag.exec(html));) {
     if (!m[2]) continue;
     const t = m[2].toLowerCase();
-    if (m[1] ? t === "head" : !HEAD_OK.test(t)) return { at: m.index, by: `<${m[1]}${t}>` };
+    if (m[1] ? t === "head" : !HEAD_OK.test(t)) return { at: m.index, by: m[0].replace(/\s+/g, " ") };
     if (!m[1] && RAW.test(t)) {
       const end = new RegExp(`</${t}\\s*>`, "gi");
       end.lastIndex = tag.lastIndex;

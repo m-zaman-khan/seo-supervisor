@@ -678,7 +678,12 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     paywall: paywallLeak(body, nodes),
     late,
     // The element that ended Google's head early (an <img>, an <iframe>), when tags came after it.
-    lateAt: late.length && !/^<(\/head|body)>$/.test(headStop.by) ? headStop.by : null,
+    lateAt:
+      late.length && !/^<(\/head|body)\b/i.test(headStop.by)
+        ? headStop.by.length > 80
+          ? headStop.by.slice(0, 79) + "…"
+          : headStop.by
+        : null,
     relCanon: canon.relative, // a canonical written without a scheme (canonical-relative, URL-04)
     identity: {
       org: idNodes(isBusinessType),

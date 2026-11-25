@@ -212,10 +212,57 @@ test("lateHead: the head ends at the first element the head can't hold, and cano
   const rec = read(page(`<title>T</title><img src="/pixel.gif">${tags}`));
   assert.deepEqual(
     [rec.pageChecks.late, rec.pageChecks.lateAt],
-    [["canonical", "robots", "hreflang"], "<img>"],
+    [["canonical", "robots", "hreflang"], '<img src="/pixel.gif">'],
     "the crawl keeps the element that ended the head",
   );
+  const gtm =
+    '<iframe\n  src="https://www.googletagmanager.com/ns.html?id=GTM-ABCDEFG" height="0" width="0" style="display:none;visibility:hidden">';
+  assert.equal(
+    read(page(`<title>T</title>${gtm}</iframe>${tags}`)).pageChecks.lateAt,
+    '<iframe src="https://www.googletagmanager.com/ns.html?id=GTM-ABCDEFG" height="0…',
+    "a long tag is cut to 80 characters",
+  );
   assert.equal(read(page("<title>T</title>", tags)).pageChecks.lateAt, null, "a tag in the body needs no such note");
+  assert.equal(
+    read(`<html><head><title>T</title></head><body class="home">${tags}</body></html>`).pageChecks.lateAt,
+    null,
+    "nor one after a <body> with attributes",
+  );
+});
+
+test("a crawl: head-tags-late names the element that ended Google's head", async () => {
+  const dir = tmp(),
+    out = join(tmp(), "crawl.json");
+  const words = "Our engineers fix leaks, radiators and hot water faults across the city every day. ".repeat(6);
+  mkdirSync(join(dir, "px"), { recursive: true });
+  writeFileSync(
+    join(dir, "index.html"),
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Boiler repairs in Leeds</title></head><body><main><h1>Boiler repairs</h1><p>${words}</p><a href="/px/">Pixel</a></main></body></html>`,
+  );
+  writeFileSync(
+    join(dir, "px", "index.html"),
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Boiler servicing in Leeds</title><img src="/pixel.gif" alt=""><link rel="canonical" href="https://site.example/px/"></head><body><main><h1>Boiler servicing</h1><p>${words}</p></main></body></html>`,
+  );
+  writeFileSync(join(dir, "robots.txt"), "User-agent: *\nAllow: /\n");
+  const site = await serve(dir);
+  try {
+    await node([
+      join(SCRIPTS, "seo-crawl.mjs"),
+      "--url",
+      site.url,
+      "--site-origin",
+      "https://site.example",
+      "--out",
+      out,
+    ]);
+  } finally {
+    await site.close();
+  }
+  const f = JSON.parse(readFileSync(out, "utf8")).findings.find(f => f.check === "head-tags-late");
+  assert.deepEqual(
+    f?.evidence.map(e => [new URL(e.url).pathname, e.detail]),
+    [["/px/", 'in the body: canonical (Google\'s head ends at <img src="/pixel.gif" alt="">)']],
+  );
 });
 
 test("hreflang is read from the head as Google reads it: one after an <img> in the head is late, and not counted", () => {

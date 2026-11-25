@@ -47,7 +47,12 @@ export function pageSignals(site, { capped = false, section = false } = {}) {
     if (utm.length) add("internal-link-utm", u, `${utm.length} link(s), e.g. ${utm[0]}`);
     if (r.backTrap) add("back-button-trap", u, r.backTrap);
     if (r.paywall) add("paywall-text-sent", u, `about ${r.paywall.words} words inside ${r.paywall.selector}`);
-    if (r.late.length) add("head-tags-late", u, `in the body: ${r.late.join(", ")}`);
+    if (r.late.length)
+      add(
+        "head-tags-late",
+        u,
+        `in the body: ${r.late.join(", ")}${r.lateAt ? ` (Google's head ends at ${r.lateAt})` : ""}`,
+      );
     if (r.relCanon) add("canonical-relative", u, r.relCanon);
   }
   const ids = read.map(p => ({ url: p.finalUrl, ...p.pageChecks.identity }));
