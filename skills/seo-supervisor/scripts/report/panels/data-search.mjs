@@ -291,13 +291,14 @@ export function keywordIdeasPanel({ raw }) {
             ]
           : [];
     return fin(v)
-      ? [`${num(v)} searches a month`, ...(parts.length ? [" · ", ...parts] : [])]
+      ? [`${num(v)} searches a month${place ? ` in ${place}` : ""}`, ...(parts.length ? [" · ", ...parts] : [])]
       : parts.length
         ? parts
         : "";
   };
+  const place = isText(kd?.location) ? kd.location.split(",").join(", ") : "";
   const volumes = volume.size
-    ? `Searches a month are from your ${isText(kd.serviceName) ? kd.serviceName : "keyword data"} account; none are guessed.`
+    ? `Searches a month${place ? ` in ${place}` : ""} are from your ${isText(kd.serviceName) ? kd.serviceName : "keyword data"} account; none are guessed.`
     : "There are no search volumes: those need paid data, and none are guessed.";
   return {
     tab: "search-ai",
@@ -331,30 +332,49 @@ export function keywordDataPanel({ raw }) {
   const where = [country, isText(k.language) ? `in ${k.language}` : ""].filter(Boolean).join(", ");
   const missing = (Array.isArray(k.notFound) ? k.notFound : []).filter(isText);
   const intent = r => (Array.isArray(r.intent) ? r.intent : []).filter(isText).join(", ");
+  // Google Ads volumes for a place have no difficulty or intent, and no figure is "no data", never the country's.
+  const place = isText(k.location) ? k.location.split(",").join(", ") : "";
   return {
     tab: "search-ai",
     cls: "keyworddata",
     title: "Keyword data",
     blocks: [
       {
-        p: `${fromLine(raw, "keywordData")} From your ${name} account${where ? `, for ${where}` : ""}: monthly searches, ${name}'s own difficulty score, cost per click in US dollars and search intent. Information only.`.trim(),
+        p: `${fromLine(raw, "keywordData")} From your ${name} account${
+          place
+            ? `, for ${place}: monthly Google searches there, from Google Ads, and cost per click in US dollars. A keyword with no figure for the place shows no data`
+            : `${where ? `, for ${where}` : ""}: monthly searches, ${name}'s own difficulty score, cost per click in US dollars and search intent`
+        }. Information only.`.trim(),
       },
       ...(rows.length
         ? [
-            {
-              head: ["Keyword", "Searches a month", "Difficulty", "Cost per click", "Intent"],
-              align: ["---", "--:", "--:", "--:", "---"],
-              cap: 10,
-              rows: rows
-                .slice(0, MD_MAX)
-                .map(r => [
-                  r.keyword,
-                  n(r.volume),
-                  n(r.difficulty),
-                  fin(r.cpc) ? `$${r.cpc.toFixed(2)}` : "–",
-                  intent(r),
-                ]),
-            },
+            place
+              ? {
+                  head: ["Keyword", "Searches a month", "Cost per click"],
+                  align: ["---", "--:", "--:"],
+                  cap: 10,
+                  rows: rows
+                    .slice(0, MD_MAX)
+                    .map(r => [
+                      r.keyword,
+                      fin(r.volume) ? num(r.volume) : "no data",
+                      fin(r.cpc) ? `$${r.cpc.toFixed(2)}` : "–",
+                    ]),
+                }
+              : {
+                  head: ["Keyword", "Searches a month", "Difficulty", "Cost per click", "Intent"],
+                  align: ["---", "--:", "--:", "--:", "---"],
+                  cap: 10,
+                  rows: rows
+                    .slice(0, MD_MAX)
+                    .map(r => [
+                      r.keyword,
+                      n(r.volume),
+                      n(r.difficulty),
+                      fin(r.cpc) ? `$${r.cpc.toFixed(2)}` : "–",
+                      intent(r),
+                    ]),
+                },
           ]
         : []),
       ...(missing.length

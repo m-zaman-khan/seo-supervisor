@@ -14,11 +14,12 @@ const MAX_KEYWORDS = 200,
   GAP_ROWS = 100; // local caps, not API limits
 const DFS_BATCH = 700,
   DFS_TASK = 0.012,
-  DFS_ITEM = 0.00012; // dataforseo.com/pricing, Nov 2026
+  DFS_ITEM = 0.00012, // dataforseo.com/pricing, Nov 2026
+  ADS_LIVE = 0.09; // a Google Ads Live request of up to 1,000 keywords, the same price list
 const SEMRUSH_UNITS = 20; // per request: developer.semrush.com/api/v4/seo/keyword-reports
 const IDEA_GROUPS = ["almostThere", "gaps", "questions", "extra"];
 const USAGE =
-  "usage: node keyword-data.mjs --site https://www.example.com (--ideas seo-audit/keyword-ideas.json | --keywords keywords.txt) [--competitors a.com,b.com] [--service dataforseo|semrush] [--country US] [--language en] [--out seo-audit/keyword-data.json] [--yes]";
+  "usage: node keyword-data.mjs --site https://www.example.com (--ideas seo-audit/keyword-ideas.json | --keywords keywords.txt) [--competitors a.com,b.com] [--service dataforseo|semrush] [--country US] [--location Leeds] [--language en] [--out seo-audit/keyword-data.json] [--yes]";
 const fail = msg => {
   throw new Fail("keyword-data: " + msg);
 };
@@ -57,25 +58,82 @@ function keywordsFrom(ideas, list) {
   return [...out];
 }
 
+// Google Ads names a place in full ("Leeds,England,United Kingdom"); a bare "Leeds" matches the first part. Countries
+// are Labs' and postal codes get no data, so neither is picked.
+// https://docs.dataforseo.com/v3/keywords_data/google_ads/locations/
+const placeKey = s =>
+  s
+    .toLowerCase()
+    .replace(/\s*,\s*/g, ",")
+    .trim();
+function pickPlace(list, asked, region) {
+  const places = list.filter(
+      p =>
+        typeof p?.location_name === "string" &&
+        Number.isInteger(p.location_code) &&
+        !["Country", "Postal Code"].includes(p.location_type),
+    ),
+    want = placeKey(asked);
+  const exact = places.filter(p => placeKey(p.location_name) === want),
+    found = exact.length ? exact : places.filter(p => placeKey(p.location_name).split(",")[0] === want);
+  if (found.length === 1) return found[0];
+  throw new Refused(
+    found.length
+      ? `“${asked}” is ${found.length} places in DataForSEO's Google Ads list: ${found
+          .slice(0, 10)
+          .map(p => p.location_name)
+          .join("; ")}. Pass one of them in full, in quotes, as --location. Nothing was spent.`
+      : `DataForSEO's Google Ads list has no place called “${asked}” in ${region}. Google's own names are in its geotargets list (https://developers.google.com/google-ads/api/data/geotargets): pass one in full, like --location "Leeds,England,United Kingdom". Nothing was spent.`,
+  );
+}
+
 // Both fill `got`, so what was read before a refusal is kept.
-async function askDataforseo({ keywords, competitors, domain, place, k, endpoint, log, got }) {
+async function askDataforseo({ keywords, competitors, domain, place, local, k, endpoint, log, got }) {
   const headers = {
     authorization: "Basic " + Buffer.from(`${k.login}:${k.key}`).toString("base64"),
     "content-type": "application/json",
   };
-  const post = async (path, task) => {
-    const b = await call("dataforseo", `${endpoint}/dataforseo_labs/google/${path}/live`, {
-      method: "POST",
+  const ask = async (path, task) => {
+    const b = await call("dataforseo", `${endpoint}/${path}`, {
+      method: task ? "POST" : "GET",
       redirect: "manual",
       headers,
-      body: JSON.stringify([task]),
+      ...(task && { body: JSON.stringify([task]) }),
     });
     const problem = dataforseoProblem(b);
     if (problem) throw new Refused(problem);
     got.spent.usd = Math.round((got.spent.usd + (num(b.cost) ?? 0)) * 1e6) / 1e6;
-    const items = b.tasks[0].result?.[0]?.items;
+    return Array.isArray(b.tasks[0].result) ? b.tasks[0].result : [];
+  };
+  const post = async (path, task) => {
+    const items = (await ask(`dataforseo_labs/google/${path}/live`, task))[0]?.items;
     return Array.isArray(items) ? items : [];
   };
+  // Labs is country-wide, so a place's volumes come from Google Ads alone: a keyword it has no figure for keeps none.
+  // https://docs.dataforseo.com/v3/keywords_data/google_ads/search_volume/live/
+  if (local) {
+    const at = pickPlace(
+      await ask(`keywords_data/google_ads/locations/${local.iso.toLowerCase()}`),
+      local.asked,
+      place.location_name,
+    );
+    got.location = at.location_name;
+    for (const it of await ask("keywords_data/google_ads/search_volume/live", {
+      keywords,
+      location_code: at.location_code,
+      language_code: place.language_code,
+    }))
+      if (typeof it?.keyword === "string")
+        got.rows.push({
+          keyword: it.keyword.toLowerCase(),
+          volume: num(it.search_volume),
+          difficulty: null,
+          cpc: num(it.cpc),
+          intent: [],
+        });
+    log(`local volumes: ${keywords.length} keywords asked for ${at.location_name}`);
+    return;
+  }
   for (let i = 0; i < keywords.length; i += DFS_BATCH) {
     for (const it of await post("keyword_overview", { keywords: keywords.slice(i, i + DFS_BATCH), ...place })) {
       if (typeof it?.keyword !== "string") continue;
@@ -138,7 +196,7 @@ async function askSemrush({ keywords, country, k, endpoint, log, got }) {
 
 function main(argv) {
   const args = parseArgs(argv, {
-    flags: ["site", "ideas", "keywords", "competitors", "service", "country", "language", "out"],
+    flags: ["site", "ideas", "keywords", "competitors", "service", "country", "location", "language", "out"],
     booleans: ["yes"],
     aliases: { rivals: "competitors" },
     positionals: 0,
@@ -180,6 +238,13 @@ function main(argv) {
 
   const keys = activeKeys(),
     id = service ?? (keys.dataforseo ? "dataforseo" : keys.semrush ? "semrush" : null);
+  const location = str("location")?.trim() || null;
+  if (location && id === "semrush")
+    fail("--location needs DataForSEO: Semrush gives figures for a whole country only.");
+  if (location && competitors.length)
+    fail(
+      "--location and --competitors don't go together: competitor keywords are for the whole country. Run them separately.",
+    );
   let keywords = keywordsFrom(str("ideas"), str("keywords"));
   if (!keywords.length) fail("no keywords to ask about: the ideas and the keyword file are empty.");
   if (id === "dataforseo") {
@@ -212,21 +277,29 @@ function main(argv) {
     }
     const saved = k.from === s.env ? `from ${s.env}` : `saved in ${keyFile()}`;
     const lines =
-      id === "dataforseo"
+      id === "dataforseo" && location
         ? [
-            `keyword-data: dry run, nothing sent. With --yes it would ask DataForSEO, with the API login ${k.login} and its password ${saved}, for ${region} (${iso}), in ${language}:`,
-            `  POST ${endpoint}/dataforseo_labs/google/keyword_overview/live: ${plural(keywords.length, "keyword")}${keywords.length > DFS_BATCH ? `, in ${Math.ceil(keywords.length / DFS_BATCH)} requests` : ""}`,
-            ...gaps.map(
-              r =>
-                `  POST ${endpoint}/dataforseo_labs/google/domain_intersection/live: up to ${GAP_ROWS} keywords ${r} ranks for and ${domain} doesn't`,
-            ),
-            `  DataForSEO bills your balance: at most ${dollars(Math.ceil(keywords.length / DFS_BATCH) * DFS_TASK + keywords.length * DFS_ITEM + gaps.length * (DFS_TASK + GAP_ROWS * DFS_ITEM))} ($${DFS_TASK} a request and $${DFS_ITEM} a keyword or row, its price list on 25 Nov 2026).`,
+            `keyword-data: dry run, nothing sent. With --yes it would ask DataForSEO, with the API login ${k.login} and its password ${saved}, for “${location}” in ${region} (${iso}), in ${language}:`,
+            `  GET ${endpoint}/keywords_data/google_ads/locations/${iso.toLowerCase()}: DataForSEO's list of Google Ads places in ${region}, to find “${location}” (free)`,
+            `  POST ${endpoint}/keywords_data/google_ads/search_volume/live: ${plural(keywords.length, "keyword")}, Google Ads searches a month in that place`,
+            `  DataForSEO bills your balance: at most ${dollars(ADS_LIVE)} ($${ADS_LIVE} a request of up to 1,000 keywords, its price list on 26 Nov 2026).`,
+            "  A keyword Google Ads has no figure for in that place shows no data, never the country's number.",
           ]
-        : [
-            `keyword-data: dry run, nothing sent. With --yes it would ask Semrush, with your key ${saved}, for ${region} (${iso}):`,
-            `  Semrush: ${plural(keywords.length, "request")} to GET ${endpoint}/keywords/v1/metrics, one per keyword`,
-            `  Semrush takes ${SEMRUSH_UNITS} API units a request, ${(keywords.length * SEMRUSH_UNITS).toLocaleString("en-US")} units in all.`,
-          ];
+        : id === "dataforseo"
+          ? [
+              `keyword-data: dry run, nothing sent. With --yes it would ask DataForSEO, with the API login ${k.login} and its password ${saved}, for ${region} (${iso}), in ${language}:`,
+              `  POST ${endpoint}/dataforseo_labs/google/keyword_overview/live: ${plural(keywords.length, "keyword")}${keywords.length > DFS_BATCH ? `, in ${Math.ceil(keywords.length / DFS_BATCH)} requests` : ""}`,
+              ...gaps.map(
+                r =>
+                  `  POST ${endpoint}/dataforseo_labs/google/domain_intersection/live: up to ${GAP_ROWS} keywords ${r} ranks for and ${domain} doesn't`,
+              ),
+              `  DataForSEO bills your balance: at most ${dollars(Math.ceil(keywords.length / DFS_BATCH) * DFS_TASK + keywords.length * DFS_ITEM + gaps.length * (DFS_TASK + GAP_ROWS * DFS_ITEM))} ($${DFS_TASK} a request and $${DFS_ITEM} a keyword or row, its price list on 25 Nov 2026).`,
+            ]
+          : [
+              `keyword-data: dry run, nothing sent. With --yes it would ask Semrush, with your key ${saved}, for ${region} (${iso}):`,
+              `  Semrush: ${plural(keywords.length, "request")} to GET ${endpoint}/keywords/v1/metrics, one per keyword`,
+              `  Semrush takes ${SEMRUSH_UNITS} API units a request, ${(keywords.length * SEMRUSH_UNITS).toLocaleString("en-US")} units in all.`,
+            ];
     console.log(
       [
         ...lines,
@@ -252,12 +325,13 @@ function main(argv) {
     siteUrl,
     iso,
     language,
+    location,
     notes,
     out: resolve(str("out") || "seo-audit/keyword-data.json"),
   });
 }
 
-async function run({ id, k, endpoint, keywords, gaps, domain, siteUrl, iso, language, notes, out }) {
+async function run({ id, k, endpoint, keywords, gaps, domain, siteUrl, iso, language, location, notes, out }) {
   const log = msg => console.error("keyword-data: " + msg);
   const got = { rows: [], competitorRows: [], spent: id === "dataforseo" ? { usd: 0 } : { units: 0 } };
   let error = null;
@@ -268,6 +342,7 @@ async function run({ id, k, endpoint, keywords, gaps, domain, siteUrl, iso, lang
         competitors: gaps,
         domain,
         place: { location_name: new Intl.DisplayNames(["en"], { type: "region" }).of(iso), language_code: language },
+        local: location && { asked: location, iso },
         k,
         endpoint,
         log,
@@ -287,6 +362,7 @@ async function run({ id, k, endpoint, keywords, gaps, domain, siteUrl, iso, lang
     serviceName: SERVICES[id].name,
     country: iso,
     ...(id === "dataforseo" && { language }),
+    ...(got.location && { location: got.location }),
     keywords: got.rows.sort((a, b) => (b.volume ?? -1) - (a.volume ?? -1)),
     notFound: error ? [] : keywords.filter(w => !found.has(w)),
     competitors: got.competitorRows,
@@ -298,7 +374,7 @@ async function run({ id, k, endpoint, keywords, gaps, domain, siteUrl, iso, lang
   writeFileSync(out, JSON.stringify(result, null, 2));
   if (error) console.log("keyword-data: " + error);
   console.log(
-    `keyword-data: ${got.rows.length} of ${plural(keywords.length, "keyword")} have data, from ${SERVICES[id].name}.`,
+    `keyword-data: ${got.rows.filter(r => r.volume !== null).length} of ${plural(keywords.length, "keyword")} have data, from ${SERVICES[id].name}${got.location ? `, for ${got.location}` : ""}.`,
   );
   for (const c of got.competitorRows)
     console.log(

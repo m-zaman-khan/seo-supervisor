@@ -315,6 +315,110 @@ test("with Semrush it asks once per keyword with the v4 key header, turns cents 
   }
 });
 
+// ---------- local search volumes ----------
+const PLACES = [
+  { location_code: 2826, location_name: "United Kingdom", location_type: "Country", country_iso_code: "GB" },
+  {
+    location_code: 1006886,
+    location_name: "Leeds,England,United Kingdom",
+    location_type: "City",
+    country_iso_code: "GB",
+  },
+  { location_code: 1007074, location_name: "Newport,Wales,United Kingdom", location_type: "City" },
+  { location_code: 1006940, location_name: "Newport,England,United Kingdom", location_type: "City" },
+  { location_code: 9041106, location_name: "LS1,England,United Kingdom", location_type: "Postal Code" },
+];
+const results = (result, cost = 0) => [
+  200,
+  { status_code: 20000, cost, tasks: [{ status_code: 20000, status_message: "Ok.", cost, result }] },
+];
+
+test("--location: the dry run names the free place lookup and the one Google Ads request, and sends nothing", async () => {
+  const home = tmp(),
+    srv = await fake({});
+  try {
+    const r = await run(home, srv, DFS, ["--country", "GB", "--location", "Leeds"]);
+    assert.match(r.stdout, /dry run, nothing sent/);
+    assert.match(r.stdout, /GET [^\n]*\/keywords_data\/google_ads\/locations\/gb: [^\n]*“Leeds”[^\n]*free/);
+    assert.match(r.stdout, /POST [^\n]*\/keywords_data\/google_ads\/search_volume\/live: 3 keywords/);
+    assert.match(r.stdout, /at most \$0\.09/);
+    assert.match(r.stdout, /no data[^\n]*never the country's/);
+    assert.doesNotMatch(r.stdout, /keyword_overview/, "no national figures are asked for");
+    assert.equal(srv.hits.length, 0);
+  } finally {
+    await srv.close();
+  }
+});
+
+test("--location reads Google Ads volumes for that place, and a keyword with no local figure has none, never the country's", async () => {
+  const home = tmp();
+  const srv = await fake({
+    "/dfs": hit =>
+      hit.path.endsWith("/keywords_data/google_ads/locations/gb")
+        ? results(PLACES)
+        : results(
+            [
+              { keyword: "boiler repair leeds", search_volume: 320, cpc: 2.5, competition: "HIGH" },
+              { keyword: "how much is a boiler service", search_volume: null, cpc: null, competition: null },
+            ],
+            0.09,
+          ),
+  });
+  try {
+    const r = await run(home, srv, DFS, ["--country", "GB", "--location", "leeds", "--yes"]);
+    const [a, b] = srv.hits;
+    assert.equal(a.verb, "GET");
+    assert.equal(a.path, "/dfs/v3/keywords_data/google_ads/locations/gb");
+    assert.equal(b.path, "/dfs/v3/keywords_data/google_ads/search_volume/live");
+    assert.deepEqual(b.body, [
+      {
+        keywords: ["boiler repair leeds", "how much is a boiler service", "combi boiler price"],
+        location_code: 1006886,
+        language_code: "en",
+      },
+    ]);
+    assert.equal(srv.hits.length, 2);
+    const j = JSON.parse(readFileSync(join(home, "kd.json"), "utf8"));
+    assert.equal(j.location, "Leeds,England,United Kingdom");
+    assert.deepEqual(
+      j.keywords.map(k => [k.keyword, k.volume, k.difficulty, k.cpc, k.intent]),
+      [
+        ["boiler repair leeds", 320, null, 2.5, []],
+        ["how much is a boiler service", null, null, null, []],
+      ],
+    );
+    assert.deepEqual(j.notFound, ["combi boiler price"]);
+    assert.equal(j.spent.usd, 0.09);
+    assert.match(r.stdout, /1 of 3 keywords have data, from DataForSEO, for Leeds,England,United Kingdom/);
+  } finally {
+    await srv.close();
+  }
+});
+
+test("--location stops before spending when the place matches several or none, and takes a full Google name", async () => {
+  const home = tmp(),
+    srv = await fake({
+      "/dfs": hit => (hit.path.endsWith("/locations/gb") ? results(PLACES) : results([], 0.09)),
+    });
+  try {
+    for (const [place, re] of [
+      ["Newport", /“Newport” is 2 places[^\n]*Newport,Wales,United Kingdom[^\n]*Newport,England,United Kingdom/],
+      ["Atlantis", /no place called “Atlantis” in United Kingdom[^\n]*geotargets/],
+      ["LS1", /no place called “LS1”/],
+    ]) {
+      const before = srv.hits.length;
+      const r = await run(home, srv, DFS, ["--country", "GB", "--location", place, "--yes"]).catch(e => e);
+      assert.equal(r.code, 1, r.stdout);
+      assert.match(r.stdout, re);
+      assert.equal(srv.hits.length, before + 1, `${place}: only the free lookup`);
+    }
+    await run(home, srv, DFS, ["--country", "GB", "--location", "Newport, Wales, United Kingdom", "--yes"]);
+    assert.equal(srv.hits.at(-1).body[0].location_code, 1007074);
+  } finally {
+    await srv.close();
+  }
+});
+
 test("bad input is refused before anything is sent", async () => {
   const home = tmp(),
     env = envFor(home, null, DFS);
@@ -323,6 +427,8 @@ test("bad input is refused before anything is sent", async () => {
     [["--site", SITE, ...inputs(home), "--country", "XX"], /--country[^\n]*two-letter/],
     [["--site", SITE, ...inputs(home), "--service", "ahrefs"], /dataforseo or semrush/],
     [["--site", SITE, ...inputs(home), "--competitors", "a.com,b.com,c.com,d.com"], /at most 3 competitors/],
+    [["--site", SITE, ...inputs(home), "--location", "Leeds", "--competitors", "a.com"], /--location[^\n]*country/],
+    [["--site", SITE, ...inputs(home), "--location", "Leeds", "--service", "semrush"], /--location needs DataForSEO/],
   ])
     await assert.rejects(node([DATA, ...args], { env }), e => e.code === 2 && re.test(e.stderr));
 });
@@ -388,6 +494,24 @@ test("the report shows keyword data, the competitor's keywords and the volume be
   assert.doesNotMatch(html, /There are no search volumes/);
   assert.match(html, /880 searches a month/, "the idea shows its volume");
   assert.match(md, /Keyword data/);
+});
+
+test("the report shows local volumes for their place, with no data where Google Ads has no figure", async () => {
+  const local = {
+    ...KD,
+    country: "GB",
+    location: "Leeds,England,United Kingdom",
+    keywords: [
+      { keyword: "boiler repair leeds", volume: 320, difficulty: null, cpc: 2.5, intent: [] },
+      { keyword: "how much is a boiler service", volume: null, difficulty: null, cpc: null, intent: [] },
+    ],
+    competitors: [],
+  };
+  const { html, md } = await render({ keywordIdeas: IDEAS, keywordData: local });
+  assert.match(html, /for Leeds, England, United Kingdom: monthly Google searches there, from Google Ads/);
+  assert.doesNotMatch(html, /<th[^>]*>Difficulty</, "Google Ads has no difficulty or intent");
+  assert.match(md, /\| how much is a boiler service \| no data \|/);
+  assert.match(html, /320 searches a month in Leeds, England, United Kingdom/);
 });
 
 test("the report reads keyword-data.json next to the audit, for the same site only", async () => {
