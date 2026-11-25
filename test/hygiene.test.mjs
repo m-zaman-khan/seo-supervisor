@@ -8,6 +8,7 @@ import { serve } from "./serve.mjs";
 import { SCRIPTS, node, tmp } from "./helpers.mjs";
 import {
   analyticsTwice,
+  googleTags,
   secretsIn,
   hiddenLinks,
   aiInstructions,
@@ -81,6 +82,48 @@ test("analyticsTwice: one GA4 ID set up in two scripts, or one Tag Manager conta
     ["a commented-out copy", `${GA("G-ABC1234567")}<!-- ${GA("G-ABC1234567")} -->`],
   ])
     assert.deepEqual(analyticsTwice(html), [], why);
+});
+
+test("googleTags: every GA4 ID and Tag Manager container a page sets up, once each", () => {
+  assert.deepEqual(googleTags(GTM("GTM-K9X2PQ") + GTM_BODY("GTM-K9X2PQ") + GA("G-XYZ7654321") + GA("G-ABC1234567")), [
+    "G-ABC1234567",
+    "G-XYZ7654321",
+    "GTM-K9X2PQ",
+  ]);
+  assert.deepEqual(googleTags(`<!-- ${GA("G-ABC1234567")} --><p>G-ABC1234567</p>`), []);
+});
+
+test("the crawl notes pages with no Google tag among tagged ones, and pages with other tag IDs, as information", async () => {
+  const dir = tmp(),
+    pages = {
+      "/": GA("G-ABC1234567"),
+      "/about/": GA("G-ABC1234567"),
+      "/contact/": "",
+      "/events/": GA("G-OTHER12345"),
+      "/hidden/": GA("G-ABC1234567"),
+    };
+  for (const [p, head] of Object.entries(pages)) {
+    mkdirSync(join(dir, p), { recursive: true });
+    writeFileSync(join(dir, p, "index.html"), page("Heating in Leeds " + p, { head }));
+  }
+  const site = await serve(dir),
+    out = join(tmp(), "c.json");
+  try {
+    await node([join(SCRIPTS, "seo-crawl.mjs"), "--url", site.url, "--out", out]);
+  } finally {
+    await site.close();
+  }
+  const r = JSON.parse(readFileSync(out, "utf8"));
+  assert.ok(
+    r.notes.some(n => /^1 of 5 pages carry no Google Analytics or Tag Manager tag/.test(n) && /\/contact\//.test(n)),
+    r.notes.join("\n"),
+  );
+  assert.ok(
+    r.notes.some(n => /G-ABC1234567 on 3 pages; G-OTHER12345 on 1 page/.test(n) && /\/events\//.test(n)),
+    r.notes.join("\n"),
+  );
+  assert.ok(!r.findings.some(f => /analytics|tag/.test(f.check)), "information only");
+  assert.deepEqual(r.pages.find(p => new URL(p.url).pathname === "/events/").googleTags, ["G-OTHER12345"]);
 });
 
 // ---------- secret keys ----------

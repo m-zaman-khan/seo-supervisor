@@ -88,6 +88,7 @@ export async function hygieneChecks(site, UA) {
         self.map(x => `${x.kind} “${x.name || x.id}”${x.type ? ` (${x.type})` : ""}`).join("; "),
       );
   }
+  analyticsSpread(read, notes);
   if (devPages)
     notes.push(
       `${devPages} page(s) link to or load other local addresses, e.g. ${quote(devExample)}. That's normal on a local build when they come from development settings, such as an API or image server on another port; check that the production build fills them from production settings, or crawl staging or the live site, where they count as findings (dev-address, CRAWL-07).`,
@@ -207,6 +208,35 @@ export async function hygieneChecks(site, UA) {
       add("pdf-over-64mb", u, `${Math.round(sizes[i] / 1048576)} MB, linked from ${pdfs.get(u).pages} page(s)`);
   });
   if (pdfs.size > heads.length) notes.push(`PDF sizes were checked for the first 50 of ${pdfs.size} linked PDFs.`);
+}
+
+// Pages with no Google tag while others have one, or another set of IDs, as after a move or a template change. A
+// moved site may get a property of its own; mixed IDs within one site split its reports.
+// https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes#prepare-new-site
+function analyticsSpread(read, notes) {
+  const sets = new Map(), // the IDs joined -> pages
+    none = [];
+  for (const p of read) {
+    const k = (p.hygieneSignals.tags || []).join(" + ");
+    if (!k) none.push(p.finalUrl);
+    else (sets.get(k) || sets.set(k, []).get(k)).push(p.finalUrl);
+  }
+  if (!sets.size) return;
+  if (none.length)
+    notes.push(
+      `${none.length} of ${read.length} pages carry no Google Analytics or Tag Manager tag while the rest do, e.g. ${quote(none[0])}, so visits to them aren't measured. Information only: fine for a page left out on purpose.`,
+    );
+  if (sets.size > 1) {
+    const by = [...sets].sort((a, b) => b[1].length - a[1].length);
+    notes.push(
+      `The pages set up different Google tag IDs: ${by
+        .slice(0, 4)
+        .map(([ids, l]) => `${ids} on ${l.length} page${l.length === 1 ? "" : "s"}`)
+        .join(
+          "; ",
+        )}, e.g. ${quote(by.at(-1)[1][0])}. A site usually sends every page to one GA4 property and one Tag Manager container, or its reports split. Information only; after a move, a new ID for the new site is fine.`,
+    );
+  }
 }
 
 // Compares the Markdown served for Accept: text/markdown with the page's words, on the render sample, only when the

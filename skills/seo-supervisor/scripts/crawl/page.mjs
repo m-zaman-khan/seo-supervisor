@@ -39,6 +39,7 @@ import {
 import { fragmentLinks } from "../checks/crawl.mjs";
 import {
   analyticsTwice,
+  googleTags,
   secretsIn,
   hiddenLinks,
   aiInstructions,
@@ -779,6 +780,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     };
     rec.hygieneSignals = {
       analytics: analyticsTwice(html),
+      tags: googleTags(html),
       keys: keys.map(k => `${k.label} (${k.shown})`),
       scrub: keys.flatMap(k => pickMainWords(k.raw)),
       hidden: hiddenLinks(body),

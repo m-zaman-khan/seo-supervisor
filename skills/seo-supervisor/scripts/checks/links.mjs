@@ -565,11 +565,18 @@ const keyOf = u => {
 // old page had, a structured data type it had (retired ones aside), or indexing (expected before launch).
 function movedPagesLost(moved, { crawls, byPage, add, notes, ignoreNoindex, first }) {
   let matched = 0;
+  const untagged = [], // [new page, the old page's tag IDs]
+    tagged = new Set();
   for (const [e, fin] of moved) {
     const o = crawls.map(m => m.get(e.key)).find(Boolean),
       n = byPage.get(fin);
     if (!o) continue;
     matched++;
+    // A lost tag is a note, not a finding, and a new ID for the moved site is fine.
+    if (o.googleTags?.length && n?.hygieneSignals && !n.hygieneSignals.tags?.length && !tagged.has(fin)) {
+      tagged.add(fin);
+      untagged.push([n.finalUrl, o.googleTags]);
+    }
     if (!n?.html || !first("moved-page-lost", e.key)) continue;
     const types = new Set(n.types || []),
       gone = (o.schema || []).filter(t => !types.has(t) && !RETIRED.has(t));
@@ -586,6 +593,10 @@ function movedPagesLost(moved, { crawls, byPage, add, notes, ignoreNoindex, firs
         `replaces ${new URL(e.url).pathname + new URL(e.url).search}; ${lost.length ? `lost ${lost.join(", ")}${noindex ? ", and it's noindex now" : ""}` : "it's noindex now"}`,
       );
   }
+  if (untagged.length)
+    notes.push(
+      `${untagged.length} moved page(s) lost the Google tag their old page had (${[...new Set(untagged.flatMap(([, t]) => t))].join(", ")}), e.g. ${quote(untagged[0][0])}, so visits to them aren't measured. Information only: a new tag ID for the new site is fine, but none isn't.`,
+    );
   if (!matched)
     notes.push(
       "None of the old URLs that redirect is in an earlier crawl, so the old and new pages weren't compared. Crawl the old site once before the move: the next crawl then compares each old page's title, H1, structured data and noindex with its new page.",

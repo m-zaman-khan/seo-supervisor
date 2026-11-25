@@ -1325,6 +1325,7 @@ const report = {
     ogUrl: p.ogUrl,
     hreflang: (p.hreflang || []).map(h => ({ lang: h.lang, href: h.href })),
     ...(p.shortlink ? { shortlink: p.shortlink } : {}),
+    googleTags: p.hygieneSignals?.tags ?? [],
   })),
 };
 mkdirSync(dirname(OUT), { recursive: true });

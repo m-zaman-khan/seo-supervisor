@@ -522,6 +522,38 @@ test("a dead old URL, or one whose new URL the crawl didn't find, names a sugges
   assert.match(CHECKS["redirect-broken"][4], /suggested.*our own guess/);
 });
 
+test("a moved page that lost its old page's Google tag is a note; a new tag ID is fine", async () => {
+  const earlier = [
+    {
+      pages: [
+        { url: "https://old.example/a", status: 200, title: "A", h1: 1, googleTags: ["G-OLD1234567"] },
+        { url: "https://old.example/b", status: 200, title: "B", h1: 1, googleTags: ["G-OLD1234567"] },
+        { url: "https://old.example/c", status: 200, title: "C", h1: 1 },
+      ],
+    },
+  ];
+  const tagged = tags => ({ title: "x", h1Count: 1, hygieneSignals: { tags } });
+  const byPage = new Map([
+    newPage("/new-a", tagged([])),
+    newPage("/new-b", tagged(["G-NEW7654321"])),
+    newPage("/new-c", tagged([])),
+  ]);
+  const routes = Object.fromEntries(
+    ["a", "b", "c"].flatMap(x => [
+      [`/${x}`, [301, `/new-${x}`]],
+      [`/${x}/`, [301, `/new-${x}`]],
+    ]),
+  );
+  const r = await run(["/a", "/b", "/c"], routes, { byPage, earlier: () => earlier });
+  const lost = r.notes.filter(n => /Google tag/.test(n));
+  assert.equal(lost.length, 1, r.notes.join("\n"));
+  assert.match(
+    lost[0],
+    /^1 moved page\(s\) lost the Google tag their old page had \(G-OLD1234567\), e\.g\. ".*\/new-a"/,
+  );
+  assert.ok(!r.findings.has("moved-page-lost"), "information only; /c's old crawl didn't record its tags");
+});
+
 test("a new column still marked suggested isn't the old URL's target until the owner confirms it", async () => {
   const r = await run(["old,new,clicks", "/a,suggested: https://site.example/new-a,4", "/b,/new-b"], {});
   assert.deepEqual(r.at("old-url-not-redirected"), ["/b"]);

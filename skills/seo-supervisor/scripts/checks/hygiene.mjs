@@ -110,16 +110,21 @@ const JS = /^((text|application)\/(x-)?(java|ecma)script|module)?$/i;
 // Tag Manager's <noscript> iframe is its own second half.
 const CONFIG = /\bgtag\s*\(\s*["']config["']\s*,\s*["'](G-[A-Z0-9]{4,})["']/g,
   CONTAINER = /\b(GTM-[A-Z0-9]{4,})\b/g;
+const scriptIds = html =>
+  [...noComments(html).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
+    .filter(([, a]) => JS.test((attr(a, "type") || "").trim()))
+    .map(([, a, js]) => {
+      const ids = new Set([...js.matchAll(CONFIG)].map(m => m[1]));
+      const src = attr(a, "src") || "";
+      if (/googletagmanager\.com\/gtm\.js/i.test(src)) for (const [, id] of src.matchAll(CONTAINER)) ids.add(id);
+      if (/googletagmanager\.com\/gtm\.js/i.test(js)) for (const [, id] of js.matchAll(CONTAINER)) ids.add(id);
+      return ids;
+    });
+// Every GA4 ID and Tag Manager container the page sets up, for which pages are measured and by what.
+export const googleTags = html => [...new Set(scriptIds(html).flatMap(ids => [...ids]))].sort();
 export function analyticsTwice(html) {
   const seen = new Map();
-  for (const [, a, js] of noComments(html).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
-    if (!JS.test((attr(a, "type") || "").trim())) continue;
-    const ids = new Set([...js.matchAll(CONFIG)].map(m => m[1]));
-    const src = attr(a, "src") || "";
-    if (/googletagmanager\.com\/gtm\.js/i.test(src)) for (const [, id] of src.matchAll(CONTAINER)) ids.add(id);
-    if (/googletagmanager\.com\/gtm\.js/i.test(js)) for (const [, id] of js.matchAll(CONTAINER)) ids.add(id);
-    for (const id of ids) seen.set(id, (seen.get(id) || 0) + 1);
-  }
+  for (const ids of scriptIds(html)) for (const id of ids) seen.set(id, (seen.get(id) || 0) + 1);
   return [...seen]
     .filter(([, n]) => n > 1)
     .map(([id, n]) => (id.startsWith("GTM-") ? `${id} loaded ${n} times` : `${id} set up in ${n} scripts`));
