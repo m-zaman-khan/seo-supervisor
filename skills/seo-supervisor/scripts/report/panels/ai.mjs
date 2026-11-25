@@ -187,6 +187,10 @@ export function aiPanels({ raw, lighthouse }) {
             others: counts(e.others),
             pages: counts(e.pages),
             never: strs(e.neverCited),
+            wrongFactAnswers: cnt(e.wrongFactAnswers),
+            wrongFacts: (Array.isArray(e.wrongFacts) ? e.wrongFacts : []).filter(
+              f => obj(f) && typeof f.said === "string" && typeof f.claim === "string",
+            ),
           })),
         }
       : null;
@@ -235,6 +239,10 @@ export function aiPanels({ raw, lighthouse }) {
       ["Other sites cited most", e.others.map(([d, n]) => [d, `cited in ${n} of ${plural(e.answers, "answer")}`])],
       ["Your pages cited", e.pages.map(([p, n]) => [{ code: p }, citedIn(n)])],
       ["Questions whose answers never cited your site", e.never.map(neverRow)],
+      [
+        `Possible wrong facts, in ${e.wrongFactAnswers ?? "some"} of ${plural(e.answers, "answer")} (plain matching against your confirmed claims, so check each one)`,
+        e.wrongFacts.map(f => [f.said, `your confirmed claim: ${f.claim}`, " · "]),
+      ],
     ].filter(([, rows]) => rows.length);
   // Per engine: one line on the page; in the Markdown, a ### heading with the line and why it stopped.
   const engineHead = e => ({

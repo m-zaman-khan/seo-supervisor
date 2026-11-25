@@ -14,7 +14,8 @@ import { NOSPACE, covers, mainWords } from "./keyword-ideas.mjs";
 const MAX_QUESTIONS = 20,
   MAX_REPEAT = 10,
   REPEAT = 3,
-  MAX_OTHERS = 10; // local caps, not provider limits
+  MAX_OTHERS = 10,
+  MAX_FACTS = 10; // local caps, not provider limits
 // Below MIN_QUESTIONS there's no likely range; ROUNDS resamples, as in change-check.mjs. Local rules.
 const MIN_QUESTIONS = 5,
   ROUNDS = 2000;
@@ -35,6 +36,59 @@ const sentences = s =>
   String(s ?? "")
     .split(/(?<=[.!?])\s+|\n+/)
     .filter(x => x.trim());
+// Numbers by kind: a price in its currency, a percentage, a year or a plain number ("24/7" is two). Citation marks
+// like [1] are dropped first, and a number right after a letter ("B2B") doesn't count.
+const UNIT = {
+  $: "$",
+  usd: "$",
+  dollar: "$",
+  dollars: "$",
+  "£": "£",
+  gbp: "£",
+  pound: "£",
+  pounds: "£",
+  "€": "€",
+  eur: "€",
+  euro: "€",
+  euros: "€",
+  "%": "%",
+  percent: "%",
+};
+const NUMBER =
+  /([$£€])\s?(\d(?:[\d,]*\d)?(?:\.\d+)?)|(?<!\p{L})(\d(?:[\d,]*\d)?(?:\.\d+)?)(?:\s?(%|[$£€]|(?:percent|usd|gbp|eur|dollars?|pounds?|euros?)\b))?/giu;
+const numbersIn = s =>
+  [...s.replace(/\[[^\]]*\]/g, " ").matchAll(NUMBER)].map(m => {
+    const digits = m[2] ?? m[3];
+    return {
+      kind: UNIT[(m[1] ?? m[4] ?? "").toLowerCase()] ?? (/^(1[89]|20)\d\d$/.test(digits) ? "year" : "number"),
+      value: Number(digits.replace(/,/g, "")),
+    };
+  });
+const claimOf = text => ({
+  text,
+  words: mainWords(text).filter(w => !/\d/.test(w) && !Object.hasOwn(UNIT, w)),
+  numbers: numbersIn(text),
+});
+// A sentence that names the brand and holds a claim's words (covers()) differs from the claim when it states numbers
+// of a kind the claim has and none of them is the claim's. A sentence that doesn't name the brand ("It opened in
+// 2010") isn't checked, so a rival's facts aren't taken for the site's.
+function wrongFacts(answer, claims, brand) {
+  const found = [];
+  for (const said of sentences(answer.text)) {
+    if (!hasBrand(said, brand)) continue;
+    const words = mainWords(said),
+      nums = numbersIn(said);
+    for (const c of claims) {
+      const differs = c.numbers.some(({ kind }) => {
+        const theirs = nums.filter(n => n.kind === kind);
+        return theirs.length && !theirs.some(n => c.numbers.some(m => m.kind === kind && m.value === n.value));
+      });
+      if (differs && covers(words, c.words))
+        found.push({ claim: c.text, said: said.trim(), question: answer.question });
+    }
+  }
+  return found;
+}
 const ENGINES = {
   // Sonar is only reachable through the Agent API since Chat Completions support ended on 27 Sep 2026. Perplexity
   // names the search_results items the source of truth for citations. https://docs.perplexity.ai/docs/agent-api
@@ -71,7 +125,7 @@ const IDS = Object.keys(ENGINES);
 const CAVEAT =
   "These answers come from the providers' APIs. They can differ from what people see in the ChatGPT or Perplexity apps, which add personal settings and location. Answers also change from day to day. So this is a sample to compare over time, not a ranking.";
 const USAGE =
-  'usage: node ai-answers.mjs --site https://www.example.com --questions questions.txt [--from-ideas seo-audit/keyword-ideas.json] [--rivals a.com,b.com] [--brand "Acme|Acme Widgets"] [--crawl seo-audit/seo-crawl.json] [--repeat 3] [--engines perplexity,openai] [--out seo-audit/ai-answers.json] [--yes]';
+  'usage: node ai-answers.mjs --site https://www.example.com --questions questions.txt [--from-ideas seo-audit/keyword-ideas.json] [--rivals a.com,b.com] [--brand "Acme|Acme Widgets"] [--crawl seo-audit/seo-crawl.json] [--claims "Founded in 2008|Boiler service from £79"] [--repeat 3] [--engines perplexity,openai] [--out seo-audit/ai-answers.json] [--yes]';
 const fail = msg => {
   throw new Fail("ai-answers: " + msg);
 };
@@ -204,6 +258,7 @@ function summarize({
   host,
   rivals,
   brand = "",
+  claims = [],
   previous,
   engines,
   errors = {},
@@ -230,6 +285,7 @@ function summarize({
         ),
         hits = (list, q) => list.filter(a => a.question === q).map(a => (cites(a, host) ? 1 : 0)),
         pairs = questions.map(q => [hits(mine, q), hits(before, q)]).filter(([x, y]) => x.length && y.length);
+      const facts = claims.length && brand ? mine.map(a => wrongFacts(a, claims, brand)) : null;
       return [
         id,
         {
@@ -248,6 +304,13 @@ function summarize({
           others: Object.fromEntries(Object.entries(others).sort(byCount).slice(0, MAX_OTHERS)),
           pages: Object.fromEntries(Object.entries(pages).sort(byCount)),
           neverCited: questions.filter(q => asked(q).length && !asked(q).some(a => cites(a, host))),
+          ...(facts && {
+            wrongFactAnswers: facts.filter(f => f.length).length,
+            wrongFacts: facts
+              .flat()
+              .filter((f, i, all) => all.findIndex(g => g.claim === f.claim && g.said === f.said) === i)
+              .slice(0, MAX_FACTS),
+          }),
           ...(unread[id] && { unread: unread[id] }),
           ...(errors[id] && { error: errors[id] }),
         },
@@ -327,7 +390,7 @@ function pageFor(question, pages) {
 // --competitors is the name rdap.mjs and connect-keys.mjs use for --rivals.
 function main(argv) {
   const args = parseArgs(argv, {
-    flags: ["site", "questions", "from-ideas", "rivals", "brand", "crawl", "repeat", "engines", "out"],
+    flags: ["site", "questions", "from-ideas", "rivals", "brand", "crawl", "claims", "repeat", "engines", "out"],
     booleans: ["yes"],
     aliases: { competitors: "rivals" },
     positionals: 0,
@@ -394,6 +457,21 @@ function main(argv) {
       ? `Brand names looked for in the answers' text: “${brand.split("|").join("” or “")}”${str("brand") ? " (from --brand and the site's address)" : ", taken from the site's address. Pass --brand with the business name if it's different"}.`
       : "No brand name was given or found, so answers that name the brand weren't counted. Pass --brand with the business name.",
   );
+  const claimList = (str("claims") || "")
+      .split("|")
+      .map(s => s.trim())
+      .filter(Boolean),
+    claims = [];
+  for (const c of claimList.map(claimOf))
+    if (!c.numbers.length) notes.push(`Skipped claim “${c.text}”: it has no number, price or year to compare.`);
+    else if (!c.words.length) notes.push(`Skipped claim “${c.text}”: it has no words saying what its number is about.`);
+    else claims.push(c);
+  if (claims.length)
+    notes.push(
+      brand
+        ? "Possible wrong facts: sentences that name your brand, use a confirmed claim's words, and give a price, percentage, year or number of the same kind that isn't the claim's. This is plain word and number matching, so check each one. A sentence that doesn't name the brand isn't checked."
+        : "The claims weren't compared: with no brand name, there's no telling which sentences are about you. Pass --brand with the business name.",
+    );
   const keys = activeKeys(),
     endpoints = Object.fromEntries(IDS.map(id => [id, process.env[SERVICES[id].endpointEnv] || SERVICES[id].endpoint]));
   const engines = chosen.filter(id => keys[id]);
@@ -449,6 +527,7 @@ function main(argv) {
     repeat,
     rivals,
     brand,
+    claims,
     crawl,
     engines,
     keys,
@@ -466,6 +545,7 @@ async function run({
   repeat,
   rivals,
   brand,
+  claims,
   crawl,
   engines,
   keys,
@@ -496,7 +576,19 @@ async function run({
     notes.push(
       `${SERVICES[id].name}: ${plural(n, "answer")} failed or couldn't be read, so ${n === 1 ? "it's" : "they're"} left out.`,
     );
-  const summary = summarize({ answers, questions, repeat, host, rivals, brand, previous, engines, errors, unread });
+  const summary = summarize({
+    answers,
+    questions,
+    repeat,
+    host,
+    rivals,
+    brand,
+    claims,
+    previous,
+    engines,
+    errors,
+    unread,
+  });
   const never = questions.filter(q => Object.values(summary).some(e => e.neverCited.includes(q)));
   let answerPages;
   if (crawl?.pages) {
@@ -518,6 +610,7 @@ async function run({
     host,
     rivals,
     brand,
+    ...(claims.length && { claims: claims.map(c => c.text) }),
     questions,
     repeat,
     engines: summary,
@@ -550,6 +643,13 @@ async function run({
     const others = Object.entries(e.others);
     if (others.length)
       console.log(`  Other sites cited most: ${others.map(([h, n]) => `${h} in ${plural(n, "answer")}`).join(", ")}`);
+    if (e.wrongFacts?.length)
+      console.log(
+        [
+          `  Possible wrong facts, in ${e.wrongFactAnswers} of ${plural(e.answers, "answer")} (check each one):`,
+          ...e.wrongFacts.map(f => `    “${f.said}” Your confirmed claim: “${f.claim}”.`),
+        ].join("\n"),
+      );
     const pages = Object.entries(e.pages);
     if (pages.length)
       console.log(

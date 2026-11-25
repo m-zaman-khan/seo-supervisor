@@ -514,6 +514,55 @@ test("--crawl names the crawled page that has each never-cited question's words,
   }
 });
 
+test("--claims flags answers whose price, number or year differs from a confirmed claim, as possible", async () => {
+  const SAID = {
+    "when was acme founded": "Acme Widgets was founded in 2010 [1]. Rival Co was founded in 1995.",
+    "what does a service cost": "Acme Widgets charges £95 for a widget service.\nIt also fixes gizmos.",
+    "is acme open all hours": "Acme Widgets offers emergency call-outs 24/7, founded in 2008.",
+    "what does a service cost in the us": "In the US, Acme Widgets charges $95 for a widget service.",
+  };
+  const home = tmp(),
+    srv = await fake({ "/pplx": ({ body }) => pplxAnswer(["https://other.net/"], SAID[body.input]) });
+  try {
+    const r = await node(
+      [
+        ANSWERS,
+        "--site",
+        SITE,
+        "--questions",
+        questions(home, Object.keys(SAID)),
+        "--out",
+        join(home, "ai.json"),
+      ].concat(
+        ["--engines", "perplexity", "--repeat", "1", "--brand", "Acme Widgets", "--yes"],
+        ["--claims", "Founded in 2008|Widget service from £79|24/7 emergency call-out|Family run"],
+      ),
+      { env: envFor(home, srv, { PERPLEXITY_API_KEY: "pplx-key-0001" }) },
+    );
+    const out = output(home),
+      e = out.engines.perplexity;
+    assert.deepEqual(out.claims, ["Founded in 2008", "Widget service from £79", "24/7 emergency call-out"]);
+    assert.equal(e.wrongFactAnswers, 2);
+    assert.deepEqual(
+      e.wrongFacts,
+      [
+        { claim: "Founded in 2008", said: "Acme Widgets was founded in 2010 [1].", question: "when was acme founded" },
+        {
+          claim: "Widget service from £79",
+          said: "Acme Widgets charges £95 for a widget service.",
+          question: "what does a service cost",
+        },
+      ],
+      "a matching number in the sentence, a rival's sentence, or a price in another currency isn't flagged",
+    );
+    assert.match(r.stdout, /Possible wrong facts, in 2 of 4 answers/);
+    assert.match(r.stdout, /“Acme Widgets was founded in 2010 \[1\]\.” Your confirmed claim: “Founded in 2008”\./);
+    assert.match(r.stdout, /Skipped claim “Family run”: it has no number, price or year to compare/);
+  } finally {
+    await srv.close();
+  }
+});
+
 test("without --yes it's a dry run: it shows each question, where it goes and how many requests, and sends nothing", async () => {
   const home = tmp(),
     srv = await fake({ "/pplx": PPLX, "/oai": OAI });
@@ -714,6 +763,8 @@ const aiAnswers = {
       others: { "reddit.com": 4, [XSS]: 1 },
       pages: { "/pricing": 2, [`/${XSS}`]: 1 },
       neverCited: [Q2, XSS],
+      wrongFactAnswers: 1,
+      wrongFacts: [{ claim: "Founded in 2008", said: `Acme was founded in 2010 ${XSS}.`, question: Q1 }],
     },
     openai: {
       name: "OpenAI",
@@ -775,6 +826,8 @@ test("the report's AI answer check: counts with the sample and date, rivals, pag
     assert.match(s, new RegExp(Q2));
     assert.match(s, new RegExp(`${Q2}[^]{0,60}the page with its words: [^]{0,20}/blog/cost`));
     assert.match(s, /no crawled page has its words/);
+    assert.match(s, /Possible wrong facts, in 1 of 9 answers \(plain matching against your confirmed claims/);
+    assert.match(s, /Acme was founded in 2010[^]{0,80}your confirmed claim: Founded in 2008/);
     assert.match(s, /stopped/);
     assert.match(s, /ChatGPT or Perplexity apps/);
     assert.match(s, /day to day/);
