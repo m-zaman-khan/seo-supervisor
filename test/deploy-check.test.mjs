@@ -39,3 +39,34 @@ test("deploy-check reads the home page's canonical from the Link header too", as
   assert.match(c.text, /no canonical/);
   assert.match(c.text, /Link header/);
 });
+
+test("deploy-check judges Bing by Bingbot's own robots.txt group, else User-agent: *", async () => {
+  const state = txt => checkOf({ ...home(), "/robots.txt": [200, txt, ROBOTS[2]] }, "robots");
+  let c = await state("User-agent: *\nDisallow: /\n\nUser-agent: Googlebot\nAllow: /\n");
+  assert.equal(c.state, "warning");
+  assert.match(c.text, /Bingbot/);
+  c = await state("User-agent: *\nDisallow: /\n\nUser-agent: Googlebot\nAllow: /\n\nUser-agent: Bingbot\nAllow: /\n");
+  assert.equal(c.state, "warning", "other search engines are still kept out");
+  assert.match(c.text, /Googlebot and Bingbot have their own groups/);
+  c = await state("User-agent: *\nAllow: /\n\nUser-agent: bingbot\nDisallow: /\n");
+  assert.equal(c.state, "warning", "Bing's own group blocks it even when * allows everything");
+  assert.match(c.text, /blocks Bingbot from the whole site \(its own User-agent: Bingbot group\)/);
+  c = await state("User-agent: *\nDisallow: /private\n");
+  assert.equal(c.state, "ok");
+});
+
+test("deploy-check warns on a noindex that only Bing obeys", async () => {
+  const noindex = (head, headers) => checkOf(home(head, "", headers), "noindex");
+  let c = await noindex('<meta name="bingbot" content="noindex">');
+  assert.equal(c.state, "warning");
+  assert.match(c.text, /noindex for Bing only: a meta tag says <meta name="bingbot"/);
+  c = await noindex("", { "x-robots-tag": "bingbot: noindex" });
+  assert.equal(c.state, "warning");
+  assert.match(c.text, /the X-Robots-Tag header says bingbot: noindex/);
+  c = await noindex('<meta name="robots" content="noindex">');
+  assert.equal(c.state, "blocker", "everyone's noindex is still a blocker");
+  c = await noindex('<meta name="googlebot" content="noindex"><meta name="bingbot" content="noindex">');
+  assert.equal(c.state, "blocker");
+  c = await noindex('<meta name="bingbot" content="nosnippet">');
+  assert.equal(c.state, "ok");
+});

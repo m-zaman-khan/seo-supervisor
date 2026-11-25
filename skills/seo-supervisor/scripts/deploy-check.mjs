@@ -99,13 +99,15 @@ const attr = (tag, name) => {
   return m ? (m[1] ?? m[2] ?? m[3]) : null;
 };
 const tags = (html, el) => html.match(new RegExp(`<${el}\\b[^>]*>`, "gi")) || [];
-// noindex, or none (which includes it). Another crawler's directive, and max-image-preview's "none" value, aren't
-// Google's noindex. https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag
+// noindex, or none (which includes it), for bot. Another crawler's directive, and max-image-preview's "none" value,
+// aren't its noindex. Bing reads <meta name="bingbot"> and a "bingbot:" X-Robots-Tag the same way.
+// https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag
+// https://www.bing.com/webmasters/help/robots-meta-tags-and-attributes-that-bing-supports-5198d240
 // Known limit: a directive after another crawler's name ("otherbot: nofollow, noindex") reads as everyone's. Carry the
 // crawler name across the list, as backlinks.mjs pageNofollow does, if that matters.
-function noindexOf(html, header) {
+function noindexOf(html, header, bot = "googlebot") {
   const meta = tags(html, "meta")
-    .filter(t => /^(robots|googlebot)$/i.test(attr(t, "name") || ""))
+    .filter(t => ["robots", bot].includes((attr(t, "name") || "").toLowerCase()))
     .find(t => (attr(t, "content") || "").split(",").some(d => /^(noindex|none)$/i.test(d.trim())));
   if (meta) return `a meta tag says ${meta}`;
   const h = (header || "")
@@ -113,7 +115,7 @@ function noindexOf(html, header) {
     .map(d => d.trim())
     .find(d => {
       const m = /^(?:([a-z][\w-]*)\s*:\s*)?(noindex|none)$/i.exec(d);
-      return m && (!m[1] || /^googlebot$/i.test(m[1]));
+      return m && (!m[1] || m[1].toLowerCase() === bot);
     });
   return h ? `the X-Robots-Tag header says ${h}` : null;
 }
@@ -194,14 +196,22 @@ export async function deployCheck(
   else put("home", homeOk ? "ok" : "blocker", `The home page answers ${home.res.status}${via}.`);
   if (!homeOk) put("noindex", "skipped", "The home page didn't load, so its robots rules weren't read.");
   else {
-    const n = noindexOf(home.body, home.res.headers.get("x-robots-tag"));
-    put(
-      "noindex",
-      n ? "blocker" : "ok",
-      n
-        ? `The home page is noindex: ${n}. Search engines drop it, and often the whole site follows.`
-        : "The home page isn't noindex.",
-    );
+    const xrt = home.res.headers.get("x-robots-tag"),
+      n = noindexOf(home.body, xrt),
+      bing = !n && noindexOf(home.body, xrt, "bingbot");
+    if (n)
+      put(
+        "noindex",
+        "blocker",
+        `The home page is noindex: ${n}. Search engines drop it, and often the whole site follows.`,
+      );
+    else if (bing)
+      put(
+        "noindex",
+        "warning",
+        `The home page is noindex for Bing only: ${bing}. Bing drops it, and often the whole site follows.`,
+      );
+    else put("noindex", "ok", "The home page isn't noindex.");
   }
   // Google halts crawling the whole site while robots.txt answers 5xx or 429, and reads a 4xx as no rules. Right after
   // a deploy that halt is immediate, so it's a blocker.
@@ -231,11 +241,21 @@ export async function deployCheck(
         ? "robots.txt blocks Googlebot from the whole site (its own User-agent: Googlebot group)."
         : "robots.txt blocks every crawler without a group of its own (User-agent: *) from the whole site, Googlebot included.",
     );
+  // Bingbot also obeys only its own group, else `*`.
+  // https://www.bing.com/webmasters/help/how-to-create-a-robots-txt-file-cb7c31ec
+  else if (!allowedBy(groupOf(rules, "bingbot"), "/"))
+    put(
+      "robots",
+      "warning",
+      groupFor(rules, "bingbot")
+        ? "robots.txt blocks Bingbot from the whole site (its own User-agent: Bingbot group), so Bing can't crawl it."
+        : "robots.txt blocks every crawler without a group of its own (User-agent: *) from the whole site. Googlebot has its own group that lets it in, but Bingbot and other search engines without a group are kept out.",
+    );
   else if (!allowedBy(groupFor(rules, "*"), "/"))
     put(
       "robots",
       "warning",
-      "robots.txt blocks every crawler without a group of its own (User-agent: *) from the whole site. Googlebot has its own group that lets it in, but Bing and other search engines without a group are kept out.",
+      "robots.txt blocks every crawler without a group of its own (User-agent: *) from the whole site. Googlebot and Bingbot have their own groups that let them in, but other search engines without one are kept out.",
     );
   else put("robots", "ok", "robots.txt doesn't block the home page.");
   if (!rules?.sitemaps.length)
