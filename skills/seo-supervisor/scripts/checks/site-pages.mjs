@@ -350,6 +350,12 @@ export function checkPages(site) {
     );
     if (basics.length) add("doc-basics", u, basics.join(", "));
     if (p.charsetMismatch) add("charset-mismatch", u, p.charsetMismatch);
+    if (p.charsetLate)
+      add(
+        p.charsetLate.header ? "charset-late-has-header" : "charset-late",
+        u,
+        `the tag ends at byte ${p.charsetLate.at.toLocaleString("en")}`,
+      );
     if (p.refreshTo) add("meta-refresh", u, `→ ${p.refreshTo}`);
     evalRules("REND-10"); // only once a page was checked; PERF-10 waits for Chrome's own test
     if (p.obsolete.length) add("obsolete-tags", u, p.obsolete.map(t => `<${t}>`).join(", "));

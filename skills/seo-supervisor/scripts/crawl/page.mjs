@@ -386,6 +386,15 @@ export function analyze(url, html, headers, xRobotsLines, site) {
       )
       .find(Boolean),
   );
+  // The declaration must end within the first 1,024 bytes; browsers look for it there, skipping comments.
+  // https://html.spec.whatwg.org/multipage/semantics.html#charset
+  const csTag = [...html.replace(/<!--[\s\S]*?-->/g, c => " ".repeat(c.length)).matchAll(/<meta\b[^>]*>/gi)].find(
+    ([t]) => {
+      const a = attrs(t);
+      return a.charset || (/^content-type$/i.test(a["http-equiv"] || "") && /charset=/i.test(a.content || ""));
+    },
+  );
+  const csEnd = csTag ? Buffer.byteLength(html.slice(0, csTag.index + csTag[0].length)) : 0;
   // Obsolete tags are looked for in the whole document, since a frameset takes the body's place.
   const noScripts = html.replace(/<(script|style|template)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->/gi, " ");
   const obsolete = [
@@ -475,6 +484,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     obsolete,
     charsetMismatch:
       headerCs && metaCs && encoding(headerCs) !== encoding(metaCs) ? `header: ${headerCs} · meta: ${metaCs}` : null,
+    charsetLate: csEnd > 1024 ? { at: csEnd, header: !!headerCs } : null,
     preloads:
       /<script\b[^>]*\btype\s*=\s*["']?speculationrules/i.test(html) ||
       headers.has("speculation-rules") ||

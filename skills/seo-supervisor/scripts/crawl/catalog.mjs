@@ -377,6 +377,22 @@ export const CHECKS = {
     "Browsers and search engines follow the server's Content-Type header over the page's own meta tag. If the page was saved in the encoding its meta tag names, accented letters, curly quotes and symbols turn into garbage on screen and in search snippets.",
     'Save and serve pages as UTF-8, and make the header (`Content-Type: text/html; charset=utf-8`) and `<meta charset="utf-8">` agree. The header usually comes from the server or CDN settings.',
   ],
+  // Severity by the header: when it names a charset, it wins over the meta tag.
+  // https://html.spec.whatwg.org/multipage/semantics.html#charset
+  "charset-late": [
+    "REND-09",
+    "medium",
+    n => `${n} page(s) declare their character set after the first 1,024 bytes, and not in the header`,
+    "Browsers look for the `<meta charset>` tag in the first 1,024 bytes before they start reading, and the HTML standard asks for it there. These pages put it later and the server's Content-Type header names no charset, so browsers start with a guessed encoding and may have to read the page again once they find the tag. When the guess sticks, accented letters, curly quotes and symbols turn into garbage on screen and in search snippets.",
+    'Put `<meta charset="utf-8">` first in `<head>`, before the title, scripts, styles and analytics snippets, and have the server send `Content-Type: text/html; charset=utf-8` as well.',
+  ],
+  "charset-late-has-header": [
+    "REND-09",
+    "low",
+    n => `${n} page(s) declare their character set after the first 1,024 bytes`,
+    "The HTML standard asks for the `<meta charset>` tag within the first 1,024 bytes, where browsers look for it. Here the server's Content-Type header names the charset, and browsers follow it, so these pages read correctly today. A copy served without that header (another host, a cache, a saved page) would have its encoding guessed.",
+    'Move `<meta charset="utf-8">` to the start of `<head>`, before the title, scripts, styles and analytics snippets.',
+  ],
   "obsolete-tags": [
     "REND-10",
     "low",

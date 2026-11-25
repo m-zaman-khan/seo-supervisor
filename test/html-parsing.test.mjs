@@ -7,6 +7,7 @@ import { serve } from "./serve.mjs";
 import { SCRIPTS, node, tmp } from "./helpers.mjs";
 import { attrs, decode } from "../skills/seo-supervisor/scripts/lib/html.mjs";
 import { analyze, readLight } from "../skills/seo-supervisor/scripts/crawl/page.mjs";
+import { CHECKS } from "../skills/seo-supervisor/scripts/crawl/catalog.mjs";
 import { readPage } from "../skills/seo-supervisor/scripts/checks/bots.mjs";
 import { trustFeatures } from "../skills/seo-supervisor/scripts/checks/trust.mjs";
 import { agentFeatures } from "../skills/seo-supervisor/scripts/checks/agents.mjs";
@@ -128,6 +129,33 @@ test("readLight: the title, lang, canonical, Google's robots rules, words and hr
       ctx2,
     ),
     null,
+  );
+});
+
+test("a charset declaration that ends past the first 1,024 bytes is late, counted in bytes; one in a comment doesn't count", () => {
+  const filler = n => `<script>/*${"x".repeat(n)}*/</script>`;
+  const at = (html, headers) => read(html, "https://site.example/", headers).charsetLate;
+  assert.equal(at(page("<title>Prices</title>")), null);
+  const late = `<!doctype html><html><head>${filler(1000)}<meta charset="utf-8"><title>Prices</title></head></html>`;
+  assert.deepEqual(at(late), { at: 1070, header: false });
+  assert.deepEqual(at(late, { "content-type": "text/html; charset=utf-8" }), { at: 1070, header: true });
+  const httpEquiv = late.replace(
+    '<meta charset="utf-8">',
+    '<meta http-equiv="Content-Type" content="text/html; charset=utf-8">',
+  );
+  assert.equal(at(httpEquiv)?.at, 1115);
+  // 400 two-byte letters are 800 bytes, so the tag ends past byte 1,024 though under 1,024 characters in.
+  const wide = `<!doctype html><html><head><title>${"é".repeat(400)}</title>${filler(150)}<meta charset="utf-8"></head></html>`;
+  assert.deepEqual([wide.indexOf("<meta") + 22, at(wide)?.at], [635, 1035]);
+  const commented = `<!doctype html><html><head><!-- <meta charset="utf-8"> -->${filler(1000)}<meta charset="utf-8"></head></html>`;
+  assert.ok(at(commented)?.at > 1024, "browsers skip comments when they look for the charset");
+  assert.equal(at(page(filler(2000))), null, "the first declaration is early; nothing after it counts");
+  assert.deepEqual(
+    [CHECKS["charset-late"].slice(0, 2), CHECKS["charset-late-has-header"].slice(0, 2)],
+    [
+      ["REND-09", "medium"],
+      ["REND-09", "low"],
+    ],
   );
 });
 
