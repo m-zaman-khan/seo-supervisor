@@ -87,13 +87,8 @@ export function readLight(html, url, headers = new Headers()) {
   const bodyStart = html.search(/<body\b/i),
     body = stripNonContent(bodyStart >= 0 ? html.slice(bodyStart) : html);
   const titleM = head.match(TITLE) || body.match(TITLE),
-    links = tagsOf(head, "link");
-  const canonical = canonicalsOf(
-    googleHead < 0 ? tagsOf(html, "link") : tagsOf(html.slice(0, googleHead), "link"),
-    headers.get("link"),
-    url,
-    url,
-  ).list[0];
+    links = googleHead < 0 ? tagsOf(html, "link") : tagsOf(html.slice(0, googleHead), "link");
+  const canonical = canonicalsOf(links, headers.get("link"), url, url).list[0];
   return {
     title: titleM ? textOf(titleM[1]) : null,
     lang: html.match(LANG_ATTR)?.[1] || null,
@@ -141,6 +136,12 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     /\b[Ll]orem [Ii]psum\b|\bTODO\b|\bTBD\b|\{\{\s*[\w.]+\s*\}\}|\[(?:[A-Z][A-Z _]{2,29})\]|�|\b(?:We|You|They|It|Don|Can|Isn|Won|Doesn|Didn|That|There)\?(?:ve|re|s|t|ll|d)\b/;
   const allMetas = tagsOf(html, "meta"),
     headLinks = tagsOf(head, "link");
+  const googleHeadLinks =
+    headStop.at < 0
+      ? tagsOf(html, "link")
+      : headStop.at === head.length
+        ? headLinks
+        : tagsOf(html.slice(0, headStop.at), "link");
   let bodyLinks;
   const bodyLinksOf = () => (bodyLinks ??= tagsOf(body, "link"));
   const robotsTags = allMetas.filter(m => ["robots", "googlebot"].includes((m.name || "").toLowerCase())); // Google honours robots meta in <body> too
@@ -152,7 +153,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
   const metaRules = robotsTags.flatMap(m => googleRobots(m.content)),
     headerRules = (xRobotsLines?.length ? xRobotsLines : [xRobots]).flatMap(googleRobots),
     directives = [...metaRules, ...headerRules];
-  const hreflang = headLinks
+  const hreflang = googleHeadLinks
     .filter(l => (l.rel || "").toLowerCase().split(/\s+/).includes("alternate") && l.hreflang && l.href)
     .map(l => ({ lang: l.hreflang, href: l.href }));
   // Render-blocking: head scripts without async, defer or type="module" (other types don't run, and browsers skip
@@ -410,12 +411,6 @@ export function analyze(url, html, headers, xRobotsLines, site) {
       if (!resolved.has(s)) resolved.set(s, urlOr(s, base));
       return resolved.get(s);
     };
-  const googleHeadLinks =
-    headStop.at < 0
-      ? tagsOf(html, "link")
-      : headStop.at === head.length
-        ? headLinks
-        : tagsOf(html.slice(0, headStop.at), "link");
   const canon = canonicalsOf(googleHeadLinks, headers.get("link"), url, base);
   const rec = {
     base,

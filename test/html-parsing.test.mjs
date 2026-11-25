@@ -195,6 +195,22 @@ test("lateHead: the head ends at the first element the head can't hold, and cano
   assert.equal(read(page("<title>T</title>", tags)).pageChecks.lateAt, null, "a tag in the body needs no such note");
 });
 
+test("hreflang is read from the head as Google reads it: one after an <img> in the head is late, and not counted", () => {
+  const de = '<link rel="alternate" hreflang="de" href="https://site.example/de/">',
+    fr = '<link rel="alternate" hreflang="fr" href="https://site.example/fr/">',
+    html = page(`<title>T</title>${de}<img src="/pixel.gif">${fr}`),
+    rec = read(html);
+  assert.deepEqual(
+    rec.hreflang.map(h => h.lang),
+    ["de"],
+  );
+  assert.deepEqual(rec.pageChecks.late, ["hreflang"]);
+  assert.deepEqual(
+    readLight(html, "https://site.example/pricing/").hreflang.map(h => h.lang),
+    ["de"],
+  );
+});
+
 // rel=canonical counts only in the head, the Link header works too, both at once is error prone, and absolute URLs are
 // recommended. https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls
 test("canonicals: from the head as Google reads it and the HTTP Link header; one only in the body counts as missing", () => {
