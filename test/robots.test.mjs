@@ -188,9 +188,9 @@ test("an hreflang link to a page robots.txt blocks for Googlebot is the low href
   const { checkHreflang, CHECKS } = await import("../skills/seo-supervisor/scripts/checks/hreflang.mjs");
   const L = "http://127.0.0.1:4000",
     versions = [
-      { lang: "en", href: "/en/" },
+      { lang: "en", href: "https://example.com/en/" },
       { lang: "de", href: "https://example.com/de/" },
-      { lang: "x-default", href: "/en/" },
+      { lang: "x-default", href: "https://example.com/en/" },
     ];
   const found = [];
   checkHreflang(
