@@ -205,7 +205,7 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
   };
   // manual: false goes through follow(), so each hop passes the guard. text is the content-type pattern of 2xx bodies
   // to read (true: HTML, XML, plain text). A body over max comes back empty and marked `over`, and an unread body is
-  // drained only up to PAGE_MAX, so no endless answer can fill memory.
+  // drained only up to PAGE_MAX, so no endless answer can fill memory. cookie: false leaves out --header-file's Cookie.
   async function get(
     url,
     {
@@ -217,10 +217,20 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
       lang = /** @type {string | undefined} */ (undefined),
       headers: more = /** @type {Record<string, string>} */ ({}),
       method = "GET",
+      range = /** @type {string | undefined} */ (undefined),
+      cookie = true,
     } = {},
   ) {
     if (!manual) return follow(url, ua);
     const own = ua === UA && urlOr(url)?.origin === START_ORIGIN;
+    const headers = withSite(url, {
+      "user-agent": ua,
+      accept,
+      ...(lang ? { "accept-language": lang } : {}),
+      ...(range ? { range } : {}),
+      ...more,
+    });
+    if (!cookie) delete headers.cookie;
     let waited = false;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
@@ -229,7 +239,7 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
         const res = await request(url, {
           method,
           redirect: "manual",
-          headers: withSite(url, { "user-agent": ua, accept, ...(lang ? { "accept-language": lang } : {}), ...more }),
+          headers,
           signal: AbortSignal.timeout(20000),
         });
         if ((res.status === 429 || (res.status === 503 && own)) && !waited) {

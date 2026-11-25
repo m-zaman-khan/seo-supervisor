@@ -255,3 +255,74 @@ test("the same site is www added or dropped, http upgraded to https, or another 
   assert.ok(!same("https://example.com/", "https://example.org/"));
   assert.ok(!same("https://example.com/", "https://shop.example.com/"));
 });
+
+test("the site's own links the crawl doesn't open (files, ?query pages, pages past --max) are asked for their status", async () => {
+  const headerFile = join(tmp(), "headers.txt");
+  writeFileSync(headerFile, "Cookie: session=s3cret-session-id\nX-Staging: let-me-in-please\n");
+  const asked = [];
+  const pdf = { type: "application/pdf", body: Buffer.from("%PDF-1.4 a small file") };
+  const r = await crawlSite(
+    {
+      "/": page(
+        "Boiler repairs in Leeds",
+        links(
+          "/a/",
+          "/b/",
+          "/guide.pdf",
+          "/brochure.pdf",
+          "/search?q=boilers",
+          "/products/?sort=price",
+          "/no-head.pdf",
+          "/head-wrong.pdf",
+          "/old-file.pdf",
+          "/busy.pdf",
+          "/members.pdf",
+          "/cdn-cgi/l/email-protection",
+        ),
+      ),
+      "/a/": page("Boiler servicing in Leeds"),
+      "/products/": page("Our boilers"),
+    },
+    {
+      args: ["--max", "2", "--header-file", headerFile],
+      files: { "/brochure.pdf": pdf, "/no-head.pdf": pdf, "/head-wrong.pdf": pdf },
+      before: (req, res) => {
+        const p = pathOf(req.url);
+        if (/\.pdf|\?|^\/b\/$|cdn-cgi/.test(p))
+          asked.push(`${req.method} ${p} ${req.headers.cookie ? "cookie" : ""}`.trim());
+        if (p === "/no-head.pdf" && req.method === "HEAD") return !!res.writeHead(405).end();
+        if (p === "/head-wrong.pdf" && req.method === "HEAD") return !!res.writeHead(404).end();
+        if (p === "/search?q=boilers") return !!res.writeHead(500).end();
+        if (p === "/old-file.pdf") return !!res.writeHead(301, { Location: "/files/new.pdf" }).end();
+        if (p === "/busy.pdf") return !!res.writeHead(429, { "Retry-After": "1" }).end();
+        if (p === "/members.pdf" && !req.headers.cookie) return !!res.writeHead(403).end();
+        return false;
+      },
+    },
+  );
+  const origin = new URL(r.startUrl).origin;
+  assert.deepEqual(
+    (r.findings.find(f => f.check === "broken-internal-link")?.evidence || []).map(e => e.detail).sort(),
+    [
+      `links to ${origin}/b/: status 404`,
+      `links to ${origin}/guide.pdf: status 404`,
+      `links to ${origin}/old-file.pdf: status 404`,
+      `links to ${origin}/search?q=boilers: status 500`,
+    ],
+  );
+  assert.ok(!asked.some(a => /cdn-cgi/.test(a)), asked.join("\n"));
+  assert.ok(!asked.some(a => / cookie$/.test(a)), `no cookie goes with a status check:\n${asked.join("\n")}`);
+  assert.equal(
+    asked.find(a => a.includes("/brochure.pdf")),
+    "HEAD /brochure.pdf",
+    "a file that answers HEAD isn't downloaded",
+  );
+  assert.ok(
+    asked.includes("GET /no-head.pdf") && asked.includes("GET /head-wrong.pdf"),
+    "a failed HEAD is asked again",
+  );
+  const note = r.notes.find(n => /for their status only/.test(n)) ?? assert.fail(r.notes.join("\n"));
+  assert.match(note, /^Asked 10 /);
+  assert.match(r.notes.find(n => /login/.test(n) && /members\.pdf/.test(n)) ?? "", /weren't checked/);
+  assert.match(r.notes.find(n => /still answered 429/.test(n)) ?? "", /busy\.pdf/);
+});

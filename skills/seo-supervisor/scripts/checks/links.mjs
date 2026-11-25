@@ -2,8 +2,9 @@
 // The crawler's link checks and link data. site is the crawl's context (seo-crawl.mjs).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
-import { TEMPORARY, homeAlias, isLocal, slashOnly, urlOr } from "../crawl/fetch.mjs";
-import { pool } from "../crawl/queue.mjs";
+import { TEMPORARY, clean, homeAlias, isLocal, slashOnly, urlOr } from "../crawl/fetch.mjs";
+import { actionLink, pool } from "../crawl/queue.mjs";
+import { challengeOf } from "./bots.mjs";
 import { FILE_EXT, refreshOf, stripNonContent, tagsOf } from "../lib/html.mjs";
 import { loopback } from "../lib/net.mjs";
 import { checkOutbound } from "./outbound.mjs";
@@ -141,6 +142,52 @@ export function linkUrls(site) {
     if (session.length) add("link-session-id", u, `${session.length} link(s), e.g. ${session[0]}`);
     if (variant.length) add("link-url-variant", u, `${variant.length} link(s), e.g. ${variant[0]}`);
   }
+}
+
+const SKIPPED_MAX = 500; // local limit
+// The site's own links the crawl doesn't open as pages (files such as PDFs, ?query pages, pages past --max), asked for
+// their status only: HEAD, then a one-byte Range GET when HEAD gets an error, since some servers refuse HEAD. No cookie
+// is sent, so with one in --header-file (cookie) a 401 or 403 may be the login. Action links, sections left out and
+// pages a bot challenge answered aren't asked.
+export async function checkSkipped(site, { inSection, challenged, cookie }) {
+  const { htmlPages, pages, add, notes, get, toCrawl, startOrigin: START_ORIGIN, conc: CONC } = site;
+  const from = new Map(); // link target -> the first page linking to it
+  for (const p of htmlPages)
+    for (const { url } of p.links) {
+      const path = new URL(url).pathname;
+      if (pages.has(url) || from.has(url) || challenged.has(url) || actionLink(url)) continue;
+      if (path.startsWith("/cdn-cgi/") || !inSection(path)) continue;
+      from.set(url, p.finalUrl);
+    }
+  if (!from.size) return;
+  const statusOf = async u => {
+    for (let hop = 0; hop <= 10; hop++) {
+      let r = await get(u, { method: "HEAD", text: false, cookie: false });
+      if (!r.status || r.status >= 400) r = await get(u, { range: "bytes=0-0", text: false, cookie: false });
+      const to = r.status >= 300 && r.status < 400 && r.location ? urlOr(r.location, u) : null,
+        next = to && clean(toCrawl(to.href));
+      if (!next || new URL(next).origin !== START_ORIGIN || actionLink(next)) return { ...r, finalUrl: u };
+      u = next;
+    }
+    return null; // a redirect loop, which isn't a broken link
+  };
+  const list = [...from].slice(0, SKIPPED_MAX),
+    answers = await pool(list, CONC, ([u]) => statusOf(u)),
+    unchecked = [];
+  for (const [i, [u, page]] of list.entries()) {
+    const r = answers[i];
+    if (!(r?.status >= 400)) continue;
+    if (rateLimited(r)) site.busy.push(u);
+    else if (challengeOf(r) || (cookie && (r.status === 401 || r.status === 403))) unchecked.push(u);
+    else add("broken-internal-link", page, `links to ${u}: status ${r.status}`);
+  }
+  notes.push(
+    `Asked ${list.length} of the site's own links the crawl doesn't read as pages (files such as PDFs, ?query pages, pages past --max) for their status only${from.size > SKIPPED_MAX ? `: the first ${SKIPPED_MAX} of ${from.size}, our own limit` : ""}.`,
+  );
+  if (unchecked.length)
+    notes.push(
+      `${unchecked.length} of them answered with a bot challenge or a login, e.g. ${quote(unchecked[0])}, so they weren't checked.${cookie ? " The --header-file Cookie isn't sent with these status checks." : ""}`,
+    );
 }
 
 // SLASH is --trailing-slash (auto, always or never). Returns the style found or set.

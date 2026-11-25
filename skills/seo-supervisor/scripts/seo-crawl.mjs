@@ -36,6 +36,7 @@ import { checkAssets, imageList, schemaImages, mediaData } from "./checks/assets
 import {
   checkLinks,
   linkUrls,
+  checkSkipped,
   slashStyle,
   oldUrls,
   outboundLinks,
@@ -574,6 +575,11 @@ const { checkedPages, images, shareImages, titleWords, brandWords, acronyms, loc
 const { imageRows, imageInfo } = await checkAssets(site, { images, shareImages });
 const { inbound } = checkLinks(site);
 linkUrls(site);
+await checkSkipped(site, {
+  inSection,
+  challenged: new Set(crawler.challenges.map(c => c.url)),
+  cookie: !!HEADERS?.cookie,
+});
 const style = await slashStyle(site, SLASH);
 
 // ---------- old URLs / redirect sources ----------
