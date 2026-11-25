@@ -168,6 +168,9 @@ test(
     for (const l of r.lab) assert.ok(l.lcp > 0 && l.cls >= 0 && l.tbt >= 0, JSON.stringify(l));
     const shift = r.lab.find(l => l.url.endsWith("/shift/"));
     assert.ok(shift.cls > 0 && /p\.lead|main > h1/.test((shift.shifted || []).join(" ")), JSON.stringify(shift));
+    const clean = r.lab.find(l => l.url.endsWith("/clean/"));
+    assert.match(clean.lcpNode?.label || "", /^main > (p|h1)$/, JSON.stringify(clean));
+    assert.equal(clean.lcpNode.url, "", "a text LCP has no file");
     assert.equal(imageSize(readFileSync(join(shots, "clean-desktop.png"))).width, 1366);
     assert.deepEqual(
       imageSize(readFileSync(join(shots, "clean-mobile.png"))),

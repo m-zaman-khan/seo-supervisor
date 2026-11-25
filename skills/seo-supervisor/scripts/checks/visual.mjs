@@ -3,6 +3,7 @@
 // checks, with screenshots. The pages' own scripts, analytics included, run.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { urlOr } from "../crawl/fetch.mjs";
 import { containerArgs } from "../lib/cdp.mjs";
 import { quote } from "../lib/findings.mjs";
 import { jsonLdNodes, typesOf } from "../lib/html.mjs";
@@ -175,12 +176,15 @@ const FIELDS = `(() => {
 })()`;
 // Installed before the page's scripts. Blocking time is each long task's part over 50 ms, as in Lighthouse's TBT.
 // Shifts without recent input are kept as [time, score, elements moved] for clsOf and shiftersOf. Sources (up to five)
-// are named at once, as an element may be gone by the end of the load.
+// and the LCP element are named at once, as an element may be gone by the end of the load; the last LCP entry is the
+// page's LCP.
 // https://web.dev/articles/debug-layout-shifts#layoutshiftattribution
-const OBSERVE = `window.__seoLab = { lcp: 0, shifts: [], tbt: 0 }; try {
+// https://w3c.github.io/largest-contentful-paint/
+const OBSERVE = `window.__seoLab = { lcp: 0, lcpNode: null, shifts: [], tbt: 0 }; try {
   const own = e => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + [...e.classList].slice(0, 2).map(c => "." + c).join("");
   const label = n => { const e = n && (n.nodeType === 1 ? n : n.parentElement); return e ? ((e.id || e.classList.length || !e.parentElement ? "" : own(e.parentElement) + " > ") + own(e)).slice(0, 100) : null; };
-  new PerformanceObserver(l => { for (const e of l.getEntries()) __seoLab.lcp = e.startTime; }).observe({ type: "largest-contentful-paint", buffered: true });
+  const preloadHigh = url => [...document.querySelectorAll('link[rel~="preload" i][as="image" i][fetchpriority="high" i]')].some(l => [l.href, ...(l.imageSrcset || "").split(",").map(c => c.trim().split(/\\s+/)[0]).filter(Boolean).map(c => new URL(c, document.baseURI).href)].includes(url));
+  new PerformanceObserver(l => { for (const e of l.getEntries()) { const el = e.element; __seoLab.lcp = e.startTime; __seoLab.lcpNode = { label: label(el), url: e.url, tag: el ? el.tagName.toLowerCase() : null, loading: el ? el.getAttribute("loading") : null, fetchpriority: el ? el.getAttribute("fetchpriority") : null, preloadHigh: !!e.url && preloadHigh(e.url) }; } }).observe({ type: "largest-contentful-paint", buffered: true });
   new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) __seoLab.shifts.push([e.startTime, e.value, (e.sources || []).map(s => label(s.node)).filter(Boolean)]); }).observe({ type: "layout-shift", buffered: true });
   new PerformanceObserver(l => { for (const e of l.getEntries()) __seoLab.tbt += Math.max(0, e.duration - 50); }).observe({ type: "longtask", buffered: true });
 } catch {}`;
@@ -225,6 +229,28 @@ export function shiftersOf(shifts) {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)
     .map(([n]) => n);
+}
+
+/** OBSERVE's LCP element in labLcpElement's shape. Discoverable means the page's server HTML names the file itself
+ * (page.htmlImages), not only CSS or a script.
+ * https://web.dev/articles/optimize-lcp
+ * @param {any} n
+ * @param {{ base?: string, htmlImages?: string[] } | null | undefined} page */
+export function chromeLcpElement(n, page) {
+  if (!n || typeof n !== "object") return null;
+  const element = String(n.label || n.tag || "an element no longer on the page").slice(0, 200),
+    file = typeof n.url === "string" && !/^data:/i.test(n.url) ? urlOr(n.url.split("#")[0]) : null;
+  if (!file) return { element };
+  const img = n.tag === "img",
+    is = (k, v) => String(n[k] ?? "").toLowerCase() === v,
+    base = urlOr(page?.base);
+  return {
+    element,
+    src: (base?.origin === file.origin ? file.pathname + file.search : file.href).slice(0, 300),
+    ...(img ? { fetchpriorityHigh: is("fetchpriority", "high") || n.preloadHigh === true } : {}),
+    eager: !(img && is("loading", "lazy")),
+    ...(page ? { discoverable: (page.htmlImages || []).some(s => urlOr(s, base)?.href === file.href) } : {}),
+  };
 }
 
 // Google's mobile-first guide asks for the same robots tags, structured data and alt text, and an equivalent title and
@@ -1140,6 +1166,7 @@ export async function checkPages(
           cls: Math.round(clsOf(v.shifts) * 1000) / 1000,
           tbt: Math.round(v.tbt),
           ...(shifted.length ? { shifted } : {}),
+          ...(v.lcpNode ? { lcpNode: v.lcpNode } : {}),
         });
       } catch (e) {
         V.notes.push(`Couldn't measure lab speed for ${url} (${why(e)}).`);

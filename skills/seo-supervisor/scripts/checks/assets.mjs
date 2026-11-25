@@ -11,6 +11,7 @@ import { altProblem, cameraName, cdnOf, uncached } from "./media.mjs";
 import { medianScores } from "./lighthouse.mjs";
 import { estSaving } from "../images.mjs";
 import { SUPERSEDED } from "./schema.mjs";
+import { chromeLcpElement } from "./visual.mjs";
 
 // Still 429 or 503 after firstBytes' retry means rate-limited, not broken, so the broken-file checks skip it.
 const busy = r => r?.status === 429 || r?.status === 503;
@@ -310,8 +311,9 @@ export async function schemaImages(site) {
 }
 
 // Alt text, image preload and prerender findings, then extra.media: LCP elements, server times, DOM shape, image
-// credits and caching. speed and lighthouse are the outside checks' results; imageInfo is checkAssets'.
-export function mediaData(site, { speed, lighthouse, imageInfo }) {
+// credits and caching. speed, lighthouse and labSpeed (Chrome's own lab load) are the outside checks' results, in that
+// order of trust for a page's LCP element; imageInfo is checkAssets'.
+export function mediaData(site, { speed, lighthouse, labSpeed = [], imageInfo }) {
   const { htmlPages, add, extra, startOrigin: START_ORIGIN, expectOrigin: EXPECT_ORIGIN, indexable } = site;
   const media = {},
     read = htmlPages.filter(p => indexable(p) && !p.clientOnly),
@@ -330,10 +332,12 @@ export function mediaData(site, { speed, lighthouse, imageInfo }) {
       add("image-preloads", u, `${p.imagePreloads} image preloads: ${p.preloadHrefs.join(", ")}`);
     if (p.prerender.length) add("prerender-hint", u, `<link rel="prerender" href="${p.prerender[0]}">`);
   }
-  const heroes = new Map();
+  const heroes = new Map(),
+    byUrl = new Map(htmlPages.map(p => [p.finalUrl, p]));
   for (const [source, runs] of [
     ["PageSpeed", (speed?.samples || []).map(s => [s.url, s.lab?.lcpElement])],
     ["Lighthouse", (lighthouse || []).map(x => [x.url, x.lcpElement])],
+    ["Chrome", labSpeed.map(x => [x.url, chromeLcpElement(x.lcpNode, byUrl.get(x.url))])],
   ])
     for (const [url, el] of runs)
       if (el && !heroes.has(path(url)))

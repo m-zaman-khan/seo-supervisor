@@ -10,6 +10,8 @@ import {
 } from "../skills/seo-supervisor/scripts/checks/render.mjs";
 import { labLcpElement } from "../skills/seo-supervisor/scripts/checks/speed.mjs";
 import { mediaData } from "../skills/seo-supervisor/scripts/checks/assets.mjs";
+import { htmlImages } from "../skills/seo-supervisor/scripts/checks/media.mjs";
+import { chromeLcpElement } from "../skills/seo-supervisor/scripts/checks/visual.mjs";
 import { probeSite } from "../skills/seo-supervisor/scripts/checks/probes.mjs";
 import { checkHreflang, otherSiteTargets } from "../skills/seo-supervisor/scripts/checks/hreflang.mjs";
 import { CHECKS as TECH } from "../skills/seo-supervisor/scripts/checks/technical.mjs";
@@ -180,6 +182,93 @@ test("lazy-lcp follows Chrome's LCP check where a lab run read the page; an LCP 
     },
   );
   assert.ok(!one.findings.has("lazy-lcp"), "slash variants are the same page");
+});
+
+test("the server HTML's own image requests: <img>, <picture> sources, posters and preloads, not a lazy loader's data-src", () => {
+  assert.deepEqual(
+    htmlImages(
+      `<head><link rel="preload" as="image" href="/pre.jpg" imagesrcset="/pre-1.jpg 1x, /pre-2.jpg 2x"><link rel="preload" as="font" href="/f.woff2"></head><body><picture><source srcset="/a.avif 1x, /a@2.avif 2x"><img src="/a.jpg" srcset="/a-600.jpg 600w"></picture><img src="data:image/gif;base64,R0lG" data-src="/lazy.jpg"><video poster="/poster.jpg"></video><noscript><img src="/noscript.jpg"></noscript><!-- <img src="/comment.jpg"> --></body>`,
+    ),
+    ["/a.jpg", "/a-600.jpg", "/a.avif", "/a@2.avif", "/poster.jpg", "/pre.jpg", "/pre-1.jpg", "/pre-2.jpg"],
+  );
+});
+
+test("Chrome's own lab LCP takes labLcpElement's shape, discoverable judged against the server HTML", () => {
+  const O = "https://e.example",
+    page = html => ({ finalUrl: O + "/p/", base: O + "/p/", htmlImages: htmlImages(html) });
+  const node = o => ({ label: "img.hero", url: O + "/hero.jpg", tag: "img", ...o });
+  assert.deepEqual(chromeLcpElement(node({ fetchpriority: "high" }), page('<img src="../hero.jpg">')), {
+    element: "img.hero",
+    src: "/hero.jpg",
+    fetchpriorityHigh: true,
+    eager: true,
+    discoverable: true,
+  });
+  assert.deepEqual(
+    chromeLcpElement(node({ loading: "lazy" }), page('<img src="data:," data-src="/hero.jpg" class="lazyload">')),
+    { element: "img.hero", src: "/hero.jpg", fetchpriorityHigh: false, eager: false, discoverable: false },
+    "a lazy loader's file isn't in the HTML",
+  );
+  assert.deepEqual(
+    chromeLcpElement(
+      { label: "div.banner", url: "https://cdn.example/bg.jpg", tag: "div", preloadHigh: true },
+      page('<link rel="preload" as="image" href="https://cdn.example/bg.jpg" fetchpriority="high">'),
+    ),
+    { element: "div.banner", src: "https://cdn.example/bg.jpg", eager: true, discoverable: true },
+    "a CSS background found by its preload; priority is judged on images only",
+  );
+  assert.deepEqual(chromeLcpElement({ label: "main > p", url: "", tag: "p" }, page("")), { element: "main > p" });
+  assert.deepEqual(
+    chromeLcpElement(node({ preloadHigh: true }), null),
+    { element: "img.hero", src: O + "/hero.jpg", fetchpriorityHigh: true, eager: true },
+    "with no crawled page to judge against, discovery is left out",
+  );
+  assert.equal(chromeLcpElement(undefined, null), null);
+});
+
+test("Chrome's own lab load decides lazy-lcp, fetchpriority and discovery only where PageSpeed and Lighthouse didn't load the page", () => {
+  const O = "https://e.example",
+    { findings, add } = createFindings(CHECKS);
+  const p = (path, html) => ({
+    finalUrl: O + path,
+    base: O + path,
+    htmlImages: htmlImages(html),
+    imgs: [],
+    prerender: [],
+    domShape: { depth: 1, widest: { children: 0 } },
+  });
+  const htmlPages = [p("/a", '<img src="/a.jpg">'), p("/b", '<img src="/b.jpg" loading="lazy">'), p("/c", "")];
+  const node = (path, o = {}) => ({ label: "img.hero", url: `${O}${path}.jpg`, tag: "img", ...o });
+  const extra = /** @type {Record<string, any>} */ ({});
+  mediaData(
+    { htmlPages, add, extra, startOrigin: O, expectOrigin: O, indexable: () => true, findings },
+    {
+      speed: { samples: [{ url: O + "/a", lab: { lcpElement: labLcpElement(lab("/a.jpg")) } }] },
+      lighthouse: [],
+      labSpeed: [
+        { url: O + "/a", lcp: 900, lcpNode: node("/a", { loading: "lazy" }) },
+        { url: O + "/b", lcp: 900, lcpNode: node("/b", { loading: "lazy", fetchpriority: "high" }) },
+        { url: O + "/c", lcp: 900, lcpNode: node("/c") },
+        { url: O + "/d", lcp: 900 },
+      ],
+      imageInfo: new Map(),
+    },
+  );
+  assert.deepEqual(
+    findings.get("lazy-lcp")?.evidence,
+    [{ url: O + "/b", detail: '/b.jpg (Chrome: the LCP image has loading="lazy")' }],
+    "PageSpeed's run of /a wins over Chrome's",
+  );
+  assert.deepEqual(findings.get("lcp-not-discoverable")?.evidence, [{ url: O + "/c", detail: "/c.jpg" }]);
+  assert.deepEqual(findings.get("hero-no-fetchpriority")?.evidence, [{ url: O + "/c", detail: "/c.jpg" }]);
+  assert.deepEqual(
+    extra.media.heroImages.map(h => [h.url, h.source]),
+    [
+      [O + "/a", "PageSpeed"],
+      [O + "/b", "Chrome"],
+      [O + "/c", "Chrome"],
+    ],
+  );
 });
 
 test("a Report-Only CSP alone doesn't count as a Content-Security-Policy", async () => {

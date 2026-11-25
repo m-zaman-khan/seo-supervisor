@@ -1091,7 +1091,7 @@ await schemaImages(site);
 shopChecks(site);
 templateGaps(site);
 
-mediaData(site, { speed, lighthouse, imageInfo });
+mediaData(site, { speed, lighthouse, labSpeed, imageInfo });
 // Only once the phone trend came back: a site without it has no tablet or page data either. A 404 is no news.
 if (SPEED_ON && CRUX_KEY && speed?.trend) {
   const [tab, homeT] = /** @type {TrendResult[]} */ ([

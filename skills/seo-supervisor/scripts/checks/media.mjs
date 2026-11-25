@@ -1,6 +1,6 @@
 // @ts-check
 // Image and DOM shape checks on the HTML and headers the crawler already fetched.
-import { attrs } from "../lib/html.mjs";
+import { attrs, stripNonContent, tagsOf } from "../lib/html.mjs";
 
 export const CHECKS = {
   "img-alt-quality": [
@@ -116,6 +116,25 @@ export function hintsOf(html) {
       .map(l => l.href || "")
       .slice(0, 3),
   };
+}
+
+// The image files the server HTML asks for itself, as written: what the browser finds without running a script.
+// https://web.dev/articles/optimize-lcp
+export function htmlImages(html) {
+  const h = stripNonContent(html),
+    set = s => (s || "").split(",").map(c => c.trim().split(/\s+/)[0]);
+  return [
+    ...new Set(
+      [
+        ...tagsOf(h, "img").flatMap(i => [i.src, ...set(i.srcset)]),
+        ...tagsOf(h, "source").flatMap(s => set(s.srcset)),
+        ...tagsOf(h, "video").map(v => v.poster),
+        ...linkTags(h)
+          .filter(l => l.rels.includes("preload") && (l.as || "").toLowerCase() === "image")
+          .flatMap(l => [l.href, ...set(l.imagesrcset)]),
+      ].filter(s => s && !/^data:/i.test(s)),
+    ),
+  ];
 }
 
 // Optional end tags (li, p, td, option…) close the open one when the next starts, so unclosed lists don't read as
