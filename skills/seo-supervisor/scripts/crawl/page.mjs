@@ -846,6 +846,12 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     ogProduct && !schemaOther.some(isProduct) && !nodes.some(n => deepHas(n, o => typesOf(o).some(isProduct)))
       ? ogProduct
       : null;
+  // Separate top-level Products, not variants, on a page with no ItemList or ProductGroup. 3 is a local line.
+  if (!nodes.some(n => typesOf(n).some(t => isSchemaA(t, "ItemList") || isSchemaA(t, "ProductGroup")))) {
+    const items = nodes.filter(n => typesOf(n).some(isProduct) && !n.isVariantOf && !n.inProductGroupWithID);
+    if (items.length >= 3)
+      rec.productList = items.map(n => (typeof n.name === "string" && n.name.trim()) || "a product");
+  }
 
   // A lazy-loading script's image (data-src behind a placeholder) is read as its real file, so it's weighed and named.
   // The LCP guess is the fetchpriority="high" image, else the first not declared under 100 × 100 px or named an icon.

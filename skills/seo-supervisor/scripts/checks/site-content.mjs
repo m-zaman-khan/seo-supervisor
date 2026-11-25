@@ -75,8 +75,16 @@ export function shopChecks(site) {
   const { htmlPages, add, extra, indexable } = site;
   const shop = htmlPages.filter(p => p.shop && indexable(p)),
     byH1 = new Map();
-  for (const p of htmlPages)
-    if (p.productOgOnly && indexable(p) && !p.clientOnly) add("product-schema-missing", p.finalUrl, p.productOgOnly);
+  for (const p of htmlPages) {
+    if (!indexable(p) || p.clientOnly) continue;
+    if (p.productOgOnly) add("product-schema-missing", p.finalUrl, p.productOgOnly);
+    if (p.productList)
+      add(
+        "product-list-markup",
+        p.finalUrl,
+        `${p.productList.length} Product items: ${p.productList.slice(0, 3).join(", ")}${p.productList.length > 3 ? ", …" : ""}`,
+      );
+  }
   for (const p of shop) {
     const reported = new Set();
     for (const pr of p.shop)

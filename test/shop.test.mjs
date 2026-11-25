@@ -413,6 +413,35 @@ test("crawler: a page that says it's a product in Open Graph but has no Product 
   assert.match(section("SHOP-05"), /`product-schema-missing`/);
 });
 
+test("crawler: three or more top-level Products on one page are a possible list page; an ItemList, variants or two products aren't", async () => {
+  const graph = (...nodes) => ({ "@graph": nodes });
+  const three = ["Red mug", "Blue mug", "Green mug"].map(n => prod(n));
+  const r = await crawl({
+    "/c/mugs/": page("Mugs", graph(...three, prod("Grey mug"))),
+    "/c/pair/": page("Mug pair", graph(prod("Red mug"), prod("Blue mug"))),
+    "/c/carousel/": page("Mug carousel", {
+      "@type": "ItemList",
+      itemListElement: three.map((item, i) => ({ "@type": "ListItem", position: i + 1, item })),
+    }),
+    "/c/listed/": page("Mug list", graph({ "@type": "ItemList", numberOfItems: 3 }, ...three)),
+    "/c/coat/": page(
+      "Wool coat",
+      graph(
+        { "@type": "ProductGroup", "@id": "#coat", name: "Wool coat" },
+        ...["S", "M", "L"].map(s => prod(`Wool coat, ${s}`, {}, { isVariantOf: { "@id": "#coat" } })),
+      ),
+    ),
+    "/c/sizes/": page("Hat", graph(...["S", "M", "L"].map(s => prod(`Hat, ${s}`, {}, { inProductGroupWithID: "H1" })))),
+  });
+  const f = findingOf(r, "product-list-markup");
+  assert.deepEqual([f?.rule, f?.severity], ["SHOP-05", "low"]);
+  assert.deepEqual(pathsOf(r, "product-list-markup"), ["/c/mugs/"]);
+  assert.equal(f.evidence[0].detail, "4 Product items: Red mug, Blue mug, Green mug, …");
+  assert.match(f.why, /possible/i);
+  assert.match(f.why, /our own line/);
+  assert.match(section("SHOP-05"), /`product-list-markup`/);
+});
+
 test("crawler: a site with no product pages gets no shop findings and no product fields", async () => {
   const r = await crawl({
     "/about/": page("About us", null),

@@ -1099,6 +1099,14 @@ export const CHECKS = {
     "These pages say they're products in their Open Graph tags (`og:type` product, or a `product:price:amount` or `og:price:amount` price), which Facebook and Pinterest read for shared links, but they carry no Product markup. Google builds product snippets and merchant listings from Product structured data, and its product guides don't read Open Graph tags, so these products can't show in Google with their price or stock.",
     "Add Product JSON-LD with an Offer (`price`, `priceCurrency`, `availability`) to each product page, built from the same data the page shows. Keep the Open Graph tags for the social networks.",
   ],
+  // https://developers.google.com/search/docs/appearance/structured-data/product-snippet
+  "product-list-markup": [
+    "SHOP-05",
+    "low",
+    n => `${n} page(s) mark up three or more products, as a category or list page might`,
+    "Google's product rich results support only pages that focus on a single product (or variants of one product), and Google recommends marking up product pages rather than pages that list products. Three or more separate Product items on one page (our own line) usually means a category, search or list page. It's a possible issue: a page can describe a few products on purpose. Products listed in an ItemList, and variants in a ProductGroup or naming their group, aren't counted.",
+    "Keep each product's markup on its own page. On a category or list page, remove the Product items, or list them in an ItemList, the markup Google reads for lists.",
+  ],
   "product-aggregate-offer": [
     "SHOP-05",
     "medium",
