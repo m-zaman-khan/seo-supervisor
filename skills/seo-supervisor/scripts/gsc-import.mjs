@@ -203,10 +203,8 @@ export function gscFindings(traffic, pageQueries, urls, crawl = null, notes = []
   return findings;
 }
 
-// Search Console's pages matched to the crawl by path, trailing slash loose. One with clicks answering 404, 410 or 5xx
-// is dead; one the crawl never met has no link or sitemap entry. A partial crawl (--max, one section, 500 redirects
-// kept) can't tell, so that's a note. Files and ?query pages, which the crawl doesn't fetch, are left out. A page with
-// clicks or impressions that the crawl's robots.txt blocks for Googlebot is blocked, unless the whole site is.
+// A partial crawl (--max, one section, 500 redirects kept) can't tell a page it never met from one it skipped, so
+// that's a note. Files and ?query pages, which the crawl doesn't fetch, are left out.
 // https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes
 // https://developers.google.com/search/docs/crawling-indexing/robots/intro
 function crawlStatus(traffic, urls, crawl, notes, finding, fmtN) {

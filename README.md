@@ -287,12 +287,15 @@ A few more things reach out, each only after its own yes:
 - **Testing every page in a browser** (`--render all`) runs every page's own scripts, analytics included, up to 200 pages. It's asked about separately, with the time it will take.
 - **Bing URL submission** (`connect-keys.mjs submit-bing`) sends the URLs you choose to Bing Webmaster Tools, within Bing's daily quota. It only sends after your yes. IndexNow already tells Bing about changed pages.
 - **hreflang on other sites** (`--hreflang-other-sites`) visits up to 20 of your language versions hosted on other sites, to check that they link back.
-- **The AI crawler test** (`--ai-bot-probe`) asks up to 3 of your pages again as ChatGPT's, Claude's and Perplexity's search crawlers, to see whether a firewall turns them away.
+- **The AI crawler test** (`--ai-bot-probe`) asks up to 3 of your pages again as ChatGPT's, Claude's and Perplexity's search crawlers, and as ChatGPT-User and Claude-User, which fetch a page when someone asks, to see whether a firewall turns them away.
 - **Competitor analysis** visits a few pages on each competitor site you name.
 - **Product copy lookup** sends one sentence from one product description to the agent's web search, to see whether it's copied from the maker.
 - **OpenStreetMap** (`osm.mjs`) sends your business's address to OpenStreetMap to check it, and asks for similar businesses nearby. A service-area business's street is never sent.
+- **Your Business Profile** (`business-profile.mjs`) asks Google Places for your own profile with your key, a billed request.
+- **A competitor's sitemaps** (`rival-sitemap.mjs`) reads the robots.txt and sitemaps of a competitor you name. That site sees the visits.
 - **Domain age** (`rdap.mjs`) sends your domain and any competitors' to their registries' public RDAP servers.
 - **Common Crawl** (`commoncrawl.mjs`) asks Common Crawl's public index about your site and the pages that link to you. With `--rank` it also reads your domain's rank in Common Crawl's web graph, streaming up to 500 MB of its public rank file (nothing is stored).
+- **Old URLs from Common Crawl** (`old-urls.mjs --common-crawl --yes`) sends an old domain's name to Common Crawl's index, only when nothing else found the old site's URLs.
 - **Bot IP check** (`log-scan.mjs --verify-ips`) downloads the AI vendors' public IP lists. Nothing about your site is sent.
 - **The browser add-on** (`npx seo-supervisor --with-browser`) downloads Chrome for Testing when no Chrome or Edge is installed.
 - **The connections** below send your site's address and domain names to Google, Bing, Open PageRank, Ahrefs, Moz or YouTube, and your chosen keywords to DataForSEO or Semrush. Matomo and PostHog get only your site or project ID and a request for search visits, sent to your own Matomo or PostHog server.

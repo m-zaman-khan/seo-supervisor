@@ -189,7 +189,7 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **Local search volumes.** `keyword-data.mjs --location` reads monthly searches for one city, county or region from Google Ads through DataForSEO. A keyword with no figure there says "no data", never the country's number.
 - **Length rules follow Google.** Google sets no length limit on descriptions, so `desc-length` says 120–160 is our own range and measures Chinese, Japanese and Korean text by width. META-02 no longer names a length. content-scan's `title-length` is low, like the crawler's `title-long`.
 - **New low content checks:** a year in the title or H1 that the page's dates don't reach (`title-year-ahead`), titles and descriptions the site cut mid-word (`title-cut`, `desc-cut`), and a dateModified before the datePublished (`date-order`).
-- **Briefs and rewrites.** A brief first checks whether a page already answers the topic. Fix and rewrite mode warn before changing the title or H1 of a page in Google's top 3. Grow mode checks results again after 40 days, the first day the change check can run.
+- **Briefs and rewrites.** A brief first checks whether a page already answers the topic. Fix and rewrite mode warn before changing the title or H1 of a page in Google's top 3. Grow mode checks results again after 40 days, once the change check can run.
 - **Competitor sitemaps.** `rival-sitemap.mjs` saves a competitor's sitemap addresses and, the next time, lists what was added, removed or updated by section. Information only, and a dry run until the owner says yes.
 
 ### CI, crawler options and packaging

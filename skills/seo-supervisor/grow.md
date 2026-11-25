@@ -278,7 +278,7 @@ Whole site: {share of queries in the top 3 and top 10, from `positions`, with th
 
 **Goal:** say whether the work helped, comparing like with like, and say so plainly when it's too early to tell.
 
-Google says some changes show in a few hours and others take several months, and that it's usually worth waiting a few weeks before judging the effect (SEO Starter Guide, developers.google.com/search/docs/fundamentals/seo-starter-guide, checked 21 Nov 2026). Forty days after the change goes live is when the change check first has what it needs: it leaves out the week after the change while Google recrawls the pages, then reads 28 days, and Search Console treats its last 3 days as provisional, so day 38 is the first it can run.
+Google says some changes show in a few hours and others take several months, and that it's usually worth waiting a few weeks before judging the effect (SEO Starter Guide, developers.google.com/search/docs/fundamentals/seo-starter-guide, checked 21 Nov 2026). The change check first has what it needs on day 38 after the change goes live: it leaves out the week after the change while Google recrawls the pages, then reads 28 days, and Search Console treats its last 3 days as provisional. Forty days leaves a margin.
 
 **Inputs:**
 - `grow-plan.md`: the "Baseline", each item's live date, and "Check again after".
@@ -309,7 +309,7 @@ Google says some changes show in a few hours and others take several months, and
 
 ## How to tell it worked
 
-Each grow-plan item and each fixed finding gets one **Watch** line, from its rule area's row below: the number, where to see it, which way it should move, and the date to look. Fix mode ends `fixed.summary` with it. A change the next crawl can prove names the check too: "Watch: `title-missing` on the next crawl, down to 0, right after the deploy." Dates are 40 days after the change goes live, the first day Stage 6's change check can run, unless the row says otherwise.
+Each grow-plan item and each fixed finding gets one **Watch** line, from its rule area's row below: the number, where to see it, which way it should move, and the date to look. Fix mode ends `fixed.summary` with it. A change the next crawl can prove names the check too: "Watch: `title-missing` on the next crawl, down to 0, right after the deploy." Dates are 40 days after the change goes live, once Stage 6's change check can run, unless the row says otherwise.
 
 Timings from Google's Search Console help (checked 22 Nov 2026): a "Validate fix" in the Page indexing report "typically takes up to about two weeks", and one in the Core Web Vitals report watches the site for 28 days. Search Console report names are as Google's help writes them.
 
