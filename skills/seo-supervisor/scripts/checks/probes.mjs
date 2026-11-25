@@ -63,7 +63,7 @@ async function llmsLinks(body, { at, origin, pages, follow, toCrawl, conc, add, 
   const asked = new Map(await pool(ask.slice(0, LLMS_ASK), conc, async u => [u, await follow(u)]));
   for (const [u, href] of own) {
     const r = pages.get(u) ?? asked.get(u);
-    if (!r || r.status === 429 || challengeOf(r)) continue;
+    if (!r || r.status === 429 || (r.headers && challengeOf(r))) continue;
     if (!r.status || r.status >= 400)
       add("llms-txt-links", at, `links to ${href}: ${r.status ? `status ${r.status}` : `no answer (${r.error})`}`);
     else if (r.chain?.length > 1) add("llms-txt-links", at, `links to ${href}, which redirects to ${r.finalUrl}`);
@@ -128,7 +128,7 @@ export async function probeSite({
   );
   // A missing llms.txt is only low and never a ranking fix: Google says it neither harms nor helps rankings. An HTML
   // page there counts as missing, but a 403, a 406 or a bot challenge is the crawler being refused, so it's not checked.
-  const wall = challengeOf(llms),
+  const wall = llms.headers && challengeOf(llms),
     refused = wall
       ? `answered with a bot challenge (from ${wall})`
       : [403, 406].includes(llms.status)
