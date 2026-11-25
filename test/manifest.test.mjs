@@ -1,9 +1,10 @@
 // The package, plugin, skill and docs agree with each other and with the code.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, SKILL } from "./helpers.mjs";
+import { ROOT, SKILL, tmp } from "./helpers.mjs";
+import { addHooks } from "../bin/extras.mjs";
 import { mainWords } from "../skills/seo-supervisor/scripts/keyword-ideas.mjs";
 
 const json = p => JSON.parse(readFileSync(join(ROOT, p), "utf8"));
@@ -19,6 +20,61 @@ test("package, plugin and marketplace agree on name and version", () => {
   assert.equal(market.plugins[0].name, plugin.name);
   assert.equal(market.plugins[0].source, "./");
   assert.ok(market.owner?.name);
+});
+
+// https://cursor.com/docs/reference/plugins
+// https://cursor.com/docs/hooks
+test("the Cursor plugin: documented fields only, the Claude Code plugin's details, and the guard in Cursor's hook format", () => {
+  const pkg = json("package.json"),
+    plugin = json(".claude-plugin/plugin.json"),
+    cursor = json(".cursor-plugin/plugin.json");
+  const FIELDS = ["name", "description", "version", "author", "homepage", "repository", "license", "keywords", "logo"];
+  assert.deepEqual(Object.keys(cursor), [...FIELDS, "hooks"]);
+  assert.match(cursor.name, /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/, "kebab-case");
+  for (const k of ["name", "description", "homepage", "repository", "license"]) assert.equal(cursor[k], plugin[k], k);
+  assert.equal(cursor.version, pkg.version);
+  assert.deepEqual(cursor.author, { name: plugin.author.name });
+  assert.deepEqual(cursor.keywords, plugin.keywords);
+  assert.ok(existsSync(join(ROOT, cursor.logo)), "the logo is in the repository");
+  // A plugin hook runs from the plugin's folder, so the guard's path is relative to it. The hooks/ folder holds Claude
+  // Code's format, so the manifest names a file of Cursor's own.
+  assert.ok(!cursor.hooks.startsWith("hooks/") && !/\.\.|^\//.test(cursor.hooks));
+  const hooks = json(cursor.hooks),
+    guard = "skills/seo-supervisor/scripts/guard.mjs";
+  assert.equal(hooks.version, 1);
+  assert.ok(existsSync(join(ROOT, guard)));
+  const dir = tmp(),
+    file = join(dir, "hooks.json");
+  addHooks("cursor", file, guard, [], dir, true);
+  const installed = JSON.parse(readFileSync(file, "utf8")).hooks;
+  assert.deepEqual(Object.keys(hooks.hooks).sort(), Object.keys(installed).sort(), "the events the installer sets");
+  for (const [event, [h]] of Object.entries(hooks.hooks)) {
+    assert.equal(h.command, `node ${guard} --agent cursor --event ${event}`);
+    assert.equal(h.matcher, installed[event][0].matcher, `${event}: the installer's matcher`);
+  }
+});
+
+// https://learn.chatgpt.com/docs/build-skills
+// https://github.com/openai/skills/blob/main/skills/.system/skill-creator/references/openai_yaml.md
+test("Codex's agents/openai.yaml sits in the skill folder, with quoted values and a prompt that names the skill", () => {
+  const yaml = readFileSync(join(SKILL, "agents", "openai.yaml"), "utf8"),
+    lines = yaml.split("\n").filter(l => l.trim() && !l.trimStart().startsWith("#"));
+  assert.deepEqual(
+    lines.filter(l => !/^ /.test(l)),
+    ["interface:"],
+  );
+  const fields = Object.fromEntries(
+    lines.slice(1).map(l => {
+      const m = /^ {2}(\w+): "([^"\n]+)"$/.exec(l);
+      assert.ok(m, `a quoted value: ${l}`);
+      return [m[1], m[2]];
+    }),
+  );
+  assert.deepEqual(Object.keys(fields), ["display_name", "short_description", "brand_color", "default_prompt"]);
+  assert.equal(fields.display_name, json(".claude-plugin/plugin.json").displayName);
+  assert.ok(fields.short_description.length >= 25 && fields.short_description.length <= 64, fields.short_description);
+  assert.match(fields.brand_color, /^#[0-9a-f]{6}$/i);
+  assert.match(fields.default_prompt, /\$seo-supervisor\b/);
 });
 
 // The Agent Skills spec allows 1,024 characters. Claude Code caps each listed description at 1,536 and the whole listing

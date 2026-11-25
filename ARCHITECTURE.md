@@ -48,6 +48,8 @@ The skill itself. Agents copy it as one folder.
 - `agents/`: the `seo-auditor` and `seo-reviewer` subagents.
 - `hooks/hooks.json`: the guard and schema-check hooks for Claude Code.
 - `.claude-plugin/`: the plugin and marketplace manifests, and the icon.
+- `.cursor-plugin/`: the Cursor plugin's manifest, and the guard's hooks in Cursor's format (Cursor would read `hooks/hooks.json` as its own).
+- `skills/seo-supervisor/agents/openai.yaml`: how Codex and the ChatGPT app show the skill. It's in the skill folder, so every install copies it.
 - `evals/`: plain owner questions for `claude plugin eval`, each checking that the skill runs (and one that it stays out of an unrelated request).
 
 ### `test/`

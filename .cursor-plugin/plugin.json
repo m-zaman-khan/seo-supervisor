@@ -1,0 +1,14 @@
+{
+  "name": "seo-supervisor",
+  "description": "SEO audit, safe fixes, PR review, a launch gate, setup from scratch, content briefs, plain-words rewrites, growth plans, watching what changed, and connecting your data. Crawls any site, covers AI search and local SEO, scores it 0-100 and writes a polished offline report. A guard asks you before risky SEO changes.",
+  "version": "2.0.0",
+  "author": {
+    "name": "Zaman Khan"
+  },
+  "homepage": "https://github.com/m-zaman-khan/seo-supervisor#readme",
+  "repository": "https://github.com/m-zaman-khan/seo-supervisor",
+  "license": "MIT",
+  "keywords": ["seo", "technical-seo", "seo-audit", "crawler", "structured-data", "core-web-vitals", "ai-search", "nextjs"],
+  "logo": "assets/logo/icon.svg",
+  "hooks": ".cursor-plugin/hooks.json"
+}

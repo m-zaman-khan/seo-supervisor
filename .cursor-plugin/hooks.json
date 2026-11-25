@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeShellExecution": [
+      { "command": "node skills/seo-supervisor/scripts/guard.mjs --agent cursor --event beforeShellExecution" }
+    ],
+    "preToolUse": [
+      {
+        "command": "node skills/seo-supervisor/scripts/guard.mjs --agent cursor --event preToolUse",
+        "matcher": "Write|Delete"
+      }
+    ],
+    "beforeSubmitPrompt": [
+      { "command": "node skills/seo-supervisor/scripts/guard.mjs --agent cursor --event beforeSubmitPrompt" }
+    ]
+  }
+}

@@ -1,0 +1,5 @@
+interface:
+  display_name: "SEO Supervisor"
+  short_description: "Audit, fix and watch a site's SEO and AI search"
+  brand_color: "#1c2a39"
+  default_prompt: "Use $seo-supervisor to audit this site's SEO and write the report."
