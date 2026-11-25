@@ -248,6 +248,24 @@ export function connectionPanels({ raw }) {
       ],
     };
   };
+  // google.mjs's missingVisits: pages with Search Console clicks that GA4 has no organic landing for.
+  const analyticsGaps = () => {
+    const m = obj(raw.missingVisits),
+      pages = (Array.isArray(m?.pages) ? m.pages : []).filter(p => obj(p) && isText(p.path) && isCount(p.clicks));
+    if (!pages.length || !isCount(m.minClicks) || !isCount(m.count)) return null;
+    const when = periodOf(raw, "missingVisits");
+    return {
+      tab: "search-ai",
+      cls: "gagaps",
+      title: "Search clicks with no Analytics visits",
+      blocks: [
+        {
+          p: `${plural(m.count, "page")} with ${m.minClicks} or more Google Search clicks (our own line) had no organic visits landing on them in Google Analytics${isText(when) ? ` (${when.toLowerCase()})` : ""}. The Analytics tag may be missing there. Visitors who turn down cookies, and Search Console counting clicks under Google's canonical URL while Analytics counts the address visited, also leave gaps, so check the tag on each page first. Information only.`,
+        },
+        { rows: pages.slice(0, 10).map(p => [{ code: p.path }, plural(p.clicks, "click")]) },
+      ],
+    };
+  };
   // lostQueries: the period before's searches with no row in this one, the first 10 as given (most clicks first).
   const lostSearchLine = () => {
     const q = (Array.isArray(raw.lostQueries) ? raw.lostQueries : [])
@@ -261,5 +279,5 @@ export function connectionPanels({ raw }) {
     const l = lostSearchLine();
     return l && { title: "Searches that stopped", blocks: [{ quiet: l }] };
   };
-  return { connections, changeCheck, newSearches, lostSearches, bingView, engineGaps };
+  return { connections, changeCheck, newSearches, lostSearches, bingView, engineGaps, analyticsGaps };
 }

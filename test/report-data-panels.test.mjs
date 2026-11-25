@@ -154,6 +154,43 @@ test("From your connections: a GA4 property that marks no key events gets a plai
   assert.match(page.md, line);
 });
 
+test("Search clicks, no Analytics visits: the pages google.mjs found, with the cut-off and the other causes named", () => {
+  const missingVisits = {
+    minClicks: 10,
+    count: 12,
+    pages: [
+      { path: "/lost/", clicks: 40 },
+      { path: "/<b>x</b>", clicks: 12 },
+      { path: 7, clicks: 3 },
+    ],
+  };
+  const raw = { missingVisits, trafficPeriod: "Last 90 days, 2026-08-24 to 2026-11-21" };
+  const { html, md } = draw(connectionPanels({ raw }).analyticsGaps());
+  assert.match(md, /^## Search clicks with no Analytics visits/);
+  assert.match(md, /12 pages with 10 or more Google Search clicks \(our own line\)/);
+  assert.match(md, /last 90 days, 2026-08-24 to 2026-11-21/);
+  assert.match(md, /cookies/);
+  assert.match(md, /canonical/);
+  assert.match(md, /- `\/lost\/` 40 clicks\n- `\/<b>x<\/b>` 12 clicks\n/);
+  assert.match(md, /Information only/);
+  assert.ok(!html.includes("<b>x</b>"));
+  assert.equal(
+    connectionPanels({ raw: { missingVisits: { minClicks: 10, count: 0, pages: [] } } }).analyticsGaps(),
+    null,
+  );
+  assert.equal(connectionPanels({ raw: {} }).analyticsGaps(), null);
+  const dir = tmp();
+  writeFileSync(
+    join(dir, "google.json"),
+    JSON.stringify({ source: "google", site: "https://example.com", missingVisits }),
+  );
+  const page = render(
+    { site: { name: "S", url: "https://example.com" }, findings: [], passed: [] },
+    { dir, mdFile: "a.md" },
+  );
+  assert.match(page.md, /Search clicks with no Analytics visits/);
+});
+
 test("Google vs Bing: pages strong on one engine that the other lists nothing for, each with its own dates", () => {
   const raw = {
     trafficPeriod: "Last 90 days, 2026-08-24 to 2026-11-21",

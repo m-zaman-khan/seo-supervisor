@@ -974,6 +974,67 @@ test("fetch: GA4's key events are listed with the read-only sign-in; a property 
   }
 });
 
+test("fetch: pages with 10 or more search clicks and no GA4 organic landing are listed, files left out", async () => {
+  const SA = "POST /webmasters/v3/sites/sc-domain:example.com/searchAnalytics/query",
+    base = apiRoutes()[SA];
+  const rows = [
+    PAGE("https://www.example.com/a/", 50, 1000, 2),
+    PAGE("https://www.example.com/caf%C3%A9/", 30, 600, 3),
+    PAGE("https://www.example.com/b/?ref=x", 20, 500, 3),
+    PAGE("https://www.example.com/guide.pdf", 40, 900, 2),
+    PAGE("https://www.example.com/few/", 9, 300, 5),
+    PAGE("https://www.example.com/lost/", 12, 300, 5),
+  ];
+  const routes = (landing, rowCount = landing.length) =>
+    apiRoutes({
+      [SA]: hit =>
+        hit.body.dimensions.join() === "page" && !isBefore(hit.body)
+          ? [200, { rows: rows.slice(hit.body.startRow || 0, (hit.body.startRow || 0) + hit.body.rowLimit) }]
+          : base(hit),
+      "POST /data/v1beta/properties/222:runReport": ({ body }) => [
+        200,
+        body.dimensions?.[0]?.name === "landingPage"
+          ? {
+              rows: landing.map(p => ({
+                dimensionValues: [{ value: p }],
+                metricValues: [{ value: "5" }, { value: "4" }, { value: "0" }],
+              })),
+              rowCount,
+            }
+          : { rows: [] },
+      ],
+    });
+  const run = async (r, extra = {}) => {
+    const g = await fakeGoogle(r),
+      home = tmp();
+    store(home, extra);
+    try {
+      return await fetchWith(g, home, { ga4Property: "222" });
+    } finally {
+      await g.close();
+    }
+  };
+  // GA4 gives /a without the slash, /café/ decoded and /b/ without its query string.
+  const r = await run(routes(["/a", "/café/", "/b/"]));
+  assert.deepEqual(r.missingVisits, { minClicks: 10, count: 1, pages: [{ path: "/lost/", clicks: 12 }] });
+  const n = r.notes.find(x => /no organic sessions landing/.test(x)) || "";
+  assert.match(n, /1 page\(s\) with 10 or more clicks from Google Search \(our own line\)/);
+  assert.match(n, /\/lost\/ \(12 clicks\)/);
+  assert.match(n, /cookies/);
+  assert.match(n, /canonical/);
+  assert.doesNotMatch(n, /no organic sessions in this period/);
+
+  const none = await run(routes([]));
+  assert.deepEqual(
+    none.missingVisits.pages.map(p => p.path),
+    ["/a/", "/caf%C3%A9/", "/b/?ref=x", "/lost/"],
+  );
+  assert.ok(none.notes.some(x => /Google Analytics recorded no organic sessions in this period/.test(x)));
+
+  assert.equal((await run(routes(["/a"], 30000))).missingVisits, null, "GA4's landing pages were cut short");
+  assert.equal((await run(routes([]), { scope: SC })).missingVisits, null, "Google Analytics wasn't read");
+});
+
 test("fetch: an expired token is refreshed first and saved; a 401 refreshes once and retries", async () => {
   const g = await fakeGoogle(
     apiRoutes({
@@ -1559,6 +1620,7 @@ test("fetch from the CLI writes seo-audit/google.json", async () => {
       "analyticsDetail",
       "siteSearch",
       "keyEventNames",
+      "missingVisits",
       "anomalies",
       "findings",
       "notes",

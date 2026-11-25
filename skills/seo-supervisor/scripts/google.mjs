@@ -15,6 +15,7 @@ import { SHARED_CLIENT } from "./lib/google-client.mjs";
 import { addTraffic, gscFindings } from "./gsc-import.mjs";
 import { hasBrand, withSiteName } from "./links-import.mjs";
 import { foundOn } from "./lib/findings.mjs";
+import { FILE_EXT } from "./lib/html.mjs";
 import { updatesIn } from "./google-updates.mjs";
 import {
   SC,
@@ -194,10 +195,11 @@ export async function fetchGoogle({
   );
   const inspection = await inspectPages(c, crawl, inspect, traffic, urls, trafficChange?.drops);
   const sitemaps = await readSitemaps(c);
-  const { analytics, gaProp, gaRead } = await readAnalytics(c, scope, ga4Property);
+  const { analytics, gaProp, gaRead, gaCut } = await readAnalytics(c, scope, ga4Property);
   const analyticsDetail = await readAnalyticsDetail(c, gaProp, gaRead);
   const siteSearch = await readSiteSearch(c, gaProp, gaRead);
   const keyEventNames = await readKeyEvents(c, gaProp, gaRead);
+  const missingVisits = pagesWithoutVisits(notes, traffic, analytics, gaRead, gaCut);
   notes.push(...analyticsQuality(gaReports));
   const findings = googleFindings(notes, inspection, sitemaps, traffic, pageQueries, urls, crawl);
   const anomalies = anomalyNotes(notes, trafficChange, searchTypes, startDate, endDate, prevStart);
@@ -228,6 +230,7 @@ export async function fetchGoogle({
     analyticsDetail,
     siteSearch,
     keyEventNames,
+    missingVisits,
     anomalies,
     findings,
     notes,
@@ -907,7 +910,8 @@ async function readSitemaps({ g, attempt, notes, prop, scBase }) {
 async function readAnalytics({ g, E, attempt, notes, h, startDate, endDate, runReport }, scope, ga4Property) {
   const analytics = {};
   let gaProp = ga4Property ? String(ga4Property).replace(/^properties\//, "") : null,
-    gaRead = false;
+    gaRead = false,
+    gaCut = false;
   if (!scope.includes(GA))
     notes.push(
       "Google Analytics wasn't included when you signed in, so there's no visit data. To add it, run node google.mjs connect again and leave the Google Analytics box ticked.",
@@ -980,10 +984,11 @@ async function readAnalytics({ g, E, attempt, notes, h, startDate, endDate, runR
         }
         if (rep.rowCount > 25000)
           notes.push(`Google Analytics has ${rep.rowCount} organic landing pages; only the top 25,000 are included.`);
+        gaCut = rep.rowCount > 25000 || rep.metadata?.dataLossFromOtherRow === true;
         gaRead = true;
       });
   }
-  return { analytics, gaProp, gaRead };
+  return { analytics, gaProp, gaRead, gaCut };
 }
 
 // AI assistants' addresses (and their subdomains), matched against GA4's session source as RE2 FULL_REGEXP.
@@ -1145,6 +1150,37 @@ async function readKeyEvents({ g, E, attempt, notes }, gaProp, gaRead) {
         );
     });
   return keyEventNames;
+}
+
+// Pages with MISSING_CLICKS or more Search Console clicks and no organic landing in GA4, where the tag may be missing.
+// Files are left out: Analytics may not measure non-HTML pages. GA4's landingPage has no query string, and either
+// side may percent-encode the path. Not when GA4's landing pages were cut short or folded into "(other)".
+// https://developers.google.com/search/docs/monitor-debug/google-analytics-search-console
+const MISSING_CLICKS = 10; // local cut-off
+function pagesWithoutVisits(notes, traffic, analytics, gaRead, gaCut) {
+  if (!gaRead || gaCut) return null;
+  const key = p => {
+    const s = slashKey(p.split("?")[0]);
+    try {
+      return decodeURI(s);
+    } catch {
+      return s;
+    }
+  };
+  const landed = new Set(Object.keys(analytics).map(key));
+  const pages = Object.entries(traffic)
+    .filter(([p, t]) => t.clicks >= MISSING_CLICKS && !FILE_EXT.test(p.split("?")[0]) && !landed.has(key(p)))
+    .map(([path, t]) => ({ path, clicks: t.clicks }))
+    .sort((a, b) => b.clicks - a.clicks || a.path.localeCompare(b.path));
+  const listed = pages
+    .slice(0, 10)
+    .map(p => `${p.path} (${p.clicks} clicks)`)
+    .join(", ");
+  if (pages.length)
+    notes.push(
+      `${landed.size ? "" : "Google Analytics recorded no organic sessions in this period, while Search Console has clicks: the tag may be missing from the whole site, or the property may not be this site's. "}${pages.length} page(s) with ${MISSING_CLICKS} or more clicks from Google Search (our own line) had no organic sessions landing on them in Google Analytics: ${listed}${pages.length > 10 ? ` and ${pages.length - 10} more` : ""}. The Analytics tag may be missing on them. Visitors who turn down cookies, and Search Console counting clicks under Google's canonical URL while Analytics counts the address visited, also leave gaps, so check the tag on each page before acting.`,
+    );
+  return { minClicks: MISSING_CLICKS, count: pages.length, pages: pages.slice(0, 20) };
 }
 
 // One note per kind of gap GA4 flags in a report's metadata, naming the reports.
