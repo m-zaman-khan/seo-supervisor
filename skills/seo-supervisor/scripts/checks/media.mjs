@@ -98,12 +98,34 @@ export function lazySrc(i) {
 // class counting as one is a guess. Next.js fill images and absolute ones sit in a box sized by their parent.
 // https://web.dev/articles/optimize-cls
 const ASPECT_CLASS = /(?:^|\s)aspect-(?:square|video|\d+\/\d+|\[[^\]\s]+\])(?=\s|$)/;
-/** @param {Record<string, string>} i an <img> or embed's attributes */
+/** @param {any} i an <img> or embed's attributes */
 export const unsized = i =>
   !(i.width && i.height) &&
   i["data-nimg"] !== "fill" &&
   !/position:\s*absolute|(?:^|;)\s*aspect-ratio\s*:/i.test(i.style || "") &&
   !ASPECT_CLASS.test(i.class || "");
+
+// The same for embeds, which web.dev names among the usual causes of CLS. A wrapper just around one that looks like a
+// ratio box (an aspect or ratio class, or padding in %) counts as reserved: a guess, as stylesheets aren't read.
+const RATIO_BOX =
+  /(?:^|\s)(?:aspect-(?:square|video|\d+\/\d+|\[[^\]\s]+\])|ratio|embed-responsive|responsive-embed|video-wrapper|video-container|fluid-width-video-wrapper)(?=\s|$)/;
+/** The unsized, shown embeds of body (scripts and noscript already out), as short opening tags. */
+export function unsizedEmbeds(body) {
+  const out = [];
+  for (const m of body.matchAll(/<(iframe|video|embed|object)\b[^>]*>/gi)) {
+    const a = attrs(m[0]),
+      w = attrs(/<[a-z][\w-]*\b[^>]*>\s*$/i.exec(body.slice(Math.max(0, m.index - 500), m.index))?.[0] || "<x>");
+    if (
+      unsized(a) &&
+      !("hidden" in a) &&
+      !/display\s*:\s*none/i.test(a.style || "") &&
+      !RATIO_BOX.test(w.class || "") &&
+      !/aspect-ratio\s*:|padding-(?:top|bottom)\s*:\s*[\d.]+%/i.test(w.style || "")
+    )
+      out.push(`<${m[1].toLowerCase()}${a.src || a.data ? ` src="${a.src || a.data}"` : ""}>`);
+  }
+  return out;
+}
 
 /** @typedef {{ rels: string[], as?: string, href?: string, imagesrcset?: string }} LinkTag every attribute by its lowercased name (those read here typed), and rel's values */
 /** @type {(html: string) => LinkTag[]} */

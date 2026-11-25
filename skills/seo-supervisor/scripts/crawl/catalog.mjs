@@ -1379,6 +1379,13 @@ export const CHECKS = {
     "Images without dimensions shift the layout as they load (CLS). web.dev asks for `width` and `height` on every image, or the space reserved with CSS `aspect-ratio`. An image with an inline `aspect-ratio` style counts as reserved, and so does one whose class looks like an aspect-ratio utility (Tailwind's `aspect-video`, `aspect-square` or `aspect-[4/3]`; our own guess, as stylesheets in files aren't read).",
     "Set `width` and `height` on every image, at its real size (CSS can still scale it), or reserve its space with `aspect-ratio`.",
   ],
+  "embed-dimensions": [
+    "PERF-04",
+    "low",
+    n => `${n} page(s) have embeds or videos with no space kept for them`,
+    "These iframes, videos or embeds have no `width` and `height` and no `aspect-ratio`, so the page sets no space aside for them and the content below jumps when they load (CLS). web.dev's guide to CLS names embeds and iframes as a common cause and asks for their space to be reserved in advance. A wrapper just around one that looks like a ratio box (an aspect or ratio class, or a padding-top or padding-bottom in %) counts as reserved: our own guess, as stylesheets in files aren't read. Hidden ones aren't counted.",
+    "Give each iframe and video its `width` and `height` (YouTube's and Vimeo's embed codes include them), and let CSS scale it with `width: 100%; height: auto; aspect-ratio: 16 / 9`. For an embed whose height varies (a map, a form, a social post), reserve its likely height with `min-height` on the container.",
+  ],
   "no-speculation-rules": [
     "PERF-09",
     "low",

@@ -7,7 +7,15 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "./serve.mjs";
 import { SKILL, SCRIPTS, node, tmp } from "./helpers.mjs";
-import { altProblem, cameraName, lazySrc, domShape, hintsOf, unsized } from "../skills/seo-supervisor/scripts/checks/media.mjs";
+import {
+  altProblem,
+  cameraName,
+  lazySrc,
+  domShape,
+  hintsOf,
+  unsized,
+  unsizedEmbeds,
+} from "../skills/seo-supervisor/scripts/checks/media.mjs";
 import { CHECKS } from "../skills/seo-supervisor/scripts/crawl/catalog.mjs";
 import { imageMeta, imageSize } from "../skills/seo-supervisor/scripts/lib/image-size.mjs";
 import { withAiLabel } from "../skills/seo-supervisor/scripts/images.mjs";
@@ -126,6 +134,36 @@ test("an image reserves its space with width and height, an inline aspect-ratio,
   assert.equal(unsized({ src: "/a.jpg", style: "position: absolute; inset: 0" }), false);
   assert.match(CHECKS["img-dimensions"][3], /aspect-ratio/);
   assert.match(CHECKS["img-dimensions"][3], /our own guess/);
+});
+
+test("iframes, videos and embeds with no space kept for them; a ratio-box wrapper is our guess at reserved space", () => {
+  assert.deepEqual(
+    unsizedEmbeds(
+      [
+        '<iframe src="https://www.youtube.com/embed/a1"></iframe>',
+        '<iframe src="https://www.youtube.com/embed/b2" width="560" height="315"></iframe>',
+        '<video src="/clip.mp4" controls></video>',
+        '<iframe src="/map/" style="width:100%;aspect-ratio:4/3"></iframe>',
+        '<div class="embed-responsive embed-responsive-16by9"> <iframe src="/c3/"></iframe></div>',
+        '<div style="position:relative;padding-bottom:56.25%"><iframe src="/d4/" style="position:absolute;inset:0"></iframe></div>',
+        '<div class="aspect-video"><iframe src="/e5/" class="w-full h-full"></iframe></div>',
+        '<iframe src="/tracker/" style="display:none"></iframe>',
+        '<embed src="/old.swf">',
+      ].join(""),
+    ),
+    ['<iframe src="https://www.youtube.com/embed/a1">', '<video src="/clip.mp4">', '<embed src="/old.swf">'],
+  );
+  assert.deepEqual(CHECKS["embed-dimensions"].slice(0, 2), ["PERF-04", "low"]);
+});
+
+test("a page with an embed that keeps no space gets embed-dimensions", async () => {
+  const r = await crawlSite({
+    "/": page("Boiler repairs and servicing in Leeds", '<iframe src="https://www.youtube.com/embed/a1"></iframe>'),
+  });
+  assert.deepEqual(
+    findingOf(r, "embed-dimensions")?.evidence.map(e => e.detail),
+    ['1 embed(s), e.g. <iframe src="https://www.youtube.com/embed/a1">'],
+  );
 });
 
 test("a lazy loader's real file is found behind its placeholder", () => {

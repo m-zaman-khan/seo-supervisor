@@ -59,7 +59,7 @@ import {
 } from "../checks/schema.mjs";
 import { isBusinessType, isLocalBusinessType, isSchemaA } from "../lib/business.mjs";
 import { mainWords as pickMainWords } from "../keyword-ideas.mjs";
-import { lazySrc, hintsOf, domShape, htmlImages } from "../checks/media.mjs";
+import { lazySrc, hintsOf, domShape, htmlImages, unsizedEmbeds } from "../checks/media.mjs";
 import {
   obsoleteMore,
   keywordUse,
@@ -957,7 +957,11 @@ export function analyze(url, html, headers, xRobotsLines, site) {
   imgs.forEach((i, k) => {
     if (lazy[k]) i.src = lazy[k];
   });
-  Object.assign(rec, hintsOf(html), { domShape: domShape(bodyRaw), htmlImages: htmlImages(html) });
+  Object.assign(rec, hintsOf(html), {
+    domShape: domShape(bodyRaw),
+    htmlImages: htmlImages(html),
+    unsizedEmbeds: unsizedEmbeds(body),
+  });
 
   // Dates are read from the whole body, not the main text, since an article's <header> often holds them.
   rec.obsolete.push(...obsoleteMore(html, noScripts));

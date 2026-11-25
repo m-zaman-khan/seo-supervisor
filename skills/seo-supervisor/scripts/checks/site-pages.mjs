@@ -424,6 +424,8 @@ export function checkPages(site) {
     if (noAlt) add("img-alt", u, `${noAlt} image(s)`);
     const noDim = p.imgs.filter(unsized).length;
     if (noDim) add("img-dimensions", u, `${noDim} image(s)`);
+    if (p.unsizedEmbeds?.length)
+      add("embed-dimensions", u, `${p.unsizedEmbeds.length} embed(s), e.g. ${p.unsizedEmbeds[0]}`);
     const lcp = p.imgs[p.lcpIndex];
     if (lcp && ((lcp.loading || "").toLowerCase() === "lazy" || p.lcpScriptLazy)) add("lazy-lcp", u, lcp.src || "");
     // Counts stylesheets, not sizes: one or two are normal, six or more usually means plugin CSS loaded everywhere.
