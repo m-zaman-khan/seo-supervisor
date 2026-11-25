@@ -5,9 +5,9 @@ import { SEV, bandOf } from "../lib/score.mjs";
 import { recheckOf } from "../lib/recheck.mjs";
 import { planMarkdown } from "../report-plan.mjs";
 import { SEV_LABEL, STATUS_LABEL, cellMd, fmtDate, mdSafe, noteCode, noteMd, num, plural } from "./format.mjs";
-import { needsYou } from "./model.mjs";
+import { needsYou, ownLabel } from "./model.mjs";
 import { effortOf, nextStep } from "./findings.mjs";
-import { SCORE_HOW, actions, keyNumbers, scopeText } from "./overview.mjs";
+import { SCORE_HOW, actions, hostLine, keyNumbers, scopeText } from "./overview.mjs";
 
 /**
  * Follows the page's order (page.mjs), every finding with all its evidence, and ends with "How the score works",
@@ -82,9 +82,10 @@ export function markdown(
         `${plural(overall.blockers, "open blocker")} hold${overall.blockers === 1 ? "s" : ""} the score at ${overall.cap} until fixed.`,
         "",
       );
-      const owner = openBlockers.filter(needsYou).map(f => noteMd(f.id));
+      const host = openBlockers.filter(f => needsYou(f) && f.fixBy === "host").map(f => noteMd(f.id)),
+        owner = openBlockers.filter(f => needsYou(f) && f.fixBy !== "host").map(f => noteMd(f.id));
       L.push(
-        `**Fix ${openBlockers.length === 1 ? "the blocker" : `the ${openBlockers.length} blockers`} and the score rises to ${unlock.value}/100 (${bandOf(unlock.value)[1]}).**${delta?.inUnlock ? ` ${md(delta.html)}.` : ""}${owner.length ? ` ${owner.join(", ")} need${owner.length === 1 ? "s" : ""} you: the agent won't change ${owner.length === 1 ? "it" : "them"} without your go-ahead.` : ""}`,
+        `**Fix ${openBlockers.length === 1 ? "the blocker" : `the ${openBlockers.length} blockers`} and the score rises to ${unlock.value}/100 (${bandOf(unlock.value)[1]}).**${delta?.inUnlock ? ` ${md(delta.html)}.` : ""}${host.length ? ` ${host.join(", ")} ${hostLine(host.length)}` : ""}${owner.length ? ` ${owner.join(", ")} need${owner.length === 1 ? "s" : ""} you: the agent won't change ${owner.length === 1 ? "it" : "them"} without your go-ahead.` : ""}`,
         "",
       );
     }
@@ -142,7 +143,7 @@ export function markdown(
   for (const f of findings) {
     // Titles and what's wrong can quote crawled pages and Google's messages, so they're escaped like evidence.
     L.push(
-      `### ${noteMd(f.id)} · ${SEV_LABEL[f.severity]}${needsYou(f) ? " · Needs you" : ""} · ${mdSafe(f.title)}`,
+      `### ${noteMd(f.id)} · ${SEV_LABEL[f.severity]}${ownLabel(f) ? ` · ${ownLabel(f)}` : ""} · ${mdSafe(f.title)}`,
       "",
     );
     L.push(

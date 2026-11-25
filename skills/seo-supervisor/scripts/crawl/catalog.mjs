@@ -1246,3 +1246,24 @@ Object.assign(CHECKS, {
     "Add a link from the body of one or two related pages, with link text that says what the page is.",
   ],
 });
+// Fixed in the server, host or CDN settings rather than the site's code; the crawler marks them fixBy: "host".
+export const HOST_OR_CDN = new Set([
+  "cert-untrusted",
+  "cert-expired",
+  "cert-expiring",
+  "cert-host-mismatch",
+  "https-unreachable",
+  "https-missing",
+  "tls-old-versions",
+  "http-not-redirected",
+  "http-redirect-hops",
+  "host-not-redirected",
+  "host-redirect-hops",
+  "host-redirect-drops-path",
+  "redirect-temporary",
+  "no-hsts",
+  "hsts-invalid",
+  "server-known-holes",
+  "googlebot-firewall",
+  "ai-bot-refused",
+]);

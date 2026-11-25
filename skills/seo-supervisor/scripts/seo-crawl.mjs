@@ -13,7 +13,7 @@ import { Fail, runMain, warnProxy } from "./lib/cli.mjs";
 import { loopback } from "./lib/net.mjs";
 import { redact, hideSecrets } from "./lib/redact.mjs";
 import { createFindings, quote } from "./lib/findings.mjs";
-import { RULES, CHECKS } from "./crawl/catalog.mjs";
+import { RULES, CHECKS, HOST_OR_CDN } from "./crawl/catalog.mjs";
 import { PAGE_MAX, clean, createFetcher, isLocal, isPublic, mapOrigin, urlOr } from "./crawl/fetch.mjs";
 import { createCrawler } from "./crawl/queue.mjs";
 import { checkRobots, versionedNote, aiBotAccess, aiRobotRules } from "./checks/robots.mjs";
@@ -1052,6 +1052,7 @@ if (IGNORE_NOINDEX && evaluated.delete("CRAWL-02"))
 
 // ---------- output ----------
 const out = list({ source: "crawler", prefix: "C" });
+for (const f of out) if (HOST_OR_CDN.has(f.check)) f.fixBy = "host";
 const failedRules = new Set(out.map(f => f.rule));
 const passed = [...evaluated]
   .filter(r => !failedRules.has(r))

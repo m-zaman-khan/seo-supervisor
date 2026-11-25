@@ -82,13 +82,16 @@ function scoreScale(v) {
     <div class="ticks">${[0, 40, 60, 75, 90, 100].map(t => `<span style="left:${t}%">${t}</span>`).join("")}</div>
   </div>`;
 }
+export const hostLine = n => `need${n === 1 ? "s" : ""} a change in the host or CDN settings.`;
 function unlockHtml({ unlock, overall, openBlockers }, delta) {
   if (!unlock) return "";
   const [, name, cls] = bandOf(unlock.value);
   const ids = list => list.map(f => `<a href="#${esc(f.id)}">${esc(f.id)}</a>`).join(", ");
-  const owner = openBlockers.filter(needsYou),
+  const host = openBlockers.filter(f => needsYou(f) && f.fixBy === "host"),
+    owner = openBlockers.filter(f => needsYou(f) && f.fixBy !== "host"),
     agent = openBlockers.filter(f => !needsYou(f));
   const who = [
+    host.length && `${ids(host)} ${hostLine(host.length)}`,
     owner.length &&
       `${ids(owner)} need${owner.length === 1 ? "s" : ""} you: the agent won't change ${owner.length === 1 ? "it" : "them"} without your go-ahead.`,
     agent.length && `${ids(agent)} can be fixed with <code>/seo-fix</code>.`,

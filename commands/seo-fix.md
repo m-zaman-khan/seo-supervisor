@@ -28,6 +28,7 @@ Use the **seo-supervisor** skill in **fix** mode for this project.
     - anything under "Decisions needed"
 
     Without an answer, leave the finding open as **Needs you**, and say what fixing it unlocks. Never get around it with a code change that has the same effect.
+  - **Host or CDN** findings (`fixBy: "host"`) are never fixed by a code change alone. Change the setting where the project's files hold it, or give the owner the exact setting for their host or CDN, and leave the finding open until the deployed site passes the re-check.
   - Re-check every fix, then update and re-render the same report.
 - At the end, offer GitHub issues for what's still open (`issues.mjs`, a dry run first).
 

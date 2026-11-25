@@ -4,7 +4,8 @@ import { basename } from "node:path";
 import { EARN, isOpen, buildRules as rulesOf, score, scoreSummary } from "../lib/score.mjs";
 import { plural, obj, isText } from "./format.mjs";
 
-export const needsYou = f => f.fixBy === "owner" && isOpen(f);
+export const needsYou = f => (f.fixBy === "owner" || f.fixBy === "host") && isOpen(f);
+export const ownLabel = f => (!needsYou(f) ? "" : f.fixBy === "host" ? "Host or CDN" : "Needs you");
 
 /**
  * @param {any} raw the audit JSON (or raw seo-crawl / content-scan output)

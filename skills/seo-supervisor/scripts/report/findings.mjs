@@ -3,7 +3,7 @@
 import { SEV, isOpen } from "../lib/score.mjs";
 import { recheckOf, RECHECK_NOTE } from "../lib/recheck.mjs";
 import { SEV_LABEL, STATUS_LABEL, ICON, dot, esc, inl, link, num } from "./format.mjs";
-import { needsYou } from "./model.mjs";
+import { ownLabel } from "./model.mjs";
 import { actions, isOwnersCall } from "./overview.mjs";
 
 // A finding's optional effort; an unknown value shows nothing.
@@ -22,7 +22,9 @@ const recheckHtml = f => {
 export const nextStep = (f, decisions = []) =>
   !isOpen(f) || f.status === "wont-fix" || !f.id
     ? ""
-    : `\`/seo-fix ${f.id}\` ${isOwnersCall(f, decisions) ? "asks you first: the agent won't change this without your go-ahead." : "fixes it and checks the fix."}`;
+    : f.fixBy === "host"
+      ? `This needs a change in the server, host or CDN settings. \`/seo-fix ${f.id}\` makes it where the project's files hold them; otherwise you change it there. It counts as fixed once the deployed site passes the re-check.`
+      : `\`/seo-fix ${f.id}\` ${isOwnersCall(f, decisions) ? "asks you first: the agent won't change this without your go-ahead." : "fixes it and checks the fix."}`;
 
 export function findingTabs(m, { trafficHtml, clarityHtml }) {
   const { findings, decisions, fixed, passed, notChecked, notes, mdFile, notShown = [] } = m;
@@ -48,7 +50,7 @@ export function findingTabs(m, { trafficHtml, clarityHtml }) {
     <h3><button class="f-head" aria-expanded="false" aria-controls="${esc(f.id)}-b">
       ${dot(f.severity)}
       <span class="f-title">${inl(f.title)}</span>
-      <span class="f-meta"><span class="sev-t">${SEV_LABEL[f.severity]}</span>${needsYou(f) ? `<span class="own">Needs you</span>` : ""}<span>${esc(f.category)}</span>${f.rule ? `<span class="mono">${esc(f.rule)}</span>` : ""}${f.count > 1 ? `<span class="mono">${num(f.count)}×</span>` : ""}${effortOf(f) ? `<span>${esc(effortOf(f))}</span>` : ""}</span>
+      <span class="f-meta"><span class="sev-t">${SEV_LABEL[f.severity]}</span>${ownLabel(f) ? `<span class="own">${ownLabel(f)}</span>` : ""}<span>${esc(f.category)}</span>${f.rule ? `<span class="mono">${esc(f.rule)}</span>` : ""}${f.count > 1 ? `<span class="mono">${num(f.count)}×</span>` : ""}${effortOf(f) ? `<span>${esc(effortOf(f))}</span>` : ""}</span>
       ${isFixed ? `<span class="stamp">${ICON.check}Fixed</span>` : `<span class="st st-${esc(f.status)}">${esc(STATUS_LABEL[f.status] || f.status)}</span>`}
       ${ICON.chevron}
     </button></h3>
