@@ -1336,8 +1336,10 @@ export const CHECKS = {
     "Pages that block snippets can't appear as text snippets or be used in Google's AI Overviews and AI Mode.",
     "Remove nosnippet/max-snippet:0 from pages meant to be found; use data-nosnippet on specific sections instead.",
   ],
-  // max-snippet also limits what AI Overviews and AI Mode may use; data-nosnippet works only on span, div and section.
+  // max-snippet also limits what AI Overviews and AI Mode may use; Google reads data-nosnippet only on span, div and
+  // section, Bing on any element, keeping the text out of its AI summaries and Copilot too.
   // https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag
+  // https://blogs.bing.com/webmaster/October-2025/Bing-Introduces-Support-for-the-data-nosnippet-HTML-Attribute
   "max-snippet-small": [
     "AI-01",
     "needs-decision",
@@ -1349,15 +1351,15 @@ export const CHECKS = {
     "AI-01",
     "needs-decision",
     n => `${n} indexable page(s) keep most of their main text out of snippets (data-nosnippet)`,
-    "Elements marked `data-nosnippet` hold more than half of the page's main text (our own line), and Google doesn't use text marked that way in the page's snippet, so the snippet has little left to draw on. A `data-nosnippet` element around the whole content, often from a theme or a layout component, is the usual cause.",
+    "Elements marked `data-nosnippet` hold more than half of the page's main text (our own line), and Google doesn't use text marked that way in the page's snippet, so the snippet has little left to draw on. Bing keeps that text out of its snippets, AI summaries and Copilot answers too. A `data-nosnippet` element around the whole content, often from a theme or a layout component, is the usual cause.",
     "Keep `data-nosnippet` for the few parts that must stay out of snippets, such as a price that changes or a legal notice, and take it off the main content. If the choice is deliberate, record it in the SEO profile.",
   ],
   "data-nosnippet-unsupported": [
     "AI-01",
     "low",
     n => `${n} page(s) put data-nosnippet on elements where Google ignores it`,
-    "Google reads `data-nosnippet` only on `span`, `div` and `section` elements. On any other element, such as a `<p>` or a table, it does nothing, so that text can still show in snippets.",
-    "Move the attribute to a `<div>`, `<span>` or `<section>` around the text. A custom element needs one of those as a wrapper too.",
+    "Google reads `data-nosnippet` only on `span`, `div` and `section` elements, so on any other element, such as a `<p>` or a table, the text can still show in Google's snippets. Bing honours it on any element and keeps the text out of its snippets, AI summaries and Copilot answers, so the page is treated one way by Bing and another by Google.",
+    "Move the attribute to a `<div>`, `<span>` or `<section>` around the text, which both Google and Bing read. A custom element needs one of those as a wrapper too.",
   ],
   "html-over-2mb": [
     "REND-08",

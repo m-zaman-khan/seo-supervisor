@@ -126,6 +126,10 @@ test("AI-01: a small max-snippet, data-nosnippet over most of the main text, and
   assert.match(max.why, /AI Overviews and AI Mode/);
   assert.match(max.why, /our own/);
   assert.match(most.why, /our own/);
+  assert.match(most.why, /Bing[^.]*AI summaries and Copilot answers/);
+  assert.match(other.why, /Bing honours it on any element/);
+  assert.doesNotMatch(other.why, /does nothing/, "it works for Bing");
+  assert.match(other.fix, /both Google and Bing/);
 });
 
 // ---------- Bot names, Applebot's Googlebot fallback, the shared training opt-out ----------
