@@ -128,7 +128,8 @@ Outside checks (each contacts more than the server being crawled, so each needs 
                              pages (set PSI_API_KEY); a Chrome or Edge render of up to 10 pages on
                              desktop and phone, with screenshots (CHROME_PATH picks the browser);
                              Chrome's back/forward cache test and lab speed; with CRUX_API_KEY,
-                             the site's 25-week speed trend
+                             the site's 25-week speed trend; the robots.txt of the site's other
+                             hosts that serve its files (a CDN, an images. subdomain)
   --render all               with --outside: render every indexable page (up to 200, about 5 s
                              a page) instead of 10; it prints the time it expects first
   --lighthouse [all|<n>]     with --outside: Lighthouse on 5 sample pages, on every indexable
@@ -586,7 +587,7 @@ const site = {
   selfHosts,
 };
 const { checkedPages, images, shareImages, titleWords, brandWords, acronyms, localBusiness } = checkPages(site);
-blockedFiles(site);
+await blockedFiles(site, { outside: OUTSIDE });
 // Runs before the Googlebot test. Each image is asked once; extra.images reuses the rows.
 const { imageRows, imageInfo } = await checkAssets(site, { images, shareImages });
 const { inbound } = checkLinks(site);

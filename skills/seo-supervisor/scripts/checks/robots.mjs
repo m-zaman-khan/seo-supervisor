@@ -80,30 +80,64 @@ export function checkRobots(robotsRes, { add, evalRules, startOrigin: START_ORIG
 
 // The files pages meant to rank load, against robots.txt: stylesheets and scripts for Googlebot, images for
 // Googlebot-Image, which follows its own group or `*`, never Googlebot's. Images its own group blocks are kept out of
-// Google Images on purpose, and a site Googlebot can't crawl at all is robots-blocks-all's.
+// Google Images on purpose, and a site Googlebot can't crawl at all is robots-blocks-all's. A host's robots.txt covers
+// only that host, so files on the site's other hosts (a CDN, an images. subdomain) are judged by theirs, which only
+// --outside reads, for 10 hosts at most (a local cap), the most used first.
 // https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt#order-of-precedence-for-user-agents
 // https://developers.google.com/search/docs/crawling-indexing/robots/intro
-export function blockedFiles({ htmlPages, robots, indexable, add }) {
-  if (!robots) return;
-  const used = new Map(); // file URL -> [kind, the first page loading it]
+// https://developers.google.com/search/docs/crawling-indexing/prevent-images-on-your-page
+export async function blockedFiles(site, { outside }) {
+  const { htmlPages, robots, indexable, add, notes, notChecked, follow, startOrigin, expectOrigin } = site;
+  const byHost = new Map(); // origin -> file URL -> [kind, the first page loading it]
   for (const p of htmlPages)
     if (p.loads && indexable(p))
       for (const [kind, files] of Object.entries(p.loads))
-        for (const f of files) if (!used.has(f)) used.set(f, [kind, p.finalUrl]);
-  judgeFiles(robots, used, add);
+        for (const f of files) {
+          const o = new URL(f).origin,
+            used = byHost.get(o) || byHost.set(o, new Map()).get(o);
+          if (!used.has(f)) used.set(f, [kind, p.finalUrl]);
+        }
+  if (robots && byHost.has(startOrigin)) judgeFiles(robots, byHost.get(startOrigin), add);
+  const bare = o => new URL(o).hostname.replace(/^www\./, ""),
+    own = new Set([startOrigin, expectOrigin].map(bare)),
+    others = [...byHost]
+      .filter(([o]) => o !== startOrigin && [...own].some(h => bare(o) === h || bare(o).endsWith("." + h)))
+      .sort((a, b) => b[1].size - a[1].size);
+  if (!others.length) return;
+  if (!outside) {
+    notChecked.push({
+      rule: "MAP-05",
+      area: "MAP-05 robots.txt on the site's other hosts",
+      reason: `The pages load files from ${others.length} other host(s) of the site, e.g. ${others[0][0]}, and each host's own robots.txt decides whether Google may fetch them. It wasn't read: that contacts more than the server being crawled, so it needs outside checks on (--outside).`,
+    });
+    return;
+  }
+  for (const [o, used] of others.slice(0, 10)) {
+    const r = await follow(o + "/robots.txt", undefined, 5);
+    if (r.status === 200 && r.body && !/<html/i.test(r.body)) judgeFiles(parseRobots(r.body), used, add, o);
+    else if (r.status >= 500 || r.status === 429 || r.status === 0)
+      notes.push(
+        `${o}/robots.txt answered ${r.status ? `status ${r.status}` : "nothing"}. Google reads that as the whole host blocked for now, so it may not fetch the pages' files from there.`,
+      );
+  }
+  if (others.length > 10)
+    notes.push(
+      `The pages load files from ${others.length} of the site's other hosts; the robots.txt of the first 10 was read.`,
+    );
 }
 const KIND = { css: "stylesheet", js: "script", img: "image" };
-function judgeFiles(robots, used, add) {
+// at: the other host the rules come from; null for the site's own, whose block of / is robots-blocks-all's.
+function judgeFiles(robots, used, add, at = null) {
   const google = groupOf(robots.google, "googlebot"),
     image = groupFor(robots.google, "googlebot-image") ? null : groupFor(robots.google, "*");
-  if (!google || !allowedBy(google, "/")) return;
+  if (!at && google && !allowedBy(google, "/")) return;
   for (const [f, [kind, page]] of used) {
     const g = kind === "img" ? image : google;
     if (g && !allowedBy(g, pathKey(f)))
       add(
         "robots-blocks-assets",
         page,
-        `${KIND[kind]} ${f}${kind === "img" ? ", by User-agent: *, which Googlebot-Image follows when it has no group of its own" : ""}`,
+        `${KIND[kind]} ${f}${at ? ` (${at}/robots.txt)` : ""}${kind === "img" ? ", by User-agent: *, which Googlebot-Image follows when it has no group of its own" : ""}`,
       );
   }
 }

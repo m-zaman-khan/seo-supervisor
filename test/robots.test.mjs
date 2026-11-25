@@ -21,7 +21,7 @@ const urlset = (...paths) => ({
 });
 
 // Pages ({ "/path/": html }) served from a temp folder and crawled as O.
-async function crawlSite(pages, { robots = "User-agent: *\nAllow: /\n", args = [], ...serveOpts } = {}) {
+async function crawlSite(pages, { robots = "User-agent: *\nAllow: /\n", args = [], env, ...serveOpts } = {}) {
   const dir = tmp(),
     out = join(tmp(), "crawl.json");
   for (const [p, html] of Object.entries(pages)) {
@@ -31,7 +31,10 @@ async function crawlSite(pages, { robots = "User-agent: *\nAllow: /\n", args = [
   if (robots != null) writeFileSync(join(dir, "robots.txt"), robots);
   const site = await serve(dir, serveOpts);
   try {
-    await node([join(SCRIPTS, "seo-crawl.mjs"), "--url", site.url, "--site-origin", O, "--out", out, ...args]);
+    await node(
+      [join(SCRIPTS, "seo-crawl.mjs"), "--url", site.url, "--site-origin", O, "--out", out, ...args],
+      env ? { env: { ...process.env, ...env } } : {},
+    );
   } finally {
     await site.close();
   }
@@ -141,4 +144,42 @@ test("robots-blocks-assets tests the files pages load: CSS and JS for Googlebot,
     robots: "User-agent: Googlebot-Image\nDisallow: /uploads/\n\nUser-agent: *\nAllow: /\n",
   });
   assert.ok(!findingOf(own, "robots-blocks-assets"));
+});
+
+test("files on the site's other hosts are judged by those hosts' robots.txt, read only with --outside", async () => {
+  const text = s => ({ type: "text/plain", body: Buffer.from(s) });
+  // The same host on another port stands in for a CDN; localhost is another site's host.
+  const cdn = await serve(tmp(), {
+    files: { "/robots.txt": text("User-agent: *\nDisallow: /\n\nUser-agent: Googlebot\nDisallow: /css/\n") },
+  });
+  const other = cdn.url.replace("127.0.0.1", "localhost");
+  try {
+    const pages = {
+      "/": page(
+        "Boiler repairs in Leeds",
+        `<img src="${cdn.url}/img/a.png" alt="A">`,
+        `<link rel="stylesheet" href="${cdn.url}/css/site.css"><script src="${cdn.url}/js/app.js" defer></script><script src="${other}/css/widget.js" defer></script>`,
+      ),
+    };
+    const off = await crawlSite(pages);
+    assert.ok(!findingOf(off, "robots-blocks-assets"), "the site's own robots.txt doesn't cover another host");
+    assert.match(
+      off.notChecked.find(n => /other hosts/.test(n.area))?.reason || "",
+      new RegExp(`1 other host.*${cdn.url}.*--outside`),
+    );
+    const on = await crawlSite(pages, {
+      args: ["--outside", "--psi-endpoint", "http://127.0.0.1:9/runPagespeed"],
+      env: { CHROME_PATH: process.execPath },
+    });
+    assert.deepEqual(
+      findingOf(on, "robots-blocks-assets")?.evidence.map(e => e.detail),
+      [
+        `stylesheet ${cdn.url}/css/site.css (${cdn.url}/robots.txt)`,
+        `image ${cdn.url}/img/a.png (${cdn.url}/robots.txt), by User-agent: *, which Googlebot-Image follows when it has no group of its own`,
+      ],
+    );
+    assert.ok(!on.notChecked.some(n => /other hosts/.test(n.area)));
+  } finally {
+    await cdn.close();
+  }
 });
