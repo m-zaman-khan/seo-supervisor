@@ -75,6 +75,8 @@ export function shopChecks(site) {
   const { htmlPages, add, extra, indexable } = site;
   const shop = htmlPages.filter(p => p.shop && indexable(p)),
     byH1 = new Map();
+  for (const p of htmlPages)
+    if (p.productOgOnly && indexable(p) && !p.clientOnly) add("product-schema-missing", p.finalUrl, p.productOgOnly);
   for (const p of shop) {
     const reported = new Set();
     for (const pr of p.shop)

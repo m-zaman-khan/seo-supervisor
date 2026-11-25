@@ -1091,6 +1091,14 @@ export const CHECKS = {
     "The format starts with a `# Site name` heading, then a short summary and Markdown lists of links. Tools that read llms.txt expect that structure.",
     "Start with `# Site name`, add a one-line `>` summary, then sections of `- [Page](url): description` links.",
   ],
+  // https://developers.google.com/search/docs/appearance/structured-data/merchant-listing
+  "product-schema-missing": [
+    "SHOP-05",
+    "medium",
+    n => `${n} product page(s) have no Product structured data`,
+    "These pages say they're products in their Open Graph tags (`og:type` product, or a `product:price:amount` or `og:price:amount` price), which Facebook and Pinterest read for shared links, but they carry no Product markup. Google builds product snippets and merchant listings from Product structured data, and its product guides don't read Open Graph tags, so these products can't show in Google with their price or stock.",
+    "Add Product JSON-LD with an Offer (`price`, `priceCurrency`, `availability`) to each product page, built from the same data the page shows. Keep the Open Graph tags for the social networks.",
+  ],
   "product-aggregate-offer": [
     "SHOP-05",
     "medium",

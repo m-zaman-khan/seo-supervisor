@@ -383,6 +383,36 @@ test("crawler: merchant-listing values, adult labels and a shared H1 on product 
   });
 });
 
+test("crawler: a page that says it's a product in Open Graph but has no Product markup is flagged; one with markup isn't", async () => {
+  const OG = '<meta property="og:type" content="product">';
+  const r = await crawl({
+    "/p/og/": page("Rain jacket", null, OG),
+    "/p/price/": page("Wool hat", null, '<meta property="product:price:amount" content="19.00">'),
+    "/p/shopify/": page("Scarf", null, '<meta property="og:price:amount" content="12.00">'),
+    "/p/marked/": page("Trail shoe", prod("Trail shoe"), OG),
+    "/p/nested/": page("Tent", { "@type": "WebPage", mainEntity: prod("Tent") }, OG),
+    "/p/group/": page(
+      "Wool coat",
+      { "@type": "ProductGroup", name: "Wool coat", hasVariant: [prod("Wool coat, S")] },
+      OG,
+    ),
+    "/p/micro/": page(
+      "Mug",
+      null,
+      OG,
+      '<div itemscope itemtype="https://schema.org/Product"><span itemprop="name">Mug</span></div>',
+    ),
+    "/p/hidden/": page("Old boot", null, `${OG}<meta name="robots" content="noindex">`),
+    "/about/": page("About us", null, '<meta property="og:type" content="website">'),
+  });
+  const f = findingOf(r, "product-schema-missing");
+  assert.deepEqual([f?.rule, f?.severity], ["SHOP-05", "medium"]);
+  assert.deepEqual(pathsOf(r, "product-schema-missing"), ["/p/og/", "/p/price/", "/p/shopify/"]);
+  assert.equal(f.evidence.find(e => e.url.endsWith("/p/og/")).detail, "og:type “product”");
+  assert.equal(f.evidence.find(e => e.url.endsWith("/p/price/")).detail, "product:price:amount");
+  assert.match(section("SHOP-05"), /`product-schema-missing`/);
+});
+
 test("crawler: a site with no product pages gets no shop findings and no product fields", async () => {
   const r = await crawl({
     "/about/": page("About us", null),

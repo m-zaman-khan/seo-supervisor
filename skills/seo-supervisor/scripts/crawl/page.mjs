@@ -46,7 +46,7 @@ import {
   appPromo,
 } from "../checks/hygiene.mjs";
 import { SUPERSEDED, placeholderIn, merchantProblems, sellsWithOffer, reviewEventProblems } from "../checks/schema.mjs";
-import { isBusinessType, isLocalBusinessType } from "../lib/business.mjs";
+import { isBusinessType, isLocalBusinessType, isSchemaA } from "../lib/business.mjs";
 import { mainWords as pickMainWords } from "../keyword-ideas.mjs";
 import { lazySrc, hintsOf, domShape } from "../checks/media.mjs";
 import {
@@ -836,6 +836,16 @@ export function analyze(url, html, headers, xRobotsLines, site) {
       return { name: typeof n.name === "string" && n.name ? n.name : "a product", problems, fields };
     });
   }
+  // Open Graph product tags (Facebook's, and Shopify's og:price) with no Product markup at any depth.
+  const isProduct = t => isSchemaA(t, "Product"),
+    ogType = meta("og:type")?.trim() || "",
+    ogProduct = /^(?:og:)?product\b/i.test(ogType)
+      ? `og:type “${ogType}”`
+      : ["product:price:amount", "og:price:amount"].find(n => meta(n) != null);
+  rec.productOgOnly =
+    ogProduct && !schemaOther.some(isProduct) && !nodes.some(n => deepHas(n, o => typesOf(o).some(isProduct)))
+      ? ogProduct
+      : null;
 
   // A lazy-loading script's image (data-src behind a placeholder) is read as its real file, so it's weighed and named.
   // The LCP guess is the fetchpriority="high" image, else the first not declared under 100 × 100 px or named an icon.
