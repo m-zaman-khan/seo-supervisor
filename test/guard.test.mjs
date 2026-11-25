@@ -33,6 +33,7 @@ test("outside: our scripts with --yes ask, the same commands without it are allo
     `npx seo-supervisor issues --audit seo-audit/seo-audit.json`,
     `${S}/ai-answers.mjs --site https://x.com --questions q.txt`,
     `${S}/geo-grid.mjs --find "Bob's Plumbing, Leeds"`,
+    `${S}/business-profile.mjs --place-id ChIJN1t_tDeuEmsRUsoyG83frY4`,
     `${S}/rdap.mjs --site https://x.com`,
     `${S}/osm.mjs --crawl seo-audit/seo-crawl.json`,
     `${S}/commoncrawl.mjs --site https://x.com`,

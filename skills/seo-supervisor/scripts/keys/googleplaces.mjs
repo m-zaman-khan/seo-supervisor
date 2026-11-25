@@ -11,7 +11,7 @@ export const googleplaces = {
   endpoint: "https://places.googleapis.com/v1",
   optional: true,
   script: "geo-grid.mjs",
-  adds: "where your business appears in the list Google's Places API returns near each point of a grid around it (node geo-grid.mjs)",
+  adds: "where your business appears in the list Google's Places API returns near each point of a grid around it (node geo-grid.mjs), and whether your Business Profile's website link, phone, address, hours and open status match the site (node business-profile.mjs)",
   where: "console.cloud.google.com → Google Maps Platform → Keys & Credentials",
   guide: [
     "Google's Places API (New) lets geo-grid.mjs check where your business appears in the list Google returns for a keyword near each point of a grid around it. It uses your own Google Maps Platform key. Asking for place IDs only, as geo-grid does, is listed as free without limit on Google's price list (read 22 Nov 2026).",

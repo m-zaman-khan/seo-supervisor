@@ -21,7 +21,7 @@ const SIZES = [5, 7, 9],
 // https://developers.google.com/maps/billing-and-pricing/pricing
 const GRID_MASK = "places.id,places.attributions",
   FIND_MASK = "places.id,places.displayName,places.formattedAddress";
-const FINDER = "https://developers.google.com/maps/documentation/javascript/examples/places-placeid-finder";
+export const FINDER = "https://developers.google.com/maps/documentation/javascript/examples/places-placeid-finder";
 const READ = "22 Nov 2026"; // when the prices quoted in the dry run were checked
 export const LABEL =
   "Where your business appears in the list Google's Places API returns near each point: an approximation of Google Maps results, not a copy.";
@@ -36,14 +36,14 @@ const USAGE = `usage: node geo-grid.mjs --place-id <id> --keywords "plumber, boi
 const fail = msg => {
   throw new Fail("geo-grid: " + msg);
 };
-const PLACE_ID = /^[\w-]{10,}$/;
+export const PLACE_ID = /^[\w-]{10,}$/;
 const r5 = x => Math.round(x * 1e5) / 1e5;
 const KM_PER_DEG = (6371.0088 * Math.PI) / 180; // mean Earth radius, as in osm.mjs
 // https://developers.google.com/maps/documentation/urls/get-started
-const mapsLink = id =>
+export const mapsLink = id =>
   `https://www.google.com/maps/search/?api=1&query=business&query_place_id=${encodeURIComponent(id)}`;
 // Google's text goes to a terminal, so control characters are stripped first.
-const clean = s =>
+export const clean = s =>
   String(s ?? "")
     .replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ")
     .trim();
@@ -74,7 +74,7 @@ const counts = cells => {
     failed: n(r => r === "error"),
   };
 };
-const request = (key, mask, body) => ({
+export const request = (key, mask, body) => ({
   method: body ? "POST" : "GET",
   redirect: "manual",
   headers: { "x-goog-api-key": key, "x-goog-fieldmask": mask, "content-type": "application/json" },

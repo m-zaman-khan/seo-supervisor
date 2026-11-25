@@ -22,6 +22,60 @@ const pathOf = u => {
 };
 const coord = v => (typeof v === "number" || (typeof v === "string" && v.trim()) ? Number(v) : NaN);
 
+// ---------- opening hours ----------
+// A week from Sunday (index 0, as Google numbers days): "closed", or each day's spans like "08:00–18:00". Closing at
+// midnight is 24:00. Hours with validFrom or validThrough are special hours, so they're left out; opens and closes
+// both 00:00 marks a day closed.
+// https://schema.org/OpeningHoursSpecification
+export const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const hhmm = t => {
+  const m = String(t ?? "").match(/^(\d{1,2}):(\d{2})/);
+  return m ? `${m[1].padStart(2, "0")}:${m[2]}` : null;
+};
+export const weekOf = spans => spans.map(x => (x.length ? [...new Set(x)].sort().join(", ") : "closed"));
+/** The node's regular hours as a week, from openingHoursSpecification or openingHours ("Mo-Fr 08:00-18:00"), or null. */
+export function schemaHours(n) {
+  const spans = DAYS.map(() => []),
+    span = (o, c) => `${o}–${c === "00:00" || c === "23:59" ? "24:00" : c}`;
+  let any = false;
+  for (const s of [].concat(n?.openingHoursSpecification || [])) {
+    const o = hhmm(s?.opens),
+      c = hhmm(s?.closes);
+    if (!o || !c || s.validFrom || s.validThrough) continue;
+    for (const d of [].concat(s.dayOfWeek || [])) {
+      const i = DAYS.findIndex(
+        x =>
+          x.toLowerCase() ===
+          String(d?.["@id"] ?? d)
+            .replace(/^.*[/#]/, "")
+            .toLowerCase(),
+      );
+      if (i < 0) continue;
+      any = true;
+      if (o !== "00:00" || c !== "00:00") spans[i].push(span(o, c));
+    }
+  }
+  const SHORT = DAYS.map(d => d.slice(0, 2).toLowerCase());
+  for (const t of [].concat(n?.openingHours || [])) {
+    const m = typeof t === "string" && t.trim().match(/^([a-z,\s-]+?)\s+(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/i);
+    if (!m) continue;
+    for (const part of m[1].split(",")) {
+      const [a, b = a] = part
+        .trim()
+        .toLowerCase()
+        .split(/\s*-\s*/)
+        .map(x => SHORT.indexOf(x.slice(0, 2)));
+      if (a < 0 || b < 0) continue;
+      any = true;
+      for (let i = a; ; i = (i + 1) % 7) {
+        spans[i].push(span(hhmm(m[2]), hhmm(m[3])));
+        if (i === b) break;
+      }
+    }
+  }
+  return any ? weekOf(spans) : null;
+}
+
 // One page's local business nodes, come-to-you phrase and tel: links, or null when it has none of them.
 export function localFeatures(nodes, text, tels = []) {
   const biz = nodes
@@ -47,6 +101,7 @@ export function localFeatures(nodes, text, tels = []) {
         geo: g && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null,
         areas,
         phones: [].concat(n.telephone || []).filter(t => typeof t === "string" && t.replace(/\D/g, "").length >= 7),
+        hours: schemaHours(n),
       };
     });
   const come = String(text || "").match(COME);
@@ -55,7 +110,8 @@ export function localFeatures(nodes, text, tels = []) {
 
 // ---------- NAP drift between pages (LOCAL-05) ----------
 // A number matches on its last 9 digits, so one written with or without its country code is the same.
-const phoneKey = s => s.replace(/\D/g, "").slice(-9);
+export const phoneKey = s => s.replace(/\D/g, "").slice(-9);
+const telNumber = t => t.replace(/^tel:/i, "").replace(/%20/g, " ");
 // The most common key and its count of pages, or [] on a tie.
 const top = counts => {
   const [[k, n] = [], [, next] = []] = [...counts].sort((a, b) => b[1] - a[1]);
@@ -94,9 +150,7 @@ export function napDrift(pages, streetForm) {
   if (main)
     for (const p of at) {
       const own = phonesOf(p),
-        tels = p.local.tels
-          .map(t => t.replace(/^tel:/i, "").replace(/%20/g, " "))
-          .filter(t => t.replace(/\D/g, "").length >= 7);
+        tels = p.local.tels.map(telNumber).filter(t => t.replace(/\D/g, "").length >= 7);
       if (own.length && !own.some(t => phoneKey(t) === main))
         note(p.finalUrl, `schema telephone “${own[0]}”, where ${n} other pages give “${phones.get(main)[0]}”`);
       else if (tels.length && !tels.some(t => phoneKey(t) === main))
@@ -158,5 +212,13 @@ export function judgeLocal(pages, shows) {
     areas: areas.slice(0, 20),
     evidence,
     streetHidden: kind === "service-area" && streets.length > 0,
+    // For business-profile.mjs, which compares them with the Business Profile.
+    phones: [...new Set(biz.flatMap(b => b.phones))].slice(0, 5),
+    tels: [
+      ...new Set(
+        pages.flatMap(p => (p.local?.tels || []).map(telNumber)).filter(t => t.replace(/\D/g, "").length >= 7),
+      ),
+    ].slice(0, 5),
+    hours: biz.find(b => b.hours)?.hours || null,
   };
 }
