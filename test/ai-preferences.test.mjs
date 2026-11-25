@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { serve } from "./serve.mjs";
 import { SCRIPTS, node, tmp } from "./helpers.mjs";
 import { aiRobots } from "../skills/seo-supervisor/scripts/checks/agents.mjs";
+import { aiBotProbe } from "../skills/seo-supervisor/scripts/checks/bots.mjs";
 
 const ORIGIN = "https://site.example";
 const COPY =
@@ -374,6 +375,47 @@ test("the AI crawler probe reports a 402 as paid access, and names Bot Fight Mod
     ["/", "OAI-SearchBot", "USD 0.01"],
     ["/about/", "OAI-SearchBot", "USD 0.01"],
   ]);
+});
+
+test("the AI crawler probe catches a block page sent with a 200: a different title and under half the visitor's words", async () => {
+  const ok = (body, finalUrl) => ({
+    status: 200,
+    ct: "text/html; charset=utf-8",
+    body,
+    finalUrl,
+    headers: new Headers({ "content-type": "text/html; charset=utf-8" }),
+  });
+  const denied = "<!doctype html><title>Access denied</title><h1>Access denied</h1><p>Your request was blocked.</p>";
+  const found = [];
+  await aiBotProbe(
+    {
+      add: (key, url, detail) => found.push({ key, url, detail }),
+      notes: [],
+      extra: {},
+      follow: async (u, ua) => {
+        const path = new URL(u).pathname;
+        if (/PerplexityBot/.test(ua) && path === "/") return ok(denied, u);
+        // A shorter page under the same title is a page, not a block.
+        if (/Claude-SearchBot/.test(ua) && path === "/about/")
+          return ok(page("About our Leeds heating engineers").replace(COPY, "Call us."), u);
+        return ok(PAGES[path], u);
+      },
+    },
+    {
+      page: { sitemapHreflang: () => [] },
+      botSample: [ORIGIN + "/", ORIGIN + "/about/"],
+      aiProbe: true,
+      outside: true,
+    },
+  );
+  assert.deepEqual(
+    found.map(f => [f.key, new URL(f.url).pathname]),
+    [["ai-bot-refused", "/"]],
+  );
+  assert.match(
+    found[0].detail,
+    /^PerplexityBot got another title and under half the words \(200: “Access denied”, 8 words against \d+\), a visitor 200$/,
+  );
 });
 
 // ---------- report ----------

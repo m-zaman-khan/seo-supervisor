@@ -50,6 +50,8 @@ export function challengeOf(r) {
 const challenged = r => !!challengeOf(r) || /\/cdn-cgi\/challenge-platform\//.test(r.body || "");
 // A 429 or 5xx is asked once more a second later, so a rate limit or flaky backend hitting one side isn't judged.
 const busy = r => r.status === 429 || r.status >= 500;
+// Much less text: under half a visitor's words, on a page of 50 or more. The line is a local choice.
+const muchShorter = (b, v) => v.words >= 50 && b.words < v.words / 2;
 
 // Runs last, since a firewall may ban the address that sent a fake Googlebot. Only the crawled site is asked.
 // botSample is the home page and up to 9 sample pages (sampleUrls). Returns how many pages were compared.
@@ -90,7 +92,7 @@ export async function compareGooglebot(site, { page, botSample }) {
               noindex(v) && !noindex(g) && "only a visitor gets noindex",
               canonOf(g) !== canonOf(v) && `canonical: ${canonOf(v)} → ${canonOf(g)}`,
               (g.title ?? "") !== (v.title ?? "") && `title: “${v.title ?? "none"}” → “${g.title ?? "none"}”`,
-              v.words >= 50 && g.words < v.words / 2 && `${g.words} words for Googlebot, ${v.words} for a visitor`,
+              muchShorter(g, v) && `${g.words} words for Googlebot, ${v.words} for a visitor`,
             ].filter(Boolean);
         if (diffs.length) add("googlebot-differs", at, diffs.join("; "));
       }),
@@ -124,7 +126,8 @@ export async function aiBotProbe(site, { page, botSample, aiProbe: AI_PROBE, out
         const uas = Object.entries(AI_PROBE_UAS);
         let [vr, ...brs] = await Promise.all([follow(u, PHONE_UA), ...uas.map(([, ua]) => follow(u, ua))]);
         if (busy(vr)) vr = await askAgain(u, PHONE_UA);
-        if (!pageOf(vr)) return; // the visitor didn't get the page either: nothing to compare
+        const v = pageOf(vr);
+        if (!v) return; // the visitor didn't get the page either: nothing to compare
         const got = [];
         let fightMode = false;
         for (let [i, br] of brs.entries()) {
@@ -148,9 +151,14 @@ export async function aiBotProbe(site, { page, botSample, aiProbe: AI_PROBE, out
               (/^challenge$/i.test(br.headers.get("cf-mitigated") || "") ||
                 /\/cdn-cgi\/challenge-platform\//.test(br.body || ""));
           fightMode ||= cf;
+          const b = pageOf(br);
           if (challenge || br.status >= 400 || br.status === 0)
             got.push(
               `${uas[i][0]} got ${challenge ? `a ${cf ? "Cloudflare " : ""}bot challenge (${br.status})` : br.status || `no answer (${br.error})`}`,
+            );
+          else if (b && (b.title ?? "") !== (v.title ?? "") && muchShorter(b, v))
+            got.push(
+              `${uas[i][0]} got another title and under half the words (200: “${b.title ?? "no title"}”, ${b.words} words against ${v.words})`,
             );
         }
         if (got.length)
