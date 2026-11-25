@@ -6,6 +6,7 @@ import { serve } from "./serve.mjs";
 import { SCRIPTS, node, tmp } from "./helpers.mjs";
 import { CHECKS } from "../skills/seo-supervisor/scripts/crawl/catalog.mjs";
 import { oldUrls } from "../skills/seo-supervisor/scripts/checks/links.mjs";
+import { deployCheck } from "../skills/seo-supervisor/scripts/deploy-check.mjs";
 
 const O = "https://site.example";
 const store = () => {
@@ -344,4 +345,68 @@ test("with no earlier crawl of the old pages, a note says the pages weren't comp
     r.notes.some(n => /weren't compared/.test(n) && /before the move/.test(n)),
     r.notes.join("\n"),
   );
+});
+
+// ---------- deploy-check --staging ----------
+// sites: origin -> path -> [status, body, headers]; a missing origin doesn't resolve.
+const fakeWeb = sites => async url => {
+  const x = new URL(url);
+  if (!sites[x.origin]) throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND" } });
+  const r = sites[x.origin][x.pathname];
+  return new Response(r ? r[1] : "", {
+    status: r ? r[0] : 404,
+    headers: { "content-type": "text/html", ...(r?.[2] || {}) },
+  });
+};
+const LIVE = {
+  "/": [200, `<html><head><link rel="canonical" href="http://site.test/"></head></html>`],
+  "/robots.txt": [200, "User-agent: *\nAllow: /\n"],
+};
+const stagingOf = async (home, robots = "User-agent: *\nAllow: /\n") => {
+  const r = await deployCheck("http://site.test", {
+    staging: "http://staging.test/some/page",
+    fetchFn: fakeWeb({
+      "http://site.test": LIVE,
+      ...(home && { "http://staging.test": { "/": home, "/robots.txt": [200, robots] } }),
+    }),
+  });
+  return r.checks.find(c => c.id === "staging");
+};
+test("deploy-check --staging warns while the staging copy can still be indexed", async () => {
+  const open = await stagingOf([200, "<html><title>Staging</title></html>"]);
+  assert.equal(open.state, "warning");
+  assert.match(open.text, /\(http:\/\/staging\.test\) answers 200 and can be indexed/);
+  assert.match(open.text, /login/);
+  const blocked = await stagingOf([200, "<html></html>"], "User-agent: *\nDisallow: /\n");
+  assert.equal(blocked.state, "warning", "robots.txt alone doesn't keep a page out of Google");
+  assert.match(blocked.text, /robots\.txt blocks Googlebot, but/);
+});
+
+test("deploy-check --staging is fine when the staging copy is gone, behind a login, redirected or noindex", async () => {
+  const cases = [
+    [null, /doesn't answer/],
+    [[401, ""], /asks for a login \(401\)/],
+    [[410, ""], /answers 410/],
+    [[301, "", { location: "http://site.test/" }], /redirects to http:\/\/site\.test\//],
+    [[200, '<meta name="robots" content="noindex, nofollow">'], /is noindex: a meta tag/],
+    [[200, "<html></html>", { "x-robots-tag": "noindex" }], /is noindex: the X-Robots-Tag header/],
+    [[200, '<form><input name="p" type="password"></form>'], /shows a login form/],
+  ];
+  for (const [home, text] of cases) {
+    const c = await stagingOf(home);
+    assert.equal(c.state, "ok", c.text);
+    assert.match(c.text, text);
+  }
+  const none = await deployCheck("http://site.test", { fetchFn: fakeWeb({ "http://site.test": LIVE }) });
+  assert.ok(!none.checks.some(c => c.id === "staging"), "only with --staging");
+});
+
+test("deploy-check --staging needs another full address", async () => {
+  const cli = join(SCRIPTS, "deploy-check.mjs");
+  for (const s of ["staging.example.com", "https://www.example.com/x"])
+    await assert.rejects(
+      node([cli, "--site", "https://www.example.com", "--staging", s], { cwd: tmp() }),
+      e => e.code === 2 && /--staging needs/.test(e.stderr),
+      s,
+    );
 });

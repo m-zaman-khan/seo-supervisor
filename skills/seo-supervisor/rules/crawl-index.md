@@ -33,6 +33,7 @@ Can search engines reach the pages, and are they allowed to index the right ones
 - **Pass:** staging sends `X-Robots-Tag: noindex, nofollow` on every response (including sitemap and robots routes) and sits behind auth or deployment protection. Preview deployments do the same.
 - **Fix:** don't rely on `Disallow: /`. A blocked URL can still be indexed from links alone, and Google can't see a noindex it isn't allowed to crawl.
 - **Crawling protected staging:** pass the login or bypass header with `seo-crawl.mjs --header-file <file>`, so the password stays on.
+- **After launch:** `scripts/deploy-check.mjs --site <origin> --staging <staging URL>` asks the staging copy's home page. A warning (it never fails the check) when it answers 200 with no login and no noindex, including when only robots.txt blocks it: robots.txt "is not a mechanism for keeping a web page out of Google" (Google's robots.txt introduction). Fine: no answer, a login (401, 403 or a password form), a redirect elsewhere, an error status, or noindex. Google calls password protection the way to keep content out of search ("Control what you share with Google", checked 25 Nov 2026). Fix in that order: a login, then a redirect to the live site or a 410, then noindex.
 
 ### CRAWL-05 · Correct status codes, and no soft 404s · high
 - **Check:** crawler `soft-404`, `server-error`. Code: not-found handling, retired-content handling, maintenance mode.

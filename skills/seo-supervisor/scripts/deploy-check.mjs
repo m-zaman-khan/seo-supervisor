@@ -16,12 +16,14 @@ const UA = "seo-supervisor-deploy-check/" + VERSION,
   DAY = 864e5;
 
 // Redirects are followed by hand, 5 at most. Off the site's origin the address must be public, and pinnedGet connects
-// only to the address it checked, so a name can't pass the check and then resolve elsewhere (DNS rebinding).
-async function load(url, origin, { fetchFn, lookup }) {
+// only to the address it checked, so a name can't pass the check and then resolve elsewhere (DNS rebinding). With stay,
+// a redirect off the origin ends the load, as { left: the address }.
+async function load(url, origin, { fetchFn, lookup, stay = false }) {
   let hops = 0;
   try {
     for (; hops <= 5; hops++) {
       if (new URL(url).origin !== origin) {
+        if (stay) return { left: url, url, hops };
         if (!isPublic(url))
           return { error: `${new URL(url).host} isn't a public address, so it wasn't visited`, url, hops };
         let asked = 0;
@@ -114,12 +116,52 @@ function noindexOf(html, header) {
   return h ? `the X-Robots-Tag header says ${h}` : null;
 }
 
-/** The checks, in order, each { id, state: "ok" | "warning" | "blocker" | "skipped", text }.
+// The staging copy after launch, as [state, text]. It's fine when it doesn't answer, asks for a login, redirects
+// elsewhere, answers an error or is noindex. A robots.txt block alone isn't: a blocked URL can still be indexed from
+// links to it.
+// https://developers.google.com/search/docs/crawling-indexing/control-what-you-share
+// https://developers.google.com/search/docs/crawling-indexing/robots/intro
+async function stagingState(staging, o) {
+  const origin = new URL(staging).origin,
+    r = await load(origin + "/", origin, { ...o, stay: true });
+  const is = `The staging copy (${origin})`;
+  if (r.error) return ["ok", `${is} doesn't answer: ${r.error}.`];
+  if (r.left) return ["ok", `${is} redirects to ${r.left}.`];
+  const s = r.res.status;
+  if (s !== 200) {
+    await r.res.body?.cancel();
+    return [
+      "ok",
+      s === 401 || s === 403 ? `${is} asks for a login (${s}).` : `${is} answers ${s}, so it can't be indexed.`,
+    ];
+  }
+  const body = await r.res.text().catch(() => ""),
+    n = noindexOf(body, r.res.headers.get("x-robots-tag"));
+  if (n) return ["ok", `${is} is noindex: ${n}.`];
+  if (/<input\b[^>]*\btype\s*=\s*["']?password\b/i.test(body)) return ["ok", `${is} shows a login form.`];
+  const robots = await load(origin + "/robots.txt", origin, { ...o, stay: true }),
+    txt =
+      robots.res?.status === 200 ? await robots.res.text().catch(() => "") : (await robots.res?.body?.cancel(), null);
+  const fix =
+    "Put it behind a login (the surest way), or redirect it to the live site or answer 410, or at least add noindex.";
+  return txt != null && !/<html/i.test(txt) && !allowedBy(groupOf(parseRobots(txt), "googlebot"), "/")
+    ? [
+        "warning",
+        `${is} answers 200 with no login and no noindex. Its robots.txt blocks Googlebot, but that doesn't keep it out of Google: a blocked URL can still be indexed from links to it. ${fix}`,
+      ]
+    : [
+        "warning",
+        `${is} answers 200 and can be indexed: no login, no noindex, and robots.txt doesn't block it, so search engines can list it as a copy of the live site. ${fix}`,
+      ];
+}
+
+/** The checks, in order, each { id, state: "ok" | "warning" | "blocker" | "skipped", text }. staging is the staging
+ * copy's address, checked last.
  * @param {string} site
- * @param {{ fetchFn?: typeof fetch, connect?: typeof tlsCert, lookup?: any, now?: number }} [options] */
+ * @param {{ fetchFn?: typeof fetch, connect?: typeof tlsCert, lookup?: any, now?: number, staging?: string | null }} [options] */
 export async function deployCheck(
   site,
-  { fetchFn = fetch, connect = tlsCert, lookup = dnsLookup, now = Date.now() } = {},
+  { fetchFn = fetch, connect = tlsCert, lookup = dnsLookup, now = Date.now(), staging = null } = {},
 ) {
   const t0 = Date.now(),
     origin = new URL(site).origin,
@@ -288,6 +330,7 @@ export async function deployCheck(
       );
     else put("certificate", "ok", `The certificate has ${days} days left (until ${c.valid_to}).`);
   }
+  if (staging) put("staging", ...(await stagingState(staging, o)));
   const count = s => checks.filter(c => c.state === s).length;
   return {
     site: origin,
@@ -431,7 +474,10 @@ export const textOf = r =>
   ].join("\n");
 
 const USAGE = `Usage: node deploy-check.mjs --site https://www.example.com [--json] [--search-console [--since 2026-11-21T14:30Z]]
+       [--staging https://staging.example.com]
 The site's address must start with http:// or https://.
+--staging also checks that the staging copy can't be indexed: it should ask for a login, redirect, answer an error or
+be noindex. It only warns.
 --search-console also compares Google Search clicks since the deploy with the same hours a week before, from your own
 Search Console (sign in first with node google.mjs connect). --since is when the deploy went out, with its time zone,
 at most 2 days ago; without it, the last 24 hours. It only warns: it never fails the check.`;
@@ -439,7 +485,7 @@ at most 2 days ago; without it, the last 24 hours. It only warns: it never fails
 if (isMain(import.meta.url)) {
   await runMain(async () => {
     const a = parseArgs(process.argv.slice(2), {
-      flags: ["site", "since"],
+      flags: ["site", "since", "staging"],
       booleans: ["json", "search-console"],
       positionals: 0,
       usage: USAGE,
@@ -453,8 +499,20 @@ if (isMain(import.meta.url)) {
     } catch {}
     if (since != null && !(gsc && SINCE.test(since) && !isNaN(Date.parse(since)))) ok = false;
     if (!ok) throw new Fail(USAGE);
+    const staging = a.staging === undefined ? null : typeof a.staging === "string" ? a.staging : "";
+    if (
+      staging != null &&
+      !(
+        URL.canParse(staging) &&
+        /^https?:$/.test(new URL(staging).protocol) &&
+        new URL(staging).origin !== new URL(site).origin
+      )
+    )
+      throw new Fail(
+        `deploy-check: --staging needs the staging copy's full address, other than --site's (got “${staging}”).`,
+      );
     warnProxy();
-    const [r, hourly] = await Promise.all([deployCheck(site), gsc ? searchHourly({ site, since }) : null]);
+    const [r, hourly] = await Promise.all([deployCheck(site, { staging }), gsc ? searchHourly({ site, since }) : null]);
     if (hourly) r.searchConsole = hourly;
     console.log(a.json ? JSON.stringify(r, null, 2) : textOf(r));
     return r.blockers ? 1 : 0; // blockers only: the Search Console part never changes it

@@ -13,6 +13,7 @@
 4. Run URL Inspection on the home page, the main hubs and the 10 most important pages, and request indexing. Not Google's Indexing API: it "can only be used to crawl pages with either JobPosting or BroadcastEvent embedded in a VideoObject" (job and livestream pages; Indexing API quickstart, updated 7 Nov 2026).
 5. Re-run the crawler against production with `--concurrency 2`.
 6. Add the deploy check to CI: `scripts/deploy-check.mjs --site <origin>` after each deploy, about ten seconds, failing on a blocker (home page down or noindex, robots.txt blocking Googlebot, the certificate expired or about to). It doesn't replace the audit.
+7. Check the staging copy is out of search: `scripts/deploy-check.mjs --site <origin> --staging <staging URL>` warns while it still answers 200 with no login and no noindex (CRAWL-04).
 
 ### LAUNCH-03 · The build fails on SEO regressions · high
 - **Check:** CI config.
