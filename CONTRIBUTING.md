@@ -32,6 +32,8 @@ The tests crawl a small fixture site (`test/fixture-site/`) that has one planted
 ## Changing a rule
 
 1. Cite a primary source (Google Search Central, Bing Webmaster, a spec or an official announcement) and its date in the PR.
+   - `npm run sources` (needs the network) lists the cited official pages whose text changed since `test/sources/seen.json` recorded it. Re-read each one, fix what it changes, then run `npm run sources -- --update`.
+   - `test/doc-facts.test.mjs` fails when a doc states a retired fact as current (FID as a Core Web Vital, FAQ rich results, the sitelinks search box). Add a row when Google retires another.
 2. Keep the rule's ID. Add new rules at the end of their file.
 3. If the crawler checks it, add a planted case to `test/fixture-site/` and the rule ID to `test/crawl.test.mjs`.
 
