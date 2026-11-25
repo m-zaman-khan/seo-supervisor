@@ -174,8 +174,8 @@ const FIELDS = `(() => {
   return { count: small.length, examples: small.slice(0, 3).map(x => \`“\${name(x.e)}” \${Math.round(x.size * 10) / 10} px\`) };
 })()`;
 // Installed before the page's scripts. Blocking time is each long task's part over 50 ms, as in Lighthouse's TBT.
-// Layout shifts without recent input are kept as [time, score, the elements that moved] for clsOf and shiftersOf. A
-// shift's sources name up to five elements, and are named at once, since an element may be gone by the end of the load.
+// Shifts without recent input are kept as [time, score, elements moved] for clsOf and shiftersOf. Sources (up to five)
+// are named at once, as an element may be gone by the end of the load.
 // https://web.dev/articles/debug-layout-shifts#layoutshiftattribution
 const OBSERVE = `window.__seoLab = { lcp: 0, shifts: [], tbt: 0 }; try {
   const own = e => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + [...e.classList].slice(0, 2).map(c => "." + c).join("");
@@ -227,9 +227,8 @@ export function shiftersOf(shifts) {
     .map(([n]) => n);
 }
 
-// The mobile-first indexing guide asks for the same robots meta tags, an equivalent title and description, the same
-// structured data and the same alt text on both versions. It doesn't name links; missing links and alt texts count from
-// 3 and a tenth of desktop's, local lines.
+// Google's mobile-first guide asks for the same robots tags, structured data and alt text, and an equivalent title and
+// description. It doesn't name links. Local cut-offs: missing links or alt texts count from 3 and a tenth of desktop's.
 // https://developers.google.com/search/docs/crawling-indexing/mobile/mobile-sites-mobile-first-indexing
 /** What the phone render (m) changes or leaves out of the desktop render (d), from MEASURE's seo: the robots tags and
  *  canonical (index), and the title, description, schema types, internal links and alt text (details). */

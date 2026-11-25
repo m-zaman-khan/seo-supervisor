@@ -58,9 +58,8 @@ const same = (a, b) => {
 // extra word is usually a place or a detail ("boiler servicing leeds" on a page titled "Boiler servicing").
 export const covers = (pageWords, words) =>
   words.filter(w => pageWords.some(p => same(w, p))).length >= (words.length >= 3 ? words.length - 1 : words.length);
-// Where a link about these words could go: the sentence holding the most of them side by side, as covers() counts
-// them, with at most one other word among them; the tightest run first, then the first sentence. The anchor is that run
-// as the page writes it. sections: [{ heading, sentences }] from the words file.
+// The sentence to link from: most of the words side by side (covers()), at most one other word among them, tightest
+// run first, then earliest. The anchor is that run as written. sections: [{ heading, sentences }] from the words file.
 const placeIn = (sections, words) => {
   const need = words.length >= 3 ? words.length - 1 : words.length;
   let best = null;
@@ -419,8 +418,7 @@ export function keywordIdeas({ search, crawl = null, brand, extra = [], words = 
         const missing = w.filter(s => !held[x].has(s));
         if (side[x].nospace) spaceless.add(path);
         else if (!enough(w.length - missing.length, w)) queryGaps.push({ ...ev, missing });
-        // One page to link to for each search; past MAX + 1 ideas, the rest aren't looked for (most impressions come
-        // first).
+        // One page per search; past MAX + 1 ideas the rest aren't looked for, as most impressions come first.
         if (linkIdeas.length > MAX || top.get(r.query.toLowerCase())?.path !== path) continue;
         const from = sources(x, w).slice(0, 3);
         if (from.length)

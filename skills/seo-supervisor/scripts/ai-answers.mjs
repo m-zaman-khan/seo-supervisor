@@ -69,9 +69,8 @@ const claimOf = text => ({
   words: mainWords(text).filter(w => !/\d/.test(w) && !Object.hasOwn(UNIT, w)),
   numbers: numbersIn(text),
 });
-// A sentence that names the brand and holds a claim's words (covers()) differs from the claim when it states numbers
-// of a kind the claim has and none of them is the claim's. A sentence that doesn't name the brand ("It opened in
-// 2010") isn't checked, so a rival's facts aren't taken for the site's.
+// A brand sentence holding a claim's words (covers()) contradicts it when it states numbers of a kind the claim has,
+// none of them the claim's. Sentences without the brand ("It opened in 2010") are skipped: they may be a rival's.
 function wrongFacts(answer, claims, brand) {
   const found = [];
   for (const said of sentences(answer.text)) {
@@ -199,8 +198,7 @@ async function askAll({ questions, repeat, engines, keys, endpoints, log }) {
   return { answers, errors, unread };
 }
 
-// A Wilson score interval, 90% with z = 1.6449. Unlike the plain normal one, it holds up for small samples and shares
-// near 0 or 1.
+// Wilson score interval, 90% (z = 1.6449): unlike the normal one, it holds up for small samples and shares near 0/1.
 // https://doi.org/10.1080/01621459.1927.10502953
 // https://doi.org/10.1080/00031305.1998.10480550
 function wilson(k, n, z = 1.6449) {
@@ -210,9 +208,8 @@ function wilson(k, n, z = 1.6449) {
     half = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / d;
   return { low: Math.round((mid - half) * 100), high: Math.round((mid + half) * 100) };
 }
-// pairs: per question both runs asked, [this run's answers, the last run's], each 1 when it cited the site. Repeated
-// answers to one question aren't independent, so questions are drawn first, then answers within each, with the seeded
-// 32-bit LCG change-check.mjs uses.
+// pairs: per question both runs asked, [this run's answers, the last run's], 1 where it cited the site. Answers to one
+// question aren't independent, so questions are resampled first, then answers within each.
 function changeSince(pairs, since) {
   if (pairs.length < MIN_QUESTIONS) return { since, questions: pairs.length, verdict: "too few questions" };
   let seed = 1;
@@ -346,8 +343,8 @@ function fromIdeas(ideasFile, text, questions) {
   };
 }
 
-// The words of each indexable page's title, H1s and main text, from the file the crawl names beside it (as
-// keyword-ideas.mjs reads it), or why they can't be used. Pages mostly in a script without spaces are left out.
+// Each indexable page's title, H1 and main-text words from the crawl's words file, or why they can't be used. Pages
+// mostly in a script without spaces are left out.
 function crawlWords(crawlFile) {
   let crawl, words;
   try {
@@ -372,9 +369,8 @@ function crawlWords(crawlFile) {
       .map(p => ({ path: p.path, words: p.words.split(" ") })),
   };
 }
-// The page holding the most of the question's main words, by keyword-ideas' covers() rule; null when none does, and
-// undefined for a question in a script without spaces, which has no words to match. Every page against every
-// question: fine for a few thousand pages; index the words as keyword-ideas does if it gets slow.
+// The page holding most of the question's main words (covers()): null when none does, undefined for a script without
+// spaces. Every page against every question; index the words as keyword-ideas does if that gets slow.
 function pageFor(question, pages) {
   const w = mainWords(question);
   if (NOSPACE.test(question)) return undefined;
@@ -485,7 +481,7 @@ function main(argv) {
       `ai-answers: ${ideas.added.length ? `added ${plural(ideas.added.length, "question")} from Search Console's question searches to ${args.questions}. Check them with the owner, and delete any that shouldn't be asked.` : `${args["from-ideas"]} has no question searches that aren't in ${args.questions} already.`}${ideas.left ? ` ${ideas.left} more didn't fit: the most is ${MAX_QUESTIONS} questions.` : ""}`,
     );
   }
-  // New questions are always shown in a dry run before anything is sent.
+  // New questions always get a dry run first, even with --yes.
   if (!args.yes || ideas?.added.length) {
     const lines = chosen.map(id => {
       const s = SERVICES[id],

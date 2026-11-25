@@ -19,8 +19,7 @@ export const slashOnly = (a, b) => {
     x.origin === y.origin && x.search === y.search && x.pathname.replace(/\/$/, "") === y.pathname.replace(/\/$/, "")
   );
 };
-// The home page's other addresses (index.html, default.aspx, /home, a bare language prefix like /en/ or /en-us/), which
-// may redirect to it.
+// The home page's other addresses, which may redirect to it: index.html, default.aspx, /home, /en/, /en-us/.
 export const homeAlias = p => /^\/((index|default)\.\w+|home\/?|[a-z]{2}([-_][a-z]{2})?\/?)$/i.test(p);
 const SITEMAP_MAX = 50 * 1024 * 1024; // the sitemap protocol's limit per file, uncompressed
 // Local cap on an unpacked page body, which also stops a small gzip that unpacks huge.
@@ -39,8 +38,7 @@ export async function upTo(stream, max) {
 // A local dev server, for notes. Narrower than the private-address test on purpose: tests run a "staging" server on
 // 127.0.0.2.
 export const isLocal = o => /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?$/i.test(o);
-// A local build or a server on the local network: no CDN or firewall sits in front, so its headers often aren't
-// production's.
+// A local build or LAN server: no CDN or firewall sits in front, so its headers often aren't production's.
 export const devServer = start =>
   isLocal(start.origin) || /^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(start.hostname);
 // Only a public host may be sent to an outside service.

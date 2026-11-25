@@ -828,7 +828,8 @@ test("fetch: Search Console data in gsc-import's shape, URL Inspection and sitem
   }
 });
 
-// https://support.google.com/analytics/answer/9216061 (site search sends view_search_results with search_term)
+// Site search sends view_search_results with search_term.
+// https://support.google.com/analytics/answer/9216061
 test("fetch: GA4 site-search terms, most searched first; none is a note, not zero demand", async () => {
   const ga = rows => ({
     "POST /data/v1beta/properties/222:runReport": ({ body }) =>

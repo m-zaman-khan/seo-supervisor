@@ -78,8 +78,7 @@ export async function speedTrend(
     ...Object.fromEntries(latest.map(([k, v]) => [k, Math.round(Number(v))])),
   };
   const last = day(periods.at(-1)?.lastDate) ? periods.at(-1) : null;
-  // Shares of page views by how they were reached (back_forward_cache, prerender…), from the latest period with
-  // visits: one with too few is "NaN" in every label.
+  // Navigation-type shares from the latest period with visits; a period with too few is "NaN" in every label.
   // https://developer.chrome.com/docs/crux/methodology/metrics#navigation-types
   const nav = Object.entries(m.navigation_types?.fractionTimeseries || {}).map(([k, v]) => [
     k,

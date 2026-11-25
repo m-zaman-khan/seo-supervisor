@@ -71,7 +71,7 @@ export function checkPages(site) {
     if (/[A-Z]/.test(x.pathname) || /_/.test(x.pathname) || /%20| /.test(x.pathname) || /\/\//.test(x.pathname))
       add("url-format", p.url);
   }
-  const google = robots && groupOf(robots.google, "googlebot"); // the group Googlebot obeys
+  const google = robots && groupOf(robots.google, "googlebot");
   for (const [u, e] of smSet) {
     const p = pages.get(u);
     if (!p) continue;
@@ -353,7 +353,7 @@ export function checkPages(site) {
     else if (p.bytes > 500 * 1024) add("html-size", u, `${Math.round(p.bytes / 1024)} KB`);
     if (p.elements > 1400) add("dom-size", u, `${p.elements.toLocaleString("en")} elements`);
     // Google's crawlers ask for gzip, deflate and Brotli and revalidate with ETag or Last-Modified; the crawler's own
-    // fetch asks for gzip too. The 10 KB floor is a local choice.
+    // fetch asks for gzip too. 10 KB: below it compression saves little.
     // https://developers.google.com/crawling/docs/crawlers-fetchers/overview-google-crawlers
     // https://developers.google.com/search/blog/2024/12/crawling-december-caching
     if (live) {
@@ -363,7 +363,7 @@ export function checkPages(site) {
     }
     if (p.nosnippet) add("nosnippet", u);
     else {
-      // Local cut-offs: 50 characters, and half the main text.
+      // Local cut-offs.
       if (p.maxSnippet != null && p.maxSnippet < 50) add("max-snippet-small", u, `max-snippet:${p.maxSnippet}`);
       if (p.nosnippetShare > 0.5)
         add("data-nosnippet-most", u, `${Math.round(p.nosnippetShare * 100)}% of the main text`);

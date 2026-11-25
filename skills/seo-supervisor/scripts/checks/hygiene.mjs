@@ -1,7 +1,5 @@
 // @ts-check
-// Duplicate analytics tags, exposed secret keys, CSS-hidden links and AI instructions, local addresses, and app link
-// files. Every cut-off is a local choice. HTML is read with regexes, as in the crawler; swap in a real parser if a site
-// breaks them.
+// Every cut-off here is local. HTML is read with regexes, as in the crawler; swap in a parser if a site breaks them.
 import { attrs, decode, tagsOf } from "../lib/html.mjs";
 import { quote } from "../lib/findings.mjs";
 import { isPublic, loopback } from "../lib/net.mjs";
@@ -71,7 +69,7 @@ export const CHECKS = {
     "A review or rating here sits inside an item, through its review or aggregateRating property, but also names a different item in itemReviewed. Google's review snippet guide says to leave itemReviewed out of a nested review, as the item it sits in is the one reviewed, and since 12 Nov 2025 it asks sites not to say what's reviewed in more than one way. With two answers Google can't tell which item the rating is for, so the stars may not show.",
     "Remove itemReviewed from the nested review or rating. If the review really is about another item, move it out into its own Review that names that item in itemReviewed.",
   ],
-  // From ratingOutOfRange in schema.mjs, which cites its source.
+  // Source at ratingOutOfRange in schema.mjs.
   "rating-out-of-range": [
     "SCHEMA-01",
     "low",
@@ -210,9 +208,8 @@ const HIDDEN =
   /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?:px|em|rem|pt|%)?(?![.\d])|opacity\s*:\s*0(?:\.0*)?(?![.\d])|(?:left|top|text-indent|margin-left)\s*:\s*-\d{4,}(?:\.\d+)?px)/i;
 const ABS = /^https?:\/\//i;
 const styleHidden = a => HIDDEN.test(attr(a, "style") || "");
-// [tag name, attribute text, inner HTML] of the outermost elements whose attributes pass hidden(a). An element ends at
-// the first end tag of its name, so a nested one of the same name undercounts, never overcounts; balance the tags if
-// that misses real cases.
+// [tag, attributes, inner HTML] of the outermost elements hidden(a) accepts. An element ends at its name's first end
+// tag, so nesting undercounts, never overcounts; balance the tags if that misses real cases.
 function hiddenParts(body, hidden) {
   const out = [];
   let until = 0;
@@ -236,8 +233,8 @@ export const hiddenLinks = body =>
     .filter(h => ABS.test(h));
 
 // ---------- instructions for AI tools, out of sight (CONTENT-11) ----------
-// English phrases that address an AI tool or give it orders, and the turn markers of common chat templates. The list
-// is local and narrow on purpose; the same words in visible text are left to the reader.
+// English phrases that address an AI tool or give it orders, and common chat-template turn markers. Narrow on purpose:
+// visible text with the same words isn't flagged.
 const AI = String.raw`(?:AI|LLMs?|(?:large\s+)?language\s+models?|chatbots?|ChatGPT|Gemini|Claude|Perplexity|Copilot)(?:\s+(?:assistants?|agents?|models?|tools?|systems?|crawlers?))?`;
 const TO_AI = new RegExp(
   [
@@ -252,8 +249,8 @@ const TO_AI = new RegExp(
 const TURN =
   /<\|(?:im_start|im_end|im_sep|system|user|assistant|endoftext|begin_of_text|start_header_id|end_header_id|eot_id)\|>|\[\/?INST\]|<<\/?SYS>>|<(?:start|end)_of_turn>/i;
 const flat = s => s.replace(/\s+/g, " ").trim();
-/** Text addressed to AI tools where visitors can't see it (HTML comments, elements hidden by their style or the hidden
- * attribute, data-* attributes), as `in <where>: "<snippet>"`, at most 3; quote() cuts each snippet short. */
+/** Text addressed to AI tools that visitors can't see (comments, hidden elements, data-* attributes), as
+ * `in <where>: "<snippet>"`, at most 3. */
 export function aiInstructions(html) {
   const out = [];
   const look = (where, text) => {
@@ -275,7 +272,7 @@ export function aiInstructions(html) {
 }
 
 // ---------- local and private addresses (CRAWL-07) ----------
-// [tag, attribute, what it is]. Canonicals and hreflang links are canonical-origin's and the hreflang checks'.
+// [tag, attribute, kind]. Canonicals and hreflang are left to canonical-origin and the hreflang checks.
 const POINTS = [
   ["a", "href", "link"],
   ["img", "src", "image"],
@@ -314,9 +311,8 @@ export function localAddresses(html, resolve) {
   for (const m of tagsOf(h, "meta")) if (SHARE_IMAGE.test(m.property || m.name || "")) look("share image", m.content);
   return [...out.values()];
 }
-/** A page's local addresses, less the site's own: the crawled host (which a framework fills in from the request), its
- * loopback names on the same port, and the public origin. On a crawl of a local or private address, other local web
- * addresses are likely development settings, so only files on disk are found; the rest are devOnly. */
+/** A page's local addresses less the site's own: the crawled host (frameworks echo it from the request), its loopback
+ * names on that port and the public origin. On a local crawl only files on disk count; other local URLs are devOnly. */
 export function devLeftovers(addrs, start, expectOrigin) {
   const localCrawl = !isPublic(start.href),
     found = [],

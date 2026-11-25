@@ -176,9 +176,8 @@ const who = (o, types, kind) => ({
   type: types.find(isBusinessType) || "",
   ...(kind && { kind }),
 });
-/** For the crawler: the names of online-only events, each nested review or rating naming another item and each rating
- *  outside its scale, at any depth; the business nodes at the top (orgs) and the businesses rated here (rated), as
- *  { id, name, type, kind }. */
+/** For the crawler: online-only events, nested reviews or ratings of another item and out-of-scale ratings, at any
+ *  depth; top-level business nodes (orgs) and businesses rated here (rated), as { id, name, type, kind }. */
 export function reviewEventProblems(nodes) {
   const events = [],
     reviews = [],

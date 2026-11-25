@@ -245,7 +245,7 @@ export function connectionPanels({ raw }) {
       ],
     };
   };
-  // lostQueries: the period before's searches with no row now, the first 10 as given (most clicks first).
+  // lostQueries: the period before's searches with no row in this one, the first 10 as given (most clicks first).
   const lostSearchLine = () => {
     const q = (Array.isArray(raw.lostQueries) ? raw.lostQueries : [])
       .filter(x => obj(x) && typeof x.query === "string" && x.query && [x.clicks, x.impressions].every(Number.isFinite))

@@ -101,9 +101,8 @@ const readJson = f => {
 
 // ---------- fetch ----------
 // crawl, a parsed seo-crawl.json, lets URL Inspection sample key pages with no search traffic yet. inspect (paths or
-// URLs) replaces the default sample. brand ("Acme|Acme Ltd", else the crawl's --brand) splits brand searches when
-// Google labels none. updates (google-updates.mjs's googleUpdates) and crawlDates (YYYY-MM-DD) are lined up with the
-// day clicks dropped.
+// URLs) replaces the default sample. brand ("Acme|Acme Ltd", else the crawl's --brand) splits searches Google leaves
+// unlabelled. updates (google-updates.mjs's googleUpdates) and crawlDates (YYYY-MM-DD) are lined up with a click drop.
 /** @param {{ site?: string, days?: number | string, ga4Property?: string, crawl?: any, inspect?: string[], brand?: string, pageSize?: number, home?: string, endpoints?: any, updates?: any, crawlDates?: string[] }} [opts] */
 export async function fetchGoogle({
   site,
@@ -372,9 +371,8 @@ async function readTrafficChange(
   return trafficChange;
 }
 
-// The day clicks dropped, from a daily series ([{ date, clicks }], every day): the split into the two most different
-// averages, each side weighted by its days (a mean-shift test). Kept when the days after it lost at least 20 clicks
-// and 30%, as for pages, and the last 7 days are still that low. Local rules.
+// The day clicks dropped: the split of the daily series into the two most different day-weighted averages (mean-shift
+// test). Local rules: kept when the days after lost 20 clicks and 30%, as for pages, and the last 7 days stay that low.
 const MIN_BEFORE = 14,
   MIN_AFTER = 7,
   NEAR = 3;
@@ -453,8 +451,9 @@ async function readDropStart({ attempt, notes, sa, startDate, endDate }, days, p
   return dropStart;
 }
 
-// Queries with no row in the other period. Rows stop at 25,000 and leave out rare (anonymized) queries, so a search
-// listed may have had a few impressions there. https://developers.google.com/webmaster-tools/v1/searchanalytics/query
+// Queries with no row in the other period. Rows stop at 25,000 and leave out anonymized queries, so a listed search
+// may have had a few impressions there.
+// https://developers.google.com/webmaster-tools/v1/searchanalytics/query
 async function readQueryChanges({ attempt, notes, prop, rowsFor }, days, queries, queriesRead, prevStart, prevEnd) {
   let newQueries = null,
     lostQueries = null,
@@ -510,7 +509,7 @@ async function readSearchTypes({ attempt, sa, pathOf }) {
 }
 
 // searchAppearance can't share a request with another dimension, so the types come first, then each one's pages by a
-// filter. The 10 types with the most clicks (a local cap). Web search only, other subdomains' pages left out.
+// filter. Top 10 types by clicks (local cap); web search only, other subdomains' pages left out.
 // https://developers.google.com/webmaster-tools/v1/how-tos/all-your-data#search-appearance-data
 async function readAppearances({ attempt, sa, pathOf }) {
   const searchAppearance = {};
@@ -555,8 +554,8 @@ async function readDeviceAndCountry({ attempt, sa }) {
 // rows. It can't be combined with a query filter.
 // https://developers.google.com/search/blog/2026/11/search-analytics-api-update
 // The period before is compared only when fully labelled, so a non-brand fall hidden by brand growth is noted.
-// Without the label, the query rows are split by the brand names (names, with the site's own name added), which leaves
-// out the anonymized queries. before: the period before's query rows, when readQueryChanges has them.
+// Without the label, query rows are split by the brand names plus the site's own name, which misses anonymized queries.
+// before: the period before's query rows, when readQueryChanges has them.
 const BRAND_FROM = "2026-02-21";
 async function readBrandSplit(
   { attempt, notes, sa, rowsFor },
@@ -631,10 +630,9 @@ async function readBrandSplit(
 }
 
 /**
- * A not-indexed page's reason checked against the live crawl: "fix" (the site keeps it out, or contradicts itself),
- * "check" (Google's data may be older than the site, or it's Google's own choice) or "expected", with one sentence why.
- * live: the crawl's record of the page ({ status, noindex?, inSitemap?, linksIn?, redirected? }), or null when the crawl
- * didn't reach it. Local rules, after Google's Page indexing report help.
+ * A not-indexed page's reason against the live crawl: "fix" (the site keeps it out, or contradicts itself), "check"
+ * (Google's data may be older than the site, or it's Google's choice) or "expected", with one sentence why. live is
+ * the crawl's record ({ status, noindex?, inSitemap?, linksIn?, redirected? }), or null. Local rules.
  * https://support.google.com/webmasters/answer/7440203
  * @param {any} i an inspection record @param {any} live @param {boolean} hadClicks
  */
@@ -743,7 +741,8 @@ export function indexLabel(i, live, hadClicks) {
 }
 
 // Google allows 2,000 inspections a day per property and 600 a minute; 200 stays under the minute's limit and leaves
-// most of the day's. https://developers.google.com/webmaster-tools/limits
+// most of the day's.
+// https://developers.google.com/webmaster-tools/limits
 const INSPECT_MAX = 200;
 // Default sample: pages that lost clicks since the period before, the home page, up to 10 crawled pages (shallowest,
 // most linked), then top pages by clicks, 20 in all. The crawl may be of a local build, so only its paths are used.
@@ -832,8 +831,8 @@ async function inspectPages({ g, E, who, notes, origin, prop }, crawl, inspect, 
     }
     const x = r.indexStatusResult || {},
       rr = r.richResultsResult;
-    // referringUrls are pages linking to the URL, directly or indirectly, and sitemap the sitemaps Google knows list it;
-    // the first 10 of each are kept. https://developers.google.com/webmaster-tools/v1/urlInspection.index/UrlInspectionResult
+    // referringUrls link to the URL directly or not; sitemap lists the sitemaps Google knows hold it. 10 of each kept.
+    // https://developers.google.com/webmaster-tools/v1/urlInspection.index/UrlInspectionResult
     const rec = {
       url,
       verdict: x.verdict ?? null,

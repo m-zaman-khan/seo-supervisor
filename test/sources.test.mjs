@@ -1,5 +1,4 @@
-// test/sources/check.mjs, the maintainers' watch on cited pages, without the network: what counts as cited, and how a
-// read is compared with seen.json.
+// test/sources/check.mjs without the network: what counts as cited, and how a read compares with seen.json.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";

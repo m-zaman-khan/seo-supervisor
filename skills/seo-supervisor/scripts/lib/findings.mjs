@@ -1,8 +1,7 @@
 // @ts-check
 // The finding store for the crawler and content-scan.mjs; other scripts build findings with findingOf and foundOn. Per
-// check key: a count, the first 100 evidence lines ({ url, detail? }) and its pages' groups, plus the rules evaluated
-// and those that couldn't be checked. scrub(text) runs on every URL and detail on the way in, so the crawler's masking of secret keys
-// and home folders covers every check's evidence.
+// check key: a count, the first 100 evidence lines ({ url, detail? }) and page groups, plus rules evaluated and not
+// checkable. scrub(text) runs on every URL and detail on the way in, so no check's evidence leaks keys or home folders.
 
 const ORDER = { blocker: 0, high: 1, "needs-decision": 2, medium: 3, low: 4 };
 
@@ -76,9 +75,8 @@ export function findingOf(check, entry, { count, evidence, pages }, { source, ca
   };
 }
 
-// Pages that share a URL pattern, or the same detail, often come from one template, so one fix there may cover them
-// all. A heuristic: the report labels it SEO Supervisor's own. A pattern keeps the folders and turns the last segment,
-// and any with a digit, into *: /blog/2026/a-post/ is /blog/*/*/. A top-level page has none.
+// Pages sharing a URL pattern or detail often come from one template, so one fix may cover them all (a heuristic).
+// Folders stay; the last segment and any with a digit become *: /blog/2026/a-post/ is /blog/*/*/. Top-level: none.
 export const urlPattern = u => {
   let path;
   try {

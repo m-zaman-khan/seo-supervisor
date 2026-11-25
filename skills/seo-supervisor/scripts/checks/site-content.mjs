@@ -34,9 +34,8 @@ export function descStartsWithTitle(site) {
   }
 }
 
-// Findings from page.mjs's per-page checks. CONTENT-11 stays under NOT_CRAWLABLE. An @id no page describes is judged
-// only when the crawl read every page it found (not capped by --max, not one section), and on a site with no page built
-// only in the browser, whose schema may come from JavaScript.
+// Findings from page.mjs's per-page checks; CONTENT-11 stays under NOT_CRAWLABLE. An @id no page describes is judged
+// only on a full crawl (no --max cap, no section) of a site with no browser-built page, whose schema may come from JS.
 export function pageSignals(site, { capped = false, section = false } = {}) {
   const { htmlPages, add, indexable, selfHosts, bareHost, byPage, finalOf, toCrawl } = site;
   const read = htmlPages.filter(p => p.pageChecks && indexable(p) && !p.clientOnly);

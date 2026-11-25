@@ -120,10 +120,8 @@ export async function slashStyle(site, SLASH) {
 }
 
 // Old URLs and redirect sources (URL-07), from --urls and --next-manifest, each tried with and without a trailing
-// slash; their records join site.all. An old,new pair names where the old URL must land. With oldOrigin (a domain
-// move), each path is asked on the old domain as listed, and must land on its new URL or the same path here; those
-// answers stay out of site.all, whose records are matched by path. earlier() gives the earlier crawls, newest first,
-// whose pages the moved ones are compared with. Returns the sources read.
+// slash; their records join site.all. With oldOrigin (a domain move) each path is asked on the old domain and must land
+// on its new URL or the same path here; those answers stay out of site.all, which is matched by path.
 export async function oldUrls(
   site,
   { urlList: URL_LIST, nextManifest: NEXT_MANIFEST, oldOrigin: OLD = null, earlier = () => [] },
@@ -203,9 +201,8 @@ export async function oldUrls(
     const conc = OLD && !loopback(new URL(OLD).hostname) ? Math.min(CONC, 4) : CONC;
     const tested = list.slice(0, 2000),
       answers = await pool(tested, conc, e => follow(e.url)); // the crawl's pool, read back in order
-    // Google may treat old URLs redirected to one irrelevant page, such as the home page, as soft 404s. Each old URL
-    // landing on the home page is flagged, the home page's own addresses aside. Another page is flagged once 5 old
-    // paths land there (a local threshold), since merging a few pages into one is fine.
+    // Google may treat old URLs redirected to one irrelevant page, such as the home page, as soft 404s. Any landing on
+    // the home page counts, its own addresses aside; another from 5 old paths (local cut-off): merging a few is fine.
     // https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes
     const homePath = home && start?.pathname === "/" ? new URL(home.finalUrl).pathname : "/",
       isHomePath = p => p === "/" || p === homePath;
@@ -410,10 +407,8 @@ export function linkStrength(site, { section: SECTION, capped }) {
   }
 }
 
-// Each indexable page's words, main-text sentences and links (as indexes into the same list) for keyword-ideas.mjs. A
-// file of its own, so seo-crawl.json doesn't grow: about the size of the main text, at most some 30 KB a page. Both
-// files carry the crawl's start time (t0), so keyword-ideas can tell a file left from another crawl. OUT is the crawl
-// file.
+// Each indexable page's words, main-text sentences and links (indexes into the same list) for keyword-ideas.mjs, in a
+// file of its own so seo-crawl.json doesn't grow (up to some 30 KB a page). Both files carry t0 to catch a stale one.
 export function pageWords(site, { out: OUT, stamp: t0 }) {
   const { htmlPages, extra, finalOf, indexable } = site;
   const kept = htmlPages.filter(p => indexable(p) && !p.clientOnly && typeof p.mainWordsText === "string"),

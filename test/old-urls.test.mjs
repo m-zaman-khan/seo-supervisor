@@ -1,4 +1,3 @@
-// The old site's URL list for seo-crawl.mjs --urls, from Search Console, the old sitemaps or a Pages export.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";

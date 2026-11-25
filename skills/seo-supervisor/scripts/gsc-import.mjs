@@ -127,10 +127,9 @@ export function gscFindings(traffic, pageQueries, urls, crawl = null, notes = []
   return findings;
 }
 
-// Pages with search clicks matched with the crawl by path, the trailing slash loose. One that now answers 404, 410 or
-// 5xx is dead. One the crawl never met as a page, an error or a redirect has no link or sitemap entry leading there;
-// a crawl stopped at --max, kept to one section or past its 500 kept redirects can't tell, so it's a note then. Files
-// and ?query pages, which the crawl doesn't fetch, are left out.
+// Pages with clicks matched to the crawl by path, trailing slash loose. One answering 404, 410 or 5xx is dead; one the
+// crawl never met has no link or sitemap entry. A partial crawl (--max, one section, 500 redirects kept) can't tell,
+// so that's a note. Files and ?query pages, which the crawl doesn't fetch, are left out.
 // https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes
 function crawlStatus(traffic, urls, crawl, notes, finding, fmtN) {
   const key = u => {

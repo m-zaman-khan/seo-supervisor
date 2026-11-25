@@ -99,8 +99,7 @@ const BLOCK =
   INLINE =
     /<\/?(?:a|abbr|b|bdi|bdo|cite|code|data|del|dfn|em|i|ins|kbd|mark|q|s|small|span|strong|sub|sup|time|u|var|wbr)\b[^>]*>/gi,
   SENTENCES = new Intl.Segmenter(undefined, { granularity: "sentence" });
-/** The visible sentences of an HTML fragment, under the heading before them: [{ heading, sentences }], heading null
- * before the first. */
+/** The visible sentences of an HTML fragment by heading: [{ heading, sentences }], heading null before the first. */
 export const sectionsOf = h =>
   h
     .split(/(?=<h[1-6]\b)/i)

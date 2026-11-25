@@ -1,6 +1,5 @@
 // @ts-check
-// Whether a local business is a storefront, a service-area business or a hybrid, from its schema and visible text, and
-// whether its phone and address agree between pages.
+// A local business's kind (storefront, service-area or hybrid) and whether its phone and address agree across pages.
 // The kind is never a finding or scored; it keeps nap-not-shown quiet for a service-area business hiding its street.
 // Google: a service-area business hides an address it doesn't serve customers at, and a hybrid gives both.
 // https://support.google.com/business/answer/3038177
@@ -62,9 +61,8 @@ const top = counts => {
   const [[k, n] = [], [, next] = []] = [...counts].sort((a, b) => b[1] - a[1]);
   return n > (next ?? 0) ? [k, n] : [];
 };
-/** [url, detail] for each page whose business phone, phone links or street address differ from what most pages give.
- * Several locations are skipped: two places in the schema (an address without its unit is a place), two businesses
- * with different numbers on one page, or three or more numbers. streetForm(s) is the address check's normal form. */
+/** [url, detail] for each page whose phone, tel: links or street differ from most pages'. Multi-location sites are
+ * skipped: two streets (units aside) or two businesses with different numbers on one page, or three or more numbers. */
 export function napDrift(pages, streetForm) {
   const at = pages.filter(p => p.local),
     place = s =>

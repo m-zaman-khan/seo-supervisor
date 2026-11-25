@@ -272,10 +272,8 @@ export function newestDate(html, nodes = [], now = Date.now()) {
 }
 
 // ---------- dates that disagree (CONTENT-12) ----------
-// Google asks for a visible, labelled date that matches the structured one, and no future dates. Only an article's
-// dates are compared, and only on a page with one article (a blog index lists many); the shown date is the first
-// labelled one in the first 3,000 characters of the article or main content. A day's gap is allowed for time zones,
-// and a date shown without its day is compared by month. Both margins are local choices.
+// Google asks for a visible, labelled date that matches the structured one, and no future dates. Only a page with one
+// article is judged (an index lists many). Local margins: a day for time zones, a month for a date without its day.
 // https://developers.google.com/search/docs/appearance/publication-dates
 const ARTICLE = /(?:Article|BlogPosting)$/,
   DOC = /(?:Article|BlogPosting|Page)$/;
@@ -291,9 +289,7 @@ const flatText = h =>
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;|&#160;/gi, " ")
     .replace(/\s+/g, " ");
-/** One page's dates for dateProblems and the sitemap check: its article's schema dates (when it has one article), the
- * schema dates of every article and page node, the newest dateModified among them, the first labelled date shown of
- * each kind, and whether any date shows at all. */
+/** One page's dates for dateProblems and the sitemap lastmod check. */
 export function pageDates(body, nodes = []) {
   const articles = nodes.filter(n => isA(n, ARTICLE)),
     docs = nodes.filter(n => isA(n, DOC));
@@ -360,8 +356,7 @@ export function dateProblems(d, now = Date.now()) {
 }
 
 // ---------- placeholders beyond placeholder-text (CONTENT-09) ----------
-// RFC 2606 reserves example.com, .net and .org and the .example TLD for examples, and NANPA keeps 555-0100 to 555-0199
-// for fiction and advertising. "123 Main St", the image hosts and the markup patterns are a local list.
+// RFC 2606 reserves the example domains; NANPA keeps 555-0100 to 555-0199 for fiction. The rest is a local list.
 // https://www.rfc-editor.org/rfc/rfc2606
 // https://nanpa.com/numbering/555-line-numbers
 const EXAMPLE_HOST = /(?:^|\.)example(?:\.(?:com|net|org))?$/i;

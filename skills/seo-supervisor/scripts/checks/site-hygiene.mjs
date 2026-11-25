@@ -1,6 +1,4 @@
 // @ts-check
-// Duplicate analytics, exposed keys, hidden links and AI instructions, local addresses, review and event schema, app link
-// files, PDFs and Markdown copies.
 import { HIDDEN_MIN, PDF_PAGES, JS_CAPS, APP_FILES, secretsIn, appFile, devLeftovers } from "./hygiene.mjs";
 import { pathKey, upTo, urlOr } from "../crawl/fetch.mjs";
 import { pool } from "../crawl/queue.mjs";
@@ -8,8 +6,8 @@ import { NOSPACE_RUN } from "../lib/html.mjs";
 import { quote } from "../lib/findings.mjs";
 import { mainWords as pickMainWords } from "../keyword-ideas.mjs";
 
-// Analytics, secret keys and local addresses are checked on every page read, since they matter on pages search engines
-// skip too; the rest only on indexable pages. UA is the crawler's user agent, sent for the app link files.
+// Analytics, secret keys and local addresses are checked on every page read, as they matter on pages search engines
+// skip too; the rest only on indexable pages.
 export async function hygieneChecks(site, UA) {
   const {
     htmlPages,

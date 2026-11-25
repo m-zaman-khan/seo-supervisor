@@ -77,10 +77,8 @@ test("Codex's agents/openai.yaml sits in the skill folder, with quoted values an
   assert.match(fields.default_prompt, /\$seo-supervisor\b/);
 });
 
-// The Agent Skills spec allows 1,024 characters. Claude Code caps each listed description at 1,536 and the whole listing
-// at 1% of the context window, dropping the least-used skills' descriptions first; Codex keeps its list to 2% (8,000
-// characters when the window is unknown) and shortens descriptions first. Under 500 keeps this one whole in a crowded
-// install.
+// The Agent Skills spec allows 1,024 characters. Claude Code caps a listed description at 1,536 and the listing at 1%
+// of the context window, Codex at 2% (8,000 characters if unknown); both cut descriptions first. Under 500 stays whole.
 // https://agentskills.io/specification#description-field
 // https://code.claude.com/docs/en/skills#skill-descriptions-are-cut-short
 // https://learn.chatgpt.com/docs/build-skills

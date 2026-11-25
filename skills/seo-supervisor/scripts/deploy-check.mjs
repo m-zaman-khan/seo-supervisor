@@ -116,9 +116,8 @@ function noindexOf(html, header) {
   return h ? `the X-Robots-Tag header says ${h}` : null;
 }
 
-// The staging copy after launch, as [state, text]. It's fine when it doesn't answer, asks for a login, redirects
-// elsewhere, answers an error or is noindex. A robots.txt block alone isn't: a blocked URL can still be indexed from
-// links to it.
+// The staging copy after launch, as [state, text]: fine when it doesn't answer, asks for a login, redirects away,
+// errors or is noindex. A robots.txt block alone isn't: a blocked URL can still be indexed from links to it.
 // https://developers.google.com/search/docs/crawling-indexing/control-what-you-share
 // https://developers.google.com/search/docs/crawling-indexing/robots/intro
 async function stagingState(staging, o) {

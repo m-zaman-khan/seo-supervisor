@@ -14,8 +14,7 @@ export const CHECKS = {
     'Spammers leave comments to get links to their own sites. Google\'s guidance on user-generated spam says to add `rel="ugc"` or `rel="nofollow"` to all links in content from users you don\'t trust, so those links pass nothing on and the spam isn\'t worth posting. These links sit in a comment section (WordPress-style comment markup, or schema.org Comment markup) and carry neither, nor `rel="sponsored"`. Links your own staff added in a reply, or from users you trust, can stay as they are.',
     'Add `rel="ugc"` (or `rel="nofollow ugc"`) to links in comments, through the comment template or the comment plugin\'s settings. Google also suggests holding comments for approval and keeping posts from new users out of search (noindex) until they\'ve earned trust.',
   ],
-  // Google asks for rel="sponsored" on paid links and still accepts nofollow; its spam policies allow affiliate links
-  // "treated appropriately".
+  // Google asks for rel="sponsored" on paid links, affiliate ones included, and still accepts nofollow.
   // https://developers.google.com/search/docs/crawling-indexing/qualify-outbound-links
   // https://developers.google.com/search/docs/essentials/spam-policies
   "affiliate-link-followed": [
@@ -319,13 +318,11 @@ const term = t =>
   String(t)
     .trim()
     .replace(/^(?:https?:\/\/schema\.org\/|schema:)/, "");
-// Types fit when each is the same as, or a parent or child of, one of the others: Organization and Plumber fit,
-// Organization and Person don't.
+// Organization and Plumber fit (one is a subtype of the other); Organization and Person don't.
 const fits = (a, b) => a.every(x => b.some(y => isA(x, y) || isA(y, x)));
-// pages: [{ url, org: [{ id, name, telephone, logo, sameAs }], site: [the same], typed: [{ id, types }] }]. The site's
-// @id is the one most pages use, and its name the one most of those give. A node with neither is another organization
-// (a partner, a client), and without @ids one organization can't be told from two, so neither is flagged. Each @id's
-// details and types are held to what most pages give. Returns url -> detail.
+// pages: [{ url, org: [{ id, name, telephone, logo, sameAs }], site: [same], typed: [{ id, types }] }]; url -> detail.
+// The site's @id is the one most pages use, and each @id is held to what most pages give. Nodes without an @id or the
+// site's name are other organizations (a partner, a client): one can't be told from two, so they're not flagged.
 export function identityDrift(pages) {
   const { out, note } = notes();
   for (const [kind, label] of KINDS) {
@@ -391,8 +388,7 @@ export function identityNoId(pages) {
   return out;
 }
 
-/** The @ids that nodes describe (an object with an @id and more), and bare references ({ "@id" } alone), at any depth,
- *  as written. */
+/** The @ids that nodes describe (an @id plus more) and bare references ({ "@id" } alone), at any depth, as written. */
 export function schemaIds(nodes) {
   const declared = new Set(),
     refs = new Set(),
@@ -408,9 +404,8 @@ export function schemaIds(nodes) {
   return { declared: [...declared], refs: [...refs] };
 }
 
-/** References on judged pages to an @id with a #part on this site (onSite) that no page describes, url -> detail.
- *  Blank nodes and plain page URLs aren't judged, nor is an @id whose page the crawl didn't read (crawled).
- *  pages: [{ url, judged, declared, refs }], with each page's schemaIds. */
+/** References on judged pages to an on-site @id with a #part that no page describes, url -> detail. Blank nodes, plain
+ *  page URLs and any @id on a page the crawl didn't read are skipped. pages: [{ url, judged, declared, refs }]. */
 export function undefinedIds(pages, { onSite, crawled }) {
   const iri = (id, url) => (typeof id === "string" && !id.trim().startsWith("_:") ? idOf(id, url) : null);
   const known = new Set(pages.flatMap(p => p.declared.map(id => iri(id, p.url))));

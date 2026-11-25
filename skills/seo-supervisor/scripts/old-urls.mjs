@@ -30,7 +30,6 @@ Fill in the new column to make it a redirect map. Give one source or more:
                      addresses are kept
   --out <file>       where the list is written (default seo-audit/old-urls.csv)`;
 
-// Why a sitemap file didn't count, in a few words.
 const fileWhy = f =>
   f.status !== 200
     ? f.status

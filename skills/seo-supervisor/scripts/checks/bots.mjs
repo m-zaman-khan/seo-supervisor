@@ -1,6 +1,5 @@
 // @ts-check
-// Sample pages asked again as Googlebot and as AI search crawlers, each compared with a phone visitor, and in two
-// languages, compared with each other.
+// Sample pages re-fetched as Googlebot and AI bots against a phone visitor, and in two languages against each other.
 import { readLight } from "../crawl/page.mjs";
 import { stripNonContent, textOf, wordsOf } from "../lib/html.mjs";
 import { devServer, urlOr } from "../crawl/fetch.mjs";
@@ -24,8 +23,7 @@ export const readPage = (r, page) => {
 };
 const noindex = p => p.robots.includes("noindex"),
   canonOf = p => p.canonical ?? "none";
-// Who sent a bot challenge instead of the page, or null, for the main crawl (crawl/queue.mjs) and the comparisons below.
-// Cloudflare sets cf-mitigated on every challenge page, AWS WAF sets x-amzn-waf-action.
+// Who sent a bot challenge instead of the page, or null. Cloudflare sets cf-mitigated, AWS WAF x-amzn-waf-action.
 // https://developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/detect-response/
 // https://docs.aws.amazon.com/waf/latest/developerguide/waf-captcha-and-challenge-actions.html
 // Without them only markers no real page carries count, the in-page ones only on a near-empty page, so an article
@@ -52,7 +50,7 @@ export function challengeOf(r) {
 const challenged = r => !!challengeOf(r) || /\/cdn-cgi\/challenge-platform\//.test(r.body || "");
 // A 429 or 5xx is asked once more a second later, so a rate limit or flaky backend hitting one side isn't judged.
 const busy = r => r.status === 429 || r.status >= 500;
-// Much less text: under half a visitor's words, on a page of 50 or more. The line is a local choice.
+// Local cut-offs.
 const muchShorter = (b, v) => v.words >= 50 && b.words < v.words / 2;
 
 // Runs last, since a firewall may ban the address that sent a fake Googlebot. Only the crawled site is asked.
@@ -102,9 +100,8 @@ export async function compareGooglebot(site, { page, botSample }) {
   return botCompared;
 }
 
-// Up to 3 language versions (pages with hreflang) asked again in two of their own languages. Google advises against
-// redirecting by a guessed language, and Googlebot sends no Accept-Language. An x-default page is left out: Google
-// names auto-redirecting home pages as one of its uses.
+// Up to 3 hreflang pages asked again in two of their languages: Google advises against redirecting by a guessed
+// language, and Googlebot sends no Accept-Language. x-default is left out, as Google lets it auto-redirect.
 // https://developers.google.com/search/docs/specialty/international/managing-multi-regional-sites
 // https://developers.google.com/search/docs/specialty/international/locale-adaptive-pages
 // https://developers.google.com/search/docs/specialty/international/localized-versions
@@ -180,7 +177,7 @@ export async function aiBotProbe(site, { page, botSample, aiProbe: AI_PROBE, out
         let [vr, ...brs] = await Promise.all([follow(u, PHONE_UA), ...uas.map(([, ua]) => follow(u, ua))]);
         if (busy(vr)) vr = await askAgain(u, PHONE_UA);
         const v = pageOf(vr);
-        if (!v) return; // the visitor didn't get the page either: nothing to compare
+        if (!v) return; // the visitor got no page either
         const got = [];
         let fightMode = false;
         for (let [i, br] of brs.entries()) {

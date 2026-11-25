@@ -23,8 +23,7 @@ import { changedPages } from "./seo-diff.mjs";
 import { sectionOf, updatesIn } from "./google-updates.mjs";
 
 // Local thresholds, not Google's. MIN_DAYS keeps every weekday in each window; MIN_TRAFFIC is the changed pages' clicks
-// (or impressions) over both windows. GAP is the days after the change left out while Google recrawls and re-ranks the
-// pages. MAX_ROWS is Search Console's per-request row limit.
+// (or impressions) over both windows; GAP skips the days Google needs to re-rank. MAX_ROWS: Search Console's row limit.
 const DAYS = 28,
   GAP = 7,
   MAX_GAP = 60,
@@ -41,8 +40,8 @@ const fail = msg => {
 const shift = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 const s = n => (n === 1 ? "" : "s");
 
-// pages are URLs or paths; query limits the changed pages' numbers to one search; updates is google-updates.mjs's
-// googleUpdates, or null when there's none; pageSize is smaller only in tests.
+// pages: URLs or paths. query: one search to measure the changed pages on. updates: google-updates.mjs's googleUpdates,
+// or null. pageSize: tests only.
 /** @param {{ site?: string, date?: string, pages?: string[], days?: number | string, gap?: number | string | boolean, query?: string | null, updates?: any, home?: string, endpoints?: any, pageSize?: number }} [opts] */
 export async function changeCheck({
   site,
@@ -151,7 +150,6 @@ export async function changeCheck({
   const b = await read(before),
     a = await read(after),
     none = { clicks: 0, impressions: 0, position: null };
-  // With a query, the changed pages are measured on that search only.
   const qb = query ? await read(before, query) : b,
     qa = query ? await read(after, query) : a;
   // A listed page and Search Console's row for it may differ by the trailing slash (/a and /a/): the row's path is

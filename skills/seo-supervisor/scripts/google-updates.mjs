@@ -105,9 +105,8 @@ const moved = (b, a) => {
 };
 
 /**
- * Each update with `impact`: the site's Google web search clicks in whole weeks after it ended against as many weeks
- * before it began, the site's normal movement, and the folders, pages and searches that lost or gained the most.
- * notes collects Search Console's row-limit and data-anomaly notes.
+ * Each update with `impact`: web search clicks in the whole weeks after it ended against as many before it began,
+ * the site's normal movement, and the folders, pages and searches that moved most. notes gets Search Console's notes.
  * @param {any[]} updates from rankingUpdates
  * @param {{ site?: string, home?: string, endpoints?: any, pageSize?: number, notes?: string[] }} opts
  */

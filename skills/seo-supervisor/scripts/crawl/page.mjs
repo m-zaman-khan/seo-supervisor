@@ -620,8 +620,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     ...new Set([...anchors.map(a => a.href), ...imgs.map(i => i.src)].filter(h => h?.trim() && !resolve(h.trim()))),
   ];
 
-  // Inputs for checks/page.mjs. identity takes the business (not Service) and WebSite nodes' @id, name and details, the
-  // types of every top-level node with an @id, and the @ids described and referenced.
+  // Inputs for checks/page.mjs.
   const idNodes = pred =>
     nodes
       .filter(n => typesOf(n).some(pred))
@@ -823,7 +822,6 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     ? keywordUse({ title: rec.title, headings, description: rec.description || "", text: mainText })
     : null;
 
-  // Local business schema, "we come to you" wording in the text, and tel: links.
   rec.local = localFeatures(
     nodes,
     text,
