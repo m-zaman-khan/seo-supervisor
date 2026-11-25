@@ -54,7 +54,7 @@ export const RULES = {
   "CONTENT-09": ["No placeholder, test or broken text on live pages", "Headings & content"],
   "CONTENT-10": ["Every claim is true and sourced", "Headings & content"],
   "META-01": ["Every indexable page has a unique title of a sensible length", "Metadata"],
-  "META-02": ["Every indexable page has a unique meta description of 120–160 characters", "Metadata"],
+  "META-02": ["Every indexable page has a unique meta description", "Metadata"],
   "META-03": ["All metadata comes from one helper", "Metadata"],
   "META-04": ["Open Graph and Twitter tags on every page; key pages get their own image", "Metadata"],
   "META-05": ["The page language is declared", "Metadata"],
@@ -701,12 +701,13 @@ export const CHECKS = {
     "Google then writes its own snippet, often from navigation text.",
     "Write a unique 120–160 character description per page: what you get and why.",
   ],
+  // https://developers.google.com/search/docs/appearance/snippet#meta-descriptions
   "desc-length": [
     "META-02",
     "low",
     n => `${n} description(s) are outside 120–160 characters`,
-    "Short descriptions undersell the page; long ones get cut off.",
-    "Aim for 120–160 characters.",
+    "Google sets no length limit on descriptions, but it cuts the snippet in results to fit the screen, so the end of a long one may not show, and a short one says little about the page. 120–160 characters is our own rough range.",
+    "Aim for about 120–160 characters, with what the visitor gets first, so a cut description still makes sense.",
   ],
   "desc-dup": [
     "META-02",

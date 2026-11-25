@@ -216,10 +216,10 @@ function main(argv) {
     ],
     "title-length": [
       "META-01",
-      "medium",
+      "low",
       n => `${n} title(s) outside 20–60 characters`,
-      "Long titles get cut off in results; very short ones waste the spot.",
-      "Keep titles about 30–60 characters, main keyword first.",
+      "Google sets no length limit on titles, but it cuts the title link in results to fit the screen, so the end of a long title (often the brand or the key phrase) may not show, and a very short one wastes the most visible spot. 20–60 characters is our own rough range.",
+      "Put the main keyword first and the brand last, so a cut title still makes sense. Aim for about 30–60 characters if the end matters.",
     ],
     "title-dup": [
       "META-01",
@@ -232,8 +232,8 @@ function main(argv) {
       "META-02",
       "low",
       n => `${n} description(s) outside 120–160 characters`,
-      "Short descriptions undersell the page; long ones get cut off.",
-      "Aim for 120–160 characters.",
+      "Google sets no length limit on descriptions, but it cuts the snippet in results to fit the screen, so the end of a long one may not show, and a short one says little about the page. 120–160 characters is our own rough range.",
+      "Aim for about 120–160 characters, with what the visitor gets first, so a cut description still makes sense.",
     ],
     "desc-dup": [
       "META-02",
@@ -373,10 +373,10 @@ function main(argv) {
       const miss = req.filter(f => !str(get(r, f)).trim());
       if (miss.length) add("missing-field", urlOf(r, i), `missing: ${miss.join(", ")}`);
     });
-  // A title's length is its width: Chinese, Japanese and Korean characters count as two.
-  for (const [field, lenKey, dupKey, lo, hi, len, lenText] of [
-    [args.title, "title-length", "title-dup", 20, 60, titleWidth, widthText],
-    [args.desc, "desc-length", "desc-dup", 120, 160, v => v.length, v => `${v.length} chars`],
+  // Length is width: Chinese, Japanese and Korean characters count as two.
+  for (const [field, lenKey, dupKey, lo, hi] of [
+    [args.title, "title-length", "title-dup", 20, 60],
+    [args.desc, "desc-length", "desc-dup", 120, 160],
   ]) {
     if (typeof field !== "string") continue;
     const m = new Map();
@@ -384,7 +384,7 @@ function main(argv) {
       const i = records.indexOf(r);
       const v = str(get(r, field)).trim();
       if (!v) return;
-      if (len(v) < lo || len(v) > hi) add(lenKey, urlOf(r, i), `${lenText(v)}: ${v.slice(0, 80)}`);
+      if (titleWidth(v) < lo || titleWidth(v) > hi) add(lenKey, urlOf(r, i), `${widthText(v)}: ${v.slice(0, 80)}`);
       (m.get(v) || m.set(v, []).get(v)).push(urlOf(r, i));
     });
     for (const [v, us] of m) if (us.length > 1) for (const u of us) add(dupKey, u, v.slice(0, 80));

@@ -372,8 +372,8 @@ export function checkPages(site) {
     }
     if (!p.description) add("desc-missing", u);
     else {
-      if (p.description.length < 120 || p.description.length > 160)
-        add("desc-length", u, `${p.description.length} chars`);
+      if (titleWidth(p.description) < 120 || titleWidth(p.description) > 160)
+        add("desc-length", u, widthText(p.description));
       if (!(pg?.n > 1)) (descMap.get(p.description) || descMap.set(p.description, []).get(p.description)).push(u);
     }
     // og:description is optional (https://ogp.me), but X falls back only to it and LinkedIn requires it. None says
