@@ -76,6 +76,8 @@ export function checkPages(site) {
     if (/[A-Z]/.test(x.pathname) || /_/.test(x.pathname) || /%20| /.test(x.pathname) || /\/\//.test(x.pathname))
       add("url-format", p.url);
   }
+  for (const u of new Set(all.filter(p => p.empty).map(p => p.finalUrl)))
+    add("empty-page", u, "status 200, no content");
   const google = robots && groupOf(robots.google, "googlebot");
   for (const [u, e] of smSet) {
     const p = pages.get(u);

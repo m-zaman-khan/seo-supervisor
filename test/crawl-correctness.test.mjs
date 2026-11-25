@@ -326,3 +326,16 @@ test("the site's own links the crawl doesn't open (files, ?query pages, pages pa
   assert.match(r.notes.find(n => /login/.test(n) && /members\.pdf/.test(n)) ?? "", /weren't checked/);
   assert.match(r.notes.find(n => /still answered 429/.test(n)) ?? "", /busy\.pdf/);
 });
+
+test("an HTML page that answers 200 with nothing in it is a soft 404", async () => {
+  const r = await crawlSite({
+    "/": page("Boiler repairs in Leeds", links("/empty/", "/blank/", "/about/")),
+    "/empty/": "",
+    "/blank/": " \n\t\n",
+    "/about/": page("About our Leeds heating engineers"),
+  });
+  const f = r.findings.find(x => x.check === "empty-page") ?? assert.fail(r.findings.map(x => x.check).join(", "));
+  assert.deepEqual(f.evidence.map(e => pathOf(e.url)).sort(), ["/blank/", "/empty/"]);
+  assert.deepEqual([f.rule, f.severity], ["CRAWL-05", "high"]);
+  assert.ok(!r.pages.some(p => pathOf(p.url) === "/blank/"), "a body of only spaces isn't read as a page");
+});

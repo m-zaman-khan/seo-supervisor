@@ -1634,6 +1634,14 @@ Object.assign(CHECKS, {
     'These pages return status 200, but their title or main heading says “not found”, “404” or “no results”, or the page is Next.js\'s error page (`<html id="__next_error__">`), shown when a page fails to render. Google treats a page like that as a soft 404 and leaves it out of search, and the links to it lead visitors to a dead end.',
     "If the page is gone, return a 404 or 410 status and remove the links to it. If it's a real page, give it a real title and heading and its content. An empty category or search page that shows “no results” should be noindex, or not linked, until it has items.",
   ],
+  // https://developers.google.com/search/docs/crawling-indexing/http-network-errors
+  "empty-page": [
+    "CRAWL-05",
+    "high",
+    n => `${n} page(s) answer 200 but send nothing`,
+    "These addresses answer status 200 as an HTML page, but the page is empty: not a word, not a tag. Google treats an empty page as a soft 404 and leaves it out of search, and visitors who follow a link here get a blank screen. A template that rendered nothing, or server code that failed after sending the status, usually does this.",
+    "Open the address and find why the server sends nothing: a failing template, data that didn't load, or a route with no page behind it. Return the real page, or a 404 or 410 status when there's no page here, and remove the links to it.",
+  ],
   "old-urls-same-target": [
     "URL-07",
     "medium",

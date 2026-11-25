@@ -119,7 +119,7 @@ export function createCrawler({
       ms: r.ms,
     };
     pages.set(u, rec);
-    if (r.status === 200 && /html/.test(r.ct) && r.body) {
+    if (r.status === 200 && /html/.test(r.ct) && /\S/.test(r.body)) {
       // Only a crawler prefix makes the joined header ambiguous, so the lines are read apart only then.
       const xrt = r.headers.get("x-robots-tag");
       // A check that throws skips this page's checks with a note. The page answered 200, so it's never reported as a
@@ -172,7 +172,7 @@ export function createCrawler({
       notes.push(
         `${quote(r.finalUrl)} is over ${PAGE_MAX / 1048576} MB (once unpacked), our own limit for one page, so it wasn't read or checked.`,
       );
-    }
+    } else if (r.status === 200 && /html/.test(r.ct)) rec.empty = true; // site-pages.mjs flags it
   }
   async function runQueue() {
     await new Promise(done => {
