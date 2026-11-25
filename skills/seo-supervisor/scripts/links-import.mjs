@@ -10,6 +10,7 @@ import { parseCsv } from "./lib/csv.mjs";
 import { parseArgs } from "./lib/args.mjs";
 import { Fail, runMain } from "./lib/cli.mjs";
 import { foundOn } from "./lib/findings.mjs";
+import { homeAlias } from "./crawl/fetch.mjs";
 
 const USAGE =
   'usage: node links-import.mjs --dir seo-audit/links --site https://www.example.com [--brand "Acme"] [--keys seo-audit/keys.json] [--previous <earlier links.json>] [--crawl seo-audit/seo-crawl.json] [--out seo-audit/links.json]';
@@ -396,9 +397,6 @@ function brokenLinked(linked, crawl, site) {
   const pages = byPath(crawl.pages),
     errors = byPath(crawl.errors),
     redirects = byPath(crawl.redirects);
-  // The home page's other addresses (index.html, default.aspx, /home, a bare language prefix like /en/ or /en-us/)
-  // belong there.
-  const homeAlias = p => /^\/((index|default)\.\w+|home\/?|[a-z]{2}([-_][a-z]{2})?\/?)$/i.test(p);
   const toHome = r => {
     const t = url(r.to),
       f = url(r.from);

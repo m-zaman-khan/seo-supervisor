@@ -19,6 +19,9 @@ export const slashOnly = (a, b) => {
     x.origin === y.origin && x.search === y.search && x.pathname.replace(/\/$/, "") === y.pathname.replace(/\/$/, "")
   );
 };
+// The home page's other addresses (index.html, default.aspx, /home, a bare language prefix like /en/ or /en-us/), which
+// may redirect to it.
+export const homeAlias = p => /^\/((index|default)\.\w+|home\/?|[a-z]{2}([-_][a-z]{2})?\/?)$/i.test(p);
 const SITEMAP_MAX = 50 * 1024 * 1024; // the sitemap protocol's limit per file, uncompressed
 // Local cap on an unpacked page body, which also stops a small gzip that unpacks huge.
 export const PAGE_MAX = 10 * 1024 * 1024;

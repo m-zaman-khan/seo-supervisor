@@ -2,7 +2,7 @@
 
 ### LAUNCH-01 · Crawl staging before launch · high
 - Run the crawler against staging (with auth through `--header-file`, or a production build on localhost). Zero blockers and zero high findings in CRAWL, URL, REND and MAP before go-live.
-- Check the redirect map for the old site: every old URL that has traffic or backlinks 301s to its closest new page in one hop, and nothing that used to get traffic returns 404 (old blog posts, printed short links like `/go/review`). Test it with the crawler: `seo-crawl.mjs --urls old-urls.txt` (the old URLs, one per line) reports dead ends and chains. Many old URLs that all land on one page, often the home page, lose what they ranked for: send each to its closest match.
+- Check the redirect map for the old site: every old URL that has traffic or backlinks 301s to its closest new page in one hop, and nothing that used to get traffic returns 404 (old blog posts, printed short links like `/go/review`). Test it with the crawler: `seo-crawl.mjs --urls old-urls.txt` (the old URLs, one per line) reports dead ends and chains. An old URL sent to the home page, or one of many that all land on one other page, loses what it ranked for: send each to its closest match.
 - **After a redesign or move:** check that known backlinks still reach a live page (`scripts/backlinks.mjs`, a dry run until the owner's yes).
 - **Moving to a new domain:** after the 301s are live, submit Change of Address in Search Console for every variant of the old domain (www, non-www and each subdomain), even ones not in use, each verified there, and keep the redirects at least a year. It isn't needed for http to https, www to non-www on the same domain, or path changes (Google's site move guide, variants added 17 Jun 2026).
 

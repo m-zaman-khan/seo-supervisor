@@ -658,6 +658,13 @@ export const CHECKS = {
     "A temporary redirect tells search engines the old URL may come back, so they keep it in results and are slow to pass its links and ranking on to the new page.",
     "For a move that's for good, use a 301 or 308 (in Next.js `permanent: true`; in Express `res.redirect(301, …)`).",
   ],
+  "old-url-to-home": [
+    "URL-07",
+    "medium",
+    n => `${n} old URL(s) redirect to the home page`,
+    "Google says not to redirect old URLs to one irrelevant page, such as the home page: it can confuse visitors and may be treated as a soft 404, so what the old page ranked for isn't passed on.",
+    "Point each old URL at its closest new page with one 301 or 308. If no new page comes close, let the old URL answer 404 or 410.",
+  ],
   "thin-page": [
     "CONTENT-05",
     "low",
@@ -1304,7 +1311,7 @@ Object.assign(CHECKS, {
     "URL-07",
     "medium",
     n => `${n} page(s) receive the redirects of many old URLs`,
-    "Many old URLs redirect to the same page: the home page, or one other page. Google says not to redirect many old URLs to one irrelevant page, such as the home page, since it can confuse visitors and may be treated as a soft 404, so the old pages' links and rankings aren't passed on.",
+    "5 or more old URLs (our own line) redirect to the same page. Google says not to redirect many old URLs to one irrelevant page, since it can confuse visitors and may be treated as a soft 404, so the old pages' links and rankings aren't passed on.",
     "Point each old URL at its closest new page with one 301 or 308. If the old pages' content was merged into this page, the redirects are fine as they are. An old page with no match can answer 404 or 410.",
   ],
   "sitemap-empty": [

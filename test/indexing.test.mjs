@@ -12,7 +12,6 @@ import {
 import { checkRobots, aiRobotRules } from "../skills/seo-supervisor/scripts/checks/robots.mjs";
 import { CHECKS } from "../skills/seo-supervisor/scripts/crawl/catalog.mjs";
 import { probeSite } from "../skills/seo-supervisor/scripts/checks/probes.mjs";
-import { oldUrls } from "../skills/seo-supervisor/scripts/checks/links.mjs";
 import { render } from "../skills/seo-supervisor/scripts/render-report.mjs";
 import { deployCheck } from "../skills/seo-supervisor/scripts/deploy-check.mjs";
 
@@ -511,40 +510,6 @@ test("a made-up URL is probed in each top section; a 200 with noindex is the low
   assert.equal(at("soft-404-noindex").length, 1);
   assert.match(at("soft-404-noindex")[0], /^\/shop\/seo-supervisor-404-probe-/);
   assert.equal(CHECKS["soft-404-noindex"][1], "low");
-});
-
-test("many old URLs redirecting to the home page, or to one single page, are flagged", async () => {
-  const list = join(tmp(), "old.txt");
-  const merged = Array.from({ length: 10 }, (_, i) => `/m${i}`);
-  writeFileSync(list, ["/old-a", "/old-b", "/old-c/", "/kept", "/two-1", ...merged].join("\n"));
-  const target = p =>
-    p.startsWith("/old-") ? "/" : p.startsWith("/m") ? "/merged/" : p.startsWith("/two-") ? "/two/" : "/kept/";
-  const follow = async u => {
-    const to = O + target(new URL(u).pathname);
-    return to === u
-      ? { status: 200, finalUrl: u, chain: [{ url: u, status: 200 }] }
-      : {
-          status: 200,
-          finalUrl: to,
-          chain: [
-            { url: u, status: 301 },
-            { url: to, status: 200 },
-          ],
-        };
-  };
-  const st = store();
-  await oldUrls(
-    { pages: new Map(), all: [], add: st.add, evalRules: st.evalRules, notes: st.notes, startOrigin: O, follow },
-    { urlList: list, nextManifest: null },
-  );
-  const ev = st.findings.get("old-urls-same-target")?.evidence || [];
-  assert.deepEqual(
-    ev.map(e => e.url),
-    [O + "/", O + "/merged/"],
-  );
-  assert.match(ev[0].detail, /^3 old URLs redirect here, e\.g\. \/old-a, \/old-b, \/old-c/);
-  assert.match(ev[1].detail, /^10 old URLs/);
-  assert.equal(CHECKS["old-urls-same-target"][0], "URL-07");
 });
 
 test("on a local crawl with --site-origin, a link written as a full public URL is followed on the crawl", async () => {

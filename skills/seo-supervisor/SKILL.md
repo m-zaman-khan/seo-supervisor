@@ -304,7 +304,7 @@ In Claude Code, the plugin shows a one-time note suggesting `/seo-review` at the
 
 Run the audit, with `--check-live` once the production origin answers. Launch passes only with **zero open blockers** and **zero open high findings** in the CRAWL, URL, REND, MAP and TRUST-07 rules, plus the steps in `rules/launch-monitoring.md`. A certificate blocker fails the launch.
 
-**A site move or URL change** (new domain, new URL scheme, a redesign): ask for the old site's URLs and crawl with `--urls` (step 2, **Old URLs**). Each old URL must 301 in one hop to its closest new page. List the dead ends, the chains, and the old URLs that all land on one page, often the home page, which lose what they ranked for. For a new domain, add Change of Address to the launch-day steps (LAUNCH-01). After the move, offer the known-backlinks check (step 2).
+**A site move or URL change** (new domain, new URL scheme, a redesign): ask for the old site's URLs and crawl with `--urls` (step 2, **Old URLs**). Each old URL must 301 in one hop to its closest new page. List the dead ends, the chains, the old URLs sent to the home page, and the ones that all land on one other page, which lose what they ranked for. For a new domain, add Change of Address to the launch-day steps (LAUNCH-01). After the move, offer the known-backlinks check (step 2).
 
 Launch mode edits nothing. Among the launch-day steps, list IndexNow: once the site is live, fix mode (`/seo-fix`) writes the key file (with the owner's yes, fix step 10), the owner deploys, and `indexnow.mjs submit --site <origin> --key <key> --from-sitemap <origin>/sitemap.xml --yes` tells Bing and the others about every page. It refuses to send until `<origin>/<key>.txt` serves the key.
 

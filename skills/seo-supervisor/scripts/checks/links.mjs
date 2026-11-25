@@ -2,7 +2,7 @@
 // The crawler's link checks and link data. site is the crawl's context (seo-crawl.mjs).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
-import { TEMPORARY, isLocal, slashOnly, urlOr } from "../crawl/fetch.mjs";
+import { TEMPORARY, homeAlias, isLocal, slashOnly, urlOr } from "../crawl/fetch.mjs";
 import { pool } from "../crawl/queue.mjs";
 import { FILE_EXT } from "../lib/html.mjs";
 import { checkOutbound } from "./outbound.mjs";
@@ -117,7 +117,7 @@ export async function slashStyle(site, SLASH) {
 // Old URLs and redirect sources (URL-07), from --urls and --next-manifest, each tried with and without a trailing
 // slash; their records join site.all. Returns the sources read.
 export async function oldUrls(site, { urlList: URL_LIST, nextManifest: NEXT_MANIFEST }) {
-  const { pages, all, add, evalRules, notes, startOrigin: START_ORIGIN, conc: CONC, follow } = site;
+  const { pages, all, home, start, add, evalRules, notes, startOrigin: START_ORIGIN, conc: CONC, follow } = site;
   const redirectSources = [];
   if (URL_LIST) {
     try {
@@ -184,20 +184,31 @@ export async function oldUrls(site, { urlList: URL_LIST, nextManifest: NEXT_MANI
       }
     }
     notes.push(`Tested ${Math.min(list.length, 2000)} old/redirect URLs, each with and without a trailing slash.`);
-    // Google may treat many old URLs redirected to one page as soft 404s. Counted per old path, both slash forms as
-    // one; 3 to the home page or 10 to another (local thresholds), since merging a few pages into one is fine.
+    // Google may treat old URLs redirected to one irrelevant page, such as the home page, as soft 404s. Each old URL
+    // landing on the home page is flagged, the home page's own addresses aside. Another page is flagged once 5 old
+    // paths land there (a local threshold), since merging a few pages into one is fine.
     // https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes
+    const homePath = home && start?.pathname === "/" ? new URL(home.finalUrl).pathname : "/",
+      isHomePath = p => p === "/" || p === homePath;
     const rec = new Map(all.map(p => [p.url, p])),
+      toHome = new Set(),
       landed = new Map(); // final URL -> old paths
     for (const u of list.slice(0, 2000)) {
       const r = pages.get(u) || rec.get(u);
       if (r?.status !== 200 || !(r.chain?.length > 1) || slashOnly(u, r.finalUrl)) continue;
-      (landed.get(r.finalUrl) || landed.set(r.finalUrl, new Set()).get(r.finalUrl)).add(
-        new URL(u).pathname.replace(/(.)\/$/, "$1"),
-      );
+      const from = new URL(u).pathname,
+        key = from.replace(/(.)\/$/, "$1") + new URL(u).search;
+      if (new URL(r.finalUrl).origin === START_ORIGIN && isHomePath(new URL(r.finalUrl).pathname)) {
+        if (!isHomePath(from) && !homeAlias(from) && !toHome.has(key)) {
+          toHome.add(key);
+          add("old-url-to-home", u, r.chain.map(c => c.status).join(" → ") + ` → ${r.finalUrl}`);
+        }
+        continue;
+      }
+      (landed.get(r.finalUrl) || landed.set(r.finalUrl, new Set()).get(r.finalUrl)).add(key);
     }
     for (const [to, from] of landed)
-      if (from.size >= (new URL(to).pathname === "/" ? 3 : 10))
+      if (from.size >= 5)
         add(
           "old-urls-same-target",
           to,
