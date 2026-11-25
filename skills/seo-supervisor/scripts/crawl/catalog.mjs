@@ -262,6 +262,20 @@ export const CHECKS = {
     "Mixed-case and underscored URLs are easy to duplicate and hard to share.",
     "Use lowercase words joined by hyphens. Redirect old variants once.",
   ],
+  "url-repeated-segment": [
+    "URL-01",
+    "low",
+    n => `${n} page(s) link to addresses that repeat a folder name`,
+    "These links point at addresses on the site that name the same folder twice, such as `/blog/blog/post/` or `/category/community/category/stuff`. That's usually a link written relative to the current page (`blog/post/`, `../../category/stuff`) used on a page at another depth. Google's URL structure guide warns that a parent-relative link on the wrong page can create infinite spaces: endless new addresses for crawlers to fetch. Spotting a repeated name is our own rule, so a real folder that repeats a name is flagged too; folders that are only numbers, such as dates, aren't.",
+    "Write internal links as paths from the site root (`/blog/post/`) or full URLs, built by the site's link helper, not relative to the current page.",
+  ],
+  "link-url-variant": [
+    "URL-01",
+    "low",
+    n => `${n} page(s) link to another form of a crawled page's address`,
+    "These links change the letter case (`/About/`) or add an index file (`/about/index.html`) to the address of a page the crawl found at its plain form (`/about/`). Google's URL handling is case sensitive, so each form is a separate URL for the same page, and Google asks for links within a site to point at the canonical URL rather than a duplicate. A form that redirects is link-to-redirect's, and one that's broken is broken-internal-link's.",
+    "Link to the plain address (`/about/`), and 301-redirect the other forms to it.",
+  ],
   "trailing-slash-mixed": [
     "URL-02",
     "high",
@@ -1293,6 +1307,13 @@ Object.assign(CHECKS, {
     n => `${n} page(s) link to the site's own pages with utm_ tracking tags`,
     "These links go to pages on this site with campaign tags in the address (utm_source, utm_medium, utm_campaign…). Each tagged address is another URL for the same page, which crawlers find and fetch, and Google asks sites to link to the canonical URL rather than a duplicate. Analytics tools read utm_ tags as the start of a new campaign visit, so a visitor who clicks one inside the site can be counted as coming from that campaign instead of from where they really came. The tags are meant for links from other places, such as emails, ads and social posts.",
     "Link to the plain address. To measure clicks on a banner or button inside the site, use an analytics event on the click instead of utm_ tags.",
+  ],
+  "link-session-id": [
+    "CRAWL-10",
+    "low",
+    n => `${n} page(s) link to the site's own pages with a session ID in the address`,
+    "These links carry a session ID (`sessionid=`, `PHPSESSID=`, `jsessionid=` and similar), so every visit and every crawl gets new addresses for the same pages, which crawlers fetch again and again. Google's URL structure guide says to avoid session IDs in URLs and use cookies instead. A link like this that's shared or copied can also hand someone else the visitor's session. The IDs are hidden in this report.",
+    "Keep the session in a cookie and turn off sessions in the URL (PHP's `session.use_trans_sid`, URL rewriting in a Java servlet container), so links are plain addresses.",
   ],
   "url-malformed": [
     "CRAWL-07",

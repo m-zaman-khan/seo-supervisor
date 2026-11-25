@@ -103,6 +103,46 @@ export function checkLinks(site) {
   return { inbound };
 }
 
+// The site's own link addresses: a repeated folder name (a misplaced parent-relative link's infinite space), a session
+// ID, or another case or index file of a crawled page's address. Number-only folders (dates) don't count as repeats.
+// https://developers.google.com/search/docs/crawling-indexing/url-structure
+const SESSION_KEY = "session_?id|sess_?id|sid|phpsessid|jsessionid|aspsessionid\\w*",
+  SESSION = new RegExp(`^(?:${SESSION_KEY})$`, "i"),
+  // A session ID in a report would hand over the session, so its value is masked.
+  SESSION_VALUE = new RegExp(`([?&;](?:${SESSION_KEY})=)[^&;/?#]*`, "gi");
+export function linkUrls(site) {
+  const { pages, htmlPages, add } = site;
+  const crawled = new Set(htmlPages.map(p => p.finalUrl));
+  const plain = u => {
+    const x = new URL(u);
+    x.pathname = x.pathname.toLowerCase().replace(/\/(?:index|default)\.(?:html?|php|aspx?)$/, "/");
+    return x.href;
+  };
+  for (const p of htmlPages) {
+    const repeated = [],
+      session = [],
+      variant = [];
+    for (const url of new Set(p.links.map(l => l.url))) {
+      const x = new URL(url),
+        folders = x.pathname
+          .toLowerCase()
+          .split("/")
+          .filter(s => s && !/^\d+$/.test(s));
+      if (new Set(folders).size < folders.length) repeated.push(url);
+      if (/;jsessionid=/i.test(x.pathname) || [...x.searchParams].some(([k, v]) => SESSION.test(k) && v.length >= 16))
+        session.push(url.replace(SESSION_VALUE, "$1…"));
+      const t = pages.get(url),
+        to = plain(url);
+      if (to !== url && crawled.has(to) && !(t && (t.status !== 200 || t.chain?.length > 1)))
+        variant.push(`${url} (the page is at ${to})`);
+    }
+    const u = p.finalUrl;
+    if (repeated.length) add("url-repeated-segment", u, `${repeated.length} link(s), e.g. ${repeated[0]}`);
+    if (session.length) add("link-session-id", u, `${session.length} link(s), e.g. ${session[0]}`);
+    if (variant.length) add("link-url-variant", u, `${variant.length} link(s), e.g. ${variant[0]}`);
+  }
+}
+
 // SLASH is --trailing-slash (auto, always or never). Returns the style found or set.
 export async function slashStyle(site, SLASH) {
   const { htmlPages, add, notes, startOrigin: START_ORIGIN, get, isHome } = site;

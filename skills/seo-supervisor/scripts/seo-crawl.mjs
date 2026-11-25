@@ -24,6 +24,7 @@ import { checkPages } from "./checks/site-pages.mjs";
 import { checkAssets, imageList, schemaImages, mediaData } from "./checks/assets.mjs";
 import {
   checkLinks,
+  linkUrls,
   slashStyle,
   oldUrls,
   outboundLinks,
@@ -533,6 +534,7 @@ const { checkedPages, images, shareImages, titleWords, brandWords, acronyms, loc
 // Runs before the Googlebot test. Each image is asked once; extra.images reuses the rows.
 const { imageRows, imageInfo } = await checkAssets(site, { images, shareImages });
 const { inbound } = checkLinks(site);
+linkUrls(site);
 const style = await slashStyle(site, SLASH);
 
 // ---------- old URLs / redirect sources ----------

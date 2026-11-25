@@ -140,6 +140,57 @@ test("internal nofollow links are flagged, and orphans and depth don't count the
   assert.equal(r.pages.find(p => path(p.url) === "/b/").linksIn, 0);
 });
 
+test("links that repeat a folder, carry a session ID or use another case or /index.html form of a page are flagged", async () => {
+  const r = await crawlSite(
+    {
+      "/": page(
+        "Boiler repairs in Leeds",
+        links(
+          "/blog/post/",
+          "/blog/blog/post/",
+          "/2024/05/05/",
+          "/about/",
+          "/About/",
+          "/about/index.html",
+          "/ABOUT/",
+          "/?PHPSESSID=0123456789abcdef0123",
+          "/cart/;jsessionid=ABCDEF0123456789ABCDEF",
+          "/?sid=12",
+        ),
+      ),
+      // A parent-relative link on a page one level deeper than it was written for.
+      "/blog/post/": page("Boiler servicing", links("blog/other/")),
+      "/2024/05/05/": page("Radiator repairs"),
+      "/about/": page("About the engineers"),
+    },
+    {
+      before: (req, res) => {
+        if (req.url === "/About/")
+          return !!res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(page("About the engineers"));
+        if (req.url === "/ABOUT/") return !!res.writeHead(301, { Location: "/about/" }).end();
+        return false;
+      },
+    },
+  );
+  const evidence = check =>
+    (findingOf(r, check)?.evidence || []).map(e => [path(e.url), e.detail.replace(/http:\/\/[^/]+/g, "")]);
+  assert.deepEqual(
+    evidence("url-repeated-segment"),
+    [
+      ["/", "1 link(s), e.g. /blog/blog/post/"],
+      ["/blog/post/", "1 link(s), e.g. /blog/post/blog/other/"],
+    ].sort(),
+  );
+  assert.deepEqual(evidence("link-session-id"), [["/", "2 link(s), e.g. /?PHPSESSID=…"]]);
+  assert.deepEqual(
+    evidence("link-url-variant"),
+    [["/", "2 link(s), e.g. /About/ (the page is at /about/)"]],
+    "/ABOUT/ redirects, so it's link-to-redirect's",
+  );
+  for (const check of ["url-repeated-segment", "link-session-id", "link-url-variant"])
+    assert.equal(findingOf(r, check).severity, "low", check);
+});
+
 test("a link to page#name where the crawled page has no such id or <a name> is a low CRAWL-07 finding", async () => {
   const r = await crawlSite({
     "/": page(
