@@ -479,3 +479,17 @@ test("the likely-fakes note says the audit's own probes come from this computer,
   assert.match(bing, /Bingbot 3 of 3/);
   assert.doesNotMatch(bing, /this computer's address/, "the audit never sends Bingbot's user agent");
 });
+
+test("a saved list over 30 days older than the logs gets a note, only for bots with requests from outside it", async () => {
+  const staleNote = r => r.notes.find(n => /saved IP list/.test(n));
+  const old = savedLists({ "common-crawlers.json": "66.249.64.0/27" }, "2026-09-01T10:00:00.000000");
+  const r = await scanLines(hits(UA.google, 3, 0), ["--verify-ips", old]);
+  assert.match(staleNote(r), /common-crawlers\.json \(2026-09-01, 72 days before the newest log line\) for Googlebot/);
+  assert.match(staleNote(r), /our own line/);
+  assert.match(staleNote(r), /without a folder/);
+  // Bing's list was last published in January 2024, so its age alone says nothing.
+  const bing = savedLists({ "bingbot.json": "198.51.100.0/24" }, "2024-01-03T11:30:00.000000");
+  assert.equal(staleNote(await scanLines(hits(UA.bing, 3, 0), ["--verify-ips", bing])), undefined);
+  const fresh = savedLists({ "common-crawlers.json": "66.249.64.0/27" }, "2026-10-14T00:00:00.000000");
+  assert.equal(staleNote(await scanLines(hits(UA.google, 3, 0), ["--verify-ips", fresh])), undefined, "29 days");
+});

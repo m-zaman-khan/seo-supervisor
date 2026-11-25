@@ -144,6 +144,8 @@ async function main(argv) {
   // their own file names (searchbot.json, common-crawlers.json …); a list that's missing or unreadable is skipped.
   // Downloading sends one GET per list and nothing about the site.
   let ipLists = null;
+  // A saved list's URL -> the day its creationTime names.
+  const savedOn = new Map();
   if (args["verify-ips"] !== undefined) {
     const from = args["verify-ips"],
       loaded = new Map();
@@ -160,6 +162,8 @@ async function main(argv) {
           if (v) bl.addSubnet(net, Number(bits ?? (v === 6 ? 128 : 32)), v === 6 ? "ipv6" : "ipv4");
         }
         loaded.set(u, bl);
+        const day = /^\d{4}-\d{2}-\d{2}/.exec(String(j.creationTime ?? ""))?.[0];
+        if (typeof from === "string" && day) savedOn.set(u, day);
       } catch {}
     }
     ipLists = new Map(
@@ -632,6 +636,28 @@ async function main(argv) {
     if (fakes.length)
       notes.push(
         `Some requests claiming to be a known bot came from addresses outside the vendor's published list (for YandexBot, addresses whose DNS name isn't Yandex's or doesn't lead back to them), so they're most likely fakes (or the log records a proxy's or CDN's address instead of the visitor's): ${fakes.join(", ")}.${ours} The finding about refused AI crawlers counts only requests from the vendors' addresses.`,
+      );
+    // Age alone says little: Google rebuilds its lists daily, while OpenAI's and Bing's go unchanged for months or
+    // years. So only lists with requests from outside them count. 30 days is a local cut-off.
+    const stale = new Map();
+    for (const b of fakeBots)
+      for (const u of IP_LISTS[b.bot.name] || []) {
+        const days =
+          savedOn.has(u) && period.to
+            ? Math.floor((+period.to - Date.parse(`${savedOn.get(u)}T00:00:00Z`)) / 864e5)
+            : 0;
+        if (days > 30) (stale.get(u) || stale.set(u, { days, bots: [] }).get(u)).bots.push(b.bot.name);
+      }
+    if (stale.size)
+      notes.push(
+        `Some requests were checked against a saved IP list over 30 days older than the newest log line (our own line), so addresses the vendor added since then count as outside it: ${[
+          ...stale,
+        ]
+          .map(
+            ([u, s]) =>
+              `${basename(new URL(u).pathname)} (${savedOn.get(u)}, ${s.days} days before the newest log line) for ${s.bots.join(", ")}`,
+          )
+          .join("; ")}. Save fresh copies, or run --verify-ips without a folder to download them.`,
       );
     const noIp = Object.values(bots)
       .filter(b => b.ip && !checked(b) && !b.noAnswer)
