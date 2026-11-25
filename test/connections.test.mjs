@@ -991,7 +991,11 @@ test("Google Analytics: organic users, sessions per day, by device and country, 
     sessions: 7,
     bySource: { "chatgpt.com": { sessions: 5 }, "gemini.google.com": { sessions: 2 } },
   });
-  assert.deepEqual(r.analytics, { "/a/": { sessions: 100, engaged: 70 } }, "the landing pages are unchanged");
+  assert.deepEqual(
+    r.analytics,
+    { "/a/": { sessions: 100, engaged: 70, keyEvents: 0 } },
+    "the landing pages are unchanged",
+  );
 });
 
 // ---------- the AI report exports ----------

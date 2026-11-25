@@ -3,6 +3,7 @@
 import { basename } from "node:path";
 import { EARN, isOpen, buildRules as rulesOf, score, scoreSummary } from "../lib/score.mjs";
 import { plural, obj, isText } from "./format.mjs";
+import { byStake, stakeOf } from "./traffic.mjs";
 
 export const needsYou = f => (f.fixBy === "owner" || f.fixBy === "host") && isOpen(f);
 export const ownLabel = f => (!needsYou(f) ? "" : f.fixBy === "host" ? "Host or CDN" : "Needs you");
@@ -36,6 +37,14 @@ export function buildModel(raw, dir) {
   if (isScan) Object.assign(run, { mode: "content scan", date: raw.scannedAt, auditor: "content-scan.mjs" });
   // scoreSummary applies settings.json before scoring, the same way the dashboard does.
   const { findings, checkSettings, passed, open, rules, overall, unlock, countSev } = scoreSummary(raw, dir);
+  // The pages with the most key events and clicks first; the sort is stable, so the rest keep the audit's order.
+  if (raw.traffic || raw.analytics)
+    for (const f of findings)
+      if (Array.isArray(f.evidence))
+        f.evidence = f.evidence
+          .map(e => ({ e, s: stakeOf(raw, [e]) }))
+          .sort((a, b) => byStake(a.s, b.s))
+          .map(x => x.e);
   const notChecked = raw.notChecked || [];
   const notes = raw.notes || [];
   // Lighthouse runs, validated once for every panel; each failed audit keeps up to 10 of the items it names.

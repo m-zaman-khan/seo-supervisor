@@ -47,6 +47,22 @@ export const byPath = (map, u) => {
     obj(map[x.pathname + x.search] || map[x.pathname]) || obj(rows().get(looseKey(x)) || rows().get(looseKey(x, false)))
   );
 };
+// GA4 key events and Search Console clicks on these evidence pages, each page once. Fix first and the evidence order
+// go by them, key events first, with no weights between the two.
+export const stakeOf = (raw, evidence) => {
+  const ga = new Set(),
+    sc = new Set();
+  for (const e of Array.isArray(evidence) ? evidence : []) {
+    if (!e?.url) continue;
+    const a = byPath(raw.analytics, e.url),
+      g = byPath(raw.traffic, e.url);
+    if (a) ga.add(a);
+    if (g) sc.add(g);
+  }
+  const total = (rows, k) => [...rows].reduce((s, t) => s + (Number(t[k]) || 0), 0);
+  return { keyEvents: total(ga, "keyEvents"), clicks: total(sc, "clicks") };
+};
+export const byStake = (x, y) => y.keyEvents - x.keyEvents || y.clicks - x.clicks;
 const sum = (map, k) => Object.values(obj(map) || {}).reduce((s, t) => s + (Number(t?.[k]) || 0), 0);
 const visitsLine = (name, x) => {
   const counts = Object.values(obj(x?.traffic) || {})
@@ -91,7 +107,8 @@ export function searchTraffic({ raw }, { linked }) {
       g &&
         `${plain && !b && !a && !m && !p ? "" : "Search Console: "}${num(g.clicks)} clicks · ${num(g.impressions)} impressions`,
       b && `Bing: ${num(b.clicks)} clicks · ${num(b.impressions)} impressions`,
-      a && `Google Analytics: ${plural(a.sessions, "organic visit")}`,
+      a &&
+        `Google Analytics: ${plural(a.sessions, "organic visit")}${Number(a.keyEvents) > 0 ? ` · ${plural(a.keyEvents, "key event")}` : ""}`,
       m && `Matomo: ${plural(m, "organic visit")}`,
       p && `PostHog: ${plural(p, "organic visit")}`,
     ].filter(Boolean);
@@ -212,7 +229,7 @@ export function searchTraffic({ raw }, { linked }) {
       ...googleLines(),
       bits.length && `Bing${bingDates ? ` (${bingDates})` : ""}: ${bits.join(" · ")}`,
       ga &&
-        `Google Analytics: ${plural(sum(analytics, "sessions"), "organic visit")} to ${plural(ga, "landing page")}${raw.trafficPeriod ? ` (${String(raw.trafficPeriod).toLowerCase()})` : ""}`,
+        `Google Analytics: ${plural(sum(analytics, "sessions"), "organic visit")}${sum(analytics, "keyEvents") > 0 ? ` and ${plural(sum(analytics, "keyEvents"), "key event")}` : ""} to ${plural(ga, "landing page")}${raw.trafficPeriod ? ` (${String(raw.trafficPeriod).toLowerCase()})` : ""}`,
       visitsLine("Matomo", matomo),
       visitsLine("PostHog", posthog),
       clarityLine(),

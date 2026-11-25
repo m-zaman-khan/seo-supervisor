@@ -690,7 +690,10 @@ function apiRoutes(over = {}) {
       200,
       {
         rows: [
-          { dimensionValues: [{ value: "/pricing/" }], metricValues: [{ value: "120" }, { value: "80" }] },
+          {
+            dimensionValues: [{ value: "/pricing/" }],
+            metricValues: [{ value: "120" }, { value: "80" }, { value: "4" }],
+          },
           { dimensionValues: [{ value: "(not set)" }], metricValues: [{ value: "3" }, { value: "0" }] },
         ],
         rowCount: 2,
@@ -784,14 +787,14 @@ test("fetch: Search Console data in gsc-import's shape, URL Inspection and sitem
 
     assert.deepEqual(
       r.analytics,
-      { "/pricing/": { sessions: 120, engaged: 80 } },
+      { "/pricing/": { sessions: 120, engaged: 80, keyEvents: 4 } },
       "the property whose website matches is picked",
     );
     const report = g.hits.find(h => h.path.endsWith(":runReport")).body;
     assert.equal(report.dimensionFilter.filter.stringFilter.value, "Organic Search");
     assert.deepEqual(
       report.metrics.map(m => m.name),
-      ["sessions", "engagedSessions"],
+      ["sessions", "engagedSessions", "keyEvents"],
     );
     assert.match(
       r.period,

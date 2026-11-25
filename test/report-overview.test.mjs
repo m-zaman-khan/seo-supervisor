@@ -78,6 +78,32 @@ test("a won't-fix finding of the owner's takes no Needs you slot", () => {
   assert.deepEqual(mdList(md, "Needs you"), ["F-002", "F-004", "F-003"]);
 });
 
+test("Fix first goes by severity, then key events, then clicks on the finding's pages; evidence too", () => {
+  const ev = (...paths) => ({ evidence: paths.map(p => ({ url: `https://example.com${p}`, detail: p })) });
+  const raw = audit({
+    findings: [
+      F("F-001", "high", ev("/busy/")),
+      F("F-002", "high", ev("/quiet/", "/sells/", "/sells/?utm_source=x")),
+      F("F-003", "blocker"),
+      F("F-004", "high", ev("/a/", "/b/")),
+    ],
+    traffic: {
+      "/busy/": { clicks: 90, impressions: 900 },
+      "/sells/": { clicks: 5, impressions: 50 },
+      "/a/": { clicks: 50, impressions: 500 },
+      "/b/": { clicks: 45, impressions: 400 },
+    },
+    analytics: { "/sells/": { sessions: 6, engaged: 4, keyEvents: 3 } },
+  });
+  const { html, md } = draw(raw);
+  // F-004's two pages add up to more clicks than F-001's one, and a page listed twice counts once.
+  assert.deepEqual(list(html, "h-first"), ["F-003", "F-002", "F-004", "F-001"]);
+  assert.deepEqual(mdList(md, "Fix first"), ["F-003", "F-002", "F-004", "F-001"]);
+  const card = html.slice(html.indexOf('id="F-002"'), html.indexOf("</article>", html.indexOf('id="F-002"')));
+  assert.ok(card.indexOf("/sells/") < card.indexOf("/quiet/"), "the page with key events first");
+  assert.match(card, /Google Analytics: 6 organic visits · 3 key events/);
+});
+
 test("every Needs you and Decisions link lands on a tab or a finding card", () => {
   const raw = audit({
     findings: [F("F-001", "high"), F("F-002", "medium", { status: "needs-decision", severity: "needs-decision" })],

@@ -4,25 +4,21 @@ import { SEV, bandOf, OWN_SCORE } from "../lib/score.mjs";
 import { passes } from "../checks/speed.mjs";
 import { SEV_LABEL, ICON, dot, esc, inl, num, obj, plural } from "./format.mjs";
 import { needsYou } from "./model.mjs";
-import { byPath } from "./traffic.mjs";
+import { byStake, stakeOf } from "./traffic.mjs";
 import { periodOf } from "./sources.mjs";
 
 // Fix first and Needs you, for the page and the Markdown. Needs you takes what /seo-fix won't change unasked: fixBy:
 // "owner" findings, open decisions and findings with a decision. Fix first takes the rest, so nothing is in both. Both
-// sort by severity, then by Search Console clicks on the finding's pages.
+// sort by severity, then by stakeOf. Traffic never lifts a finding above a worse one, so a site-wide blocker, which
+// often names no page, stays first.
 export const isOwnersCall = (f, decisions = []) =>
   needsYou(f) ||
   f.status === "needs-decision" ||
   f.severity === "needs-decision" ||
   decisions.some(d => d.id && d.id === f.id);
 export function actions({ raw, open, decisions }) {
-  const clicks = f =>
-    Math.max(
-      0,
-      ...(Array.isArray(f.evidence) ? f.evidence : []).map(e => Number(byPath(raw.traffic, e?.url)?.clicks) || 0),
-    );
-  const order = list => list.sort((a, b) => SEV.indexOf(a.sev) - SEV.indexOf(b.sev) || b.clicks - a.clicks);
-  const item = f => ({ id: f.id, title: f.title, sev: f.severity, f, clicks: clicks(f) });
+  const order = list => list.sort((a, b) => SEV.indexOf(a.sev) - SEV.indexOf(b.sev) || byStake(a, b));
+  const item = f => ({ id: f.id, title: f.title, sev: f.severity, f, ...stakeOf(raw, f.evidence) });
   const mine = f => isOwnersCall(f, decisions) && f.status !== "wont-fix"; // a won't-fix is decided: in neither list
   const code = order(open.filter(f => !mine(f) && f.status !== "wont-fix").map(item)),
     serious = code.filter(x => x.sev === "blocker" || x.sev === "high");
@@ -30,7 +26,7 @@ export function actions({ raw, open, decisions }) {
     asked = decisions.filter(d => !own.some(f => f.id && f.id === d.id));
   const yours = order([
     ...own.map(item),
-    ...asked.map(d => ({ id: d.id, title: d.question, sev: "needs-decision", d, clicks: 0 })),
+    ...asked.map(d => ({ id: d.id, title: d.question, sev: "needs-decision", d, keyEvents: 0, clicks: 0 })),
   ]);
   return {
     fixFirst: (serious.length ? serious : code.slice(0, 3)).slice(0, 5),

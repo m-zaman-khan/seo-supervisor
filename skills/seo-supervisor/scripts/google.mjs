@@ -599,12 +599,14 @@ async function readAnalytics({ g, E, attempt, notes, h, startDate, endDate }, sc
             `${matches.length ? "Several" : "None of the"} Google Analytics 4 properties ${matches.length ? "match" : "matches"} ${h}. Pick one with --ga4-property <id>: ${(matches.length ? matches : props).slice(0, 10).map(name).join(", ")}.`,
           );
       });
+    // keyEvents counts the events the property marks as key events, from when each was marked.
+    // https://developers.google.com/analytics/devguides/reporting/data/v1/api-schema
     if (gaProp)
       await attempt(`Google Analytics property ${gaProp}`, DATA_API, async () => {
         const rep = await g.call(`${E.analyticsData}/properties/${gaProp}:runReport`, {
           dateRanges: [{ startDate, endDate }],
           dimensions: [{ name: "landingPage" }],
-          metrics: [{ name: "sessions" }, { name: "engagedSessions" }],
+          metrics: [{ name: "sessions" }, { name: "engagedSessions" }, { name: "keyEvents" }],
           dimensionFilter: {
             filter: {
               fieldName: "sessionDefaultChannelGroup",
@@ -616,7 +618,11 @@ async function readAnalytics({ g, E, attempt, notes, h, startDate, endDate }, sc
         for (const r of rep.rows || []) {
           const p = r.dimensionValues?.[0]?.value;
           if (p && p !== "(not set)")
-            analytics[p] = { sessions: Number(r.metricValues[0].value), engaged: Number(r.metricValues[1].value) };
+            analytics[p] = {
+              sessions: Number(r.metricValues[0].value),
+              engaged: Number(r.metricValues[1].value),
+              keyEvents: Number(r.metricValues[2]?.value) || 0,
+            };
         }
         if (rep.rowCount > 25000)
           notes.push(`Google Analytics has ${rep.rowCount} organic landing pages; only the top 25,000 are included.`);
