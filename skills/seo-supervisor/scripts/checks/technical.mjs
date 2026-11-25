@@ -105,7 +105,7 @@ export const CHECKS = {
     "low",
     () => "HSTS lasts less than a year",
     "The `Strict-Transport-Security` header's `max-age` is under 31,536,000 seconds (one year: this skill's own line, the HSTS preload list's minimum). Browsers forget the HTTPS-only rule sooner, so a returning visitor's first request can go over plain HTTP again.",
-    "Once HTTPS works on every page and subdomain, raise it to `max-age=31536000` or more (`63072000`, two years, is common). hstspreload.org advises getting there in stages (5 minutes, a week, a month), checking for broken pages at each one. Joining the preload list itself is optional, and hstspreload.org doesn't recommend it.",
+    "Once HTTPS works on every page and subdomain, raise it to `max-age=31536000` or more (`63072000`, two years, is common). hstspreload.org advises getting there in stages (5 minutes, a week, a month), checking for broken pages at each one. hstspreload.org doesn't recommend joining the preload list itself.",
   ],
   // https://www.w3.org/TR/referrer-policy/#referrer-policy-unsafe-url
   "referrer-unsafe": [

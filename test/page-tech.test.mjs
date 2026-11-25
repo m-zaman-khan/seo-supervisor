@@ -276,6 +276,7 @@ test("the HSTS findings keep the HSTS advice without pushing the preload list", 
   assert.doesNotMatch(text("hsts-short"), /hstspreload\.org asks|preload list (also )?requires/i);
   assert.match(text("hsts-short"), /preload list's minimum/);
   assert.match(text("hsts-short"), /in stages/);
+  assert.match(text("hsts-short"), /doesn't recommend joining the preload list/);
   assert.doesNotMatch(text("hsts-no-subdomains"), /preload list.*requires/i);
   assert.match(text("hsts-no-subdomains"), /includeSubDomains/);
   assert.match(TLS["no-hsts"][4], /in stages/);

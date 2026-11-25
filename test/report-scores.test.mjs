@@ -559,6 +559,6 @@ test("the HSTS preload and Search Central lines sit under their own Markdown hea
     posts: [{ title: "A launch", date: "2026-11-02", url: "https://developers.google.com/search/blog/x" }],
   };
   const { md } = await renderAudit(data);
-  assert.match(md, /## HSTS preload\n\nHSTS preload: not ready yet/);
+  assert.match(md, /## HSTS preload\n\nHSTS preload: the header doesn't meet/);
   assert.match(md, /## Google Search Central\n\nGoogle Search Central announcements in this period/);
 });

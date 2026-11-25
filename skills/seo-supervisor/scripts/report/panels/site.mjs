@@ -109,15 +109,16 @@ export function sitePanels({ raw, mdFile, site, areas, overall, open, buildRules
   };
 
   // The home page's HSTS header against the preload list's rules.
+  // https://hstspreload.org
   const hstsPreloadText = () => {
     const p = obj(raw.hstsPreload),
       missing = Array.isArray(p?.missing) ? p.missing.filter(s => typeof s === "string") : [];
     if (!p || typeof p.ready !== "boolean") return "";
-    const also =
-      "hstspreload.org also needs the header on the bare domain, http:// sent to https:// on the same host first, and every subdomain on HTTPS. Joining the list is optional and slow to undo. Information only: it doesn't change the score.";
+    const note =
+      "hstspreload.org says HSTS is recommended but preloading isn't: leaving the list is slow, and each change takes months to reach users. Information only: it doesn't change the score.";
     return p.ready
-      ? `HSTS preload: the header meets the list's rules. ${also}`
-      : `HSTS preload: not ready yet. The header still needs ${missing.join(" and ")}. ${also}`;
+      ? `HSTS preload: the header meets the preload list's rules for the header. ${note}`
+      : `HSTS preload: the header doesn't meet the preload list's rules: it lacks ${missing.join(" and ")}. ${note}`;
   };
   const hstsPreload = () => hstsPreloadText() && { title: "HSTS preload", blocks: [{ quiet: hstsPreloadText() }] };
 

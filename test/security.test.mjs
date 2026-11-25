@@ -379,7 +379,7 @@ test("crawler: secret query values in sitemap URLs never reach the findings, the
 
 // ---------- the report ----------
 
-test("report: the HSTS preload line shows what the list still needs, information only", async () => {
+test("report: the HSTS preload line says what the header lacks and that preloading isn't recommended, information only", async () => {
   const dir = tmp(),
     data = JSON.parse(readFileSync(join(SKILL, "examples", "sample-audit.json"), "utf8"));
   writeFileSync(join(dir, "plain.json"), JSON.stringify(data));
@@ -391,8 +391,16 @@ test("report: the HSTS preload line shows what the list still needs, information
   await node([join(SCRIPTS, "render-report.mjs"), join(dir, "plain.json"), "--out", join(dir, "plain.html")]);
   const html = readFileSync(join(dir, "a.html"), "utf8"),
     md = readFileSync(join(dir, "a.md"), "utf8");
-  assert.match(html, /HSTS preload: not ready yet\. The header still needs includeSubDomains and &lt;preload&gt;\./);
-  assert.match(md, /HSTS preload: not ready yet\. The header still needs includeSubDomains and \\<preload\\>\./);
+  assert.match(
+    html,
+    /HSTS preload: the header doesn&#39;t meet the preload list&#39;s rules: it lacks includeSubDomains and &lt;preload&gt;\./,
+  );
+  assert.match(
+    md,
+    /HSTS preload: the header doesn't meet the preload list's rules: it lacks includeSubDomains and \\<preload\\>\./,
+  );
+  assert.match(md, /hstspreload\.org says HSTS is recommended but preloading isn't/);
+  assert.doesNotMatch(html, /not ready yet|still needs|is optional/);
   assert.doesNotMatch(readFileSync(join(dir, "plain.html"), "utf8"), /HSTS preload/);
   const scoreOf = s => s.match(/<p class="big[^"]*"><span class="n">(\d+)/)[1];
   assert.equal(scoreOf(html), scoreOf(readFileSync(join(dir, "plain.html"), "utf8")), "the score doesn't move");
