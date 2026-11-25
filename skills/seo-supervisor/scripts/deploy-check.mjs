@@ -8,6 +8,8 @@ import { Fail, runMain, warnProxy } from "./lib/cli.mjs";
 import { isPublic, pinnedGet } from "./lib/net.mjs";
 import { tlsCert } from "./checks/tls.mjs";
 import { allowedBy, groupFor, groupOf, parseRobots } from "./lib/robots.mjs";
+import { headEndOf, tagsOf } from "./lib/html.mjs";
+import { canonicalsOf } from "./crawl/page.mjs";
 import { VERSION } from "./update-check.mjs";
 import { anomaliesIn, anomalyNote, searchConsole } from "./google/search-console.mjs";
 
@@ -264,9 +266,11 @@ export async function deployCheck(
   }
   if (!homeOk) put("canonical", "skipped", "The home page didn't load, so its canonical wasn't read.");
   else {
-    const hrefs = tags(home.body, "link")
-      .filter(t => (attr(t, "rel") || "").toLowerCase().split(/\s+/).includes("canonical"))
-      .map(t => attr(t, "href") || "");
+    // Read as the crawl reads it: tags in the head, plus the Link header.
+    // https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls
+    const at = headEndOf(home.body).at,
+      links = tagsOf(at < 0 ? home.body : home.body.slice(0, at), "link"),
+      hrefs = canonicalsOf(links, home.res.headers.get("link"), home.url, home.url).list.map(h => h ?? "");
     const self = new URL(home.url);
     self.hash = "";
     const to =
@@ -281,12 +285,12 @@ export async function deployCheck(
             }
           })()
         : null;
-    if (!hrefs.length) put("canonical", "warning", "The home page has no canonical tag.");
+    if (!hrefs.length) put("canonical", "warning", "The home page has no canonical, in a tag or a Link header.");
     else if (hrefs.length > 1)
       put(
         "canonical",
         "warning",
-        `The home page has ${hrefs.length} canonical tags, so search engines ignore them all.`,
+        `The home page has ${hrefs.length} canonicals (tags and Link header entries), so search engines ignore them all.`,
       );
     else
       put(

@@ -86,7 +86,7 @@ const relIs = (l, r) => (l.rel || "").toLowerCase().split(/\s+/).includes(r);
 // https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls
 const LINK = /<([^>]*)>((?:\s*;\s*[\w*.-]+\s*(?:=\s*(?:"[^"]*"|[^\s;,]*))?)*)/g,
   LINK_REL = /;\s*rel\s*=\s*(?:"([^"]*)"|([^\s;,]*))/i; // Link header entries, as checks/hreflang.mjs reads them
-function canonicalsOf(headLinks, linkHeader, url, base) {
+export function canonicalsOf(headLinks, linkHeader, url, base) {
   const html = headLinks.filter(l => relIs(l, "canonical")).map(l => l.href);
   const header = [...(linkHeader || "").matchAll(LINK)]
     .filter(([, , p]) => {
