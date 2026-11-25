@@ -378,7 +378,8 @@ export function analyze(url, html, headers, xRobotsLines, site) {
         .filter(x => !isNaN(x))
     : [];
   const refresh = refreshOf(metas.find(m => (m["http-equiv"] || "").toLowerCase() === "refresh")?.content);
-  const emptyRoot = /<div[^>]+id=["'](root|app|__next|__nuxt)["'][^>]*>\s*<\/div>/i.test(bodyRaw);
+  const emptyRoot = /<div[^>]+id=["'](root|app|__next|__nuxt)["'][^>]*>\s*<\/div>/i.test(bodyRaw),
+    nextError = /<html\b[^>]*\sid\s*=\s*["']?__next_error__\b/i.test(html);
   // An unload handler keeps the page out of the back/forward cache.
   // https://web.dev/articles/bfcache
   const inlineJs = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]).join("\n");
@@ -528,6 +529,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     deprecated,
     kept,
     emptyRoot,
+    nextError,
     mainHrefs,
     banned: BANNED ? ctx(text, BANNED) : null,
     unconfirmed: VERIFY ? ctx(text, VERIFY) : null,

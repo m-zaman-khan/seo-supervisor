@@ -373,8 +373,9 @@ const PH = new RegExp(
 // textOf drops <%= x %> as a tag, but browsers show it as text.
 const SERVER_TAG = /<%[\s\S]{0,80}?%>|>\s*(?:undefined|NaN)\s*</;
 // null is a word in prose and data tables, so it counts only as a whole field or title part.
-const BARE = /^(?:undefined|null|NaN)$/,
-  TITLE_PARTS = /\s+[|:·•»–—-]\s+|\s*[|·•»]\s*/;
+const BARE = /^(?:undefined|null|NaN)$/;
+// The parts of a title between separators ("Page not found | Acme").
+export const TITLE_PARTS = /\s+[|:·•»–—-]\s+|\s*[|·•»]\s*/;
 // "Your Company Name" is a fair headline ("How to pick your business name"), so it counts only as a whole element or
 // title part, or after ©.
 const STOCK_NAME = String.raw`(?:company|business|your) name here|your (?:company|business|brand|site|website|shop|store) name`,

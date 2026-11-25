@@ -372,6 +372,29 @@ test("a 200 page whose title or H1 reads like an error page is soft-404-page", a
   assert.equal(findingOf(r, "soft-404-page").severity, "high");
 });
 
+test("soft-404-page reads every part of the title and knows the Next.js error shell; a guide about 404s stays quiet", async () => {
+  const doc = (title, h1, html = '<html lang="en">') =>
+    `<!doctype html>${html}<head><meta charset="utf-8"><title>${title}</title></head><body><main><h1>${h1}</h1><p>${COPY}</p></main></body></html>`;
+  const r = await crawlSite({
+    "/": page(
+      "Boiler repairs in Leeds",
+      '<a href="/a/">A</a> <a href="/b/">B</a> <a href="/c/">C</a> <a href="/d/">D</a>',
+    ),
+    "/a/": doc("Northwind | Page not found", "Northwind"),
+    "/b/": doc("Sorry, page not found – Northwind", "Northwind"),
+    "/c/": doc("Boiler servicing | Northwind", "Boiler servicing", '<html id="__next_error__" lang="en">'),
+    "/d/": doc("Northwind | How to fix a 404 error", "How to fix a 404 error"),
+  });
+  assert.deepEqual(
+    Object.fromEntries(findingOf(r, "soft-404-page").evidence.map(e => [new URL(e.url).pathname, e.detail])),
+    {
+      "/a/": "title “Northwind | Page not found”",
+      "/b/": "title “Sorry, page not found – Northwind”",
+      "/c/": 'a Next.js error page (<html id="__next_error__">)',
+    },
+  );
+});
+
 test("a noindex page that robots.txt blocks for Googlebot is noindex-blocked, judged by the group Googlebot obeys", async () => {
   const noindex = '<meta name="robots" content="noindex">';
   const r = await crawlSite(

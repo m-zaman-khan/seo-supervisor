@@ -2,6 +2,7 @@
 // Crawl coverage: parameter copies, soft 404s, malformed URLs, sections, site size and Search Console's indexed count.
 import { readFileSync } from "node:fs";
 import { CHECKS, RULES } from "../crawl/catalog.mjs";
+import { TITLE_PARTS } from "./content.mjs";
 import { urlOr } from "../crawl/fetch.mjs";
 import { parseCsv } from "../lib/csv.mjs";
 
@@ -80,18 +81,22 @@ export function checkCoverage(
     findings.delete("sitemap-missing");
     for (const e of f.evidence) add("sitemap-missing-small", e.url, e.detail);
   }
-  // A 200 page that shows an error message is a soft 404 to Google.
+  // A 200 page that shows an error message is a soft 404 to Google. Next.js renders its error page as
+  // <html id="__next_error__">.
   // https://developers.google.com/search/docs/crawling-indexing/http-network-errors
-  // English only, matched at the start so "How to fix a 404 error" isn't one; other languages need their own.
+  // https://github.com/vercel/next.js/blob/canary/packages/next/src/server/app-render/app-render.tsx
+  // English only, matched at the start of a title part so "How to fix a 404 error" isn't one; other languages need
+  // their own.
   const ERROR_PAGE =
-    /^(?:error\s*)?(?:404|410)\b|^(?:oops\W*)?(?:page |post |product |article )?not found\b|^(?:sorry\W*)?(?:this |that |the )?page (?:does not|doesn't|cannot be|can't be|could not be|couldn't be|was not|wasn't) (?:exist|found)|^no (?:results|products|posts|items|articles) (?:were )?found\b|^nothing (?:was )?found\b/i;
+    /^(?:error\s*)?(?:404|410)\b|^(?:(?:oops|sorry)\W*)?(?:page |post |product |article )?not found\b|^(?:sorry\W*)?(?:this |that |the )?page (?:does not|doesn't|cannot be|can't be|could not be|couldn't be|was not|wasn't) (?:exist|found)|^no (?:results|products|posts|items|articles) (?:were )?found\b|^nothing (?:was )?found\b/i;
   for (const p of htmlPages) {
     if (p.status !== 200 || !indexable(p)) continue;
     const said = [
-      ["title", p.title],
+      ["title", p.title, p.title?.split(TITLE_PARTS)],
       ["H1", p.headings?.find(h => h.level === 1)?.text],
-    ].find(([, t]) => t && ERROR_PAGE.test(t.trim()));
+    ].find(([, t, parts = [t]]) => t && parts.some(s => ERROR_PAGE.test(s.trim())));
     if (said) add("soft-404-page", p.finalUrl, `${said[0]} “${said[1].slice(0, 80)}”`);
+    else if (p.nextError) add("soft-404-page", p.finalUrl, 'a Next.js error page (<html id="__next_error__">)');
   }
   for (const p of htmlPages)
     if (!p.clientOnly && p.badUrls?.length)
