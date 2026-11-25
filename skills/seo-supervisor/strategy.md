@@ -168,6 +168,8 @@ Sources: {each page fetched, with the date} · {search engine and date}
 
 A SaaS that keeps comparison pages re-runs this to watch for changes (SVC-09).
 
+**Watching what a competitor publishes:** with the same `competitors` yes, `node <skill-dir>/scripts/rival-sitemap.mjs --rival <their address>` is a dry run; with `--yes` it reads their robots.txt and sitemaps (no pages) and saves the addresses and lastmod dates in `seo-audit/rivals/<host>.json`. Run again later with the same `--out` and it lists what was added, removed or given a newer lastmod since, by section. It's information only: new pages in a section show where they're putting effort, not how they rank. Report it as "their sitemap lists 12 new pages under /heat-pumps/ since 1 November", and never as a finding.
+
 ## The content brief
 
 One format for setup's drafts and for `/seo-brief`. Use only facts from the site or the owner; write anything else as a visible `[owner: …]` placeholder. The profile's claims lists beat the site's own copy: a claim the profile bans or hasn't confirmed is a question for the owner, not a fact.

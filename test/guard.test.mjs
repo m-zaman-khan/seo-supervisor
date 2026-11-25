@@ -38,6 +38,7 @@ test("outside: our scripts with --yes ask, the same commands without it are allo
     `${S}/osm.mjs --crawl seo-audit/seo-crawl.json`,
     `${S}/commoncrawl.mjs --site https://x.com`,
     `${S}/backlinks.mjs --site https://x.com --csv links.csv`,
+    `${S}/rival-sitemap.mjs --rival https://rival.com`,
     `${S}/google-updates.mjs --since 2026-10-01`,
     `${S}/images.mjs --crawl seo-audit/seo-crawl.json --root public`,
     `${S}/images.mjs --label-ai public/hero.jpg`,
