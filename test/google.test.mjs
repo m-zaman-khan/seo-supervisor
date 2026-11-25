@@ -13,6 +13,7 @@ import {
   fetchGoogle,
   anomaliesIn,
   positionShares,
+  indexLabel,
 } from "../skills/seo-supervisor/scripts/google.mjs";
 
 const CLI = join(SCRIPTS, "google.mjs");
@@ -988,6 +989,123 @@ test("fetch: only real exclusions are not-indexed findings; unknown-to-Google an
     );
     assert.ok(
       r.notes.some(n => /Page with redirect/.test(n) && n.includes("https://www.example.com/a/")),
+      r.notes.join("\n"),
+    );
+  } finally {
+    await g.close();
+  }
+});
+
+test("each reason Google gives for leaving a page out is labelled fix, check or expected against the live crawl", () => {
+  const at = (coverageState, live, more = {}) =>
+    indexLabel(
+      { coverageState, lastCrawlTime: "2026-10-02T08:00:00Z", referringUrls: [], sitemap: [], ...more },
+      live,
+      more.hadClicks ?? false,
+    );
+  const page = (more = {}) => ({ status: 200, noindex: false, inSitemap: false, linksIn: 0, ...more });
+  const cases = [
+    ["Excluded by 'noindex' tag", page({ noindex: true }), {}, "expected", /says noindex on the live site too/],
+    ["Excluded by 'noindex' tag", page({ noindex: true, inSitemap: true }), {}, "fix", /sitemap lists it/],
+    ["Excluded by 'noindex' tag", page(), {}, "check", /no longer says noindex.*older than the fix.*2026-10-02/],
+    ["Excluded by 'noindex' tag", null, {}, "check", /didn't reach/],
+    ["Not found (404)", null, {}, "expected", /neither the sitemap/],
+    ["Not found (404)", { status: 404 }, { hadClicks: true }, "check", /had clicks/],
+    ["Not found (404)", { status: 404 }, { referringUrls: ["https://www.example.com/x/"] }, "fix", /Google knows/],
+    ["Not found (404)", { status: 404 }, { sitemap: ["https://www.example.com/sitemap.xml"] }, "fix", /sitemap/],
+    ["Not found (404)", page({ linksIn: 3 }), {}, "check", /answers 200 on the live site now/],
+    ["Soft 404", page(), {}, "fix", /empty or error page/],
+    ["Server error (5xx)", { status: 500 }, {}, "fix", /server answered with an error/],
+    ["Server error (5xx)", page(), {}, "check", /passing error/],
+    ["Redirect error", { status: 301, redirected: true }, {}, "fix", /redirect is broken/],
+    ["Blocked due to access forbidden (403)", { status: 403 }, {}, "fix", /refused Googlebot/],
+    ["Blocked by robots.txt", page(), {}, "expected", /usually on purpose/],
+    ["Blocked by robots.txt", page({ inSitemap: true }), {}, "fix", /robots\.txt blocks a page the sitemap lists/],
+    ["Page with redirect", { status: 301, redirected: true }, {}, "expected", /indexes the page it points to/],
+    ["Page with redirect", page(), {}, "check", /doesn't redirect on the live site now/],
+    ["Alternate page with proper canonical tag", page(), {}, "expected", /names another page as its canonical/],
+    [
+      "Duplicate, Google chose different canonical than user",
+      page(),
+      { googleCanonical: "https://www.example.com/plans/" },
+      "check",
+      /copy of https:\/\/www\.example\.com\/plans\//,
+    ],
+    ["Crawled - currently not indexed", page({ inSitemap: true }), {}, "fix", /left it out/],
+    ["Crawled - currently not indexed", null, { hadClicks: true }, "fix", /left it out/],
+    ["Discovered - currently not indexed", null, {}, "check", /little value/],
+    ["URL is unknown to Google", page(), {}, "check", /hasn't found it yet/],
+    ["Something new", page(), {}, "check", /"Something new"/],
+  ];
+  for (const [state, live, more, label, why] of cases) {
+    const r = at(state, live, more);
+    assert.equal(r.label, label, `${state} with ${JSON.stringify(live)}`);
+    assert.match(r.why, why, `${state} with ${JSON.stringify(live)}`);
+  }
+  assert.equal(
+    indexLabel(
+      { coverageState: "Indexed? no", indexingState: "BLOCKED_BY_HTTP_HEADER" },
+      page({ noindex: true }),
+      false,
+    ).label,
+    "expected",
+    "a noindex header counts as noindex",
+  );
+});
+
+test("fetch: pages that lost clicks are inspected first, and each not-indexed page is labelled with why", async () => {
+  const base = apiRoutes()["POST /v1/urlInspection/index:inspect"];
+  const states = {
+    "/gone/": { coverageState: "Not found (404)", pageFetchState: "NOT_FOUND" },
+    "/docs/": { coverageState: "Excluded by 'noindex' tag", indexingState: "BLOCKED_BY_META_TAG" },
+    "/guide/": { coverageState: "Excluded by 'noindex' tag", indexingState: "BLOCKED_BY_META_TAG" },
+    "/a/": { coverageState: "Page with redirect" },
+  };
+  const g = await fakeGoogle(
+    apiRoutes({
+      "POST /v1/urlInspection/index:inspect": hit => {
+        const s = states[new URL(hit.body.inspectionUrl).pathname];
+        return s ? [200, { inspectionResult: { indexStatusResult: { verdict: "NEUTRAL", ...s } } }] : base(hit);
+      },
+    }),
+  );
+  const home = tmp();
+  store(home);
+  try {
+    const crawl = {
+      pages: [
+        { url: "http://localhost:3000/docs/", status: 200, depth: 1, noindex: false, linksIn: 2 },
+        { url: "http://localhost:3000/guide/", status: 200, depth: 2, noindex: true, inSitemap: true, linksIn: 1 },
+      ],
+      errors: [{ url: "http://localhost:3000/gone/", status: 404 }],
+      redirects: [{ from: "http://localhost:3000/a/", to: "http://localhost:3000/new-a/", status: 301 }],
+    };
+    const r = await fetchWith(g, home, { crawl });
+    const inspected = g.hits.filter(h => h.path.endsWith(":inspect")).map(h => new URL(h.body.inspectionUrl).pathname);
+    assert.deepEqual(
+      inspected.slice(0, 4),
+      ["/pricing/", "/gone/", "/b/", "/"],
+      "the pages that lost the most clicks since the period before come first",
+    );
+    const of = p => r.inspection.find(i => new URL(i.url).pathname === p);
+    assert.equal(of("/gone/").label, "check");
+    assert.match(of("/gone/").why, /had clicks/, "nothing links to it, but it lost its search clicks");
+    assert.equal(of("/a/").label, "expected");
+    assert.equal(of("/guide/").label, "fix");
+    assert.equal(of("/docs/").label, "check");
+    assert.equal(of("/pricing/").label, null, "indexed pages get no label");
+    const f = r.findings.find(x => x.check === "gsc-not-indexed");
+    assert.deepEqual(f.evidence.map(e => e.url).sort(), [
+      "https://www.example.com/b/",
+      "https://www.example.com/guide/",
+    ]);
+    assert.match(f.evidence.find(e => /guide/.test(e.url)).detail, /noindex.*sitemap lists it/);
+    assert.ok(
+      r.notes.some(n => /as expected/.test(n) && n.includes("https://www.example.com/a/")),
+      r.notes.join("\n"),
+    );
+    assert.ok(
+      r.notes.some(n => /need a look/.test(n) && n.includes("https://www.example.com/docs/") && /older/.test(n)),
       r.notes.join("\n"),
     );
   } finally {

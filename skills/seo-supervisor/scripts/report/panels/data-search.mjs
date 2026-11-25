@@ -353,6 +353,7 @@ const VERDICT = {
   PARTIAL: "Partial",
   VERDICT_UNSPECIFIED: "Unknown",
 };
+const LABEL = { fix: "Fix", check: "Check", expected: "Expected" };
 export function indexVerdictPanel({ raw }) {
   const pages = arr(raw.inspection).filter(i => isText(i.url));
   if (!pages.length) return null;
@@ -361,17 +362,20 @@ export function indexVerdictPanel({ raw }) {
   const count = Object.entries(n)
     .map(([v, k]) => `${num(k)} ${v.toLowerCase()}`)
     .join(" · ");
+  // A google.json without labels gets no label column.
+  const label = i => (LABEL[i.label] && isText(i.why) ? [{ b: LABEL[i.label] }, `: ${i.why}`] : ""),
+    labelled = pages.some(label);
   return {
     tab: "search-ai",
     cls: "indexverdict",
     title: "Google's index verdict on key pages",
     blocks: [
       {
-        p: `${fromLine(raw, "inspection")} Search Console's URL Inspection, for ${plural(pages.length, "page")}: ${count}. Pages Google hasn't indexed are also findings. Information only.`.trim(),
+        p: `${fromLine(raw, "inspection")} Search Console's URL Inspection, for ${plural(pages.length, "page")}: ${count}. ${labelled ? "Each page Google left out is checked against the crawl and marked fix, check or expected (our own labels); the ones to fix are also findings." : "Pages Google hasn't indexed are also findings."} Information only.`.trim(),
       },
       {
-        head: ["Page", "Verdict", "Google says", "Last crawled"],
-        align: ["---", "---", "---", "---"],
+        head: ["Page", "Verdict", "Google says", "Last crawled", ...(labelled ? ["Checked against the crawl"] : [])],
+        align: ["---", "---", "---", "---", ...(labelled ? ["---"] : [])],
         cap: 10,
         rows: pages.map(i => [
           { code: notePath(i.url) },
@@ -383,6 +387,7 @@ export function indexVerdictPanel({ raw }) {
               : "",
           ],
           isText(i.lastCrawlTime) ? fmtDate(i.lastCrawlTime) : "",
+          ...(labelled ? [label(i)] : []),
         ]),
       },
     ],

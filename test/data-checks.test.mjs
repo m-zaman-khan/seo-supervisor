@@ -279,6 +279,27 @@ test("the report lists the sitemap pages Google didn't show with their links in,
   assert.doesNotMatch((await render({ neverShown: { sitemapPages: 3, pages: [] } })).md, /didn't show/);
 });
 
+test("Google's index verdict panel shows each left-out page's label and why, escaped", async () => {
+  const inspection = [
+    { url: "https://www.example.com/", verdict: "PASS", coverageState: "Submitted and indexed", label: null },
+    {
+      url: "https://www.example.com/old/",
+      verdict: "NEUTRAL",
+      coverageState: "Not found (404)",
+      label: "expected",
+      why: "Google got a 404 <and> nothing points to it.",
+    },
+    { url: "https://www.example.com/odd/", verdict: "NEUTRAL", coverageState: "x", label: "bogus", why: "nope" },
+  ];
+  const { html, md } = await render({ inspection });
+  assert.ok(
+    md.includes("| `/old/` | Excluded | Not found (404) |  | **Expected**: Google got a 404 \\<and\\> nothing"),
+    md,
+  );
+  assert.ok(html.includes("<b>Expected</b>: Google got a 404 &lt;and&gt; nothing points to it."), "escaped");
+  assert.doesNotMatch(md, /nope/, "an unknown label isn't shown");
+});
+
 // ---------- seo-crawl.mjs: the Markdown version says the same as the page ----------
 const ORIGIN = "https://site.example";
 // 50+ distinct words of main text, so the page is long enough to compare.
