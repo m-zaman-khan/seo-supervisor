@@ -182,7 +182,7 @@ export async function checkSkipped(site, { inSection, challenged, cookie }) {
     else add("broken-internal-link", page, `links to ${u}: status ${r.status}`);
   }
   notes.push(
-    `Asked ${list.length} of the site's own links the crawl doesn't read as pages (files such as PDFs, ?query pages, pages past --max) for their status only${from.size > SKIPPED_MAX ? `: the first ${SKIPPED_MAX} of ${from.size}, our own limit` : ""}.`,
+    `Asked ${list.length} of the site's own links the crawl doesn't read as pages (files such as PDFs, ?query pages, pages past the page limit) for their status only${from.size > SKIPPED_MAX ? `: the first ${SKIPPED_MAX} of ${from.size}, our own limit` : ""}.`,
   );
   if (unchecked.length)
     notes.push(
