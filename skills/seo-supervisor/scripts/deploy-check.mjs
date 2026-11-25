@@ -9,7 +9,7 @@ import { isPublic, pinnedGet } from "./lib/net.mjs";
 import { tlsCert } from "./checks/tls.mjs";
 import { allowedBy, groupFor, groupOf, parseRobots } from "./lib/robots.mjs";
 import { headEndOf, tagsOf } from "./lib/html.mjs";
-import { canonicalsOf } from "./crawl/page.mjs";
+import { canonicalsOf } from "./crawl/canonical.mjs";
 import { urlOr } from "./crawl/fetch.mjs";
 import { VERSION } from "./update-check.mjs";
 import { anomaliesIn, anomalyNote, searchConsole } from "./google/search-console.mjs";
