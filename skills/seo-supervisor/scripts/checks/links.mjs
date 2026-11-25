@@ -7,7 +7,7 @@ import { pool } from "../crawl/queue.mjs";
 import { FILE_EXT, refreshOf, stripNonContent, tagsOf } from "../lib/html.mjs";
 import { loopback } from "../lib/net.mjs";
 import { checkOutbound } from "./outbound.mjs";
-import { hasName } from "./crawl.mjs";
+import { hasName, rateLimited } from "./crawl.mjs";
 import { pageRank, scale as strengthScale } from "./link-strength.mjs";
 import { quote } from "../lib/findings.mjs";
 import { parseCsv } from "../lib/csv.mjs";
@@ -54,7 +54,7 @@ export function checkLinks(site) {
       const fin = finalOf(l.url);
       const counts = unfollowed(p, l) ? nofollowIn : inbound;
       if (fin !== p.finalUrl) counts.set(fin, (counts.get(fin) || 0) + 1);
-      if (!t) continue;
+      if (!t || rateLimited(t)) continue;
       if ((t.status >= 400 || t.status === 0) && !brokenSeen.has(l.url)) {
         brokenSeen.add(l.url);
         add("broken-internal-link", p.finalUrl, `links to ${l.url}: status ${t.status}`);
@@ -320,13 +320,23 @@ export async function oldUrls(
         continue;
       }
       // Kept with the crawl's records so the report lists it; links-import.mjs and seo-diff.mjs read it from there.
-      if (!OLD && !pages.has(u)) {
-        const s = r.raw ?? r;
-        all.push({ url: u, status: s.status, finalUrl: s.finalUrl, chain: s.chain, error: s.error || null });
-      }
+      const s = r.raw ?? r;
+      if (!OLD && !pages.has(u))
+        all.push({
+          url: u,
+          status: s.status,
+          finalUrl: s.finalUrl,
+          chain: s.chain,
+          error: s.error || null,
+          headers: s.headers,
+        });
       const hop = c =>
           c.refresh == null ? c.status : c.refresh ? `meta refresh after ${c.refresh} s` : "meta refresh",
         trail = r.chain.map(hop).join(" → ") + ` → ${r.finalUrl}`;
+      if (rateLimited(s)) {
+        site.busy.push(u);
+        continue;
+      }
       if (r.status >= 400 || r.status === 0) {
         if (!once.has(`redirect-broken ${e.key}`)) add("redirect-broken", u, trail + (r.error ? ` (${r.error})` : ""));
         continue;

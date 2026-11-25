@@ -62,7 +62,7 @@ import { checkPages as browserChecks } from "./checks/visual.mjs";
 import { checkLighthouse, findLighthouse, ALL_CAP } from "./checks/lighthouse.mjs";
 import { trustSignals } from "./checks/trust.mjs";
 import { checkBusinessType, detectBusinessType } from "./checks/business-type.mjs";
-import { slowNote } from "./checks/crawl.mjs";
+import { rateLimited, slowNote } from "./checks/crawl.mjs";
 import { maskKeys } from "./checks/hygiene.mjs";
 warnProxy(); // once, before any request
 
@@ -529,6 +529,7 @@ const site = {
   notes,
   notChecked,
   extra,
+  busy: [], // URLs still rate-limited after the pause, from any check
   ignoreNoindex: IGNORE_NOINDEX,
   brand: BRAND,
   start: START,
@@ -576,6 +577,10 @@ const redirectSources = await oldUrls(site, {
   oldOrigin: OLD_ORIGIN,
   earlier,
 });
+if (site.busy.length)
+  notes.push(
+    `${site.busy.length} address(es) still answered 429 (too many requests), or 503 with Retry-After (server busy), after the crawler paused and asked again, e.g. ${quote(site.busy[0])}, so they weren't checked and aren't reported as broken. Run the crawl again later, or with a lower --concurrency.`,
+  );
 
 // ---------- live origin: certificate, http→https and other-host redirects, HSTS ----------
 // One deeper page tests whether the other host's redirect keeps the path.
@@ -1227,7 +1232,9 @@ const report = {
   ...(speed ? { speed } : {}),
   ...(labSpeed ? { labSpeed } : {}),
   ...(lighthouse ? { lighthouse } : {}),
-  errors: all.filter(p => !p.html && (p.status >= 400 || p.status === 0)).map(p => ({ url: p.url, status: p.status })),
+  errors: all
+    .filter(p => !p.html && (p.status >= 400 || p.status === 0))
+    .map(p => ({ url: p.url, status: p.status, ...(rateLimited(p) ? { busy: true } : {}) })),
   pages: htmlPages.map(p => ({
     url: p.finalUrl,
     status: p.status,

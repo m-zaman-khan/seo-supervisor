@@ -78,6 +78,11 @@ export function brake(cap = PAUSE_CAP) {
   };
   return s;
 }
+/** A 429, or a 503 with Retry-After, still there after the pause: the site rate-limited the crawl, which says nothing
+ * about the page. Google reads a 429 as an overloaded server, not a broken page.
+ * https://developers.google.com/search/docs/crawling-indexing/http-network-errors
+ * @param {{ status?: number, headers?: Headers }} r */
+export const rateLimited = r => r.status === 429 || (r.status === 503 && !!r.headers?.get("retry-after"));
 // The crawl note, or null when nothing slowed the crawl. Google advises a 429 or 503 only for a few hours, two days at
 // most (Search Central blog, "Moving to a CDN without overwhelming your origin", 11 Nov 2026).
 /** @param {{ busy: number, silent: number, ms: number, full: boolean }} s */
@@ -91,5 +96,5 @@ export function slowNote({ busy, silent, ms, full }) {
     .filter(Boolean)
     .join(", and ");
   const time = ms >= 1000 ? `${Math.round(ms / 1000)} s` : "under a second";
-  return `The crawler slowed down: ${why}. It paused every request to the site for ${time} in all, then asked each of those pages once more${full ? `. The pauses stopped at ${PAUSE_CAP / 60000} minutes in all, our own limit, so later ones were asked again at once` : ""}. A page that still failed is reported as a server error.${busy ? " Google says to answer 429 or 503 only for a short time (a few hours, 1 to 2 days at most), so if this happens on the live site, check the server's or CDN's rate limits." : ""}`;
+  return `The crawler slowed down: ${why}. It paused every request to the site for ${time} in all, then asked each of those pages once more${full ? `. The pauses stopped at ${PAUSE_CAP / 60000} minutes in all, our own limit, so later ones were asked again at once` : ""}. ${busy ? "A page still answering 429, or 503 with Retry-After, isn't reported as broken (another note lists them); one that failed another way is a server error." : "A page that still failed is reported as a server error."}${busy ? " Google says to answer 429 or 503 only for a short time (a few hours, 1 to 2 days at most), so if this happens on the live site, check the server's or CDN's rate limits." : ""}`;
 }

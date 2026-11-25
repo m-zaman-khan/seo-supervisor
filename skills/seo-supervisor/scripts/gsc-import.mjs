@@ -200,7 +200,7 @@ function crawlStatus(traffic, urls, crawl, notes, finding, fmtN) {
   const met = new Map([
     ...(crawl.redirects || []).map(r => [keyOf(r.from), r.status]),
     ...crawl.pages.map(p => [keyOf(p.url), p.status ?? 200]),
-    ...(crawl.errors || []).map(e => [keyOf(e.url), e.status]),
+    ...(crawl.errors || []).map(e => [keyOf(e.url), e.busy ? null : e.status]), // busy: rate-limited, so not judged
   ]);
   const crawled = new Map(crawl.pages.map(p => [keyOf(p.url), p]));
   const dead = [],

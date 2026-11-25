@@ -8,6 +8,7 @@ import { isHtmlSitemap } from "./links.mjs";
 import { KEPT, RULES } from "../crawl/catalog.mjs";
 import { clean, devServer, pageOf, pathKey, slashOnly, urlOr } from "../crawl/fetch.mjs";
 import { NOSPACE, capsOf, norm } from "../lib/html.mjs";
+import { rateLimited } from "./crawl.mjs";
 
 // [i, j, dice] for pairs of 5-word chunk sets with Dice similarity over 0.6; an inverted index compares only pages that
 // share a chunk. A chunk on every page (boilerplate) still costs pages² steps; index only each page's rarest chunks
@@ -67,6 +68,7 @@ export function checkPages(site) {
   for (const p of all) {
     const endless = p.error === "too many redirects";
     if (endless) add("redirect-loop", p.url, endlessRedirect(p.chain, 10));
+    else if (rateLimited(p)) site.busy.push(p.url);
     else if (p.status >= 500 || p.status === 0) add("server-error", p.url, p.error || `status ${p.status}`);
     if (p.chain && p.chain.length > 2 && !endless)
       add("redirect-chain", p.url, p.chain.map(c => `${c.status}`).join(" → ") + ` → ${p.finalUrl}`);
@@ -78,8 +80,8 @@ export function checkPages(site) {
   for (const [u, e] of smSet) {
     const p = pages.get(u);
     if (!p) continue;
-    if (p.status !== 200 || p.chain.length > 1)
-      add("sitemap-bad-status", e.loc, p.chain.length > 1 ? `redirects to ${p.finalUrl}` : `status ${p.status}`);
+    if (p.chain?.length > 1 || (p.status !== 200 && !rateLimited(p)))
+      add("sitemap-bad-status", e.loc, p.chain?.length > 1 ? `redirects to ${p.finalUrl}` : `status ${p.status}`);
     else if (p.html && p.noindex && !IGNORE_NOINDEX) add("noindex-in-sitemap", e.loc);
     // Another host, path or query makes the canonical another URL; a #fragment alone doesn't.
     else if (p.html && canonicalFor(p) && clean(toCrawl(canonicalFor(p))) !== clean(p.finalUrl))

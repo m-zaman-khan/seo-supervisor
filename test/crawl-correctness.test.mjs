@@ -124,3 +124,67 @@ test("the crawl never asks for a log-out, delete, add-to-cart or token link, and
   assert.match(note, /^4 link\(s\)/);
   assert.match(note, /account\/logout/);
 });
+
+test("a 429, or a 503 with Retry-After, the crawl still gets after its pause is a note, not a broken page", async () => {
+  const urls = join(tmp(), "old.txt");
+  writeFileSync(urls, "/old-page/\n");
+  const r = await crawlSite(
+    { "/": page("Boiler repairs in Leeds", links("/a/", "/b/", "/c/")) },
+    {
+      args: ["--urls", urls],
+      robots: `User-agent: *\nAllow: /\nSitemap: ${ORIGIN}/sitemap.xml\n`,
+      files: {
+        "/sitemap.xml": xml(
+          `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/a/", "/b/", "/c/"].map(p => `<url><loc>${ORIGIN}${p}</loc></url>`).join("")}</urlset>`,
+        ),
+      },
+      before: (req, res) => {
+        const p = pathOf(req.url);
+        if (p === "/a/" || p.startsWith("/old-page")) return !!res.writeHead(429, { "Retry-After": "1" }).end();
+        if (p === "/b/") return !!res.writeHead(503, { "Retry-After": "120" }).end();
+        if (p === "/c/") return !!res.writeHead(503).end();
+        return false;
+      },
+    },
+  );
+  const found = check => r.findings.find(f => f.check === check)?.evidence || [];
+  assert.deepEqual(
+    found("server-error").map(e => pathOf(e.url)),
+    ["/c/"],
+  );
+  assert.deepEqual(
+    found("sitemap-bad-status").map(e => pathOf(e.url)),
+    ["/c/"],
+  );
+  assert.deepEqual(
+    found("broken-internal-link").map(e => e.detail),
+    [`links to ${new URL(r.startUrl).origin}/c/: status 503`],
+  );
+  assert.deepEqual(found("redirect-broken"), [], "the old URL was rate-limited, not broken");
+  const note = r.notes.find(n => /still answered 429/.test(n)) ?? assert.fail(r.notes.join("\n"));
+  assert.match(note, /^4 address\(es\)/, "the two pages and both forms of the old URL");
+  assert.match(note, /weren't checked/);
+  assert.doesNotMatch(r.notes.find(n => /slowed down/.test(n)) || "", /reported as a server error/);
+  assert.deepEqual(
+    r.errors
+      .filter(e => !/old-page/.test(e.url))
+      .map(e => [pathOf(e.url), e.status, !!e.busy])
+      .sort(),
+    [
+      ["/a/", 429, true],
+      ["/b/", 503, true],
+      ["/c/", 503, false],
+    ],
+  );
+  const { gscFindings } = await import("../skills/seo-supervisor/scripts/gsc-import.mjs");
+  const traffic = Object.fromEntries(
+    ["/a/", "/b/", "/c/"].map(p => [p, { clicks: 5, impressions: 100, ctr: 0.05, position: 3 }]),
+  );
+  assert.deepEqual(
+    gscFindings(traffic, {}, {}, r, [])
+      .find(f => f.check === "search-page-dead")
+      ?.evidence.map(e => pathOf(e.url)),
+    ["/c/"],
+    "a page the crawl was rate-limited on isn't dead in search either",
+  );
+});
