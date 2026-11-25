@@ -28,6 +28,23 @@ export async function pool(items, conc, fn) {
   return out;
 }
 
+// A link that acts instead of showing a page: log out, delete or remove, add to cart, a one-time token. Sites should
+// refuse these over GET, but many don't, and with --header-file a GET to /logout ends the login mid-crawl.
+// https://www.rfc-editor.org/rfc/rfc9110#section-9.2.1
+const ACTION_PATH =
+  /\/(log[-_]?out|log[-_]?off|sign[-_]?out|sign[-_]?off|delete|remove|add[-_]?to[-_]?cart)(\.\w+)?(\/|$)|\/cart\/(add|clear)(\.js)?\/?$/i;
+const ACTION_KEY = /^(add[-_]?to[-_]?cart|remove_item|logout|nonce|_wpnonce|(?!(page|next)[-_]?token$)\w*[-_]?token)$/i;
+/** @param {string} u */
+export function actionLink(u) {
+  const x = new URL(u);
+  return (
+    ACTION_PATH.test(x.pathname) ||
+    [...x.searchParams].some(
+      ([k, v]) => ACTION_KEY.test(k) || (/^(action|do)$/i.test(k) && /^(log-?out|delete|remove|trash)$/i.test(v)),
+    )
+  );
+}
+
 /**
  * @param {{ start: URL, startOrigin: string, max: number, conc: number, includeQuery: boolean, inSection: (path: string) => boolean,
  *   fetcher: { follow: Function, xRobotsLines: Function }, page: any, toCrawl: (u: string) => string, notes: string[] }} o
@@ -47,7 +64,8 @@ export function createCrawler({
   const pages = new Map(); // requested crawl URL -> record
   const queue = [];
   const seen = new Set(),
-    challenges = []; // { url, by, block? }: the URLs a bot challenge or a firewall block answered, and who sent it
+    challenges = [], // { url, by, block? }: the URLs a bot challenge or a firewall block answered, and who sent it
+    actions = []; // action links left unasked
   let fetched = 0,
     capped = false;
   function enqueue(u, from) {
@@ -162,6 +180,11 @@ export function createCrawler({
       const pump = () => {
         while (active < CONC && queue.length && fetched < MAX) {
           const u = queue.shift();
+          // Here rather than in enqueue: sitemap entries join the queue directly.
+          if (actionLink(u)) {
+            actions.push(u);
+            continue;
+          }
           active++;
           fetched++;
           crawlOne(u)
@@ -182,6 +205,7 @@ export function createCrawler({
     queue,
     seen,
     challenges,
+    actions,
     enqueue,
     run: runQueue,
     get fetched() {

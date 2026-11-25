@@ -417,6 +417,10 @@ for (const p of pages.values())
       `${blocked.length} page(s) were blocked by ${who(blocked)} instead of answering, e.g. ${quote(blocked[0].url)}, so they weren't checked, nor reported as broken. Find the rule that blocked them (Cloudflare's Security Events list each block by its Ray ID; Vercel's Firewall tab lists denied requests), let this machine's address or the user agent ${UA} through, then run it again.`,
     );
 }
+if (crawler.actions.length)
+  notes.push(
+    `${crawler.actions.length} link(s) look like actions rather than pages (log out, delete or remove, add to cart, a one-time token), e.g. ${quote(crawler.actions[0])}, so the crawler didn't open them: a visit could change the site or end the login it crawls with.`,
+  );
 
 // Soft 404, llms.txt, Markdown, security.txt and the home page's security headers.
 const mdHome = await probeSite({
