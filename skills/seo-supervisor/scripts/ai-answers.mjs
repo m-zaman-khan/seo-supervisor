@@ -15,7 +15,8 @@ const MAX_QUESTIONS = 20,
   MAX_REPEAT = 10,
   REPEAT = 3,
   MAX_OTHERS = 10,
-  MAX_FACTS = 10; // local caps, not provider limits
+  MAX_FACTS = 10,
+  MAX_SEARCHES = 10; // local caps, not provider limits
 // Below MIN_QUESTIONS there's no likely range; ROUNDS resamples, as in change-check.mjs. Local rules.
 const MIN_QUESTIONS = 5,
   ROUNDS = 2000;
@@ -88,9 +89,13 @@ function wrongFacts(answer, claims, brand) {
   }
   return found;
 }
+const listOf = x => (Array.isArray(x) ? x : []);
+const searchCalls = b => b.output.filter(o => o?.type === "web_search_call" && o.action).map(o => o.action);
+/** @type {Record<string, { model: string, body: (q: string) => object, cited: (b: any) => any[], searches: (b: any) => any[], read?: (b: any) => any[] | undefined }>} */
 const ENGINES = {
   // Sonar is only reachable through the Agent API since Chat Completions support ended on 27 Sep 2026. Perplexity
-  // names the search_results items the source of truth for citations. https://docs.perplexity.ai/docs/agent-api
+  // names the search_results items the source of truth for citations, so it has no separate list of pages read.
+  // https://docs.perplexity.ai/docs/agent-api
   perplexity: {
     model: "perplexity/sonar",
     body: q => ({ model: "perplexity/sonar", input: q, tools: [{ type: "web_search" }] }),
@@ -99,9 +104,13 @@ const ENGINES = {
         .filter(o => o?.type === "search_results")
         .flatMap(o => (Array.isArray(o.results) ? o.results : []))
         .map(r => r?.url),
+    searches: b => b.output.filter(o => o?.type === "search_results").flatMap(o => listOf(o.queries)),
   },
   // chat-latest is ChatGPT's model. tool_choice "required" forces a search on every answer; store: false stops OpenAI
-  // keeping the answer for 30 days. https://developers.openai.com/api/docs/guides/tools-web-search
+  // keeping the answer for 30 days. A search action lists its sources only with the include below, and may leave out
+  // its queries, so query is read too.
+  // https://developers.openai.com/api/docs/guides/tools-web-search
+  // https://developers.openai.com/api/reference/resources/responses/methods/create
   openai: {
     model: "chat-latest",
     body: q => ({
@@ -109,6 +118,7 @@ const ENGINES = {
       input: q,
       tools: [{ type: "web_search" }],
       tool_choice: "required",
+      include: ["web_search_call.action.sources"],
       store: false,
     }),
     cited: b =>
@@ -118,6 +128,14 @@ const ENGINES = {
         .flatMap(c => (Array.isArray(c?.annotations) ? c.annotations : []))
         .filter(a => a?.type === "url_citation")
         .map(a => a.url),
+    searches: b => searchCalls(b).flatMap(a => (a.type === "search" ? [...listOf(a.queries), a.query] : [])),
+    // Undefined when the answer lists nothing read, so a model that doesn't send sources isn't read as "none".
+    read: b => {
+      const acts = searchCalls(b);
+      return acts.some(a => Array.isArray(a.sources) || (a.type !== "search" && a.url))
+        ? acts.flatMap(a => (a.type === "search" ? listOf(a.sources).map(s => s?.url) : [a.url]))
+        : undefined;
+    },
   },
 };
 const IDS = Object.keys(ENGINES);
@@ -172,6 +190,7 @@ async function askAll({ questions, repeat, engines, keys, endpoints, log }) {
               unread[id] = (unread[id] || 0) + 1;
               continue;
             }
+            const read = e.read?.(b);
             answers.push({
               engine: id,
               question,
@@ -179,6 +198,8 @@ async function askAll({ questions, repeat, engines, keys, endpoints, log }) {
               model: typeof b.model === "string" ? b.model : e.model,
               cited: [...new Set(e.cited(b).filter(u => typeof u === "string" && hostOf(u)))],
               text: textOf(b),
+              searches: [...new Set(e.searches(b).filter(s => typeof s === "string" && s.trim()))],
+              ...(read && { read: [...new Set(read.filter(u => typeof u === "string" && hostOf(u)))] }),
             });
           }
           log(`${SERVICES[id].name}: question ${i + 1} of ${questions.length} asked`);
@@ -267,16 +288,22 @@ function summarize({
     engines.map(id => {
       const mine = answers.filter(a => a.engine === id),
         cites = (a, h) => a.cited.some(u => hostOf(u) === h);
-      const pages = {},
-        others = {};
-      for (const a of mine) {
-        for (const p of new Set(a.cited.filter(u => hostOf(u) === host).map(u => new URL(u).pathname)))
-          pages[p] = (pages[p] || 0) + 1;
+      const sitePaths = urls => new Set(urls.filter(u => hostOf(u) === host).map(u => new URL(u).pathname)),
+        tally = (list, keys) => {
+          const n = {};
+          for (const a of list) for (const k of keys(a)) n[k] = (n[k] || 0) + 1;
+          return Object.fromEntries(Object.entries(n).sort(byCount));
+        };
+      const others = {};
+      for (const a of mine)
         for (const h of new Set(a.cited.map(hostOf)))
           if (h !== host && !rivals.includes(h)) others[h] = (others[h] || 0) + 1;
-      }
       const asked = q => mine.filter(a => a.question === q),
         cited = mine.filter(a => cites(a, host)).length;
+      const searches = questions
+          .map(q => [q, [...new Set(asked(q).flatMap(a => a.searches || []))].slice(0, MAX_SEARCHES)])
+          .filter(([, s]) => s.length),
+        readable = mine.filter(a => Array.isArray(a.read));
       const before = (previous?.answers || []).filter(
           a => a?.engine === id && typeof a.question === "string" && Array.isArray(a.cited),
         ),
@@ -299,8 +326,20 @@ function summarize({
             namedNotCited: mine.filter(a => named(a) && !cites(a, host)).length,
           }),
           others: Object.fromEntries(Object.entries(others).sort(byCount).slice(0, MAX_OTHERS)),
-          pages: Object.fromEntries(Object.entries(pages).sort(byCount)),
+          pages: tally(mine, a => sitePaths(a.cited)),
           neverCited: questions.filter(q => asked(q).length && !asked(q).some(a => cites(a, host))),
+          searches: Object.fromEntries(searches),
+          ...(readable.length && {
+            readPages: tally(readable, a => sitePaths(a.read)),
+            readNotCited: tally(readable, a => {
+              const c = sitePaths(a.cited);
+              return [...sitePaths(a.read)].filter(p => !c.has(p));
+            }),
+            neverRead: questions.filter(
+              q =>
+                readable.some(a => a.question === q) && !readable.some(a => a.question === q && sitePaths(a.read).size),
+            ),
+          }),
           ...(facts && {
             wrongFactAnswers: facts.filter(f => f.length).length,
             wrongFacts: facts
@@ -585,6 +624,11 @@ async function run({
     errors,
     unread,
   });
+  for (const [id, e] of Object.entries(summary))
+    if (ENGINES[id].read && e.answers && !e.readPages)
+      notes.push(
+        `${e.name}'s answers didn't list the pages its searches read, so the pages it read but didn't cite aren't shown.`,
+      );
   const never = questions.filter(q => Object.values(summary).some(e => e.neverCited.includes(q)));
   let answerPages;
   if (crawl?.pages) {
@@ -646,18 +690,29 @@ async function run({
           ...e.wrongFacts.map(f => `    “${f.said}” Your confirmed claim: “${f.claim}”.`),
         ].join("\n"),
       );
-    const pages = Object.entries(e.pages);
-    if (pages.length)
-      console.log(
-        `  Your pages cited: ${pages
-          .slice(0, 10)
-          .map(([p, n]) => `${p} in ${plural(n, "answer")}`)
-          .join(", ")}`,
-      );
+    const pageList = (label, m) => {
+      const pages = Object.entries(m || {});
+      if (pages.length)
+        console.log(
+          `  ${label}: ${pages
+            .slice(0, 10)
+            .map(([p, n]) => `${p} in ${plural(n, "answer")}`)
+            .join(", ")}`,
+        );
+    };
+    pageList("Your pages cited", e.pages);
+    pageList("Your pages it read", e.readPages);
+    pageList("Your pages it read but didn't cite", e.readNotCited);
     if (e.neverCited.length)
       console.log(
         `  Questions whose answers never cited your site: ${e.neverCited.map(q => `"${q}"${pageNote(q)}`).join(", ")}`,
       );
+    if (e.neverRead?.length)
+      console.log(
+        `  Questions whose answers never read a page of your site: ${e.neverRead.map(q => `"${q}"`).join(", ")}`,
+      );
+    for (const [q, s] of Object.entries(e.searches))
+      console.log(`  Searches it ran for "${q}": ${s.map(x => `"${x}"`).join(", ")}`);
   }
   for (const n of notes) console.log("ai-answers: " + n);
   console.log(`ai-answers: ${METHOD}\nai-answers: ${CAVEAT}\nai-answers: wrote ${out}`);

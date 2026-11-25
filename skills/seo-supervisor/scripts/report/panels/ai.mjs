@@ -187,6 +187,12 @@ export function aiPanels({ raw, lighthouse }) {
             others: counts(e.others),
             pages: counts(e.pages),
             never: strs(e.neverCited),
+            searches: Object.entries(obj(e.searches) || {})
+              .map(([q, s]) => [q, strs(s)])
+              .filter(([, s]) => s.length),
+            readPages: counts(e.readPages),
+            readNotCited: counts(e.readNotCited),
+            neverRead: strs(e.neverRead),
             wrongFactAnswers: cnt(e.wrongFactAnswers),
             wrongFacts: (Array.isArray(e.wrongFacts) ? e.wrongFacts : []).filter(
               f => obj(f) && typeof f.said === "string" && typeof f.claim === "string",
@@ -215,6 +221,8 @@ export function aiPanels({ raw, lighthouse }) {
         : `Since the last run on ${c.since} (the ${plural(c.questions, "question")} both runs asked): ${c.verdict}, from ${c.before}% to ${c.after}% of answers citing your site (likely range of the change ${signed(c.low)} to ${signed(c.high)} points${c.verdict === "inconclusive" ? ", which includes no change" : ""}).`;
   const RANGE_METHOD =
     "The likely range is a 90% range. For one run it's a Wilson interval, which holds up for small samples. For the change since the last run, the questions both runs asked, and each one's answers, are resampled with a fixed seed. With fewer than 5 questions there's no range. These are our own rules.";
+  const READ_LINE =
+    "Pages read are the pages OpenAI's web searches looked at or opened for an answer. A page it read but didn't cite was found, but the answer didn't use it: make that page answer the question plainly near the top. Perplexity doesn't say which pages it read, only the ones it cites.";
   const answersStop = e =>
     typeof e.error === "string" ? `${e.name} stopped after ${plural(e.answers, "answer")}: ${e.error}` : "";
   const citedIn = n => `cited in ${plural(n, "answer")}`;
@@ -238,7 +246,14 @@ export function aiPanels({ raw, lighthouse }) {
       ["Rivals", e.rivals.map(([d, n]) => [d, `cited in ${n} of ${plural(e.answers, "answer")}`])],
       ["Other sites cited most", e.others.map(([d, n]) => [d, `cited in ${n} of ${plural(e.answers, "answer")}`])],
       ["Your pages cited", e.pages.map(([p, n]) => [{ code: p }, citedIn(n)])],
+      ["Your pages it read", e.readPages.map(([p, n]) => [{ code: p }, `read in ${plural(n, "answer")}`])],
+      [
+        "Your pages it read but didn't cite",
+        e.readNotCited.map(([p, n]) => [{ code: p }, `read but not cited in ${plural(n, "answer")}`]),
+      ],
       ["Questions whose answers never cited your site", e.never.map(neverRow)],
+      ["Questions whose answers never read a page of your site", e.neverRead.map(q => [q])],
+      ["Searches it ran, per question", e.searches.map(([q, s]) => [q, s.map(x => `“${x}”`).join(", "), ": "])],
       [
         `Possible wrong facts, in ${e.wrongFactAnswers ?? "some"} of ${plural(e.answers, "answer")} (plain matching against your confirmed claims, so check each one)`,
         e.wrongFacts.map(f => [f.said, `your confirmed claim: ${f.claim}`, " · "]),
@@ -267,6 +282,7 @@ export function aiPanels({ raw, lighthouse }) {
           namedLine(e) && { p: namedLine(e) },
           ...answersLists(e).flatMap(([t, rows]) => [{ p: `${t}:` }, { rows }]),
         ]),
+        answers.engines.some(e => e.readPages.length || e.neverRead.length) && { p: READ_LINE },
         answers.engines.some(e => e.range || e.change) && { p: RANGE_METHOD },
       ],
     };

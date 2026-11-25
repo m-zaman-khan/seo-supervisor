@@ -169,6 +169,7 @@ test("counts the answers that cite the site (www or not) and each rival, with re
       input: Q1,
       tools: [{ type: "web_search" }],
       tool_choice: "required",
+      include: ["web_search_call.action.sources"],
       store: false,
     });
     assert.ok(
@@ -206,6 +207,7 @@ test("counts the answers that cite the site (www or not) and each rival, with re
         model: "chat-latest-2026-11-01",
         cited: ["https://www.example.com/?utm_source=openai"],
         text: "See https://rival.com for more.",
+        searches: ["q"],
       },
     );
     assert.ok(
@@ -264,6 +266,90 @@ test("counts the answers that name the brand without citing the site, and the ot
     assert.doesNotMatch(r.stdout, /score|\/100|sentiment/i);
   } finally {
     await srv.close();
+  }
+});
+
+test("keeps the searches each engine ran, and for OpenAI the site's pages it read, read but didn't cite, and never read", async () => {
+  const src = (...urls) => urls.map(url => ({ type: "url", url }));
+  const calls = q =>
+    q === Q1
+      ? [
+          {
+            type: "search",
+            query: "widget repair near me",
+            queries: ["widget repair near me", "widget repair reviews"],
+            sources: src("https://www.example.com/pricing", "https://example.com/about#team", "https://rival.com/x"),
+          },
+          { type: "open_page", url: "https://example.com/faq" },
+          { type: "find_in_page", url: "https://example.com/faq", pattern: "price" },
+          { type: "search", query: "widget repair prices" },
+        ]
+      : [{ type: "search", queries: ["widget repair cost"], sources: src("https://other.net/cost") }];
+  const home = tmp(),
+    srv = await fake({
+      "/pplx": ({ body }) => {
+        const [, x] = pplxAnswer(["https://other.net/"]);
+        x.output[0].queries = body.input === Q1 ? ["widget shops", "widget shops near me"] : ["widget cost"];
+        return [200, x];
+      },
+      "/oai": ({ body }) => {
+        const [, x] = oaiAnswer(body.input === Q1 ? ["https://www.example.com/pricing"] : []);
+        x.output = [
+          ...calls(body.input).map((action, i) => ({
+            type: "web_search_call",
+            id: `ws_${i}`,
+            status: "completed",
+            action,
+          })),
+          x.output[1],
+        ];
+        return [200, x];
+      },
+    });
+  try {
+    const r = await ask(home, srv, BOTH, ["--repeat", "2", "--yes"]);
+    const out = output(home),
+      { perplexity: pe, openai: oe } = out.engines;
+    assert.deepEqual(oe.searches, {
+      [Q1]: ["widget repair near me", "widget repair reviews", "widget repair prices"],
+      [Q2]: ["widget repair cost"],
+    });
+    assert.deepEqual(oe.readPages, { "/pricing": 2, "/about": 2, "/faq": 2 });
+    assert.deepEqual(oe.readNotCited, { "/about": 2, "/faq": 2 });
+    assert.deepEqual(oe.neverRead, [Q2]);
+    assert.deepEqual(pe.searches, { [Q1]: ["widget shops", "widget shops near me"], [Q2]: ["widget cost"] });
+    assert.ok(!("readPages" in pe) && !("neverRead" in pe), "Perplexity's results are its citations: no read list");
+    const a = out.answers.find(x => x.engine === "openai" && x.question === Q1);
+    assert.deepEqual(a.searches, ["widget repair near me", "widget repair reviews", "widget repair prices"]);
+    assert.deepEqual(a.read, [
+      "https://www.example.com/pricing",
+      "https://example.com/about#team",
+      "https://rival.com/x",
+      "https://example.com/faq",
+    ]);
+    assert.match(
+      r.stdout,
+      /OpenAI[^]*Searches it ran for "best widget repair shop near me": "widget repair near me", "widget repair reviews", "widget repair prices"/,
+    );
+    assert.match(r.stdout, /Your pages it read: \/about in 2 answers, \/faq in 2 answers, \/pricing in 2 answers/);
+    assert.match(r.stdout, /Your pages it read but didn't cite: \/about in 2 answers, \/faq in 2 answers/);
+    assert.match(
+      r.stdout,
+      /Questions whose answers never read a page of your site: "how much does widget repair cost"/,
+    );
+  } finally {
+    await srv.close();
+  }
+
+  const home2 = tmp(),
+    srv2 = await fake({ "/oai": () => oaiAnswer(["https://www.example.com/"]) });
+  try {
+    const r = await ask(home2, srv2, BOTH, ["--engines", "openai", "--repeat", "1", "--yes"]);
+    const oe = output(home2).engines.openai;
+    assert.ok(!("readPages" in oe), "no sources sent: nothing claimed about pages read");
+    assert.match(r.stdout, /OpenAI's answers didn't list the pages its searches read/);
+  } finally {
+    await srv2.close();
   }
 });
 
@@ -780,6 +866,10 @@ const aiAnswers = {
       rivals: { "rival.com": 1, [XSS]: 0 },
       pages: {},
       neverCited: [Q1],
+      searches: { [Q1]: ["widget repair near me", XSS] },
+      readPages: { "/pricing": 3, "/faq": 1 },
+      readNotCited: { "/pricing": 3 },
+      neverRead: [Q2],
       error: `OpenAI didn't accept the key (401) ${XSS}`,
     },
   },
@@ -831,6 +921,11 @@ test("the report's AI answer check: counts with the sample and date, rivals, pag
     assert.match(s, /no crawled page has its words/);
     assert.match(s, /Possible wrong facts, in 1 of 9 answers \(plain matching against your confirmed claims/);
     assert.match(s, /Acme was founded in 2010[^]{0,80}your confirmed claim: Founded in 2008/);
+    assert.match(s, /Your pages it read:[^]*\/pricing[^]{0,20}read in 3 answers/);
+    assert.match(s, /Your pages it read but didn't cite:[^]*\/pricing[^]{0,20}read but not cited in 3 answers/);
+    assert.match(s, new RegExp(`Questions whose answers never read a page of your site:[^]*${Q2}`));
+    assert.match(s, new RegExp(`Searches it ran, per question:[^]*${Q1}[^]{0,30}“widget repair near me”`));
+    assert.match(s, /Perplexity doesn't say which pages it read/);
     assert.match(s, /stopped/);
     assert.match(s, /ChatGPT or Perplexity apps/);
     assert.match(s, /day to day/);
