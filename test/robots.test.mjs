@@ -313,3 +313,23 @@ test("Crawl-delay in the group Bingbot obeys caps its URLs a day; medium once th
   );
   assert.deepEqual(CHECKS["bing-crawl-delay"].slice(0, 2), ["CRAWL-12", "medium"]);
 });
+
+test("robots.txt paths and URLs are compared percent-encoded, so Disallow: /über/ covers /%C3%BCber/", async () => {
+  const { allowedBy, groupOf, parseRobots } = await import("../skills/seo-supervisor/scripts/lib/robots.mjs");
+  const g = groupOf(
+    parseRobots("User-agent: *\nDisallow: /über/\nDisallow: /caf%c3%a9/\nDisallow: /%62az/\nAllow: /über/frei/\n")
+      .google,
+    "googlebot",
+  );
+  for (const [path, allowed] of [
+    ["/%C3%BCber/a", false],
+    ["/über/a", false],
+    ["/caf%C3%A9/", false],
+    ["/café/", false],
+    // %62 is "b", an unreserved character, so it's compared decoded (RFC 9309, figure 4).
+    ["/baz/", false],
+    ["/uber/", true],
+    ["/%C3%BCber/frei/x", true],
+  ])
+    assert.equal(allowedBy(g, path), allowed, path);
+});

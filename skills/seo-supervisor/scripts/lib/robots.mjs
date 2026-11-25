@@ -67,17 +67,28 @@ export const ruleRe = p =>
         .replace(/\*/g, ".*")
         .replace(/\\\$$/, "$"),
   );
+// Rules and paths are compared percent-encoded: raw UTF-8 is encoded, hex digits uppercased, and an encoded unreserved
+// character (%62 is "b") decoded.
+// https://www.rfc-editor.org/rfc/rfc9309#section-2.2.2
+// https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt#url-matching-based-on-path-values
+const encoded = s =>
+  s.replace(/[\u0080-퟿-￿]|[\ud800-\udbff][\udc00-\udfff]/g, encodeURIComponent).replace(/%([0-9a-f]{2})/gi, (m, h) => {
+    const c = String.fromCharCode(parseInt(h, 16));
+    return /[\w.~-]/.test(c) ? c : m.toUpperCase();
+  });
 // The longest rule matching the path wins, an allow on a tie; rules with no path are ignored. No group: allowed.
 export function allowedBy(group, path) {
   if (!group) return true;
-  let best = null;
+  const p = encoded(path);
+  let best = null,
+    len = 0;
   for (const r of group.rules) {
     if (!r.path) continue;
-    if (
-      ruleRe(r.path).test(path) &&
-      (!best || r.path.length > best.path.length || (r.path.length === best.path.length && r.allow))
-    )
+    const rule = encoded(r.path);
+    if (ruleRe(rule).test(p) && (!best || rule.length > len || (rule.length === len && r.allow))) {
       best = r;
+      len = rule.length;
+    }
   }
   return !best || best.allow;
 }
