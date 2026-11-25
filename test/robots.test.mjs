@@ -221,3 +221,66 @@ test("an hreflang link to a page robots.txt blocks for Googlebot is the low href
   assert.deepEqual(pathsOf(r, "hreflang-target-blocked"), ["/en/"]);
   assert.ok(!findingOf(r, "hreflang-no-return"));
 });
+
+test("Bingbot follows its own group, else User-agent: *, and robots-blocks-bing says when that keeps Bing out", async () => {
+  const { checkRobots } = await import("../skills/seo-supervisor/scripts/checks/robots.mjs");
+  const { CHECKS } = await import("../skills/seo-supervisor/scripts/crawl/catalog.mjs");
+  const found = txt => {
+    const out = [];
+    checkRobots(
+      { status: 200, body: txt, chain: [] },
+      { add: (k, u, d) => out.push([k, d]), evalRules: () => {}, startOrigin: O },
+    );
+    return out.filter(([k]) => /^robots-blocks/.test(k));
+  };
+  assert.deepEqual(found("User-agent: *\nDisallow: /\n\nUser-agent: Googlebot\nAllow: /\n"), [
+    [
+      "robots-blocks-bing",
+      "User-agent: *, which Bingbot follows as it has no group of its own, is not allowed to crawl /",
+    ],
+  ]);
+  assert.deepEqual(found("User-agent: *\nAllow: /\n\nUser-agent: bingbot\nDisallow: /\n"), [
+    ["robots-blocks-bing", "Bingbot's own group (User-agent: Bingbot) is not allowed to crawl /"],
+  ]);
+  // Bingbot's own group lets it in; a site Google can't crawl either is robots-blocks-all's alone.
+  assert.deepEqual(
+    found("User-agent: *\nDisallow: /\n\nUser-agent: Bingbot\nAllow: /\n").map(([k]) => k),
+    ["robots-blocks-all"],
+  );
+  assert.deepEqual(
+    found("User-agent: *\nDisallow: /\n").map(([k]) => k),
+    ["robots-blocks-all"],
+  );
+  assert.deepEqual(CHECKS["robots-blocks-bing"].slice(0, 2), ["CRAWL-01", "high"]);
+});
+
+test("a Bing-only noindex is bing-noindex, and noindex-blocked checks Bingbot's group too", async () => {
+  const meta = (name, content = "noindex") => `<meta name="${name}" content="${content}">`;
+  const r = await crawlSite(
+    {
+      "/": page("Boiler repairs in Leeds", links("/a/", "/b/", "/c/", "/d/", "/e/")),
+      "/a/": page("Boiler servicing", "", meta("bingbot")),
+      "/b/": page("Radiator repairs"),
+      "/c/": page("Gas safety checks", "", meta("robots")),
+      "/d/": page("Hot water repairs", "", meta("googlebot")),
+      "/e/": page("Boiler installs", "", meta("bingbot", "nosnippet")),
+    },
+    {
+      // Bingbot has its own group, so `*` allows everything for Google alone.
+      robots: "User-agent: *\nDisallow: /d/\n\nUser-agent: Bingbot\nDisallow: /a/\nDisallow: /c/\n",
+      headers: { "/b/": { "X-Robots-Tag": "bingbot: noindex" } },
+    },
+  );
+  assert.deepEqual(pathsOf(r, "bing-noindex"), ["/a/", "/b/"]);
+  assert.deepEqual([findingOf(r, "bing-noindex").rule, findingOf(r, "bing-noindex").severity], ["CRAWL-02", "medium"]);
+  assert.deepEqual(
+    findingOf(r, "noindex-blocked")
+      .evidence.map(e => [new URL(e.url).pathname, e.detail])
+      .sort(),
+    [
+      ["/a/", "blocked for Bingbot"],
+      ["/c/", "blocked for Bingbot"],
+      ["/d/", "blocked for Googlebot"],
+    ],
+  );
+});

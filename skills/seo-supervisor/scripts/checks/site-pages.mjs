@@ -79,7 +79,8 @@ export function checkPages(site) {
   }
   for (const u of new Set(all.filter(p => p.empty).map(p => p.finalUrl)))
     add("empty-page", u, "status 200, no content");
-  const google = robots && groupOf(robots.google, "googlebot");
+  const google = robots && groupOf(robots.google, "googlebot"),
+    bing = robots && groupOf(robots, "bingbot");
   for (const [u, e] of smSet) {
     const p = pages.get(u);
     if (!p) continue;
@@ -251,7 +252,12 @@ export function checkPages(site) {
       if (isHome(p) && p.noindex) add("home-noindex", u);
       else if (p.noindex && pg?.n > 1) add("pagination-noindex", u);
       else if (p.noindex && !smSet.has(p.url)) add("noindex-review", u);
-      if (p.noindex && google && !allowedBy(google, pathKey(u))) add("noindex-blocked", u);
+      const unread = [
+        p.noindex && google && !allowedBy(google, pathKey(u)) && "Googlebot",
+        p.bingNoindex && bing && !allowedBy(bing, pathKey(u)) && "Bingbot",
+      ].filter(Boolean);
+      if (unread.length) add("noindex-blocked", u, `blocked for ${unread.join(" and ")}`);
+      if (p.bingNoindex && !p.noindex) add("bing-noindex", u);
     }
     if (p.banned) add("banned-claim", u, `“${p.banned.match}” in: ${p.banned.snippet}`);
     if (p.unconfirmed) add("unconfirmed-claim", u, `“${p.unconfirmed.match}” in: ${p.unconfirmed.snippet}`);

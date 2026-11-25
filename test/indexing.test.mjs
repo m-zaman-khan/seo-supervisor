@@ -404,8 +404,13 @@ test("a noindex page that robots.txt blocks for Googlebot is noindex-blocked, ju
       args: ["--include-query"],
     },
   );
-  assert.deepEqual(pathsOf(r, "noindex-blocked"), ["/list/", "/private/"]);
   const f = findingOf(r, "noindex-blocked");
+  // Bingbot has no group of its own, so it follows `*`.
+  assert.deepEqual(f.evidence.map(e => [new URL(e.url).pathname, e.detail]).sort(), [
+    ["/drafts/", "blocked for Bingbot"],
+    ["/list/", "blocked for Googlebot"],
+    ["/private/", "blocked for Googlebot"],
+  ]);
   assert.deepEqual([f.rule, f.severity], ["CRAWL-02", "medium"]);
 });
 

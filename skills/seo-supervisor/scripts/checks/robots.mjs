@@ -56,6 +56,14 @@ export function checkRobots(robotsRes, { add, evalRules, startOrigin: START_ORIG
         : "User-agent: *, which Googlebot follows as it has no group of its own,";
     if (google && !allowedBy(google, "/"))
       add("robots-blocks-all", START_ORIGIN + "/robots.txt", `${which} is not allowed to crawl /`);
+    // Bingbot ignores `*` once it has a group of its own, and Bing documents no forgiving reading, so RFC 9309's.
+    // https://www.bing.com/webmasters/help/how-to-create-a-robots-txt-file-cb7c31ec
+    else if (!allowedBy(groupOf(robots, "bingbot"), "/"))
+      add(
+        "robots-blocks-bing",
+        START_ORIGIN + "/robots.txt",
+        `${groupFor(robots, "bingbot") ? "Bingbot's own group (User-agent: Bingbot)" : "User-agent: *, which Bingbot follows as it has no group of its own,"} is not allowed to crawl /`,
+      );
     // Only a bot's own group counts here; a block by `User-agent: *` shows in the AI bot table instead.
     for (const [bot, , , , { alias } = {}] of AI_BOTS) {
       const g = ownGroup(robots, bot, alias);

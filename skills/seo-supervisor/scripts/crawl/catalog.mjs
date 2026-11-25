@@ -132,6 +132,14 @@ export const CHECKS = {
     "The group Googlebot obeys says `Disallow: /`: its own `User-agent: Googlebot` group, or `User-agent: *` when it has none (Google reads only the most specific group that names it, and never combines the two). Google can't crawl any page, so nothing new gets indexed and existing pages decay.",
     `Allow crawling in production (\`Allow: /\`). Keep staging out of Google with a noindex header and a password instead. ${RECRAWL}`,
   ],
+  // https://www.bing.com/webmasters/help/how-to-create-a-robots-txt-file-cb7c31ec
+  "robots-blocks-bing": [
+    "CRAWL-01",
+    "high",
+    () => "robots.txt keeps Bing out of the whole site",
+    "Google may crawl the site, but the group Bingbot obeys says `Disallow: /`: its own `User-agent: Bingbot` group, or `User-agent: *` when it has none. Bing says that once Bingbot finds a group for itself it ignores the generic one, so a `*` block that a `User-agent: Googlebot` group gets around still stops Bing. Bing's index feeds Bing, Copilot and the AI answers grounded in it, so the site drops out of all of them.",
+    "If Bing should crawl the site, give Bingbot the same rules as Googlebot: add `User-agent: Bingbot` to the Googlebot group, or allow `/` for `*`. Then check the file in Bing Webmaster Tools' robots.txt tester.",
+  ],
   "robots-server-error": [
     "CRAWL-01",
     "high",
@@ -168,12 +176,20 @@ export const CHECKS = {
     "Check each against the project's SEO profile. Keep noindex only on page types meant to stay hidden.",
   ],
   // https://developers.google.com/search/docs/crawling-indexing/block-indexing
+  // https://www.bing.com/webmasters/help/robots-meta-tags-and-attributes-that-bing-supports-5198d240
   "noindex-blocked": [
     "CRAWL-02",
     "medium",
-    n => `${n} noindex page(s) are blocked by robots.txt, so Google never sees the noindex`,
-    "These pages say noindex, but the robots.txt group Googlebot obeys doesn't let it crawl them, so Google never reads the noindex. Google can still index such a URL when other pages link to it, and show it in results without its content.",
-    `If a page should stay out of search, remove the Disallow rule that covers it, so Googlebot can crawl it and see the noindex. If it mustn't be crawled at all, put it behind a login instead. ${RECRAWL}`,
+    n => `${n} noindex page(s) are blocked by robots.txt, so search engines never see the noindex`,
+    "These pages say noindex, but the robots.txt group Googlebot or Bingbot obeys doesn't let it crawl them, so that search engine never reads the noindex. Google can still index such a URL when other pages link to it, and show it in results without its content, and Bing asks sites not to block a page they want kept out of its index.",
+    `If a page should stay out of search, remove the Disallow rule that covers it, so the crawler named can read the noindex. If it mustn't be crawled at all, put it behind a login instead. ${RECRAWL}`,
+  ],
+  "bing-noindex": [
+    "CRAWL-02",
+    "medium",
+    n => `${n} page(s) are set to noindex for Bing only`,
+    "A `<meta name=\"bingbot\">` tag or an `X-Robots-Tag: bingbot:` header tells Bing not to index these pages, while Google may. Bing's index also feeds Copilot and the AI answers grounded in it, so the pages drop out of those too. It's usually a leftover plugin or SEO-tool setting rather than a choice.",
+    'If the page should rank on Bing, remove the bingbot noindex. If it should stay out of every search engine, use `<meta name="robots" content="noindex">` instead.',
   ],
   // https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag
   "unavailable-after-past": [

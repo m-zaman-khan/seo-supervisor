@@ -71,21 +71,21 @@ import {
 import { localFeatures } from "../checks/local.mjs";
 
 // Google's rules from one robots meta content or X-Robots-Tag line. A "<crawler>:" prefix holds for the rules after it,
-// and only unprefixed and googlebot rules count. "none" is noindex plus nofollow. A comma before a digit is inside an
-// unavailable_after date ("Wed, 03 Nov 2021"), so it doesn't split rules.
+// and only unprefixed and googlebot rules count (bot's, for another crawler). "none" is noindex plus nofollow. A comma
+// before a digit is inside an unavailable_after date ("Wed, 03 Nov 2021"), so it doesn't split rules.
 // https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag
 export const agentRule = t => {
   const m = /^\s*([a-z][\w-]*)\s*:\s*(.*)$/.exec(t);
   return m && !VALUED.test(m[1]) ? m : null;
 };
-function googleRobots(s) {
+function googleRobots(s, bot = "googlebot") {
   let agent = null;
   const out = [];
   for (let t of (s || "").toLowerCase().split(/,(?!\s*\d)/)) {
     const m = agentRule(t);
     if (m) [, agent, t] = m;
     t = t.trim().replace(/\s*:\s*/, ":");
-    if (t && (!agent || agent === "googlebot")) out.push(...(t === "none" ? ["noindex", "nofollow"] : [t]));
+    if (t && (!agent || agent === bot)) out.push(...(t === "none" ? ["noindex", "nofollow"] : [t]));
   }
   return out;
 }
@@ -188,9 +188,16 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     .join(",")
     .toLowerCase();
   const xRobots = (headers.get("x-robots-tag") || "").toLowerCase();
+  const headerLines = xRobotsLines?.length ? xRobotsLines : [xRobots];
   const metaRules = robotsTags.flatMap(m => googleRobots(m.content)),
-    headerRules = (xRobotsLines?.length ? xRobotsLines : [xRobots]).flatMap(googleRobots),
+    headerRules = headerLines.flatMap(l => googleRobots(l)),
     directives = [...metaRules, ...headerRules];
+  // Bing reads robots and bingbot tags, and unprefixed and bingbot: header rules.
+  // https://www.bing.com/webmasters/help/robots-meta-tags-and-attributes-that-bing-supports-5198d240
+  const bingNoindex = [
+    ...allMetas.filter(m => /^(robots|bingbot)$/i.test(m.name || "")).map(m => m.content),
+    ...headerLines,
+  ].some(s => googleRobots(s, "bingbot").includes("noindex"));
   const hreflang = googleHeadLinks
     .filter(l => (l.rel || "").toLowerCase().split(/\s+/).includes("alternate") && l.hreflang && l.href)
     .map(l => ({ lang: l.hreflang, href: l.href }));
@@ -497,6 +504,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     xRobots,
     lang: html.match(LANG_ATTR)?.[1] || null,
     noindex: directives.includes("noindex"),
+    bingNoindex,
     nofollow: directives.includes("nofollow"),
     metaRules,
     headerRules,
