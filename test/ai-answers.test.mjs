@@ -369,6 +369,88 @@ test("a likely range from 5 questions up, and the change since the last run: lik
   );
 });
 
+test("--from-ideas adds Search Console's question searches to the questions file, keeps the owner's lines, and sends nothing new", async () => {
+  const home = tmp(),
+    srv = await fake({ "/pplx": PPLX }),
+    file = join(home, "ai-questions.txt"),
+    ideas = join(home, "keyword-ideas.json");
+  const own = "# Ours\r\nBest widget shop?\r\n# how to fix a widget\r\n";
+  writeFileSync(file, own);
+  const phrases = [
+    "how to fix a widget",
+    "best WIDGET shop?",
+    "what does widget repair cost",
+    "what does widget repair cost",
+  ];
+  writeFileSync(
+    ideas,
+    JSON.stringify({
+      tool: "seo-supervisor-keyword-ideas",
+      questions: phrases.map(phrase => ({ phrase, source: "Search Console" })),
+    }),
+  );
+  const env = envFor(home, srv, { PERPLEXITY_API_KEY: "pplx-key-0001" }),
+    args = [ANSWERS, "--site", SITE, "--questions", file, "--from-ideas", ideas, "--out", join(home, "ai.json")].concat(
+      ["--engines", "perplexity", "--repeat", "1"],
+    );
+  try {
+    const r = await node([...args, "--yes"], { env });
+    assert.equal(srv.hits.length, 0, "new questions are shown before anything is sent");
+    const text = readFileSync(file, "utf8");
+    assert.ok(text.startsWith(own), "the owner's lines stay as they were");
+    assert.deepEqual(
+      text
+        .slice(own.length)
+        .split("\r\n")
+        .filter(Boolean)
+        .filter(l => !l.startsWith("#")),
+      ["what does widget repair cost"],
+      "not a question already there, in any case, or one the owner put # in front of",
+    );
+    assert.match(r.stdout, /added 1 question from Search Console's question searches to /);
+    assert.match(r.stdout, /2\. what does widget repair cost/);
+    assert.match(
+      r.stdout,
+      /Nothing was sent: the new questions were just added\. Check them with the owner, then run again with --yes\./,
+    );
+    await node([...args, "--yes"], { env });
+    assert.equal(srv.hits.length, 2, "nothing new the second time, so it asks");
+
+    writeFileSync(file, Array.from({ length: 19 }, (_, i) => `question ${i}`).join("\n"));
+    writeFileSync(
+      ideas,
+      JSON.stringify({
+        tool: "seo-supervisor-keyword-ideas",
+        questions: phrases.slice(0, 3).map(phrase => ({ phrase })),
+      }),
+    );
+    const full = await node(args, { env });
+    assert.equal(
+      readFileSync(file, "utf8")
+        .split("\n")
+        .filter(l => l && !l.startsWith("#")).length,
+      20,
+    );
+    assert.match(full.stdout, /2 more didn't fit: the most is 20 questions/);
+
+    const fresh = join(home, "new.txt");
+    await node([ANSWERS, "--site", SITE, "--questions", fresh, "--from-ideas", ideas, "--out", join(home, "ai.json")], {
+      env,
+    });
+    assert.match(
+      readFileSync(fresh, "utf8"),
+      /^# [^\n]*\nhow to fix a widget\nbest WIDGET shop\?\nwhat does widget repair cost\n$/,
+    );
+    writeFileSync(ideas, "{}");
+    await assert.rejects(
+      node([...args], { env }),
+      e => e.code === 2 && /isn't keyword-ideas\.mjs's output/.test(e.stderr),
+    );
+  } finally {
+    await srv.close();
+  }
+});
+
 test("without --yes it's a dry run: it shows each question, where it goes and how many requests, and sends nothing", async () => {
   const home = tmp(),
     srv = await fake({ "/pplx": PPLX, "/oai": OAI });

@@ -70,7 +70,7 @@ const IDS = Object.keys(ENGINES);
 const CAVEAT =
   "These answers come from the providers' APIs. They can differ from what people see in the ChatGPT or Perplexity apps, which add personal settings and location. Answers also change from day to day. So this is a sample to compare over time, not a ranking.";
 const USAGE =
-  'usage: node ai-answers.mjs --site https://www.example.com --questions questions.txt [--rivals a.com,b.com] [--brand "Acme|Acme Widgets"] [--repeat 3] [--engines perplexity,openai] [--out seo-audit/ai-answers.json] [--yes]';
+  'usage: node ai-answers.mjs --site https://www.example.com --questions questions.txt [--from-ideas seo-audit/keyword-ideas.json] [--rivals a.com,b.com] [--brand "Acme|Acme Widgets"] [--repeat 3] [--engines perplexity,openai] [--out seo-audit/ai-answers.json] [--yes]';
 const fail = msg => {
   throw new Fail("ai-answers: " + msg);
 };
@@ -255,10 +255,37 @@ function summarize({
   );
 }
 
+const IDEAS_HEAD =
+  "# Question searches from Search Console (keyword-ideas.json), most impressions first. Delete any that shouldn't be asked, or put # in front so it isn't added again.";
+// keyword-ideas' question searches the questions file doesn't hold yet, as a question or behind a #, up to
+// MAX_QUESTIONS in all. text is the file with them added below its own lines, which stay as they are.
+function fromIdeas(ideasFile, text, questions) {
+  let ideas;
+  try {
+    ideas = JSON.parse(readFileSync(ideasFile, "utf8"));
+  } catch (e) {
+    fail(`can't read ${ideasFile} (${e.code || "it isn't JSON"}).`);
+  }
+  if (ideas?.tool !== "seo-supervisor-keyword-ideas" || !Array.isArray(ideas.questions))
+    fail(`${ideasFile} isn't keyword-ideas.mjs's output. Run keyword-ideas.mjs with your Search Console data first.`);
+  const key = s => s.replace(/^#\s*/, "").trim().toLowerCase(),
+    seen = new Set(text.split(/\r?\n/).map(key));
+  const fresh = ideas.questions
+    .map(i => (typeof i?.phrase === "string" ? i.phrase.replace(/\s+/g, " ").trim() : ""))
+    .filter(q => q && !q.startsWith("#") && !seen.has(key(q)) && seen.add(key(q)));
+  const added = fresh.slice(0, Math.max(0, MAX_QUESTIONS - questions.length)),
+    eol = text.includes("\r\n") ? "\r\n" : "\n";
+  return {
+    added,
+    left: fresh.length - added.length,
+    text: text + (text && !text.endsWith("\n") ? eol : "") + [IDEAS_HEAD, ...added].join(eol) + eol,
+  };
+}
+
 // --competitors is the name rdap.mjs and connect-keys.mjs use for --rivals.
 function main(argv) {
   const args = parseArgs(argv, {
-    flags: ["site", "questions", "rivals", "brand", "repeat", "engines", "out"],
+    flags: ["site", "questions", "from-ideas", "rivals", "brand", "repeat", "engines", "out"],
     booleans: ["yes"],
     aliases: { competitors: "rivals" },
     positionals: 0,
@@ -275,16 +302,18 @@ function main(argv) {
   const siteUrl = new URL("/", site).href,
     host = bare(site.hostname);
 
-  let text;
+  let text = "";
   try {
     text = readFileSync(str("questions"), "utf8");
   } catch (e) {
-    fail(`can't read ${args.questions} (${e.code || e.message}).`);
+    if (!(str("from-ideas") && e.code === "ENOENT")) fail(`can't read ${args.questions} (${e.code || e.message}).`);
   }
   const questions = text
     .split(/\r?\n/)
     .map(s => s.trim())
     .filter(s => s && !s.startsWith("#"));
+  const ideas = str("from-ideas") ? fromIdeas(str("from-ideas"), text, questions) : null;
+  questions.push(...(ideas?.added || []));
   if (!questions.length)
     fail(`${args.questions} has no questions. Write one question per line, the way your customers would ask it.`);
   if (questions.length > MAX_QUESTIONS)
@@ -326,7 +355,17 @@ function main(argv) {
     endpoints = Object.fromEntries(IDS.map(id => [id, process.env[SERVICES[id].endpointEnv] || SERVICES[id].endpoint]));
   const engines = chosen.filter(id => keys[id]);
 
-  if (!args.yes) {
+  if (ideas) {
+    if (ideas.added.length) {
+      mkdirSync(dirname(resolve(str("questions"))), { recursive: true });
+      writeFileSync(str("questions"), ideas.text);
+    }
+    console.log(
+      `ai-answers: ${ideas.added.length ? `added ${plural(ideas.added.length, "question")} from Search Console's question searches to ${args.questions}. Check them with the owner, and delete any that shouldn't be asked.` : `${args["from-ideas"]} has no question searches that aren't in ${args.questions} already.`}${ideas.left ? ` ${ideas.left} more didn't fit: the most is ${MAX_QUESTIONS} questions.` : ""}`,
+    );
+  }
+  // New questions are always shown in a dry run before anything is sent.
+  if (!args.yes || ideas?.added.length) {
     const lines = chosen.map(id => {
       const s = SERVICES[id],
         k = keys[id],
@@ -347,6 +386,11 @@ function main(argv) {
         // https://developers.openai.com/api/docs/pricing
         "Each provider bills its own account for every answer: the text it reads and writes, at the model's rates, plus a fee for each web search (one answer can search more than once). On 22 Nov 2026 their pricing pages listed $2.50 per 1,000 searches for Perplexity and $10 per 1,000 for OpenAI. See docs.perplexity.ai/docs/getting-started/pricing and developers.openai.com/api/docs/pricing.",
         "Your questions may name your brand, and they go to these providers at your cost, so re-run with --yes once the owner agrees.",
+        ...(args.yes
+          ? [
+              "Nothing was sent: the new questions were just added. Check them with the owner, then run again with --yes.",
+            ]
+          : []),
       ].join("\n"),
     );
     return 0;
