@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SCRIPTS, node, tmp } from "./helpers.mjs";
+import { annotation } from "../skills/seo-supervisor/scripts/lib/cli.mjs";
 
 const F = (id, severity, extra = {}) => ({
   id,
@@ -82,9 +83,45 @@ test("--fail-on exits 2 when the audit couldn't run, and on a value it doesn't k
   assert.equal(down.code, 2);
   assert.match(down.err, /couldn't run.*no pages.*https:\/\/example\.com\/ answered nothing/);
   assert.equal((await run(crawl)).code, 0, "only the gate turns it into a failure");
-  for (const bad of [["--fail-on", "severe"], ["--fail-on"]]) {
+  for (const bad of [
+    ["--fail-on", "severe"],
+    ["--fail-on"],
+    ["--format", "github"],
+    ["--fail-on", "high", "--format", "xml"],
+  ]) {
     const r = await run({ findings }, bad);
     assert.equal(r.code, 2, bad.join(" "));
     assert.ok(!existsSync(join(r.dir, "seo-audit.html")), "stopped before writing");
   }
+});
+
+test("an annotation line is escaped as GitHub's toolkit escapes it", () => {
+  assert.equal(
+    annotation("error", "50% off\r\nnow", { file: "a,b:c.ts", line: 3, title: "SEO gate (--fail-on high,TRUST-07)" }),
+    "::error file=a%2Cb%3Ac.ts,line=3,title=SEO gate (--fail-on high%2CTRUST-07)::50%25 off%0D%0Anow",
+  );
+  assert.equal(annotation("notice", "x", { file: undefined, line: undefined }), "::notice::x");
+});
+
+test("--format github prints each --fail-on reason as an error annotation, at its file and line when it has one", async () => {
+  const withFile = [
+    ...findings,
+    F("F-006", "high", { title: "Late, title", evidence: [{ url: "/a" }, { file: "src/app/layout.tsx", line: 12 }] }),
+  ];
+  const r = await run({ findings: withFile }, ["--fail-on", "high", "--format", "github"]);
+  assert.equal(r.code, 1);
+  const lines = r.out.split("\n").filter(l => l.startsWith("::"));
+  assert.deepEqual(lines, [
+    "::error title=SEO gate (--fail-on high)::F-001 blocker: The home page is set to noindex",
+    "::error title=SEO gate (--fail-on high)::F-002 high: Title F-002",
+    "::error file=src/app/layout.tsx,line=12,title=SEO gate (--fail-on high)::F-006 high: Late, title",
+  ]);
+  assert.match(r.err, /--fail-on high failed: F-001/, "the one-line summary stays");
+  const pass = await run({ findings: [F("F-001", "low")] }, ["--fail-on", "high", "--format", "github"]);
+  assert.equal(pass.code, 0);
+  assert.doesNotMatch(pass.out, /^::/m);
+  const crawl = { tool: "seo-supervisor-crawler", siteOrigin: "https://example.com", stats: { htmlPages: 0 } };
+  const down = await run({ ...crawl, findings: [], passed: [] }, ["--fail-on", "high", "--format", "github"]);
+  assert.equal(down.code, 2);
+  assert.match(down.out, /^::error title=SEO gate \(--fail-on high\)::.*couldn't run/m);
 });

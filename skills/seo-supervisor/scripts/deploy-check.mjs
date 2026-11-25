@@ -4,7 +4,7 @@
 import { lookup as dnsLookup } from "node:dns";
 import { isMain } from "./lib/is-main.mjs";
 import { parseArgs } from "./lib/args.mjs";
-import { Fail, runMain, warnProxy } from "./lib/cli.mjs";
+import { Fail, annotation, runMain, warnProxy } from "./lib/cli.mjs";
 import { isPublic, pinnedGet } from "./lib/net.mjs";
 import { tlsCert } from "./checks/tls.mjs";
 import { allowedBy, groupFor, groupOf, parseRobots } from "./lib/robots.mjs";
@@ -552,27 +552,35 @@ const LABEL = {
 };
 const NOISY =
   "Hourly data is fresh and noisy: a slow hour, a holiday or a Google update can move it, so take it as a hint, not proof. This part never fails the deploy check.";
-const hourlyOf = h => [
+const KIND = { blocker: "error", warning: "warning", info: "notice" };
+const row = (state, text, id, github) =>
+  github && KIND[state]
+    ? annotation(KIND[state], text, { title: `Deploy check (${id})` })
+    : `  ${LABEL[state].padEnd(8)} ${text}`;
+const hourlyOf = (h, github) => [
   "",
   "Google Search clicks, hour by hour, from your Search Console:",
-  `  ${LABEL[h.state].padEnd(8)} ${h.text}`,
+  row(h.state, h.text, "Search Console", github),
   ...[...(h.notes || []), ...(h.state === "skipped" ? [] : [NOISY])].map(n => `           ${n}`),
 ];
-export const textOf = r =>
+/** The result as text; with format "github", blockers, warnings and information lines are GitHub Actions
+ * annotations instead. */
+export const textOf = (r, format = "text") =>
   [
     `Deploy check for ${r.site} (${r.seconds} s)`,
-    ...r.checks.map(c => `  ${LABEL[c.state].padEnd(8)} ${c.text}`),
+    ...r.checks.map(c => row(c.state, c.text, c.id, format === "github")),
     r.blockers
       ? `${r.blockers} blocker${r.blockers === 1 ? "" : "s"}${r.warnings ? ` and ${r.warnings} warning${r.warnings === 1 ? "" : "s"}` : ""}. A blocker can keep the site out of search: fix it now.`
       : r.warnings
         ? `No blockers, ${r.warnings} warning${r.warnings === 1 ? "" : "s"}. Fix ${r.warnings === 1 ? "it" : "them"} soon; a full audit gives the detail.`
         : "Everything checked is fine.",
-    ...(r.searchConsole ? hourlyOf(r.searchConsole) : []),
+    ...(r.searchConsole ? hourlyOf(r.searchConsole, format === "github") : []),
   ].join("\n");
 
 const USAGE = `Usage: node deploy-check.mjs --site https://www.example.com [--json] [--search-console [--since 2026-11-21T14:30Z]]
-       [--staging https://staging.example.com] [--404-paths /blog,/shop]
+       [--staging https://staging.example.com] [--404-paths /blog,/shop] [--format github]
 The site's address must start with http:// or https://.
+--format github prints blockers, warnings and information lines as GitHub Actions annotations.
 A made-up URL is asked at the root and in the 3 sections the home page links to most, and should answer 404.
 --404-paths names the sections to ask in instead.
 --staging also checks that the staging copy can't be indexed: it should ask for a login, redirect, answer an error or
@@ -584,7 +592,7 @@ at most 2 days ago; without it, the last 24 hours. It only warns: it never fails
 if (isMain(import.meta.url)) {
   await runMain(async () => {
     const a = parseArgs(process.argv.slice(2), {
-      flags: ["site", "since", "staging", "404-paths"],
+      flags: ["site", "since", "staging", "404-paths", "format"],
       booleans: ["json", "search-console"],
       positionals: 0,
       usage: USAGE,
@@ -616,13 +624,16 @@ if (isMain(import.meta.url)) {
     if (badPath !== undefined)
       throw new Fail(`deploy-check: --404-paths takes paths that start with /, comma-separated (got “${badPath}”).`);
     const notFoundPaths = paths && [...new Set(paths.map(p => p.trim().replace(/\/+$/, "")).filter(Boolean))];
+    const format = a.format ?? "text";
+    if (!["text", "github"].includes(format) || (format === "github" && a.json))
+      throw new Fail("deploy-check: --format takes text or github, and doesn't go with --json.");
     warnProxy();
     const [r, hourly] = await Promise.all([
       deployCheck(site, { staging, notFoundPaths }),
       gsc ? searchHourly({ site, since }) : null,
     ]);
     if (hourly) r.searchConsole = hourly;
-    console.log(a.json ? JSON.stringify(r, null, 2) : textOf(r));
+    console.log(a.json ? JSON.stringify(r, null, 2) : textOf(r, format));
     return r.blockers ? 1 : 0; // blockers only: the Search Console part never changes it
   });
 }

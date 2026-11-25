@@ -31,6 +31,7 @@
 - **The full crawl as a CI gate:** crawl a preview deployment, then render it with `--fail-on`. Without `--fail-on` the renderer's exit code never depends on the findings.
   - `--fail-on high` exits 1 while any finding at high or worse is open (the levels are blocker, high, medium and low). Rule IDs and check ids can be added (`--fail-on high,TRUST-07,cert-expiring`): each fails while it's open, and also when the crawl couldn't check it, so a skipped check never passes by default.
   - It exits 2 when the audit couldn't run (the crawl read no pages), and prints every reason on one line.
+  - `--format github` also prints each reason as a GitHub Actions error annotation, at the finding's file and line when its evidence has one (GitHub's workflow commands, where both are optional). `deploy-check.mjs --format github` prints its blockers as errors, its warnings as warnings and its information lines as notices.
   - Won't-fix findings never fail it, and `seo-audit/settings.json`'s check settings apply. A crawl in CI isn't reviewed by an agent, so turn off or lower a check there if the site means it (a noindex section, say), rather than dropping the gate.
   - A static site needs no preview: after the build, crawl the folder with `seo-crawl.mjs --dir out` (the host's headers, redirects and HTTPS are then not checked).
   - A GitHub Actions step, after the preview is up (`PREVIEW_URL` is the preview's address):
@@ -38,7 +39,7 @@
     - name: SEO gate
       run: |
         node .agents/skills/seo-supervisor/scripts/seo-crawl.mjs --url "$PREVIEW_URL" --site-origin https://www.example.com --out seo-audit/seo-crawl.json
-        node .agents/skills/seo-supervisor/scripts/render-report.mjs seo-audit/seo-crawl.json --fail-on high
+        node .agents/skills/seo-supervisor/scripts/render-report.mjs seo-audit/seo-crawl.json --fail-on high --format github
     - uses: actions/upload-artifact@v7
       if: always()
       with:

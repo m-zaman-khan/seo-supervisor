@@ -8,7 +8,7 @@ import { dirname, resolve, basename } from "node:path";
 import { SEV, bandOf, isOpen, knownChecks } from "./lib/score.mjs";
 import { CHECKS } from "./crawl/catalog.mjs";
 import { isMain } from "./lib/is-main.mjs";
-import { Fail, runMain } from "./lib/cli.mjs";
+import { Fail, annotation, runMain } from "./lib/cli.mjs";
 import { parseArgs } from "./lib/args.mjs";
 import { SEV_LABEL, esc, link, mdLink, noteMd } from "./report/format.mjs";
 import { buildModel } from "./report/model.mjs";
@@ -264,8 +264,10 @@ export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
 
 /**
  * The --fail-on gate's reasons, none when it passes. A level fails on any open finding at it or worse; a rule ID or
- * check id fails when it's open or couldn't be checked. Won't-fix findings are decided, so they never count.
+ * check id fails when it's open or couldn't be checked. Won't-fix findings are decided, so they never count. file and
+ * line come from a finding's first evidence item with a file.
  * @param {ReturnType<typeof buildModel>} m @param {string[]} words levels, rule IDs and check ids
+ * @returns {{ text: string, file?: string, line?: number | string }[]}
  */
 export function gate({ findings, notChecked }, words) {
   const level = Math.max(-1, ...words.map(w => SEV.indexOf(w))),
@@ -278,9 +280,14 @@ export function gate({ findings, notChecked }, words) {
           f.status !== "wont-fix" &&
           (SEV.indexOf(f.severity) <= level || words.includes(f.rule) || words.includes(f.check)),
       )
-      .map(f => `${f.id} ${SEV_LABEL[f.severity].toLowerCase()}: ${f.title}`),
-    ...notChecked.filter(n => rules.has(n?.rule)).map(n => `${n.rule} couldn't be checked: ${n.reason}`),
-  ].map(s => String(s).replace(/\s+/g, " ").trim());
+      .map(f => ({
+        text: `${f.id} ${SEV_LABEL[f.severity].toLowerCase()}: ${f.title}`,
+        at: Array.isArray(f.evidence) ? f.evidence.find(e => e?.file) : null,
+      })),
+    ...notChecked
+      .filter(n => rules.has(n?.rule))
+      .map(n => ({ text: `${n.rule} couldn't be checked: ${n.reason}`, at: null })),
+  ].map(({ text, at }) => ({ text: String(text).replace(/\s+/g, " ").trim(), file: at?.file, line: at?.line }));
 }
 
 // Prints the page with its print styles: every tab in turn, findings open, light colours. The browser modules load
@@ -329,15 +336,17 @@ async function printPdf(htmlPath, pdf) {
 
 // Exits 0 when written, 1 when only the PDF failed, 2 on a usage error or an input that's missing or isn't JSON.
 // --fail-on adds 1 for what it gates and 2 for an audit that couldn't run; the report is written first either way.
-const USAGE = `Usage: node render-report.mjs <audit.json|seo-crawl.json|content-scan.json> [--out report.html] [--md report.md] [--no-md] [--pdf] [--fail-on <level,IDs>]
+const USAGE = `Usage: node render-report.mjs <audit.json|seo-crawl.json|content-scan.json> [--out report.html] [--md report.md] [--no-md] [--pdf] [--fail-on <level,IDs> [--format github]]
 
 --fail-on high   for CI: exit 1 when a finding at that level or worse is open (blocker, high, medium
                  or low), or when a rule (TRUST-07) or check (cert-expired) it names is open or
-                 couldn't be checked; exit 2 when the audit couldn't run. Every reason is on one line.`;
+                 couldn't be checked; exit 2 when the audit couldn't run. Every reason is on one line.
+--format github  also prints each reason as a GitHub Actions error annotation, at the finding's file
+                 and line when its evidence has one.`;
 async function main(argv) {
   // The input file is the one word that isn't an option, wherever it sits (--out x.html audit.json works too).
   const args = parseArgs(argv, {
-      flags: ["out", "md", "fail-on"],
+      flags: ["out", "md", "fail-on", "format"],
       booleans: ["no-md", "pdf"],
       positionals: 1,
       usage: USAGE,
@@ -361,6 +370,9 @@ async function main(argv) {
         `render-report: --fail-on takes blocker, high, medium or low, rule IDs like TRUST-07 and check ids like cert-expired, comma-separated${bad ? ` (got “${bad}”)` : ""}.`,
       );
   }
+  const github = args.format === "github";
+  if (args.format !== undefined && (!failOn || !(github || args.format === "text")))
+    throw new Fail(`render-report: --format takes text or github, and goes with --fail-on.`);
   const outPath = resolve(args.out || inPath.replace(/\.json$/i, "") + ".html");
   const mdPath = args["no-md"] ? null : resolve(args.md || outPath.replace(/\.html?$/i, "") + ".md");
   const text = readFileSync(inPath, "utf8");
@@ -393,16 +405,19 @@ async function main(argv) {
   );
   if (pdfError) console.error(`render-report: ${pdfError}`);
   if (failOn) {
-    const spec = failOn.join(",");
+    const spec = failOn.join(","),
+      title = `SEO gate (--fail-on ${spec})`;
     if (!model.overall || model.run.pagesCrawled === 0) {
-      const e = raw.errors?.[0];
-      throw new Fail(
-        `render-report: --fail-on ${spec}: the audit couldn't run: ${model.run.pagesCrawled === 0 ? "the crawl read no pages" : "it has no checked rules"}${e?.url ? ` (${e.url} answered ${e.status ? `status ${e.status}` : "nothing"})` : ""}.`,
-      );
+      const e = raw.errors?.[0],
+        msg = `render-report: --fail-on ${spec}: the audit couldn't run: ${model.run.pagesCrawled === 0 ? "the crawl read no pages" : "it has no checked rules"}${e?.url ? ` (${e.url} answered ${e.status ? `status ${e.status}` : "nothing"})` : ""}.`;
+      if (github) console.log(annotation("error", msg, { title }));
+      throw new Fail(msg);
     }
     const reasons = gate(model, failOn);
     if (reasons.length) {
-      console.error(`render-report: --fail-on ${spec} failed: ${reasons.join("; ")}`);
+      if (github)
+        for (const r of reasons) console.log(annotation("error", r.text, { file: r.file, line: r.line, title }));
+      console.error(`render-report: --fail-on ${spec} failed: ${reasons.map(r => r.text).join("; ")}`);
       return 1;
     }
     console.log(`render-report: --fail-on ${spec} passed.`);

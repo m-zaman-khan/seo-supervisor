@@ -153,3 +153,36 @@ test("deploy-check notes a robots.txt cached for more than a day, and never coun
     assert.ok(!r.checks.some(c => c.id === "robots-cache"), cc);
   }
 });
+
+test("deploy-check --format github turns blockers, warnings and information into annotations", async () => {
+  const r = {
+    site: SITE,
+    seconds: 1,
+    blockers: 1,
+    warnings: 1,
+    checks: [
+      { id: "home", state: "ok", text: "The home page answers 200." },
+      { id: "noindex", state: "blocker", text: "The home page is noindex: x." },
+      { id: "canonical", state: "warning", text: "No canonical, 50%." },
+      { id: "robots-cache", state: "info", text: "Cached." },
+    ],
+    searchConsole: { state: "warning", text: "Clicks fell.", notes: [] },
+  };
+  const lines = textOf(r, "github").split("\n");
+  assert.ok(lines.includes("  OK       The home page answers 200."), lines.join("\n"));
+  assert.ok(lines.includes("::error title=Deploy check (noindex)::The home page is noindex: x."));
+  assert.ok(lines.includes("::warning title=Deploy check (canonical)::No canonical, 50%25."));
+  assert.ok(lines.includes("::notice title=Deploy check (robots-cache)::Cached."));
+  assert.ok(lines.includes("::warning title=Deploy check (Search Console)::Clicks fell."));
+  assert.doesNotMatch(textOf(r), /^::/m);
+  const cli = join(SCRIPTS, "deploy-check.mjs");
+  for (const bad of [
+    ["--format", "github", "--json"],
+    ["--format", "xml"],
+  ])
+    await assert.rejects(
+      node([cli, "--site", SITE, ...bad], { cwd: tmp() }),
+      e => e.code === 2 && /--format/.test(e.stderr),
+      bad.join(" "),
+    );
+});

@@ -25,6 +25,21 @@ const FILE = {
   EPERM: "permission denied",
 };
 
+/** One GitHub Actions annotation line, for --format github. Properties left empty are dropped.
+ * @param {"error" | "warning" | "notice"} kind @param {string} message
+ * @param {{ title?: string, file?: string, line?: number | string }} [props] */
+export function annotation(kind, message, props = {}) {
+  // Escaped as GitHub's own toolkit does it.
+  // https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands
+  // https://github.com/actions/toolkit/blob/main/packages/core/src/command.ts
+  const data = s => String(s).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+  const p = Object.entries(props)
+    .filter(([, v]) => v != null && v !== "")
+    .map(([k, v]) => `${k}=${data(v).replace(/:/g, "%3A").replace(/,/g, "%2C")}`)
+    .join(",");
+  return `::${kind}${p ? ` ${p}` : ""}::${data(message)}`;
+}
+
 /** The proxy note, once, before a script's first request to another site. */
 export function warnProxy() {
   const n = proxyNote();
