@@ -11,6 +11,7 @@ import {
   headEndOf,
   jsonLdNodes,
   norm,
+  refreshOf,
   sectionsOf,
   stripNonContent,
   tagsOf,
@@ -370,7 +371,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
         })
         .filter(x => !isNaN(x))
     : [];
-  const refresh = metas.find(m => (m["http-equiv"] || "").toLowerCase() === "refresh")?.content || "";
+  const refresh = refreshOf(metas.find(m => (m["http-equiv"] || "").toLowerCase() === "refresh")?.content);
   const emptyRoot = /<div[^>]+id=["'](root|app|__next|__nuxt)["'][^>]*>\s*<\/div>/i.test(bodyRaw);
   // An unload handler keeps the page out of the back/forward cache.
   // https://web.dev/articles/bfcache
@@ -466,7 +467,8 @@ export function analyze(url, html, headers, xRobotsLines, site) {
       metas.some(m => m.charset || /charset=/i.test(m.content || "")) ||
       /charset=/i.test(headers.get("content-type") || ""),
     viewport: /width\s*=\s*device-width/i.test(meta("viewport") || ""),
-    refreshTo: (refresh.match(/url\s*=\s*['"]?([^'"\s;]+)/i) || [])[1] || null,
+    refreshTo: refresh?.url ?? null,
+    refreshDelay: refresh?.url ? refresh.delay : null,
     robotsMeta,
     xRobots,
     lang: html.match(LANG_ATTR)?.[1] || null,

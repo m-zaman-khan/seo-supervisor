@@ -436,7 +436,12 @@ export function checkPages(site) {
         u,
         `the tag ends at byte ${p.charsetLate.at.toLocaleString("en")}`,
       );
-    if (p.refreshTo) add("meta-refresh", u, `→ ${p.refreshTo}`);
+    if (p.refreshTo)
+      add(
+        "meta-refresh",
+        u,
+        `→ ${p.refreshTo}${p.refreshDelay ? ` after ${p.refreshDelay} s, which Google treats as a temporary redirect` : ""}`,
+      );
     evalRules("REND-10"); // only once a page was checked; PERF-10 waits for Chrome's own test
     if (p.obsolete.length) add("obsolete-tags", u, p.obsolete.map(t => `<${t}>`).join(", "));
     if (p.noStore) add("bfcache-no-store", u, `Cache-Control: ${p.headers.get("cache-control")}`);

@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "./serve.mjs";
 import { SCRIPTS, node, tmp } from "./helpers.mjs";
-import { attrs, decode } from "../skills/seo-supervisor/scripts/lib/html.mjs";
+import { attrs, decode, refreshOf } from "../skills/seo-supervisor/scripts/lib/html.mjs";
 import { analyze, readLight } from "../skills/seo-supervisor/scripts/crawl/page.mjs";
 import { CHECKS } from "../skills/seo-supervisor/scripts/crawl/catalog.mjs";
 import { readPage } from "../skills/seo-supervisor/scripts/checks/bots.mjs";
@@ -55,6 +55,23 @@ test("a title with &ndash; is measured by its characters, not its entity text", 
   assert.equal(rec.title, "Pricing – Acme Plumbing & Heating");
   assert.equal(rec.title.length, 33);
   assert.equal(rec.description, "Fixed prices — no surprises");
+});
+
+test("a meta refresh's delay and target, read as browsers read the tag", () => {
+  for (const [content, want] of [
+    ["0;url=/about/", { delay: 0, url: "/about/" }],
+    ["5; URL='https://x.example/'", { delay: 5, url: "https://x.example/" }],
+    ["1.5, url=/x", { delay: 1, url: "/x" }],
+    ["0 /y", { delay: 0, url: "/y" }],
+    ["30", { delay: 30, url: null }],
+    ["url=/z", null],
+    ["", null],
+  ])
+    assert.deepEqual(refreshOf(content), want, content);
+  const rec = read(page('<meta http-equiv="Refresh" content="3; url=/new/">'));
+  assert.deepEqual([rec.refreshTo, rec.refreshDelay], ["/new/", 3]);
+  const reload = read(page('<meta http-equiv="refresh" content="60">'));
+  assert.deepEqual([reload.refreshTo, reload.refreshDelay], [null, null], "a reload isn't a redirect");
 });
 
 test("WordPress's shortlink is read from the head, resolved against the page", () => {

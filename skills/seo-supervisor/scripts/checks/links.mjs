@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { TEMPORARY, homeAlias, isLocal, slashOnly, urlOr } from "../crawl/fetch.mjs";
 import { pool } from "../crawl/queue.mjs";
-import { FILE_EXT } from "../lib/html.mjs";
+import { FILE_EXT, refreshOf, stripNonContent, tagsOf } from "../lib/html.mjs";
 import { loopback } from "../lib/net.mjs";
 import { checkOutbound } from "./outbound.mjs";
 import { hasName } from "./crawl.mjs";
@@ -214,8 +214,9 @@ export async function oldUrls(
     }
     // The old domain is often production: at most 4 requests at once there, as for any server but this machine.
     const conc = OLD && !loopback(new URL(OLD).hostname) ? Math.min(CONC, 4) : CONC;
+    // The crawl's pool, read back in order.
     const tested = list.slice(0, 2000),
-      answers = await pool(tested, conc, e => follow(e.url)); // the crawl's pool, read back in order
+      answers = await pool(tested, conc, e => follow(e.url).then(r => viaRefresh(r, follow)));
     // Google may treat old URLs redirected to one irrelevant page, such as the home page, as soft 404s. Any landing on
     // the home page counts, its own addresses aside; another from 5 old paths (local cut-off): merging a few is fine.
     // https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes
@@ -262,15 +263,23 @@ export async function oldUrls(
         continue;
       }
       // Kept with the crawl's records so the report lists it; links-import.mjs and seo-diff.mjs read it from there.
-      if (!OLD && !pages.has(u))
-        all.push({ url: u, status: r.status, finalUrl: r.finalUrl, chain: r.chain, error: r.error || null });
-      const trail = r.chain.map(c => c.status).join(" → ") + ` → ${r.finalUrl}`;
+      if (!OLD && !pages.has(u)) {
+        const s = r.raw ?? r;
+        all.push({ url: u, status: s.status, finalUrl: s.finalUrl, chain: s.chain, error: s.error || null });
+      }
+      const hop = c =>
+          c.refresh == null ? c.status : c.refresh ? `meta refresh after ${c.refresh} s` : "meta refresh",
+        trail = r.chain.map(hop).join(" → ") + ` → ${r.finalUrl}`;
       if (r.status >= 400 || r.status === 0) {
         if (!once.has(`redirect-broken ${e.key}`)) add("redirect-broken", u, trail + (r.error ? ` (${r.error})` : ""));
         continue;
       }
       if (r.chain.length > 2 && !once.has(`redirect-chain ${e.key}`)) add("redirect-chain", u, trail);
-      if (r.chain.some((c, i) => TEMPORARY.has(c.status) && !slashOnly(c.url, r.chain[i + 1]?.url ?? r.finalUrl)))
+      if (
+        r.chain.some(
+          (c, i) => (TEMPORARY.has(c.status) || c.refresh > 0) && !slashOnly(c.url, r.chain[i + 1]?.url ?? r.finalUrl),
+        )
+      )
         add("old-url-temporary", u, trail);
       const fin = toCrawl(r.finalUrl);
       if (r.status !== 200) continue;
@@ -310,6 +319,21 @@ export async function oldUrls(
     if (moved.length) movedPagesLost(moved, { earlier, byPage, add, notes, ignoreNoindex, first });
   }
   return redirectSources;
+}
+
+// Google reads an instant meta refresh as a permanent redirect and a delayed one as a temporary redirect, so an old URL
+// answering with one is followed on to its target. raw keeps the server's own answer.
+// https://developers.google.com/search/docs/crawling-indexing/301-redirects#metarefresh
+async function viaRefresh(r, follow) {
+  const tag =
+    r.status === 200 &&
+    /html/i.test(r.ct || "") &&
+    tagsOf(stripNonContent(r.body || ""), "meta").find(m => (m["http-equiv"] || "").toLowerCase() === "refresh");
+  const m = tag ? refreshOf(tag.content) : null,
+    x = m?.url ? urlOr(m.url, r.finalUrl) : null;
+  if (!x || !/^https?:$/.test(x.protocol) || slashOnly(x.href, r.finalUrl)) return r;
+  const next = await follow(x.href);
+  return { ...next, chain: [...r.chain.slice(0, -1), { ...r.chain.at(-1), refresh: m.delay }, ...next.chain], raw: r };
 }
 
 // Each moved page against its old page, by path, from the newest earlier crawl that has it. Lost is a title or H1 the

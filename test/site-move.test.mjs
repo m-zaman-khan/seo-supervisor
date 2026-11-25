@@ -437,6 +437,36 @@ test("--redirect-rules tests the site's own _redirects file against the running 
   assert.match(r.notes.join("\n"), /_redirects has 1 redirect\(s\) with a pattern/);
 });
 
+test("an old URL's instant meta refresh counts as a permanent redirect, and a delayed one as a temporary redirect", async () => {
+  const list = join(tmp(), "old.csv"),
+    refresh = (delay, to) => html("Moved", "", `<meta http-equiv="refresh" content="${delay}; url=${to}">`);
+  writeFileSync(list, "old,new\n/old-a/,/a/\n/old-b/,/b/\n/old-c/,\n");
+  const r = await crawl(
+    {
+      "/": html(
+        "Boiler repairs in Leeds",
+        undefined,
+        '<a href="/a/">A</a><a href="/b/">B</a><a href="/old-b/">Old</a>',
+      ),
+      "/a/": html("A"),
+      "/b/": html("B"),
+      "/old-a/": refresh(0, "/a/"),
+      "/old-b/": refresh(5, "/b/"),
+      "/old-c/": refresh(0, "/"),
+    },
+    {},
+    ["--urls", list],
+  );
+  const on = k => (r.findings.find(f => f.check === k)?.evidence || []).map(e => [new URL(e.url).pathname, e.detail]);
+  assert.deepEqual(on("old-url-not-redirected"), [], "a meta refresh to the new URL is a redirect there");
+  assert.deepEqual(
+    on("old-url-temporary").filter(([p]) => p.endsWith("/")),
+    [["/old-b/", `meta refresh after 5 s → 200 → ${r.startUrl}b/`]],
+  );
+  assert.deepEqual(on("old-url-to-home"), [["/old-c/", `meta refresh → 200 → ${r.startUrl}`]]);
+  assert.deepEqual(on("meta-refresh"), [["/old-b/", "→ /b/ after 5 s, which Google treats as a temporary redirect"]]);
+});
+
 test("the crawl compares a moved page with the old page in the crawl it replaces, then files that crawl", async () => {
   const out = join(tmp(), "seo-crawl.json"),
     list = join(tmp(), "old.csv");

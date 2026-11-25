@@ -509,8 +509,8 @@ export const CHECKS = {
     "CRAWL-08",
     "medium",
     n => `${n} page(s) redirect with a meta refresh`,
-    "A meta refresh is a slow, client-side redirect. Search engines may treat it as a redirect or may index the empty page; visitors see a flash first.",
-    "Replace it with a server-side 301/308 redirect to the final URL.",
+    "A meta refresh is a redirect made by the page after it loads. Google treats an instant one (a delay of 0) as a permanent redirect, and a delayed one as a temporary redirect: a weaker sign that the new page should replace the old one in search. Google prefers a redirect from the server, and suggests a meta refresh only where the host can't send one. Visitors may see the page flash first.",
+    'Replace it with a server-side 301 or 308 redirect to the final URL. If the host can\'t redirect, make the meta refresh instant: `content="0; url=…"`.',
   ],
   "og-url-mismatch": [
     "META-04",

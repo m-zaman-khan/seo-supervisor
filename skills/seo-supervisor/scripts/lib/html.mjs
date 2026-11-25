@@ -64,6 +64,14 @@ export function headEndOf(html) {
   return { at: -1, by: null };
 }
 export const tagsOf = (html, name) => [...html.matchAll(new RegExp(`<${name}\\b[^>]*>`, "gi"))].map(m => attrs(m[0]));
+/** A meta refresh's content as { delay, url }, url null for a reload, or null when it doesn't parse. The delay is in
+ * whole seconds: browsers drop the fraction.
+ * https://html.spec.whatwg.org/multipage/semantics.html#shared-declarative-refresh-steps
+ * @param {string | undefined} content */
+export function refreshOf(content) {
+  const m = /^\s*(\d*)(\.[\d.]*)?(?:\s*[;,]?\s*(?:url\s*=\s*)?['"]?([^'"\s;]+))?/i.exec(content || "");
+  return m && (m[1] || m[2]) ? { delay: Number(m[1] || 0), url: m[3] || null } : null;
+}
 export const stripNonContent = h =>
   h
     .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
