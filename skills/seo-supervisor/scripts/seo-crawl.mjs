@@ -22,13 +22,14 @@ import {
   isPublic,
   landing,
   mapOrigin,
+  pathKey,
   readHeaderFile,
   sameSite,
   urlOr,
 } from "./crawl/fetch.mjs";
 import { createCrawler } from "./crawl/queue.mjs";
 import { serveFolder } from "./crawl/folder.mjs";
-import { checkRobots, versionedNote, aiBotAccess, aiRobotRules } from "./checks/robots.mjs";
+import { checkRobots, versionedNote, aiBotAccess, aiRobotRules, allowedBy, groupOf } from "./checks/robots.mjs";
 import { SITEMAP_KEEP, findSitemaps, checkSitemapFiles, checkSitemapEntries } from "./checks/sitemap.mjs";
 import { probeSite } from "./checks/probes.mjs";
 import { checkPages } from "./checks/site-pages.mjs";
@@ -518,8 +519,13 @@ const canonicalFor = p => {
   return c ? (urlOr(c, p.base)?.href ?? null) : null;
 };
 const samePath = (a, b) => new URL(a).pathname === new URL(b).pathname;
+// A page robots.txt keeps Googlebot out of is judged as blocked, not as content. Off when Googlebot may not crawl / at
+// all, as on a staging copy, so its pages are still checked.
+const googlebot = robots && groupOf(robots.google, "googlebot");
+const robotsBlocked = u => !!googlebot && allowedBy(googlebot, "/") && !allowedBy(googlebot, pathKey(u));
 const indexable = p =>
   p.html &&
+  !robotsBlocked(p.finalUrl) &&
   (IGNORE_NOINDEX || !p.noindex) &&
   (() => {
     const c = canonicalFor(p);
@@ -567,6 +573,7 @@ const site = {
   canonicalFor,
   samePath,
   indexable,
+  robotsBlocked,
   bareHost,
   selfHosts,
 };

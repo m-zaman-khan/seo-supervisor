@@ -61,6 +61,7 @@ export function checkPages(site) {
     canonicalFor,
     samePath,
     indexable,
+    robotsBlocked,
     bareHost,
     selfHosts,
     finalOf,
@@ -114,6 +115,11 @@ export function checkPages(site) {
       bare = x => x.pathname.replace(/\/$/, "");
     return to && (to.origin !== at.origin || bare(to) !== bare(at)) ? c : null;
   };
+  const blockedPages = htmlPages.filter(p => robotsBlocked(p.finalUrl));
+  if (blockedPages.length)
+    notes.push(
+      `${blockedPages.length} crawled page(s) that robots.txt blocks for Googlebot were left out of the content checks, since Google can't read them, e.g. ${blockedPages[0].finalUrl}.`,
+    );
   // A basic missing on most pages is a site-wide blocker (the usual no-SEO site), reported once instead of per page.
   const sitewide = (() => {
     const idx = htmlPages.filter(
@@ -244,6 +250,7 @@ export function checkPages(site) {
     }
     if (p.banned) add("banned-claim", u, `“${p.banned.match}” in: ${p.banned.snippet}`);
     if (p.unconfirmed) add("unconfirmed-claim", u, `“${p.unconfirmed.match}” in: ${p.unconfirmed.snippet}`);
+    if (robotsBlocked(u)) continue;
     if (p.words < 30 && p.h1Count === 0 && (p.emptyRoot || p.scripts > 0)) {
       add("client-rendered", u, `${p.words} words in server HTML`);
       p.clientOnly = true;
