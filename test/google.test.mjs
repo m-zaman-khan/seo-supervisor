@@ -1255,18 +1255,59 @@ test("fetch: Google's own brand vs non-brand split, and Google Lens and Circle t
   } finally {
     await g.close();
   }
-  const none = await fakeGoogle(routes([])),
-    home2 = tmp();
-  store(home2);
+});
+
+test("fetch: with no brand label from Google, the brand split uses the owner's brand names and the site's, labelled", async () => {
+  const SITE = "/webmasters/v3/sites/sc-domain:example.com",
+    base = apiRoutes()[`POST ${SITE}/searchAnalytics/query`];
+  const Q = (query, clicks, impressions) => ({ keys: [query], clicks, impressions, ctr: 0.01, position: 5 });
+  const now = [Q("acme widgets", 30, 300), Q("example.com login", 5, 20), Q("blue widgets", 40, 900)],
+    before = [Q("acme widgets", 10, 100), Q("blue widgets", 100, 1500)];
+  const g = await fakeGoogle(
+      apiRoutes({
+        [`POST ${SITE}/searchAnalytics/query`]: hit =>
+          hit.body.dimensions?.join() === "brandedClassification"
+            ? [200, { rows: [] }]
+            : hit.body.dimensions?.join() === "query"
+              ? [
+                  200,
+                  {
+                    rows: (hit.body.startDate < daysAgo(120) ? before : now).slice(
+                      hit.body.startRow || 0,
+                      (hit.body.startRow || 0) + hit.body.rowLimit,
+                    ),
+                  },
+                ]
+              : base(hit),
+      }),
+    ),
+    home = tmp();
+  store(home);
   try {
-    const r = await fetchWith(none, home2, { ga4Property: "222" });
-    assert.equal(r.brandSplit, null);
+    const r = await fetchWith(g, home, { ga4Property: "222", brand: "Acme Ltd" });
+    assert.deepEqual(r.brandSplit, {
+      names: ["Acme Ltd", "example"],
+      branded: { clicks: 35, impressions: 320 },
+      nonBranded: { clicks: 40, impressions: 900 },
+      previous: {
+        from: daysAgo(182),
+        to: daysAgo(93),
+        branded: { clicks: 10, impressions: 100 },
+        nonBranded: { clicks: 100, impressions: 1500 },
+      },
+    });
     assert.ok(
-      r.notes.some(n => /brand/i.test(n) && /eligible/.test(n)),
+      r.notes.some(n => /isn't eligible/.test(n) && /your brand names/.test(n) && /don't add up/.test(n)),
       r.notes.join("\n"),
     );
+    assert.ok(
+      r.notes.some(n => /Searches other than your brand fell from 100 to 40 clicks/.test(n)),
+      "the same comparison with the period before",
+    );
+    const crawlBrand = await fetchWith(g, home, { ga4Property: "222", crawl: { options: { brand: "Widgetco" } } });
+    assert.deepEqual(crawlBrand.brandSplit.names, ["Widgetco", "example"], "else the crawl's --brand");
   } finally {
-    await none.close();
+    await g.close();
   }
 });
 

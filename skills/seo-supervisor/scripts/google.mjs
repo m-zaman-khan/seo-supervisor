@@ -13,6 +13,7 @@ import { runMain, warnProxy } from "./lib/cli.mjs";
 import { loginDir, privacyOf } from "./lib/settings-dir.mjs";
 import { SHARED_CLIENT } from "./lib/google-client.mjs";
 import { addTraffic, gscFindings } from "./gsc-import.mjs";
+import { hasBrand, withSiteName } from "./links-import.mjs";
 import { foundOn } from "./lib/findings.mjs";
 import {
   SC,
@@ -99,14 +100,16 @@ const readJson = f => {
 
 // ---------- fetch ----------
 // crawl, a parsed seo-crawl.json, lets URL Inspection sample key pages with no search traffic yet. inspect (paths or
-// URLs) replaces the default sample.
-/** @param {{ site?: string, days?: number | string, ga4Property?: string, crawl?: any, inspect?: string[], pageSize?: number, home?: string, endpoints?: any }} [opts] */
+// URLs) replaces the default sample. brand ("Acme|Acme Ltd", else the crawl's --brand) splits brand searches when
+// Google labels none.
+/** @param {{ site?: string, days?: number | string, ga4Property?: string, crawl?: any, inspect?: string[], brand?: string, pageSize?: number, home?: string, endpoints?: any }} [opts] */
 export async function fetchGoogle({
   site,
   days = 90,
   ga4Property,
   crawl,
   inspect,
+  brand,
   pageSize = 25000,
   home,
   endpoints,
@@ -167,7 +170,15 @@ export async function fetchGoogle({
   const newQueries = await readNewQueries(c, days, queries, queriesRead, prevStart, prevEnd);
   const searchTypes = await readSearchTypes(c);
   const { byDevice, byCountry } = await readDeviceAndCountry(c);
-  const brandSplit = await readBrandSplit(c, days, prevStart, prevEnd);
+  const brandSplit = await readBrandSplit(
+    c,
+    days,
+    prevStart,
+    prevEnd,
+    queries,
+    queriesRead,
+    withSiteName(brand ?? crawl?.options?.brand, h),
+  );
   const inspection = await inspectPages(c, crawl, inspect, traffic, urls);
   const sitemaps = await readSitemaps(c);
   const { analytics, gaProp, gaRead } = await readAnalytics(c, scope, ga4Property);
@@ -377,8 +388,10 @@ async function readDeviceAndCountry({ attempt, sa }) {
 // rows. It can't be combined with a query filter.
 // https://developers.google.com/search/blog/2026/11/search-analytics-api-update
 // The period before is compared only when fully labelled, so a non-brand fall hidden by brand growth is noted.
+// Without the label, the query rows are split by the brand names (names, with the site's own name added), which leaves
+// out the anonymized queries.
 const BRAND_FROM = "2026-02-21";
-async function readBrandSplit({ attempt, notes, sa }, days, prevStart, prevEnd) {
+async function readBrandSplit({ attempt, notes, sa, rowsFor }, days, prevStart, prevEnd, queries, queriesRead, names) {
   let brandSplit = null;
   await attempt("the brand and non-brand split in Search Console", SC_API, async () => {
     const split = async (dates = {}) => {
@@ -391,17 +404,40 @@ async function readBrandSplit({ attempt, notes, sa }, days, prevStart, prevEnd) 
           }
         : null;
     };
+    const byNames = list => {
+      const s = { branded: { clicks: 0, impressions: 0 }, nonBranded: { clicks: 0, impressions: 0 } };
+      for (const q of list) {
+        const side = s[hasBrand(q.query, names) ? "branded" : "nonBranded"];
+        side.clicks += q.clicks;
+        side.impressions += q.impressions;
+      }
+      return s;
+    };
+    const ineligible =
+      "Search Console labels brand searches only for top-level properties with enough searches (data from 21 Feb 2026), and this property isn't eligible";
+    let was;
     brandSplit = await split();
-    if (!brandSplit)
-      return void notes.push(
-        "Search Console labels brand searches only for top-level properties with enough searches (data from 21 Feb 2026), and this property isn't eligible, so there's no brand and non-brand split.",
+    if (brandSplit) {
+      if (2 * days + 2 > 482) return; // no full period before: readTrafficChange's note says so
+      if (prevStart < BRAND_FROM)
+        return void notes.push(
+          `Search Console labels brand searches from 21 Feb 2026, and the period before starts on ${prevStart}, so the brand and non-brand split isn't compared with the period before.`,
+        );
+      was = await split({ startDate: prevStart, endDate: prevEnd });
+    } else {
+      if (!queriesRead) return void notes.push(`${ineligible}, so there's no brand and non-brand split.`);
+      brandSplit = { names: names.split("|"), ...byNames(queries) };
+      notes.push(
+        `${ineligible}, so the brand split uses your brand names instead (${brandSplit.names.join(", ")}; pass more with --brand): SEO Supervisor's own split, not Google's label. It counts only the searches Search Console lists, so the two sides don't add up to the site's total.`,
       );
-    if (2 * days + 2 > 482) return; // no full period before: readTrafficChange's note says so
-    if (prevStart < BRAND_FROM)
-      return void notes.push(
-        `Search Console labels brand searches from 21 Feb 2026, and the period before starts on ${prevStart}, so the brand and non-brand split isn't compared with the period before.`,
+      if (2 * days + 2 > 482) return;
+      was = byNames(
+        (await rowsFor(["query"], { startDate: prevStart, endDate: prevEnd })).map(r => ({
+          query: r.keys[0],
+          ...ci(r),
+        })),
       );
-    const was = await split({ startDate: prevStart, endDate: prevEnd });
+    }
     if (!was) return;
     brandSplit.previous = { from: prevStart, to: prevEnd, ...was };
     const [b0, b1, n0, n1] = [
@@ -1362,6 +1398,7 @@ async function fetchCli(args) {
     ga4Property: str(args["ga4-property"]),
     crawl,
     inspect: inspect.map(s => s.trim()).filter(s => s && !s.startsWith("#")),
+    brand: str(args.brand) ?? undefined,
   });
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, JSON.stringify(r, null, 2));
@@ -1375,7 +1412,7 @@ async function fetchCli(args) {
 const str = v => (typeof v === "string" ? v : null);
 const USAGE = `usage: node google.mjs connect [--client-file client_secret.json | --service-account key.json] [--no-browser] [--print-url] [--paste]
        node google.mjs guide | status | disconnect
-       node google.mjs fetch --site https://www.example.com [--days 90] [--ga4-property <id>] [--crawl seo-audit/seo-crawl.json] [--inspect pages.txt] [--inspect-urls /a/,/b/] [--out seo-audit/google.json]
+       node google.mjs fetch --site https://www.example.com [--days 90] [--ga4-property <id>] [--crawl seo-audit/seo-crawl.json] [--inspect pages.txt] [--inspect-urls /a/,/b/] [--brand "Acme|Acme Ltd"] [--out seo-audit/google.json]
        node google.mjs submit-sitemap --site https://www.example.com --sitemap https://www.example.com/sitemap.xml [--yes] [--no-browser] [--print-url]`;
 
 const COMMANDS = {
@@ -1398,6 +1435,7 @@ const FLAGS = [
   "crawl",
   "inspect",
   "inspect-urls",
+  "brand",
   "out",
   "sitemap",
 ];

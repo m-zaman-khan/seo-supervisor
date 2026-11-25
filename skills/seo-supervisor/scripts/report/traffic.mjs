@@ -1,6 +1,6 @@
 // @ts-check
 // Search and analytics lines for findings, plan rows and the search panels.
-import { esc, fmtDate, num, obj, plural } from "./format.mjs";
+import { esc, fmtDate, num, obj, plural, isText } from "./format.mjs";
 import { periodOf } from "./sources.mjs";
 
 // Matomo and PostHog: a page counts only with visits above zero, and dates show only when they are dates.
@@ -87,6 +87,12 @@ const GTYPE = {
 };
 // Google's own brand label from the Search Analytics API: numbers only, both sides or nothing.
 const brandSide = x => (obj(x) && Number.isFinite(x.clicks) && Number.isFinite(x.impressions) ? x : null);
+// names: Google gave no label, so google.mjs split the listed searches by these brand names.
+export const byBrandNames = b => Array.isArray(b?.names) && b.names.length > 0 && b.names.every(isText);
+export const brandLabel = b =>
+  byBrandNames(b)
+    ? `Brand searches, by your brand names (${b.names.join(", ")}; SEO Supervisor's own split, not Google's label)`
+    : "Brand searches, as Google labels them";
 
 // One traffic line per path, from every source that has the page.
 export function searchTraffic({ raw }, { linked }) {
@@ -210,7 +216,7 @@ export function searchTraffic({ raw }, { linked }) {
         `Search by device: ${devices.map(([k, v]) => `${k.toLowerCase()} ${num(n(v, "clicks"))} clicks · ${num(n(v, "impressions"))} impressions`).join("; ")}${per}`,
       brandSide(raw.brandSplit?.branded) &&
         brandSide(raw.brandSplit?.nonBranded) &&
-        `Brand searches, as Google labels them: ${num(raw.brandSplit.branded.clicks)} clicks · ${num(raw.brandSplit.branded.impressions)} impressions; other searches: ${num(raw.brandSplit.nonBranded.clicks)} clicks · ${num(raw.brandSplit.nonBranded.impressions)} impressions${perOf("brandSplit")}`,
+        `${brandLabel(raw.brandSplit)}: ${num(raw.brandSplit.branded.clicks)} clicks · ${num(raw.brandSplit.branded.impressions)} impressions; other searches: ${num(raw.brandSplit.nonBranded.clicks)} clicks · ${num(raw.brandSplit.nonBranded.impressions)} impressions${perOf("brandSplit")}`,
       countries.length &&
         `Search clicks by country: ${countries.map(([k, v]) => `${k.toUpperCase()} ${num(n(v, "clicks"))}`).join(" · ")}${per}`,
       anomalies.length &&

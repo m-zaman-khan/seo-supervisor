@@ -3,6 +3,7 @@
 // escapes the text from logs, Search Console and the crawl.
 import { fmtDate, num, obj, plural, isCount, isText, notePath } from "../format.mjs";
 import { fromLine, periodOf, sameSource } from "../sources.mjs";
+import { brandLabel, byBrandNames } from "../traffic.mjs";
 
 const arr = x => (Array.isArray(x) ? x.filter(obj) : []);
 const fin = Number.isFinite;
@@ -136,7 +137,7 @@ export function brandTrendPanel({ raw }) {
     title: "Brand and other searches over time",
     blocks: [
       {
-        p: `${fromLine(raw, "brandSplit")} Brand searches, as Google labels them: ${move("branded")}; other searches: ${move("nonBranded")}. Growth that comes only from people who already know the brand isn't new reach. Information only.`.trim(),
+        p: `${fromLine(raw, "brandSplit")} ${brandLabel(b)}: ${move("branded")}; other searches: ${move("nonBranded")}. Growth that comes only from people who already know the brand isn't new reach.${byBrandNames(b) ? " It counts only the searches Search Console lists, so the two sides don't add up to the site's total." : ""} Information only.`.trim(),
       },
       {
         head: ["Period", "Brand clicks", "Brand impressions", "Other clicks", "Other impressions"],

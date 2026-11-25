@@ -79,6 +79,37 @@ test("keyword ideas show what people searched for on the site, with the page alr
   assert.match(md, /site's own search/);
 });
 
+test("a brand split by the owner's brand names says so, on the Search tab line and in the trend", () => {
+  const brandSplit = {
+    names: ["Acme", "<b>x</b>"],
+    branded: { clicks: 35, impressions: 320 },
+    nonBranded: { clicks: 40, impressions: 900 },
+    previous: {
+      from: "2026-05-01",
+      to: "2026-07-29",
+      branded: { clicks: 10, impressions: 100 },
+      nonBranded: { clicks: 100, impressions: 1500 },
+    },
+  };
+  const { md } = draw(brandTrendPanel({ raw: { brandSplit } }));
+  const label = "by your brand names (Acme, \\<b\\>x\\</b\\>; SEO Supervisor's own split, not Google's label)";
+  assert.ok(md.includes(`Brand searches, ${label}: 10 → 35 clicks`), md);
+  assert.match(md, /don't add up to the site's total/);
+  assert.doesNotMatch(md, /as Google labels them/);
+  const page = render(
+    {
+      site: { name: "S", url: "https://example.com" },
+      run: { date: "2026-11-20" },
+      findings: [],
+      passed: [],
+      brandSplit,
+    },
+    { dir: tmp(), mdFile: "a.md" },
+  );
+  assert.ok(page.md.includes(`Brand searches, ${label}: 35 clicks`), "the Search at a glance line");
+  assert.ok(page.html.includes("&lt;b&gt;x&lt;/b&gt;") && !page.html.includes("<b>x</b>"));
+});
+
 test("each data panel is null when its data is missing or empty", () => {
   const empty = {
     logScan: { bots: {}, aiReferrals: {}, googleReferrals: null, repeated404s: [] },
