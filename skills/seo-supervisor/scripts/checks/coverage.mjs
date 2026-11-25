@@ -101,23 +101,29 @@ export function checkCoverage(
   for (const p of htmlPages)
     if (!p.clientOnly && p.badUrls?.length)
       add("url-malformed", p.finalUrl, `${p.badUrls.length} address(es): ${p.badUrls.slice(0, 5).join(", ")}`);
+  const unjudged = (rule, reason) => {
+    for (const k of [...findings.keys()]) if (CHECKS[k][0] === rule) findings.delete(k);
+    evaluated.delete(rule);
+    notChecked.push({ rule, area: `${rule} ${RULES[rule][0]}`, reason });
+  };
   // One section: links from the pages left out aren't known, so depth and orphans can't be judged.
   if (SECTION) {
     extra.section = { include: INCLUDE, exclude: EXCLUDE };
     notes.push(
       `Crawled one part of the site: ${[INCLUDE.length && `paths starting with ${INCLUDE.join(" or ")}`, EXCLUDE.length && `leaving out ${EXCLUDE.join(" and ")}`].filter(Boolean).join(", ")}, plus the start page. robots.txt and the sitemap files were still read whole.`,
     );
-    for (const rule of ["LINK-01", "LINK-02"]) {
-      for (const k of [...findings.keys()]) if (CHECKS[k][0] === rule) findings.delete(k);
-      evaluated.delete(rule);
-      notChecked.push({
+    for (const rule of ["LINK-01", "LINK-02"])
+      unjudged(
         rule,
-        area: `${rule} ${RULES[rule][0]}`,
-        reason:
-          "Only part of the site was crawled (--include or --exclude), so links from the pages left out aren't known. Crawl the whole site to check this.",
-      });
-    }
+        "Only part of the site was crawled (--include or --exclude), so links from the pages left out aren't known. Crawl the whole site to check this.",
+      );
   }
+  // Past --max, the unread pages may link to any page read. Depth still holds: links are followed breadth first.
+  if (capped && !SECTION)
+    unjudged(
+      "LINK-02",
+      "The crawl stopped at --max, so the links on the pages past the limit aren't known and a page may only look unlinked. Raise --max to crawl the whole site and check this.",
+    );
   // A folder with pages below it (/blog/ for /blog/a/) is a section; every other page counts under "/".
   {
     const parts = p => new URL(p.finalUrl).pathname.split("/").filter(Boolean);

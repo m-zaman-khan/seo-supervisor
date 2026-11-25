@@ -188,3 +188,32 @@ test("a 429, or a 503 with Retry-After, the crawl still gets after its pause is 
     "a page the crawl was rate-limited on isn't dead in search either",
   );
 });
+
+test("a crawl stopped at --max judges no page an orphan, since the pages past the limit may link to it", async () => {
+  // /hub/, past the limit, is the only page linking to /leaf/.
+  const pages = {
+    "/": page("Boiler repairs in Leeds"),
+    "/leaf/": page("Radiator bleeding in Leeds"),
+    "/list/": page("All our services", links("/hub/")),
+    "/hub/": page("Heating services", links("/leaf/")),
+  };
+  const opts = {
+    robots: `User-agent: *\nAllow: /\nSitemap: ${ORIGIN}/sitemap.xml\n`,
+    files: {
+      "/sitemap.xml": xml(
+        `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/leaf/", "/list/"].map(p => `<url><loc>${ORIGIN}${p}</loc></url>`).join("")}</urlset>`,
+      ),
+    },
+  };
+  const whole = await crawlSite(pages, opts),
+    capped = await crawlSite(pages, { ...opts, args: ["--max", "3"] });
+  const orphans = r => (r.findings.find(f => f.check === "orphan")?.evidence || []).map(e => pathOf(e.url));
+  assert.deepEqual(orphans(whole), ["/list/"]);
+  assert.ok(capped.stats.capped);
+  assert.deepEqual(
+    capped.findings.filter(f => f.rule === "LINK-02"),
+    [],
+  );
+  assert.ok(!capped.passed.some(p => p.rule === "LINK-02"));
+  assert.match(capped.notChecked.find(n => n.rule === "LINK-02")?.reason || "", /--max/);
+});
