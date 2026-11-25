@@ -115,8 +115,8 @@ test("robots.txt lines crawlers skip or misread are flagged with their line numb
   const details = id => r.findings.get(id)?.evidence.map(e => e.detail);
   assert.deepEqual(details("robots-line-ignored"), [
     'line 1: "Disallow: /tmp/" comes before any User-agent line, so it belongs to no group',
-    'line 3: "Dissalow: /cart/" has an unknown field: Google reads it anyway, but crawlers that follow RFC 9309 skip it',
-    'line 4: "Disalow /checkout/" has no colon: Google reads it anyway, but crawlers that follow RFC 9309 skip it',
+    'line 3: "Dissalow: /cart/" has an unknown field: Google reads it, but other crawlers that follow RFC 9309 skip it',
+    'line 4: "Disalow /checkout/" has no colon: Google reads it, but other crawlers that follow RFC 9309 skip it',
     'line 5: "Blah: /x" has an unknown field, so crawlers skip it',
     'line 14: "No colon here at all" has no colon, so crawlers skip it',
   ]);
@@ -139,6 +139,26 @@ test("robots.txt lines crawlers skip or misread are flagged with their line numb
     assert.deepEqual(CHECKS[id]?.slice(0, 2), [rule, severity], id);
 });
 
+test("Googlebot's rules are read as Google's parser reads them: forgiven misspellings, a missing colon, field names by their start", () => {
+  for (const txt of [
+    "User-agent: *\nDisalow: /\n",
+    "User-agent *\nDisallow /\n",
+    "User-agent: *\nDisallowed: /\n",
+    "User agent: Googlebot\nDissallow: /\n\nUser-agent: *\nAllow: /\n",
+  ]) {
+    const r = robotsOf(txt);
+    assert.ok(r.findings.has("robots-blocks-all"), txt);
+    assert.match(r.findings.get("robots-line-ignored").evidence[0].detail, /Google reads it, but other crawlers/, txt);
+  }
+  // Other crawlers keep the standard's reading.
+  const gpt = robotsOf("User-agent: *\nAllow: /\n\nUser-agent: GPTBot\nDisalow: /\n");
+  assert.ok(!gpt.findings.has("ai-bots-blocked") && !gpt.findings.has("robots-blocks-all"));
+  // Google takes whitespace for the colon only when a key and one value are left.
+  const three = robotsOf("User-agent: *\nDisallow / for now\n");
+  assert.ok(!three.findings.has("robots-blocks-all"));
+  assert.match(three.findings.get("robots-line-ignored").evidence[0].detail, /has no colon, so crawlers skip it$/);
+});
+
 const fakeSite = routes => async url => {
   const r = routes[new URL(url).pathname];
   return new Response(r ? r[1] : "", { status: r ? r[0] : 404, headers: { "content-type": "text/plain" } });
@@ -159,6 +179,7 @@ test("deploy-check reads robots.txt as Googlebot does", async () => {
   assert.equal((await deploy("User-agent: *\nAllow: /\n\nUser-agent: googlebot/2.1\nDisallow: /\n")).state, "blocker");
   assert.equal((await deploy("User-agent: *\nDisallow: /\n")).state, "blocker");
   assert.equal((await deploy("User-agent: *\nDisallow: /private\n")).state, "ok");
+  assert.equal((await deploy("User-agent: *\nDisalow: /\n")).state, "blocker", "Google reads Disalow as Disallow");
 });
 
 // The file and entry checks on sitemaps read by findSitemaps, as the crawler runs them.
@@ -350,9 +371,9 @@ test("a noindex page that robots.txt blocks for Googlebot is noindex-blocked, ju
       "/list/": page("Price list", "", noindex),
       "/open/": page("Thanks for your booking", "", noindex),
     },
-    // Googlebot has its own group, so the `*` group's /drafts/ rule isn't Google's.
+    // Googlebot has its own group, so the `*` group's /drafts/ rule isn't Google's; Google reads Disalow as Disallow.
     {
-      robots: "User-agent: *\nDisallow: /drafts/\n\nUser-agent: Googlebot\nDisallow: /private/\nDisallow: /*?print\n",
+      robots: "User-agent: *\nDisallow: /drafts/\n\nUser-agent: Googlebot\nDisalow: /private/\nDisallow: /*?print\n",
       args: ["--include-query"],
     },
   );

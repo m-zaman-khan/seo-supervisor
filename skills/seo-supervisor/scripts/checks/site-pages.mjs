@@ -70,7 +70,7 @@ export function checkPages(site) {
     if (/[A-Z]/.test(x.pathname) || /_/.test(x.pathname) || /%20| /.test(x.pathname) || /\/\//.test(x.pathname))
       add("url-format", p.url);
   }
-  const google = robots && groupOf(robots, "googlebot"); // the group Googlebot obeys
+  const google = robots && groupOf(robots.google, "googlebot"); // the group Googlebot obeys
   for (const [u, e] of smSet) {
     const p = pages.get(u);
     if (!p) continue;

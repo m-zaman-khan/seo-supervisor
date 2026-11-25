@@ -5,11 +5,29 @@
 // GPTBot, as in Google's open-source parser and RFC 9309. agents: those names, lowercased; names: the lines as written;
 // versioned: the lines that carried more, for a note. Content-Signal and aipref Content-Usage lines (rules inside a
 // group, draft-ietf-aipref-attach-05) go on their group's signals and usage, or on loose before the first User-agent
-// line; line is 1-based.
+// line; line is 1-based. google is the file as Googlebot reads it, for judging Googlebot (see googleField).
 // https://github.com/google/robotstxt
 // https://www.rfc-editor.org/rfc/rfc9309#section-2.2.1
 /** @param {string} txt */
 export function parseRobots(txt) {
+  return { ...readRobots(txt, false), google: readRobots(txt, true) };
+}
+// Google's parser reads a field by its start and forgives these misspellings, and takes whitespace for a missing colon
+// when only a key and a value are left. RFC 9309 crawlers read only the exact names, each followed by a colon.
+// https://github.com/google/robotstxt/blob/master/robots.cc
+// https://www.rfc-editor.org/rfc/rfc9309#section-2.2
+const GOOGLE_FIELDS = /** @type {[string, RegExp][]} */ ([
+  ["user-agent", /^(?:user-agent|useragent|user agent)/],
+  ["allow", /^allow/],
+  ["disallow", /^(?:disallow|dissallow|dissalow|disalow|diasllow|disallaw)/],
+  ["sitemap", /^(?:sitemap|site-map)/],
+]);
+/** The field Google reads a lowercased key as, or null. @param {string} key */
+export const googleField = key => GOOGLE_FIELDS.find(([, re]) => re.test(key))?.[0] ?? null;
+/** @param {string} line */
+export const keyAndValue = line => /^\S+\s+\S+$/.test(line);
+/** @param {string} txt @param {boolean} google */
+function readRobots(txt, google) {
   /** @type {{ agents: string[], names: string[], rules: { allow: boolean, path: string }[], signals: { line: number, k: string, v: string }[], usage: { line: number, k: string, v: string }[] }[]} */
   const groups = [];
   const sitemaps = [],
@@ -20,9 +38,10 @@ export function parseRobots(txt) {
     .split(/\r?\n/)
     .forEach((raw, i) => {
       const line = raw.replace(/#.*/, "").trim(),
-        c = line.indexOf(":");
+        c = google && !line.includes(":") && keyAndValue(line) ? line.search(/\s/) : line.indexOf(":");
       if (c < 0) return;
-      const k = line.slice(0, c).trim().toLowerCase(),
+      const key = line.slice(0, c).trim().toLowerCase(),
+        k = google ? (googleField(key) ?? key) : key,
         v = line.slice(c + 1).trim();
       if (k === "sitemap") {
         if (v) sitemaps.push(v);

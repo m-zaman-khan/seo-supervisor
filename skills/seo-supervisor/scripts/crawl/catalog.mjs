@@ -872,7 +872,7 @@ export const CHECKS = {
     "MAP-05",
     "low",
     n => `robots.txt has ${n} line(s) that crawlers skip`,
-    "Crawlers read only the fields they know (`User-agent`, `Allow`, `Disallow` and `Sitemap`), each followed by a colon, and an `Allow` or `Disallow` rule only inside a group that starts with a `User-agent:` line. They skip any other line without a word, so a misspelt `Disallow` quietly lets them crawl what it was meant to block. Google's own parser forgives a missing colon and a few common misspellings, such as `Disalow`, but crawlers that follow the robots.txt standard (RFC 9309) don't. Lines other crawlers use on purpose, such as `Crawl-delay`, `Host`, `Clean-param` and `Content-Signal`, aren't counted.",
+    "Crawlers read only the fields they know (`User-agent`, `Allow`, `Disallow` and `Sitemap`), each followed by a colon, and an `Allow` or `Disallow` rule only inside a group that starts with a `User-agent:` line. They skip any other line without a word, so a misspelt `Disallow` quietly lets them crawl what it was meant to block. Google's own parser forgives a missing colon and a few common misspellings, such as `Disalow`, and this audit reads Googlebot's rules the same way, but other crawlers that follow the robots.txt standard (RFC 9309) don't. Lines other crawlers use on purpose, such as `Crawl-delay`, `Host`, `Clean-param` and `Content-Signal`, aren't counted.",
     "Fix each line listed: spell the field `User-agent`, `Allow`, `Disallow` or `Sitemap`, put a colon after it, and move each rule under the `User-agent:` line it's for. Search Console's robots.txt report shows how Google read the file.",
   ],
   "ai-bots-blocked": [

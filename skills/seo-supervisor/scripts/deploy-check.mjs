@@ -167,7 +167,7 @@ export async function deployCheck(
     txt = rs === 200 && !/<html/i.test(robots.body) ? robots.body : null;
   // Googlebot obeys only its own group, or `User-agent: *` when it has none.
   const rules = txt != null ? parseRobots(txt) : null,
-    ownGoogle = rules && groupFor(rules, "googlebot");
+    ownGoogle = rules && groupFor(rules.google, "googlebot");
   if (robots.error || rs >= 500 || rs === 429)
     put(
       "robots",
@@ -180,7 +180,7 @@ export async function deployCheck(
       "warning",
       `robots.txt ${rs === 200 ? "is an HTML page, not a robots.txt file" : `answers ${rs}`}, so Google reads it as no rules: nothing is blocked, and no sitemap is listed there.`,
     );
-  else if (!allowedBy(groupOf(rules, "googlebot"), "/"))
+  else if (!allowedBy(groupOf(rules.google, "googlebot"), "/"))
     put(
       "robots",
       "blocker",

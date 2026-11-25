@@ -2,7 +2,7 @@
 // robots.txt checks, and the AI crawler access the report shows. Parsing and matching live in lib/robots.mjs.
 import { AI_BOTS, signalPlacement, aiRobots } from "./agents.mjs";
 import { quote } from "../lib/findings.mjs";
-import { allowedBy, groupFor, groupOf, parseRobots } from "../lib/robots.mjs";
+import { allowedBy, googleField, groupFor, groupOf, keyAndValue, parseRobots } from "../lib/robots.mjs";
 export { allowedBy, groupFor, groupOf, parseRobots, ruleRe } from "../lib/robots.mjs";
 
 // Returns the parsed rules (null when unreadable), whether the server failed, and the `User-agent: *` group.
@@ -41,8 +41,8 @@ export function checkRobots(robotsRes, { add, evalRules, startOrigin: START_ORIG
     );
   else {
     // Judged as Googlebot reads it: its own group if it has one, else `User-agent: *`.
-    const google = groupOf(robots, "googlebot"),
-      which = groupFor(robots, "googlebot")
+    const google = groupOf(robots.google, "googlebot"),
+      which = groupFor(robots.google, "googlebot")
         ? "Googlebot's own group (User-agent: Googlebot)"
         : "User-agent: *, which Googlebot follows as it has no group of its own,";
     if (google && !allowedBy(google, "/"))
@@ -72,14 +72,9 @@ export function checkRobots(robotsRes, { add, evalRules, startOrigin: START_ORIG
   return { robots, robotsDown, star };
 }
 
-// Google's parser matches a key by its start and forgives these misspellings, and a missing colon when a key and one
-// value are left; RFC 9309 crawlers don't. Google skips the fields in OTHER_FIELDS, but other crawlers read them.
+// Google skips the fields in OTHER_FIELDS, but other crawlers read them.
 // https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt
-// https://github.com/google/robotstxt/blob/master/robots.cc
-// https://www.rfc-editor.org/rfc/rfc9309#section-2.2
-const GOOGLE_KEY =
-    /^(?:user-?agent|user agent|allow|disallow|dissallow|dissalow|disalow|diasllow|disallaw|sitemap|site-map)/,
-  OTHER_FIELDS = new Set([
+const OTHER_FIELDS = new Set([
     "crawl-delay",
     "host",
     "clean-param",
@@ -100,11 +95,11 @@ export function robotsLint(txt) {
     const c = line.indexOf(":"),
       key = (c < 0 ? line.split(/\s+/)[0] : line.slice(0, c).trim()).toLowerCase(),
       at = `line ${i + 1}: ${quote(line)}`,
-      forgiven = GOOGLE_KEY.test(key) && (c >= 0 || line.split(/\s+/).length === 2),
+      forgiven = googleField(key) !== null && (c >= 0 || keyAndValue(line)),
       skipped = why =>
         out.push([
           "robots-line-ignored",
-          `${at} ${why}${forgiven ? ": Google reads it anyway, but crawlers that follow RFC 9309 skip it" : ", so crawlers skip it"}`,
+          `${at} ${why}${forgiven ? ": Google reads it, but other crawlers that follow RFC 9309 skip it" : ", so crawlers skip it"}`,
         ]);
     if (c < 0) skipped("has no colon");
     else if (key === "user-agent") grouped = true;
