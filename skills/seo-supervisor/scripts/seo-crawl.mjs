@@ -1086,7 +1086,7 @@ const NOT_CRAWLABLE = [
   [
     "CONTENT-11",
     "Spam policies (scaled content, doorways, site reputation, back-button hijacking)",
-    'Needs a read of content strategy and scripts. The crawler covers parts of it: near-duplicate pages, links in comment sections without rel="ugc" or "nofollow", inline scripts that may trap the Back button, and text for AI tools hidden in comments, hidden elements and data attributes; scripts loaded from files aren\'t read.',
+    'Needs a read of content strategy and scripts. The crawler covers parts of it: near-duplicate pages, links in comment sections without rel="ugc" or "nofollow", affiliate links without rel="sponsored" or "nofollow", inline scripts that may trap the Back button, and text for AI tools hidden in comments, hidden elements and data attributes; scripts loaded from files aren\'t read.',
   ],
   [
     "AI-02",

@@ -25,7 +25,15 @@ import { VALUED, agentFeatures, bingAiRules } from "../checks/agents.mjs";
 import { writingText, writingFeatures } from "../checks/writing.mjs";
 import { linkHreflang, mergeHreflang, languageFeatures } from "../checks/hreflang.mjs";
 import { insecureResources } from "../checks/technical.mjs";
-import { ugcLinks, backTrap, paywallLeak, lateHead, schemaIds, snippetBlocks } from "../checks/page.mjs";
+import {
+  ugcLinks,
+  affiliateLinks,
+  backTrap,
+  paywallLeak,
+  lateHead,
+  schemaIds,
+  snippetBlocks,
+} from "../checks/page.mjs";
 import { fragmentLinks } from "../checks/crawl.mjs";
 import {
   analyticsTwice,
@@ -623,6 +631,16 @@ export function analyze(url, html, headers, xRobotsLines, site) {
       .map(h => urlOr(h, rec.base))
       .filter(x => x && /^https?:$/.test(x.protocol))
       .map(x => x.href),
+    affiliate: affiliateLinks(body),
+    // Links carrying utm_ tags; checks/site-content.mjs keeps the ones to the site itself.
+    utm: [
+      ...new Set(
+        anchors
+          .map(a => (a.href?.trim() ? resolve(a.href.trim()) : null))
+          .filter(x => x && /^https?:$/.test(x.protocol) && [...x.searchParams.keys()].some(k => /^utm_/i.test(k)))
+          .map(x => x.href),
+      ),
+    ],
     backTrap: backTrap(html),
     paywall: paywallLeak(body, nodes),
     late,

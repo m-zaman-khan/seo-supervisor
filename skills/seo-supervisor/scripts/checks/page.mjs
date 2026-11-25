@@ -14,6 +14,17 @@ export const CHECKS = {
     'Spammers leave comments to get links to their own sites. Google\'s guidance on user-generated spam says to add `rel="ugc"` or `rel="nofollow"` to all links in content from users you don\'t trust, so those links pass nothing on and the spam isn\'t worth posting. These links sit in a comment section (WordPress-style comment markup, or schema.org Comment markup) and carry neither, nor `rel="sponsored"`. Links your own staff added in a reply, or from users you trust, can stay as they are.',
     'Add `rel="ugc"` (or `rel="nofollow ugc"`) to links in comments, through the comment template or the comment plugin\'s settings. Google also suggests holding comments for approval and keeping posts from new users out of search (noindex) until they\'ve earned trust.',
   ],
+  // Google asks for rel="sponsored" on paid links and still accepts nofollow; its spam policies allow affiliate links
+  // "treated appropriately".
+  // https://developers.google.com/search/docs/crawling-indexing/qualify-outbound-links
+  // https://developers.google.com/search/docs/essentials/spam-policies
+  "affiliate-link-followed": [
+    "CONTENT-11",
+    "low",
+    n => `${n} page(s) have affiliate links without rel="sponsored" or rel="nofollow"`,
+    'These links go through an affiliate network, or carry Amazon\'s affiliate tag (tag=), so the site is paid when a visitor buys. Google asks for `rel="sponsored"` on links that are paid for (it still accepts `rel="nofollow"`), and its spam policies allow affiliate links when they\'re "treated appropriately": a paid link that passes ranking credit counts as link spam. The networks are our own list (Amazon\'s tag, amzn.to, Awin, ShareASale, Rakuten, CJ, Impact, Partnerize, Skimlinks, Sovrn, ClickBank, AvantLink, Pepperjam, Tradedoubler, Webgains and eBay\'s), so links cloaked behind your own address (/go/…) aren\'t seen.',
+    'Add `rel="sponsored"` to affiliate links, in the link component, the template or the affiliate plugin\'s settings (most have an option for it). Telling visitors the links earn you money is a separate, legal matter in many countries.',
+  ],
   // Spam since 15 Jun 2026. Google names no code, so the pattern is local.
   // https://developers.google.com/search/blog/2026/04/back-button-hijacking
   "back-button-trap": [
@@ -127,6 +138,25 @@ export const ugcLinks = body =>
     .filter(a => !/\b(ugc|nofollow|sponsored)\b/i.test(attr(a, "rel") || ""))
     .map(a => attr(a, "href")?.trim())
     .filter(Boolean);
+
+// ---------- affiliate links (CONTENT-11) ----------
+// Affiliate networks' link hosts (a local list) and Amazon with its associate tag.
+const AFFILIATE =
+  /(?:^|\.)(?:amzn\.to|amzn\.eu|awin1\.com|shareasale\.com|shrsl\.com|linksynergy\.com|anrdoezrs\.net|dpbolvw\.net|jdoqocy\.com|kqzyfj\.com|tkqlhce\.com|sjv\.io|pxf\.io|7eer\.net|ojrq\.net|prf\.hn|skimresources\.com|redirectingat\.com|viglink\.com|clickbank\.net|avantlink\.com|pntra\.com|pntrs\.com|gopjn\.com|tradedoubler\.com|webgains\.com|rover\.ebay\.com)$/i;
+const affiliate = h => {
+  const x = URL.canParse(h) ? new URL(h) : null;
+  return (
+    !!x &&
+    /^https?:$/.test(x.protocol) &&
+    (AFFILIATE.test(x.hostname) || (/(?:^|\.)amazon\.[a-z.]+$/i.test(x.hostname) && x.searchParams.has("tag")))
+  );
+};
+/** Hrefs of affiliate links without rel sponsored or nofollow. body is the page body without scripts. */
+export const affiliateLinks = body =>
+  [...body.matchAll(/<a\b[^>]*>/gi)]
+    .map(m => attrs(m[0]))
+    .filter(a => !/\b(?:sponsored|nofollow)\b/i.test(a.rel || "") && affiliate((a.href || "").trim()))
+    .map(a => a.href.trim());
 
 // ---------- back-button hijacking (CONTENT-11) ----------
 // One inline script that changes history with no user event in it (so on load or a timer) and whose popstate handler

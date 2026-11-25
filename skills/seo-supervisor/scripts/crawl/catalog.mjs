@@ -1188,6 +1188,15 @@ Object.assign(CHECKS, {
     "These URLs add parameters (a filter, a sort order, an option) to a page the crawl also found without them, and nothing keeps them out of the index: they have no canonical, or one that keeps the parameters. Google then has several URLs for one page, crawls them all and picks a canonical itself, which may not be the one you want.",
     "Give each parameter version a canonical to the clean URL (or noindex, follow for search and result pages), built from the path, never the request URL. Don't give them a canonical to themselves.",
   ],
+  // Google: when linking within a site, link to the canonical URL rather than a duplicate.
+  // https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls
+  "internal-link-utm": [
+    "CRAWL-10",
+    "low",
+    n => `${n} page(s) link to the site's own pages with utm_ tracking tags`,
+    "These links go to pages on this site with campaign tags in the address (utm_source, utm_medium, utm_campaign…). Each tagged address is another URL for the same page, which crawlers find and fetch, and Google asks sites to link to the canonical URL rather than a duplicate. Analytics tools read utm_ tags as the start of a new campaign visit, so a visitor who clicks one inside the site can be counted as coming from that campaign instead of from where they really came. The tags are meant for links from other places, such as emails, ads and social posts.",
+    "Link to the plain address. To measure clicks on a banner or button inside the site, use an analytics event on the click instead of utm_ tags.",
+  ],
   "url-malformed": [
     "CRAWL-07",
     "medium",

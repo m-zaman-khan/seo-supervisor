@@ -43,6 +43,9 @@ export function pageSignals(site, { capped = false, section = false } = {}) {
   for (const { finalUrl: u, pageChecks: r } of read) {
     const away = r.ugc.filter(h => !selfHosts.has(bareHost(new URL(h).host)));
     if (away.length) add("ugc-link-followed", u, `${away.length} link(s), e.g. ${away[0]}`);
+    if (r.affiliate.length) add("affiliate-link-followed", u, `${r.affiliate.length} link(s), e.g. ${r.affiliate[0]}`);
+    const utm = r.utm.filter(h => selfHosts.has(bareHost(new URL(h).host)));
+    if (utm.length) add("internal-link-utm", u, `${utm.length} link(s), e.g. ${utm[0]}`);
     if (r.backTrap) add("back-button-trap", u, r.backTrap);
     if (r.paywall) add("paywall-text-sent", u, `about ${r.paywall.words} words inside ${r.paywall.selector}`);
     if (r.late.length) add("head-tags-late", u, `in the body: ${r.late.join(", ")}`);

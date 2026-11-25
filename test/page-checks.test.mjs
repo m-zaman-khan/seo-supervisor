@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { serve } from "./serve.mjs";
 import { SCRIPTS, node, tmp } from "./helpers.mjs";
 import {
+  affiliateLinks,
   backTrap,
   identityDrift,
   identityNoId,
@@ -108,6 +109,30 @@ test("ugcLinks: links in comment areas without ugc, nofollow or sponsored; other
     [],
     "an area that isn't closed is skipped, never guessed",
   );
+});
+
+// ---------- affiliate links ----------
+test("affiliateLinks: links through affiliate networks or with Amazon's tag, without sponsored or nofollow", () => {
+  assert.deepEqual(
+    affiliateLinks(
+      '<a href="https://www.amazon.co.uk/dp/B0C1?tag=leedsheat-21&amp;th=1">Buy</a> <a href="https://amzn.to/3xYz">Kettle</a> <a href="https://www.awin1.com/cread.php?awinmid=1&amp;p=x">Boiler</a> <a rel="noopener" href="https://click.linksynergy.com/deeplink?id=x">Radiator</a> <a href="https://goto.target.com/c/1/2/3">Target</a>',
+    ),
+    [
+      "https://www.amazon.co.uk/dp/B0C1?tag=leedsheat-21&th=1",
+      "https://amzn.to/3xYz",
+      "https://www.awin1.com/cread.php?awinmid=1&p=x",
+      "https://click.linksynergy.com/deeplink?id=x",
+    ],
+  );
+  for (const [why, html] of [
+    ["sponsored", '<a rel="sponsored" href="https://amzn.to/3xYz">x</a>'],
+    ["nofollow, which Google also accepts", '<a rel="nofollow noopener" href="https://www.awin1.com/cread.php">x</a>'],
+    ["both", '<a rel="sponsored nofollow" href="https://www.shareasale.com/r.cfm?b=1">x</a>'],
+    ["an Amazon link with no tag", '<a href="https://www.amazon.com/dp/B0C1">x</a>'],
+    ["a look-alike host", '<a href="https://notawin1.com/x">x</a>'],
+    ["a relative link", '<a href="/go/boiler/">x</a>'],
+  ])
+    assert.deepEqual(affiliateLinks(html), [], why);
 });
 
 // ---------- Back-button hijacking ----------
@@ -409,7 +434,20 @@ test("undefinedIds: a reference with a #part on this site that no crawled page d
 // ---------- the crawl ----------
 test("the crawl flags each check on its own page, at low severity under the owning rule, and the clean pages stay clean", async () => {
   const late = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${ld(ORG, SITE)}</head><body><main><h1>Boiler servicing prices</h1><p>${COPY}</p></main><title>Boiler servicing prices in Leeds</title><meta name="description" content="What a boiler service costs in Leeds."><link rel="canonical" href="https://site.example/late/"></body></html>`;
-  const links = ["/ugc/", "/ugc-ok/", "/back/", "/spa/", "/paid/", "/teaser/", "/late/", "/name/", "/noid/", "/ref/"]
+  const links = [
+    "/ugc/",
+    "/ugc-ok/",
+    "/back/",
+    "/spa/",
+    "/paid/",
+    "/teaser/",
+    "/late/",
+    "/name/",
+    "/noid/",
+    "/ref/",
+    "/picks/",
+    "/utm/",
+  ]
     .map(p => `<a href="${p}">Page ${p}</a>`)
     .join(" ");
   const r = await crawlSite({
@@ -445,6 +483,12 @@ test("the crawl flags each check on its own page, at low severity under the owni
     "/ref/": page("Boiler care guide", {
       graph: [ORG, SITE, { "@type": "Article", headline: "Boiler care guide", publisher: { "@id": "#organization" } }],
     }),
+    "/picks/": page("Our favourite radiator valves", {
+      body: '<a href="https://amzn.to/3xYz">Buy the valve</a> <a rel="sponsored" href="https://www.awin1.com/cread.php?p=1">Buy the key</a> <a href="https://www.amazon.co.uk/dp/B0C1">See the kettle</a>',
+    }),
+    "/utm/": page("Winter boiler offer", {
+      body: '<a href="/?utm_source=banner&amp;utm_medium=site">Home</a> <a href="https://site.example/ugc/?utm_campaign=winter">Comments</a> <a href="https://partner.example/?utm_source=leedsheating">Partner</a>',
+    }),
   });
   const expect = {
     "ugc-link-followed": ["CONTENT-11", "/ugc/", /1 link\(s\), e\.g\. https:\/\/spam\.example\/pills/],
@@ -457,6 +501,12 @@ test("the crawl flags each check on its own page, at low severity under the owni
       "SCHEMA-02",
       "/ref/",
       /^no crawled page describes http:\/\/127\.0\.0\.1:\d+\/ref\/#organization$/,
+    ],
+    "affiliate-link-followed": ["CONTENT-11", "/picks/", /^1 link\(s\), e\.g\. https:\/\/amzn\.to\/3xYz$/],
+    "internal-link-utm": [
+      "CRAWL-10",
+      "/utm/",
+      /^2 link\(s\), e\.g\. http:\/\/127\.0\.0\.1:\d+\/\?utm_source=banner&utm_medium=site$/,
     ],
   };
   for (const [check, [rule, path, detail]] of Object.entries(expect)) {
