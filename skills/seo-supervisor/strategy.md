@@ -172,6 +172,8 @@ A SaaS that keeps comparison pages re-runs this to watch for changes (SVC-09).
 
 One format for setup's drafts and for `/seo-brief`. Use only facts from the site or the owner; write anything else as a visible `[owner: …]` placeholder. The profile's claims lists beat the site's own copy: a claim the profile bans or hasn't confirmed is a question for the owner, not a fact.
 
+**First, check whether a page already answers the topic.** Look in the last crawl (`seo-audit/seo-crawl.json`: each page's title, H1 and H2s) and in Search Console (`pageQueries` in `seo-audit/google.json` or `gsc.json`: the pages that already show for the topic's phrases). If one does, tell the owner and brief changes to that page instead (the One page review above, then `/seo-rewrite` or fix mode): a second page on the same topic competes with the first (CONTENT-04, `query-competition`). Write a new page's brief only when no page covers it, or the owner says the topic needs its own.
+
 ```markdown
 ### Brief: {page or topic}
 Source: {Search engine, date · Search Console export, period · owner}

@@ -186,7 +186,7 @@ The rules in SKILL.md apply throughout, most of all **Plain language (CONTENT-13
    6. New pages or sections for the owner's picked targets, starting with a brief.
 2. Keep the to-do list to 10 items. Put the rest under "Later", one line each.
 3. Record the baseline: for each item's page, the clicks, impressions, click rate and position from `traffic`, with the period, plus `positions` for the whole site. Stage 6 compares against it. Give each item its **Watch** line from "How to tell it worked" below.
-4. Set "Check again after" to 30 days after today. Stage 5 moves it to 30 days after the last item goes live.
+4. Set "Check again after" to 40 days after today. Stage 5 moves it to 40 days after the last item goes live.
 5. On a later run, keep each item's number, status and baseline. Add new items under the old ones, and never renumber.
 6. Every idea you looked at and left out (from Stages 1–3, or one the owner turned down) gets a row in "Considered, not recommended": what you found and the real reason. Keep the rows on later runs, so the same idea isn't suggested again without new evidence.
 7. Before saving, re-read the plan against CONTENT-13.
@@ -263,7 +263,7 @@ Whole site: {share of queries in the top 3 and top 10, from `positions`, with th
 | A decision only the owner can make | The owner. The plan states the question and the choices. |
 
 3. Content in a CMS follows fix steps 3 and 4: drafts, and the owner's go-ahead.
-4. When an item is done and re-checked, mark it done in `grow-plan.md`. Ask the owner the date it went live, and record it. Then move "Check again after" to 30 days after the latest live date.
+4. When an item is done and re-checked, mark it done in `grow-plan.md`. Ask the owner the date it went live, and record it. Then move "Check again after" to 40 days after the latest live date.
 
 **Adds to the plan:** each item's status and its live date.
 
@@ -278,7 +278,7 @@ Whole site: {share of queries in the top 3 and top 10, from `positions`, with th
 
 **Goal:** say whether the work helped, comparing like with like, and say so plainly when it's too early to tell.
 
-Google says some changes show in a few hours and others take several months, and that it's usually worth waiting a few weeks before judging the effect (SEO Starter Guide, developers.google.com/search/docs/fundamentals/seo-starter-guide, checked 21 Nov 2026). Thirty days after the change goes live gives four full weeks of data. It also covers the last 3 days, which Search Console still treats as provisional.
+Google says some changes show in a few hours and others take several months, and that it's usually worth waiting a few weeks before judging the effect (SEO Starter Guide, developers.google.com/search/docs/fundamentals/seo-starter-guide, checked 21 Nov 2026). Forty days after the change goes live is when the change check first has what it needs: it leaves out the week after the change while Google recrawls the pages, then reads 28 days, and Search Console treats its last 3 days as provisional, so day 38 is the first it can run.
 
 **Inputs:**
 - `grow-plan.md`: the "Baseline", each item's live date, and "Check again after".

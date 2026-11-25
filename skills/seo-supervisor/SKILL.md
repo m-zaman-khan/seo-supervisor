@@ -259,7 +259,7 @@ In chat, give: the score and band, and while blockers are open, the score fixing
 ### 5. Fix (fix mode only)
 
 1. Start from the latest `seo-audit.json`. Work blocker → high → medium → low, or only the IDs the user picked. Within each severity, pages with more Search Console clicks (`traffic`) go first. If the connections (step 2) haven't been offered on this project yet, offer them once before you re-audit.
-2. Fix the cause once, in the shared place: metadata helper, layout, sitemap generator, link helper, content data. Not page by page. Copy-ready code is in `frameworks/*.md` and `examples/snippets.md`.
+2. Fix the cause once, in the shared place: metadata helper, layout, sitemap generator, link helper, content data. Not page by page. Before a fix changes the title or H1 of a page in Search Console's top 3 for a search, warn the owner as "Defend the top 3" in `rewrite.md` says, and wait for their yes. Copy-ready code is in `frameworks/*.md` and `examples/snippets.md`.
 3. **Never do these without the owner's go-ahead in this conversation:**
    - editing or publishing content in a CMS or content database (Sanity, WordPress, Contentful, Shopify, Strapi and the like)
    - removing, merging, holding, unpublishing or noindexing pages
@@ -348,6 +348,7 @@ Only when the owner asks. Follow `rewrite.md` exactly.
 - Show before → after for each paragraph, and apply only on the owner's yes. CMS content follows fix steps 3–4.
 - Never change facts, numbers, prices, dates, names, brand terms, what a claim means, legal text, quotes, code or links.
 - Target phrases stay in the title, the H1 and the opening paragraph.
+- Before changing the title or H1 of a page in Search Console's top 3 for a search, warn the owner first ("Defend the top 3" in `rewrite.md`).
 - Re-crawl afterwards: the writing notes should drop.
 
 ### 11. Grow mode

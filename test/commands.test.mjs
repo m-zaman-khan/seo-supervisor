@@ -196,6 +196,17 @@ test("the other eight name the scripts, steps and questions they offer", () => {
   assert.match(read(join(SKILL, "rules", "launch-monitoring.md")), /deploy-check\.mjs/);
 });
 
+test("a brief checks for a page that already answers the topic, fix and rewrite defend top-3 pages, and grow checks again after 40 days", () => {
+  const strategy = read(join(SKILL, "strategy.md")).split("## The content brief")[1];
+  assert.match(strategy, /First, check whether a page already answers the topic/);
+  assert.match(cmd("seo-brief"), /already answers the topic/);
+  for (const t of [cmd("seo-fix"), cmd("seo-rewrite"), skill, read(join(SKILL, "rewrite.md"))])
+    assert.match(t, /Defend the top 3/);
+  const grow = read(join(SKILL, "grow.md"));
+  assert.match(grow, /Set "Check again after" to 40 days after today/);
+  assert.doesNotMatch(grow, /"Check again after" to 30 days/);
+});
+
 test("the README, package and marketplace list all ten commands", () => {
   const readme = read(join(ROOT, "README.md")),
     table = readme.split("## Commands")[1].split("\n## ")[0];

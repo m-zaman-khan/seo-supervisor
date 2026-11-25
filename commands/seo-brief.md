@@ -13,6 +13,7 @@ Follow the brief format in `strategy.md` exactly, with its headings: Intent · T
 
 - **Read-only.** Write only in `seo-audit/briefs/`. Never edit the project's code, content or config.
 - **Facts:** use only what the site or the owner says. Anything else is a visible `[owner: …]` placeholder.
+- **An existing page first:** before anything else, check whether a page on the site already answers the topic, as "The content brief" in `strategy.md` says. If one does, say which, and brief changes to it unless the owner wants a new page.
 - **Intent first:** state the page's search intent, and get the owner's OK on it before reading any search results.
 - **What ranks:** look at the search results only with outside checks on and `intent` in `outsideChecks.approved` (`seo-audit/settings.json` or the SEO profile; if neither says, ask once). Name the search engine and the date. Never invent volumes or rankings.
 - **Keyword ideas:** when `seo-audit/` has `google.json` or `gsc.json`, run `keyword-ideas.mjs` as SKILL.md's Keyword ideas says, and show the ideas with their sources. Only phrases the owner picks become targets.

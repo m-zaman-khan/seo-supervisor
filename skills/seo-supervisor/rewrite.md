@@ -40,6 +40,8 @@ Keep that voice in every rewrite. A plain rewrite in a different voice is a wors
 
 The target phrases are the profile's (`docs/seo-profile.md`, "Target phrases") and the page's top Search Console queries (`pageQueries` in `seo-audit/gsc.json` or `seo-audit/google.json`, the top 5 by clicks). Where they are in the title, the H1 or the opening paragraph now, they stay there. Leave the title and H1 alone unless the owner asks. Don't add extra copies of a phrase.
 
+**Defend the top 3.** Before you change the title or H1 of a page that Search Console shows at an average position of 3 or better for a search (`pageQueries`, with 100 or more impressions in the period: our own line), warn the owner first: name those searches and their clicks, say the new wording could lose them, and keep their phrase in the new title or H1. Change it only on the owner's yes, and suggest a change check (`change-check.mjs`) 40 days after it goes live.
+
 ## How it runs
 
 1. **Show before → after** for each paragraph you change. Skip the ones you don't. Under each, say in one line what changed, such as "split one long sentence; cut 'delve into'".
