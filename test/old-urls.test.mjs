@@ -254,6 +254,48 @@ test("--logs lists the pages the old site's access logs show it serving, most re
   );
 });
 
+test("--crawl adds the old crawl's redirects and WordPress /?p=N shortlinks, each with where the old site sent it", async () => {
+  const dir = tmp(),
+    out = join(dir, "old-urls.csv"),
+    local = "http://127.0.0.1:4000";
+  writeFileSync(
+    join(dir, "old.json"),
+    JSON.stringify({
+      startUrl: local + "/",
+      siteOrigin: SITE,
+      redirects: [
+        { from: local + "/old-post", to: local + "/new-post/", status: 301 },
+        { from: local + "/about", to: local + "/about/", status: 301 },
+        { from: local + "/shop", to: "https://shop.example.net/", status: 302 },
+        { from: local + "/loop", to: null, status: 301 },
+      ],
+      pages: [
+        { url: local + "/new-post/", shortlink: SITE + "/?p=12" },
+        { url: local + "/x/", shortlink: "https://wp.me/p1Ab-2" },
+        { url: local + "/y/", shortlink: SITE + "/?page_id=3&p=4" },
+        { url: local + "/z/" },
+      ],
+    }),
+  );
+  const { stdout } = await node([CLI, "--crawl", join(dir, "old.json"), "--out", out]);
+  assert.match(stdout, /4 old URLs \(the old crawl 4\)/);
+  assert.deepEqual(
+    parseCsv(readFileSync(out, "utf8")).map(r => [r.old, r.new]),
+    [
+      [SITE + "/old-post", "/new-post/"],
+      [SITE + "/shop", "https://shop.example.net/"],
+      [SITE + "/loop", ""],
+      [SITE + "/?p=12", "/new-post/"],
+    ],
+    "a slash-only redirect is the page itself",
+  );
+  writeFileSync(join(dir, "bad.json"), "{}");
+  await assert.rejects(
+    node([CLI, "--crawl", join(dir, "bad.json"), "--out", out]),
+    e => e.code === 2 && /isn't a seo-crawl\.json/.test(e.stderr),
+  );
+});
+
 test("old-urls needs a source, and --site for Search Console, the sitemaps and the logs", async () => {
   for (const args of [
     [],

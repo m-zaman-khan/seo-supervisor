@@ -11,7 +11,7 @@ import { parseArgs } from "./lib/args.mjs";
 import { Fail, runMain, warnProxy } from "./lib/cli.mjs";
 import { parseCsv } from "./lib/csv.mjs";
 import { parseRobots } from "./lib/robots.mjs";
-import { createFetcher } from "./crawl/fetch.mjs";
+import { createFetcher, mapOrigin, slashOnly, urlOr } from "./crawl/fetch.mjs";
 import { findSitemaps } from "./checks/sitemap.mjs";
 import { FILE, PROBE, parseLogLines } from "./log-scan.mjs";
 import { VERSION } from "./update-check.mjs";
@@ -19,7 +19,8 @@ import { bare, daysOf, pagePath, periodOf, readRows, refused, searchConsole } fr
 
 const UA = "seo-supervisor-crawler/" + VERSION;
 const USAGE = `usage: node old-urls.mjs --site https://www.example.com [--google [--days 480]] [--sitemap [<url>]]
-         [--pages Pages.csv] [--logs access.log] [--out seo-audit/old-urls.csv]
+         [--pages Pages.csv] [--logs access.log] [--crawl old-seo-crawl.json]
+         [--out seo-audit/old-urls.csv]
 
 The old site's addresses, most clicked first, as a CSV for seo-crawl.mjs --urls (old,new,clicks).
 Fill in the new column to make it a redirect map. Give one source or more:
@@ -32,8 +33,11 @@ Fill in the new column to make it a redirect map. Give one source or more:
   --pages <file>     a Search Console Pages export (Performance, Pages, Export, Download CSV)
   --logs <file>      the old site's access log, plain or .gz (repeat for more files): each page
                      it answered with 200 or 304, most requested first
-  --site <address>   the old site: needed for --google, --sitemap and --logs; with --pages,
-                     only its addresses are kept
+  --crawl <file>     an earlier seo-crawl.json of the old site: the addresses that redirected there,
+                     and WordPress's /?p=N shortlinks, each with where the old site sent it as its
+                     new address (change it where that page moved)
+  --site <address>   the old site: needed for --google, --sitemap and --logs; with --pages or
+                     --crawl, only its addresses are kept
   --out <file>       where the list is written (default seo-audit/old-urls.csv)`;
 
 const fileWhy = f =>
@@ -45,9 +49,9 @@ const fileWhy = f =>
       ? "an HTML page"
       : `not valid XML: ${f.invalid}`;
 
-/** rows: { url, clicks }, most clicked first, one per host and path (www and http variants as one). incomplete says why
- * the sitemaps don't cover the old site, or is null.
- * @param {{ site?: string | null, google?: boolean, days?: number | string, sitemap?: string | boolean | null, pages?: string | null, logs?: string[], home?: string, endpoints?: any, pageSize?: number }} o */
+/** rows: { url, clicks, to? }, most clicked first, one per host and path (www and http variants as one); to is the new
+ * address an old crawl gave. incomplete says why the sitemaps don't cover the old site, or is null.
+ * @param {{ site?: string | null, google?: boolean, days?: number | string, sitemap?: string | boolean | null, pages?: string | null, logs?: string[], crawl?: string | null, home?: string, endpoints?: any, pageSize?: number }} o */
 export async function oldUrlList({
   site = null,
   google = false,
@@ -55,6 +59,7 @@ export async function oldUrlList({
   sitemap = null,
   pages = null,
   logs = [],
+  crawl = null,
   home,
   endpoints,
   pageSize = 25000,
@@ -62,9 +67,9 @@ export async function oldUrlList({
   const host = site ? new URL(site).hostname : null,
     byPath = new Map(),
     notes = [],
-    counts = { google: 0, sitemap: 0, pages: 0, logs: 0 };
+    counts = { google: 0, sitemap: 0, pages: 0, logs: 0, crawl: 0 };
   // Variants of one page add up within a source; across sources the larger count stands.
-  const put = (u, clicks, from) => {
+  const put = (u, clicks, from, to = null) => {
     let x;
     try {
       x = new URL(u);
@@ -76,10 +81,11 @@ export async function oldUrlList({
     const key = bare(x.hostname) + path,
       had = byPath.get(key);
     if (!had) {
-      byPath.set(key, { url: x.origin + path, clicks, from });
+      byPath.set(key, { url: x.origin + path, clicks, from, to });
       counts[from]++;
     } else if (clicks != null)
       had.clicks = had.from === from ? (had.clicks ?? 0) + clicks : Math.max(had.clicks ?? 0, clicks);
+    if (had && to) had.to ??= to;
   };
   if (google) {
     days = daysOf(days, "old-urls");
@@ -137,6 +143,37 @@ export async function oldUrlList({
     // Requests aren't clicks, so the column stays empty; the stable sort by clicks below keeps this order.
     for (const [p] of [...requests].sort((a, b) => b[1] - a[1])) put(origin + p, null, "logs");
   }
+  // WordPress answers each /?p=N shortlink with a 301 to its post, so they're old URLs too. The new address is where
+  // the old site sent each one, on its public origin.
+  // https://developer.wordpress.org/reference/functions/wp_get_shortlink/
+  // https://developer.wordpress.org/reference/functions/redirect_canonical/
+  if (crawl) {
+    let c = null;
+    try {
+      c = JSON.parse(readFileSync(crawl, "utf8"));
+    } catch (e) {
+      if (e.code) throw e; // a file that can't be opened: runMain says why
+    }
+    if (!Array.isArray(c?.pages))
+      throw new Fail(
+        `old-urls: ${crawl} isn't a seo-crawl.json. Crawl the old site first: node seo-crawl.mjs --url <old site>.`,
+      );
+    const crawled = urlOr(c.startUrl)?.origin ?? "",
+      origin = c.siteOrigin || (site ? new URL(site).origin : crawled),
+      pub = u => mapOrigin(u, crawled, origin),
+      newOf = u => {
+        const x = urlOr(pub(u));
+        return !x ? null : x.origin === origin ? x.pathname + x.search : x.href;
+      };
+    for (const r of c.redirects || [])
+      if (typeof r?.from === "string" && !(r.to && slashOnly(r.from, r.to)))
+        put(pub(r.from), null, "crawl", r.to ? newOf(r.to) : null);
+    for (const p of c.pages) {
+      const s = typeof p?.shortlink === "string" && urlOr(pub(p.shortlink));
+      if (s && /^\?p=\d+$/.test(s.search) && bare(s.hostname) === bare(urlOr(pub(p.url))?.hostname ?? ""))
+        put(s.href, null, "crawl", newOf(p.url));
+    }
+  }
   let incomplete = null;
   if (sitemap) {
     const origin = new URL(site).origin,
@@ -166,7 +203,7 @@ export async function oldUrlList({
   }
   const rows = [...byPath.values()]
     .sort((a, b) => (b.clicks ?? -1) - (a.clicks ?? -1))
-    .map(({ url, clicks }) => ({ url, clicks }));
+    .map(({ url, clicks, to }) => ({ url, clicks, ...(to ? { to } : {}) }));
   if (rows.length > 1000)
     notes.push(
       "seo-crawl.mjs tests up to 2,000 addresses: the first 1,000 old URLs here, each with and without its trailing slash (2,000 with --old-origin). They're sorted by clicks, so the most clicked come first.",
@@ -176,12 +213,12 @@ export async function oldUrlList({
 
 const cell = s => (/[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 export const csvOf = rows =>
-  ["old,new,clicks", ...rows.map(r => `${cell(r.url)},,${r.clicks ?? ""}`)].join("\n") + "\n";
+  ["old,new,clicks", ...rows.map(r => `${cell(r.url)},${cell(r.to ?? "")},${r.clicks ?? ""}`)].join("\n") + "\n";
 
 if (isMain(import.meta.url))
   await runMain(async () => {
     const a = parseArgs(process.argv.slice(2), {
-      flags: ["site", "days", "sitemap", "pages", "out"],
+      flags: ["site", "days", "sitemap", "pages", "crawl", "out"],
       booleans: ["google"],
       lists: ["logs"],
       positionals: 0,
@@ -193,7 +230,7 @@ if (isMain(import.meta.url))
       logs = a.logs || [];
     if (logs.some(v => typeof v !== "string")) throw new Fail(USAGE);
     if (
-      !(a.google || a.sitemap || str("pages") || logs.length) ||
+      !(a.google || a.sitemap || str("pages") || str("crawl") || logs.length) ||
       ((a.google || a.sitemap || logs.length || site) && !web)
     )
       throw new Fail(USAGE);
@@ -205,6 +242,7 @@ if (isMain(import.meta.url))
       sitemap: a.sitemap ?? null,
       pages: str("pages"),
       logs,
+      crawl: str("crawl"),
     });
     const out = resolve(str("out") || "seo-audit/old-urls.csv");
     mkdirSync(dirname(out), { recursive: true });
@@ -213,6 +251,7 @@ if (isMain(import.meta.url))
       a.google && `Search Console ${r.counts.google}`,
       str("pages") && `the Pages export ${r.counts.pages}`,
       logs.length && `the server logs ${r.counts.logs}`,
+      str("crawl") && `the old crawl ${r.counts.crawl}`,
       a.sitemap && `the sitemaps ${r.counts.sitemap}${r.incomplete ? "" : ", every sitemap file loaded"}`,
     ].filter(Boolean);
     console.log(`old-urls: ${r.rows.length} old URLs (${from.join("; ")}) · wrote ${out}`);

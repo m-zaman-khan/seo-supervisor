@@ -444,7 +444,8 @@ export function analyze(url, html, headers, xRobotsLines, site) {
       if (!resolved.has(s)) resolved.set(s, urlOr(s, base));
       return resolved.get(s);
     };
-  const canon = canonicalsOf(googleHeadLinks, headers.get("link"), url, base);
+  const canon = canonicalsOf(googleHeadLinks, headers.get("link"), url, base),
+    short = headLinks.find(l => relIs(l, "shortlink") && l.href)?.href;
   const snippetCaps = directives.flatMap(r => /^max-snippet:(\d+)$/.exec(r)?.[1] ?? []).map(Number),
     snip = snippetBlocks(body);
   const rec = {
@@ -455,6 +456,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     ogImage: meta("og:image") ?? null,
     ogUrl: meta("og:url") ?? null,
     ogDescription: meta("og:description") ?? null,
+    shortlink: short ? (resolve(short)?.href ?? null) : null,
     ogImageSized: !!(meta("og:image:width") && meta("og:image:height")),
     // X reads twitter: tags from name= and falls back to property=, and the last twitter:card on the page wins.
     // From X's cards getting-started guide, archived 30 May 2025.

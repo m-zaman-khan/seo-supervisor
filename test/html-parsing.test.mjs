@@ -57,6 +57,12 @@ test("a title with &ndash; is measured by its characters, not its entity text", 
   assert.equal(rec.description, "Fixed prices — no surprises");
 });
 
+test("WordPress's shortlink is read from the head, resolved against the page", () => {
+  assert.equal(read(page("<link rel='shortlink' href='/?p=12' />")).shortlink, "https://site.example/?p=12");
+  assert.equal(read(page("")).shortlink, null);
+  assert.equal(read(page('<link rel="shortlink">')).shortlink, null, "no href, no shortlink");
+});
+
 test("attrs: the first of two same-named attributes wins, as in browsers, and values are decoded", () => {
   assert.deepEqual(attrs('<a href="/one" HREF="/two" title="x href=/three" data-x=\'&#169;\' hidden>'), {
     href: "/one",
