@@ -14,6 +14,8 @@ import {
   anomaliesIn,
   positionShares,
   indexLabel,
+  dropStartOf,
+  dropNear,
 } from "../skills/seo-supervisor/scripts/google.mjs";
 
 const CLI = join(SCRIPTS, "google.mjs");
@@ -623,6 +625,7 @@ function apiRoutes(over = {}) {
       if (body.type !== "web") return [200, { rows: typeRows[body.type]?.[d] || [] }];
       if (d === "device" || d === "country") return [200, { rows: d === "device" ? deviceRows : countryRows }];
       if (d === "searchAppearance") return [200, { rows: appearanceRows }];
+      if (d === "date") return [200, { rows: [] }];
       const look = body.dimensionFilterGroups?.[0]?.filters?.find(f => f.dimension === "searchAppearance");
       if (look) return [200, { rows: appearancePages[look.expression] || [] }];
       const all =
@@ -1113,6 +1116,166 @@ test("fetch: pages that lost clicks are inspected first, and each not-indexed pa
   }
 });
 
+// A daily series from..to with clicks per day; the weekday swing keeps it from being flat.
+const series = (days, clicksOf) =>
+  Array.from({ length: days }, (_, i) => {
+    const date = daysAgo(days + 2 - i);
+    return { date, clicks: Math.round(clicksOf(date, i) * [1, 1.1, 0.9, 1.05, 0.95, 0.8, 1.2][i % 7]) };
+  });
+test("the day a drop started is the split into the two most different daily averages, kept only when it lasts", () => {
+  const drop = series(180, (_, i) => (i < 140 ? 100 : 50));
+  const r = dropStartOf(drop);
+  assert.equal(r.date, drop[140].date);
+  assert.deepEqual(r.before.from, drop[0].date);
+  assert.deepEqual(r.after.to, drop[179].date);
+  assert.ok(r.before.perDay > 95 && r.after.perDay < 55, JSON.stringify(r));
+  assert.equal(
+    dropStartOf(series(180, (_, i) => (i < 140 || i > 170 ? 100 : 50))),
+    null,
+    "recovered: the last week is back",
+  );
+  assert.equal(dropStartOf(series(180, () => 100)), null, "no drop");
+  assert.equal(dropStartOf(series(180, (_, i) => (i < 170 ? 1 : 0))), null, "fewer than 20 clicks lost");
+  assert.equal(dropStartOf(series(180, (_, i) => (i < 140 ? 100 : 80))), null, "less than 30% lost");
+  assert.equal(dropStartOf(series(20, () => 5)), null, "too short");
+});
+
+test("a drop's start is lined up with Google's updates, data anomalies and crawls within 3 days", () => {
+  const updates = {
+    from: "2026-01-01",
+    to: "2026-11-20",
+    updates: [
+      { name: "March 2026 core update", start: "2026-03-05", end: "2026-03-19", url: "https://x.example/core" },
+      { name: "Rolling", start: "2026-05-01", end: null, url: null },
+      { name: "Too far", start: "2026-04-10", end: "2026-04-20", url: null },
+    ],
+  };
+  assert.deepEqual(dropNear("2026-04-28", updates, ["2026-04-25", "2026-04-24", "2026-05-01", "2026-05-02"]), [
+    { kind: "update", from: "2026-05-01", to: null, what: "Rolling", url: null },
+    {
+      kind: "anomaly",
+      from: "2025-05-13",
+      to: "2026-04-27",
+      what: anomaliesIn("2026-04-27", "2026-04-27")[0].what,
+      url: "https://support.google.com/webmasters/answer/6211453",
+    },
+    { kind: "crawl", from: "2026-04-25", to: "2026-04-25", what: "a crawl of this site", url: null },
+    { kind: "crawl", from: "2026-05-01", to: "2026-05-01", what: "a crawl of this site", url: null },
+  ]);
+  assert.deepEqual(
+    dropNear("2026-03-22", null, []).map(x => x.kind),
+    ["anomaly"],
+    "no list of updates: only what's known",
+  );
+});
+
+test("fetch: the day clicks dropped, read from the daily series, with what happened near it and a note", async () => {
+  const SITE = "/webmasters/v3/sites/sc-domain:example.com",
+    base = apiRoutes()[`POST ${SITE}/searchAnalytics/query`];
+  const drop = daysAgo(40);
+  const g = await fakeGoogle(
+    apiRoutes({
+      [`POST ${SITE}/searchAnalytics/query`]: hit => {
+        const b = hit.body;
+        if (b.dimensions.join() !== "date") return base(hit);
+        const rows = [];
+        for (let t = Date.parse(b.startDate); t <= Date.parse(b.endDate); t += 864e5) {
+          const d = new Date(t).toISOString().slice(0, 10);
+          if (d !== daysAgo(100)) rows.push({ keys: [d], clicks: d < drop ? 120 : 60, impressions: 3000 });
+        }
+        return [200, { rows }];
+      },
+    }),
+  );
+  const home = tmp();
+  store(home);
+  try {
+    const updates = {
+      from: daysAgo(200),
+      to: daysAgo(0),
+      updates: [{ name: "Some core update", start: daysAgo(42), end: daysAgo(30), url: "https://x.example/u" }],
+    };
+    const r = await fetchWith(g, home, { updates, crawlDates: [daysAgo(38), daysAgo(90)] });
+    assert.equal(r.dropStart.date, drop);
+    assert.equal(r.dropStart.before.from, daysAgo(182), "the period before and this one, day by day");
+    assert.equal(r.dropStart.after.to, daysAgo(3));
+    assert.deepEqual(
+      r.dropStart.near.map(x => [x.kind, x.from]),
+      [
+        ["update", daysAgo(42)],
+        ["crawl", daysAgo(38)],
+      ],
+    );
+    assert.equal(r.dropStart.updatesChecked, true);
+    const asked = g.hits.find(h => h.body.dimensions?.join() === "date").body;
+    assert.equal(asked.type, "web");
+    const note = r.notes.find(n => /dropped/.test(n));
+    assert.match(note, new RegExp(`around ${drop}`));
+    assert.match(note, /Some core update/);
+    assert.match(note, /not cause/);
+    const none = await fetchWith(g, home);
+    assert.equal(none.dropStart.updatesChecked, false);
+    assert.ok(
+      none.notes.some(n => /dropped/.test(n) && /google-updates\.mjs/.test(n)),
+      none.notes.join("\n"),
+    );
+  } finally {
+    await g.close();
+  }
+});
+
+test("fetch from the CLI lines a drop up with google-updates.json beside it and the crawls filed in history", async () => {
+  const SITE = "/webmasters/v3/sites/sc-domain:example.com",
+    base = apiRoutes()[`POST ${SITE}/searchAnalytics/query`];
+  const drop = daysAgo(40);
+  const g = await fakeGoogle(
+    apiRoutes({
+      [`POST ${SITE}/searchAnalytics/query`]: hit => {
+        const b = hit.body;
+        if (b.dimensions.join() !== "date") return base(hit);
+        const rows = [];
+        for (let t = Date.parse(b.startDate); t <= Date.parse(b.endDate); t += 864e5) {
+          const d = new Date(t).toISOString().slice(0, 10);
+          rows.push({ keys: [d], clicks: d < drop ? 120 : 60, impressions: 3000 });
+        }
+        return [200, { rows }];
+      },
+    }),
+  );
+  const home = tmp(),
+    dir = tmp();
+  store(home);
+  try {
+    mkdirSync(join(dir, "seo-audit", "history"), { recursive: true });
+    writeFileSync(join(dir, "seo-audit", "history", `${daysAgo(41)}-seo-crawl.json`), "{}");
+    writeFileSync(
+      join(dir, "seo-audit", "seo-crawl.json"),
+      JSON.stringify({ crawledAt: new Date().toISOString(), pages: [] }),
+    );
+    writeFileSync(
+      join(dir, "seo-audit", "google-updates.json"),
+      JSON.stringify({
+        googleUpdates: {
+          from: daysAgo(90),
+          to: daysAgo(0),
+          updates: [{ name: "Some core update", start: daysAgo(39), end: daysAgo(30), url: null }],
+        },
+      }),
+    );
+    await node([CLI, "fetch", "--site", "https://www.example.com"], { env: { ...homeEnv(home), ...g.env }, cwd: dir });
+    const r = JSON.parse(readFileSync(join(dir, "seo-audit", "google.json"), "utf8"));
+    assert.deepEqual(
+      r.dropStart.near.map(x => [x.kind, x.from]),
+      [
+        ["update", daysAgo(39)],
+        ["crawl", daysAgo(41)],
+      ],
+    );
+  } finally {
+    await g.close();
+  }
+});
+
 test("fetch: a note says when Search Console rows hit the 25,000-row cap", async () => {
   const SITE = "/webmasters/v3/sites/sc-domain:example.com";
   const many = Array.from({ length: 25000 }, (_, i) => ({
@@ -1282,6 +1445,7 @@ test("fetch from the CLI writes seo-audit/google.json", async () => {
       "searchTypes",
       "searchAppearance",
       "neverShown",
+      "dropStart",
       "byDevice",
       "byCountry",
       "brandSplit",

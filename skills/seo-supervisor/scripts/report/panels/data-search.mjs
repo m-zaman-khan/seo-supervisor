@@ -451,6 +451,34 @@ export function updateImpactPanel({ raw }) {
   };
 }
 
+// dropStart, from google.mjs fetch: the day clicks dropped and what happened within 3 days of it. Never a cause.
+const NEAR_KIND = { update: "Google ranking update", anomaly: "Google's data anomaly", crawl: "Crawl" };
+export function dropStartPanel({ raw }) {
+  const d = obj(raw.dropStart),
+    b = obj(d?.before),
+    a = obj(d?.after),
+    isDay = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  if (!isDay(d?.date) || !fin(b?.perDay) || !fin(a?.perDay)) return null;
+  const near = arr(d.near).filter(x => NEAR_KIND[x.kind] && isText(x.what) && isDay(x.from));
+  const when = x =>
+    x.to === x.from ? fmtDate(x.from) : `${fmtDate(x.from)} to ${isDay(x.to) ? fmtDate(x.to) : "still rolling out"}`;
+  return {
+    tab: "search-ai",
+    cls: "dropstart",
+    title: "When the drop started",
+    blocks: [
+      {
+        p: `${fromLine(raw, "dropStart")} Google Search clicks fell from about ${num(b.perDay)} a day to about ${num(a.perDay)} a day, starting around ${fmtDate(d.date)}. The start is where the daily clicks split into the two most different averages (our own rule). This is timing, not cause. Information only.`.trim(),
+      },
+      { p: near.length ? "Within 3 days of it:" : "Nothing we know of happened within 3 days of it." },
+      near.length && { rows: near.map(x => [NEAR_KIND[x.kind], `${x.what} (${when(x)})`, ": "]), bold: true },
+      d.updatesChecked !== true && {
+        p: "Google's ranking updates weren't compared, as google-updates.json doesn't cover these dates. Run google-updates.mjs for them, then fetch again.",
+      },
+    ],
+  };
+}
+
 // neverShown: indexable sitemap pages with no Search Console row in the period, fewest links in first.
 export function neverShownPanel({ raw }) {
   const n = obj(raw.neverShown),

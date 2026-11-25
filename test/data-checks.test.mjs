@@ -279,6 +279,38 @@ test("the report lists the sitemap pages Google didn't show with their links in,
   assert.doesNotMatch((await render({ neverShown: { sitemapPages: 3, pages: [] } })).md, /didn't show/);
 });
 
+test("the report says when the drop started and what happened within 3 days, as timing, escaped", async () => {
+  const dropStart = {
+    date: "2026-10-16",
+    before: { from: "2026-05-27", to: "2026-10-15", perDay: 120 },
+    after: { from: "2026-10-16", to: "2026-11-22", perDay: 60.5 },
+    near: [
+      { kind: "update", from: "2026-10-14", to: null, what: "October <i>core</i> update", url: null },
+      { kind: "crawl", from: "2026-10-17", to: "2026-10-17", what: "a crawl of this site", url: null },
+      { kind: "rumour", from: "2026-10-16", to: "2026-10-16", what: "nope" },
+    ],
+    updatesChecked: true,
+  };
+  const { html, md } = await render({ dropStart });
+  assert.ok(md.includes("## When the drop started"), md);
+  assert.ok(md.includes("fell from about 120 a day to about 60.5 a day, starting around 16 Oct 2026"), md);
+  assert.ok(
+    md.includes("- **Google ranking update**: October \\<i\\>core\\</i\\> update (14 Oct 2026 to still rolling out)"),
+    md,
+  );
+  assert.ok(md.includes("- **Crawl**: a crawl of this site (17 Oct 2026)"), md);
+  assert.ok(html.includes("October &lt;i&gt;core&lt;/i&gt; update"), "escaped");
+  assert.doesNotMatch(md, /nope|weren't compared/);
+  for (const s of [html, md]) assert.match(s, /timing, not cause/);
+  const unchecked = await render({ dropStart: { ...dropStart, near: [], updatesChecked: false } });
+  assert.match(unchecked.md, /Nothing we know of happened within 3 days/);
+  assert.match(unchecked.md, /weren't compared/);
+  const plain = await render({}),
+    score = h => h.match(/<span class="n">(\d+)<\/span>/)[1];
+  assert.equal(score(html), score(plain.html), "the score doesn't change");
+  assert.doesNotMatch(plain.md, /When the drop started/);
+});
+
 test("Google's index verdict panel shows each left-out page's label and why, escaped", async () => {
   const inspection = [
     { url: "https://www.example.com/", verdict: "PASS", coverageState: "Submitted and indexed", label: null },

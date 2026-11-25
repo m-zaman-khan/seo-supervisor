@@ -4,7 +4,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { isMain } from "./lib/is-main.mjs";
@@ -101,8 +101,9 @@ const readJson = f => {
 // ---------- fetch ----------
 // crawl, a parsed seo-crawl.json, lets URL Inspection sample key pages with no search traffic yet. inspect (paths or
 // URLs) replaces the default sample. brand ("Acme|Acme Ltd", else the crawl's --brand) splits brand searches when
-// Google labels none.
-/** @param {{ site?: string, days?: number | string, ga4Property?: string, crawl?: any, inspect?: string[], brand?: string, pageSize?: number, home?: string, endpoints?: any }} [opts] */
+// Google labels none. updates (google-updates.mjs's googleUpdates) and crawlDates (YYYY-MM-DD) are lined up with the
+// day clicks dropped.
+/** @param {{ site?: string, days?: number | string, ga4Property?: string, crawl?: any, inspect?: string[], brand?: string, pageSize?: number, home?: string, endpoints?: any, updates?: any, crawlDates?: string[] }} [opts] */
 export async function fetchGoogle({
   site,
   days = 90,
@@ -113,6 +114,8 @@ export async function fetchGoogle({
   pageSize = 25000,
   home,
   endpoints,
+  updates,
+  crawlDates = [],
 } = {}) {
   const origin = httpUrl(site, "--site must be the site's address", "https://www.example.com");
   days = daysOf(days, "google");
@@ -167,6 +170,7 @@ export async function fetchGoogle({
   const siteTotals = await readSiteTotals(c, queries, queriesRead);
   const { startDate: prevStart, endDate: prevEnd } = periodBefore(days);
   const trafficChange = await readTrafficChange(c, days, traffic, pagesRead, prevStart, prevEnd);
+  const dropStart = await readDropStart(c, days, prevStart, updates, crawlDates);
   const { newQueries, lostQueries } = await readQueryChanges(c, days, queries, queriesRead, prevStart, prevEnd);
   const searchTypes = await readSearchTypes(c);
   const searchAppearance = await readAppearances(c);
@@ -204,6 +208,7 @@ export async function fetchGoogle({
     searchTypes,
     searchAppearance,
     neverShown: pagesNeverShown(crawl, traffic, pagesRead, pagesCut),
+    dropStart,
     byDevice,
     byCountry,
     brandSplit,
@@ -363,6 +368,86 @@ async function readTrafficChange(
       };
     });
   return trafficChange;
+}
+
+// The day clicks dropped, from a daily series ([{ date, clicks }], every day): the split into the two most different
+// averages, each side weighted by its days (a mean-shift test). Kept when the days after it lost at least 20 clicks
+// and 30%, as for pages, and the last 7 days are still that low. Local rules.
+const MIN_BEFORE = 14,
+  MIN_AFTER = 7,
+  NEAR = 3;
+/** @param {{ date: string, clicks: number }[]} days */
+export function dropStartOf(days) {
+  const n = days.length,
+    sum = [0];
+  if (n < MIN_BEFORE + MIN_AFTER) return null;
+  for (const d of days) sum.push(sum[sum.length - 1] + d.clicks);
+  let best = null;
+  for (let i = MIN_BEFORE; i <= n - MIN_AFTER; i++) {
+    const mb = sum[i] / i,
+      ma = (sum[n] - sum[i]) / (n - i),
+      score = (mb - ma) * Math.sqrt((i * (n - i)) / n);
+    if (score > 0 && (!best || score > best.score)) best = { i, mb, ma, score };
+  }
+  if (!best) return null;
+  const { i, mb, ma } = best,
+    lastWeek = (sum[n] - sum[n - MIN_AFTER]) / MIN_AFTER;
+  if (!dropped(mb * (n - i), ma * (n - i)) || lastWeek > 0.7 * mb) return null;
+  const r = x => Math.round(x * 10) / 10;
+  return {
+    date: days[i].date,
+    before: { from: days[0].date, to: days[i - 1].date, perDay: r(mb) },
+    after: { from: days[i].date, to: days[n - 1].date, perDay: r(ma) },
+  };
+}
+const shiftDay = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+/**
+ * What happened within 3 days of a date: Google's ranking updates (google-updates.mjs's googleUpdates), Google's data
+ * anomalies for web search, and crawls of the site (YYYY-MM-DD).
+ * https://developers.google.com/search/docs/monitor-debug/debugging-search-traffic-drops
+ * @param {string} date @param {any} updates @param {string[]} crawlDates
+ */
+export function dropNear(date, updates, crawlDates = []) {
+  const from = shiftDay(date, -NEAR),
+    to = shiftDay(date, NEAR);
+  return [
+    ...(Array.isArray(updates?.updates) ? updates.updates : [])
+      .filter(u => typeof u?.name === "string" && u.start <= to && (u.end ?? "9999-12-31") >= from)
+      .map(u => ({ kind: "update", from: u.start, to: u.end ?? null, what: u.name, url: u.url ?? null })),
+    ...anomaliesIn(from, to).map(a => ({ kind: "anomaly", from: a.from, to: a.to, what: a.what, url: a.url })),
+    ...[...new Set(crawlDates)]
+      .filter(d => d >= from && d <= to)
+      .sort()
+      .map(d => ({ kind: "crawl", from: d, to: d, what: "a crawl of this site", url: null })),
+  ];
+}
+// Days with no row had no impressions, so they count as 0 clicks.
+// https://developers.google.com/webmaster-tools/v1/searchanalytics/query
+async function readDropStart({ attempt, notes, sa, startDate, endDate }, days, prevStart, updates, crawlDates) {
+  let dropStart = null;
+  await attempt("the daily Google Search clicks in Search Console", SC_API, async () => {
+    const from = 2 * days + 2 <= 482 ? prevStart : startDate,
+      got = new Map(
+        ((await sa({ startDate: from, endDate, dimensions: ["date"], rowLimit: 25000 })).rows || []).map(r => [
+          r.keys?.[0],
+          Number(r.clicks) || 0,
+        ]),
+      ),
+      series = [];
+    for (let d = from; d <= endDate; d = shiftDay(d, 1)) series.push({ date: d, clicks: got.get(d) || 0 });
+    const drop = dropStartOf(series);
+    if (!drop) return;
+    const near = dropNear(drop.date, updates, crawlDates),
+      updatesChecked =
+        typeof updates?.from === "string" &&
+        updates.from <= shiftDay(drop.date, -NEAR) &&
+        updates.to >= shiftDay(drop.date, NEAR);
+    dropStart = { ...drop, near, updatesChecked };
+    notes.push(
+      `Google Search clicks dropped from about ${drop.before.perDay} a day to about ${drop.after.perDay} a day, starting around ${drop.date} (where the daily clicks split into the two most different averages; our own rule). ${near.length ? `Within 3 days of it: ${near.map(x => `${x.kind === "anomaly" ? "Google's data anomaly: " : ""}${x.what} (${x.to === x.from ? x.from : `${x.from} to ${x.to ?? "still rolling out"}`})`).join("; ")}.` : "Nothing we know of happened within 3 days of it."}${updatesChecked ? "" : ` Google's ranking updates weren't compared: run node google-updates.mjs --from ${shiftDay(drop.date, -30)} --yes beside google.json, then fetch again.`} This is timing, not cause.`,
+    );
+  });
+  return dropStart;
 }
 
 // Queries with no row in the other period. Rows stop at 25,000 and leave out rare (anonymized) queries, so a search
@@ -1599,6 +1684,18 @@ async function fetchCli(args) {
     }
   if (str(args["inspect-urls"])) inspect.push(...args["inspect-urls"].split(","));
   const out = resolve(str(args.out) || "seo-audit/google.json");
+  // google-updates.json beside the output, and the crawls filed in history/ beside the crawl, for the drop's date.
+  let updates = null;
+  try {
+    updates = JSON.parse(readFileSync(join(dirname(out), "google-updates.json"), "utf8")).googleUpdates ?? null;
+  } catch {}
+  const history = join(dirname(crawlPath), "history"),
+    crawlDates = [
+      ...(typeof crawl?.crawledAt === "string" ? [crawl.crawledAt.slice(0, 10)] : []),
+      ...(existsSync(history) ? readdirSync(history) : [])
+        .map(f => f.match(/^(\d{4}-\d{2}-\d{2}).*-seo-crawl\.json$/)?.[1])
+        .filter(Boolean),
+    ];
   const r = await fetchGoogle({
     site: args.site,
     days: args.days ?? 90,
@@ -1606,6 +1703,8 @@ async function fetchCli(args) {
     crawl,
     inspect: inspect.map(s => s.trim()).filter(s => s && !s.startsWith("#")),
     brand: str(args.brand) ?? undefined,
+    updates,
+    crawlDates,
   });
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, JSON.stringify(r, null, 2));
