@@ -32,7 +32,7 @@ export function addTraffic(traffic, path, m) {
 }
 
 // traffic and pageQueries are keyed by path; urls gives each path's full URL for the evidence. crawl, a parsed
-// seo-crawl.json, adds the pages with clicks it found dead or never reached; notes gets what it couldn't judge.
+// seo-crawl.json, adds the findings that hold Search Console's pages against it; notes gets what it couldn't judge.
 export function gscFindings(traffic, pageQueries, urls, crawl = null, notes = []) {
   const findings = [];
   const fmtN = n => n.toLocaleString("en-US"),
@@ -145,9 +145,20 @@ function crawlStatus(traffic, urls, crawl, notes, finding, fmtN) {
     ...crawl.pages.map(p => [key(p.url), p.status ?? 200]),
     ...(crawl.errors || []).map(e => [key(e.url), e.status]),
   ]);
+  const crawled = new Map(crawl.pages.map(p => [key(p.url), p]));
   const dead = [],
-    unreached = [];
+    unreached = [],
+    ignored = [];
   for (const [path, t] of Object.entries(traffic)) {
+    const p = crawled.get(key(path));
+    // Search Console files a page's data under the canonical Google picked.
+    // https://support.google.com/webmasters/answer/17011259
+    if (p && !p.noindex && p.canonical && key(p.canonical) !== key(path) && t.impressions > 0)
+      ignored.push({
+        url: urls[path] || path,
+        impressions: t.impressions,
+        detail: `canonical names ${p.canonical} · ${fmtN(t.impressions)} impressions in Search Console under this URL`,
+      });
     if (!(t.clicks > 0)) continue;
     const s = met.get(key(path)),
       clicks = `${fmtN(t.clicks)} click${t.clicks === 1 ? "" : "s"} in Search Console`,
@@ -169,6 +180,16 @@ function crawlStatus(traffic, urls, crawl, notes, finding, fmtN) {
     "Search Console shows clicks to these pages, but the crawl found them dead. Every visitor from search now lands on an error, and the page's rankings fade.",
     "Bring the page back, or 301 it to its closest live page, never just the home page. A 5xx is a server fault to fix (CRAWL-05). A page gone for good with nothing close can stay 404 or 410.",
     top(dead),
+    "URLs & canonicals",
+  );
+  finding(
+    "canonical-ignored",
+    "URL-04",
+    "low",
+    `${ignored.length} page(s) name another page as canonical but still show in Google Search under their own URL`,
+    "Search Console counts clicks and impressions under the URL Google picked as the canonical. These pages name another URL as their canonical, yet Search Console shows them under their own, so Google may have picked them instead (our own reading of Search Console's data). Links and ranking signals then gather on the copy.",
+    "Open each page in Search Console's URL Inspection: it shows the canonical Google chose. If it chose this page, make the signals agree: link to the canonical page, list only it in the sitemap, and give the two pages the same main content, or remove the canonical if the pages really differ. A canonical added during the period also leaves the earlier impressions under the old URL.",
+    ignored.sort((a, b) => b.impressions - a.impressions).map(({ url, detail }) => ({ url, detail })),
     "URLs & canonicals",
   );
   const partial = crawl.stats?.capped

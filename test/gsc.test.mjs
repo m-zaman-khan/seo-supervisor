@@ -229,6 +229,41 @@ test("under a crawl capped at --max or kept to one section, unreached pages with
   );
 });
 
+test("a crawled page whose canonical names another URL but that shows in Search Console under its own is flagged", async () => {
+  const { gscFindings } = await import("../skills/seo-supervisor/scripts/gsc-import.mjs");
+  const crawl = crawlOf({
+    pages: [
+      { url: L + "/dup/", status: 200, canonical: "https://example.com/main/" },
+      { url: L + "/live/", status: 200, canonical: "https://example.com/live" },
+      { url: L + "/quiet-dup/", status: 200, canonical: "https://example.com/main/" },
+      { url: L + "/hidden/", status: 200, noindex: true, canonical: "https://example.com/main/" },
+      { url: L + "/plain/", status: 200, canonical: null },
+    ],
+  });
+  const t = {
+    "/dup/": { clicks: 0, impressions: 120, ctr: 0, position: 9 },
+    "/live/": T(9),
+    "/hidden/": T(1),
+    "/plain/": T(2),
+  };
+  const f = gscFindings(t, {}, { "/dup/": "https://example.com/dup/" }, crawl, []).find(
+    x => x.check === "canonical-ignored",
+  );
+  assert.deepEqual(
+    f.evidence,
+    [
+      {
+        url: "https://example.com/dup/",
+        detail: "canonical names https://example.com/main/ · 120 impressions in Search Console under this URL",
+      },
+    ],
+    "the same path on another host or with a slash isn't another URL; a noindex page is left to its own finding",
+  );
+  assert.deepEqual([f.rule, f.severity, f.category], ["URL-04", "low", "URLs & canonicals"]);
+  assert.match(f.why, /our own reading/);
+  assert.match(f.fix, /URL Inspection/);
+});
+
 test("gsc-import --crawl matches the export's pages with the crawl", async () => {
   const dir = tmp();
   writeFileSync(
