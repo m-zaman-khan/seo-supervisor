@@ -3,7 +3,7 @@
 // escapes the text from logs, Search Console and the crawl.
 import { fmtDate, num, obj, plural, isCount, isText, notePath } from "../format.mjs";
 import { fromLine, periodOf, sameSource } from "../sources.mjs";
-import { brandLabel, byBrandNames } from "../traffic.mjs";
+import { GTYPE, brandLabel, byBrandNames } from "../traffic.mjs";
 
 const arr = x => (Array.isArray(x) ? x.filter(obj) : []);
 const fin = Number.isFinite;
@@ -513,6 +513,48 @@ export function dropStartPanel({ raw }) {
       d.updatesChecked !== true && {
         p: "Google's ranking updates weren't compared, as google-updates.json doesn't cover these dates. Run google-updates.mjs for them, then fetch again.",
       },
+    ],
+  };
+}
+
+// changeBy, from google.mjs fetch: the property's clicks by device, country and search type in both periods.
+const TYPE_NAME = { web: "Web search", ...GTYPE };
+/** @type {[string, string, (k: string) => string][]} */
+const CHANGE_BY = [
+  ["device", "Device", k => k.toLowerCase()],
+  ["country", "Country", k => k.toUpperCase()],
+  ["searchType", "Search type", k => (Object.hasOwn(TYPE_NAME, k) ? TYPE_NAME[k] : k)],
+];
+export function changeByPanel({ raw }) {
+  const c = obj(raw.changeBy),
+    isDay = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  const parts = CHANGE_BY.map(([k, head, name]) => {
+    const rows = arr(c?.[k]).filter(x => isText(x.key) && fin(x.before) && fin(x.after));
+    return (
+      rows.length && {
+        sub: `By ${head.toLowerCase()}`,
+        heading: `By ${head.toLowerCase()}`,
+        blocks: [
+          {
+            head: [head, "Clicks before", "Clicks now", "Change"],
+            align: ["---", "---:", "---:", "---:"],
+            rows: rows.map(x => [name(x.key), num(x.before), num(x.after), x.before ? pct(x.before, x.after) : "new"]),
+          },
+        ],
+      }
+    );
+  }).filter(Boolean);
+  if (!parts.length || !isDay(c.from) || !isDay(c.to)) return null;
+  const period = periodOf(raw, "changeBy");
+  return {
+    tab: "search-ai",
+    cls: "changeby",
+    title: "Where search clicks changed",
+    blocks: [
+      {
+        p: `${fromLine(raw, "changeBy")} Google Search clicks for the whole Search Console property${isText(period) ? `, ${period.charAt(0).toLowerCase()}${period.slice(1)},` : ""} against the period before (${c.from} to ${c.to}). Google suggests checking whether a change happened only on some devices, in some countries or in one search type, and looking at each search type on its own. The countries are the 10 that changed most. Information only.`.trim(),
+      },
+      ...parts,
     ],
   };
 }

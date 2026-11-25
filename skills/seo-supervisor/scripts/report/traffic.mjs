@@ -77,7 +77,7 @@ const visitsLine = (name, x) => {
     )} to ${plural(counts.length, "landing page")}${d ? ` (${d})` : ""}`
   );
 };
-const GTYPE = {
+export const GTYPE = {
   discover: "Discover",
   image: "Google Images",
   video: "Video search",

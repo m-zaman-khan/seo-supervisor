@@ -180,9 +180,10 @@ export async function fetchGoogle({
   const trafficChange = await readTrafficChange(c, days, traffic, pagesRead, prevStart, prevEnd);
   const dropStart = await readDropStart(c, days, prevStart, updates, crawlDates);
   const { newQueries, lostQueries, before } = await readQueryChanges(c, days, queries, queriesRead, prevStart, prevEnd);
-  const searchTypes = await readSearchTypes(c);
+  const was = 2 * days + 2 <= 482 ? { startDate: prevStart, endDate: prevEnd } : null;
+  const { searchTypes, typeChange } = await readSearchTypes(c, was);
   const searchAppearance = await readAppearances(c);
-  const { byDevice, byCountry } = await readDeviceAndCountry(c);
+  const { byDevice, byCountry, deviceChange, countryChange } = await readDeviceAndCountry(c, was);
   const brandSplit = await readBrandSplit(
     c,
     days,
@@ -223,6 +224,13 @@ export async function fetchGoogle({
     dropStart,
     byDevice,
     byCountry,
+    changeBy: was && {
+      from: prevStart,
+      to: prevEnd,
+      device: deviceChange,
+      country: countryChange,
+      searchType: typeChange,
+    },
     brandSplit,
     inspection,
     sitemaps,
@@ -497,14 +505,38 @@ async function readQueryChanges({ attempt, notes, prop, rowsFor }, days, queries
   return { newQueries, lostQueries, before };
 }
 
+// Clicks per key in this period and the one before, from [key, clicks] lists, the 10 that changed most first.
+const changeOf = (now, was) => {
+  const m = new Map(now.map(([key, after]) => [key, { key, before: 0, after }]));
+  for (const [key, before] of was) (m.get(key) || m.set(key, { key, before: 0, after: 0 }).get(key)).before = before;
+  return [...m.values()]
+    .filter(x => x.before || x.after)
+    .sort((a, b) => Math.abs(b.after - b.before) - Math.abs(a.after - a.before) || b.before - a.before)
+    .slice(0, 10);
+};
+const clicksOf = rows => rows.map(r => [r.keys[0], r.clicks]);
+
 // Only the page dimension, which every type allows: Discover and Google News have no queries. Totals are the
-// property's, other subdomains included.
-async function readSearchTypes({ attempt, sa, pathOf }) {
-  const searchTypes = {};
+// property's, other subdomains included. was: the period before's dates, to compare each type's clicks with.
+// https://developers.google.com/search/docs/monitor-debug/debugging-search-traffic-drops
+async function readSearchTypes({ attempt, sa, pathOf }, was) {
+  const searchTypes = {},
+    now = [],
+    then = [];
+  let typeChange = null;
   // webMultimodal is Google Lens, Circle to Search and image uploads.
   await attempt("the image, video, news, Discover and Lens results in Search Console", SC_API, async () => {
+    const clicks = async (type, dates = {}) => (await sa({ type, ...dates })).rows?.[0]?.clicks || 0;
+    if (was) {
+      now.push(["web", await clicks("web")]);
+      then.push(["web", await clicks("web", was)]);
+    }
     for (const type of ["image", "video", "news", "googleNews", "discover", "webMultimodal"]) {
       const t = (await sa({ type })).rows?.[0];
+      if (was) {
+        now.push([type, t?.clicks || 0]);
+        then.push([type, await clicks(type, was)]);
+      }
       if (!t?.impressions) continue;
       const pages = {};
       for (const r of (await sa({ type, dimensions: ["page"], rowLimit: 10 })).rows || []) {
@@ -517,8 +549,9 @@ async function readSearchTypes({ attempt, sa, pathOf }) {
       }
       searchTypes[type] = { ...ci(t), pages };
     }
+    if (was) typeChange = changeOf(now, then);
   });
-  return searchTypes;
+  return { searchTypes, typeChange };
 }
 
 // searchAppearance can't share a request with another dimension, so the types come first, then each one's pages by a
@@ -549,18 +582,24 @@ async function readAppearances({ attempt, sa, pathOf }) {
   return searchAppearance;
 }
 
-// Country keys are ISO 3166 alpha-3, lower case.
-async function readDeviceAndCountry({ attempt, sa }) {
+// Country keys are ISO 3166 alpha-3, lower case. was: the period before's dates, to compare the clicks with.
+async function readDeviceAndCountry({ attempt, sa }, was) {
   const byDevice = {},
     byCountry = {};
+  let deviceChange = null,
+    countryChange = null;
   await attempt("search by device and country in Search Console", SC_API, async () => {
-    for (const r of (await sa({ dimensions: ["device"] })).rows || []) byDevice[r.keys[0]] = ci(r);
-    for (const r of ((await sa({ dimensions: ["country"] })).rows || [])
-      .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
-      .slice(0, 10))
+    const rows = async (d, dates = {}) => (await sa({ ...dates, dimensions: [d] })).rows || [];
+    const devices = await rows("device"),
+      countries = await rows("country");
+    for (const r of devices) byDevice[r.keys[0]] = ci(r);
+    for (const r of [...countries].sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions).slice(0, 10))
       byCountry[r.keys[0]] = ci(r);
+    if (!was) return;
+    deviceChange = changeOf(clicksOf(devices), clicksOf(await rows("device", was)));
+    countryChange = changeOf(clicksOf(countries), clicksOf(await rows("country", was)));
   });
-  return { byDevice, byCountry };
+  return { byDevice, byCountry, deviceChange, countryChange };
 }
 
 // brandedClassification has data from 21 Feb 2026, only for top-level properties with enough searches; others get no

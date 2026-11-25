@@ -1613,6 +1613,7 @@ test("fetch from the CLI writes seo-audit/google.json", async () => {
       "dropStart",
       "byDevice",
       "byCountry",
+      "changeBy",
       "brandSplit",
       "inspection",
       "sitemaps",
@@ -1665,11 +1666,10 @@ test("fetch: image, video, news, Google News and Discover totals and top pages, 
       0,
       "no pages asked for a type with no data",
     );
+    const now = g.hits.find(x => x.body.dimensions?.join() === "page").body.endDate;
     assert.ok(
-      typed.every(
-        h => h.body.startDate && h.body.endDate === g.hits.find(x => x.body.dimensions?.join() === "page").body.endDate,
-      ),
-      "the same period",
+      typed.every(h => h.body.endDate === now || (isBefore(h.body) && !h.body.dimensions.length)),
+      "the same period, and only each type's total for the period before",
     );
   } finally {
     await g.close();
@@ -1895,9 +1895,66 @@ test("fetch: site-wide clicks and impressions by device, and the top 10 countrie
     assert.deepEqual(r.byCountry.usa, { clicks: 40, impressions: 2010 });
     assert.equal(
       g.hits.filter(h => ["device", "country"].includes(h.body.dimensions?.join())).length,
-      2,
-      "one query each",
+      4,
+      "one query each, for this period and the one before",
     );
+  } finally {
+    await g.close();
+  }
+});
+
+test("fetch: clicks by device, country and search type against the period before, biggest change first", async () => {
+  const SITE = "/webmasters/v3/sites/sc-domain:example.com",
+    base = apiRoutes()[`POST ${SITE}/searchAnalytics/query`];
+  const R = (k, clicks) => ({ keys: [k], clicks, impressions: clicks * 20, ctr: 0.05, position: 4 });
+  const was = {
+    device: [R("MOBILE", 300), R("DESKTOP", 60), R("TABLET", 5)],
+    country: [R("usa", 200), R("gbr", 100), R("fra", 40)],
+  };
+  const g = await fakeGoogle(
+      apiRoutes({
+        [`POST ${SITE}/searchAnalytics/query`]: hit => {
+          const d = hit.body.dimensions.join();
+          if (d === "" && hit.body.type === "web") return [200, { rows: TOTAL(isBefore(hit.body) ? 400 : 155, 9000) }];
+          if (!isBefore(hit.body)) return base(hit);
+          if (was[d]) return [200, { rows: was[d] }];
+          return [200, { rows: d === "" && hit.body.type === "image" ? TOTAL(40, 900) : [] }];
+        },
+      }),
+    ),
+    home = tmp();
+  store(home);
+  try {
+    const r = await fetchWith(g, home, { ga4Property: "222" });
+    assert.deepEqual(r.changeBy, {
+      from: daysAgo(182),
+      to: daysAgo(93),
+      device: [
+        { key: "MOBILE", before: 300, after: 100 },
+        { key: "DESKTOP", before: 60, after: 50 },
+        { key: "TABLET", before: 5, after: 5 },
+      ],
+      country: [
+        { key: "usa", before: 200, after: 40 },
+        { key: "gbr", before: 100, after: 30 },
+        { key: "fra", before: 40, after: 8 },
+        { key: "ind", before: 0, after: 15 },
+        { key: "deu", before: 0, after: 12 },
+        { key: "can", before: 0, after: 9 },
+        { key: "nld", before: 0, after: 6 },
+        { key: "jpn", before: 0, after: 4 },
+        { key: "aus", before: 0, after: 3 },
+        { key: "esp", before: 0, after: 2 },
+      ],
+      searchType: [
+        { key: "discover", before: 0, after: 300 },
+        { key: "web", before: 400, after: 155 },
+        { key: "image", before: 40, after: 12 },
+      ],
+    });
+    assert.deepEqual(Object.keys(r.byCountry).length, 10, "this period's top 10 is still read from the same rows");
+    const long = await fetchWith(g, home, { ga4Property: "222", days: 300 });
+    assert.equal(long.changeBy, null, "no full period before to compare with");
   } finally {
     await g.close();
   }
@@ -2273,6 +2330,44 @@ test("the Overview shows the share of queries in the top 3, top 10 and beyond, e
   );
   const odd = await renderWith({ positions: { queries: "<b>5</b>", top3: "x", top10: 2, beyond: -1 } });
   assert.doesNotMatch(odd.html + odd.md, /queries by average position/, "malformed numbers show nothing");
+});
+
+test("a panel shows clicks by device, country and search type against the period before, escaped", async () => {
+  const { html, md } = await renderWith({
+    trafficPeriod: "Last 3 months",
+    changeBy: {
+      from: "2026-05-21",
+      to: "2026-08-18",
+      device: [
+        { key: "MOBILE", before: 300, after: 100 },
+        { key: "DESKTOP", before: 60, after: 60 },
+      ],
+      country: [
+        { key: "usa", before: 200, after: 40 },
+        { key: "<b>x</b>", before: 0, after: 5 },
+        { key: "gbr", before: "9", after: 1 },
+      ],
+      searchType: [
+        { key: "web", before: 400, after: 155 },
+        { key: "discover", before: 0, after: 300 },
+      ],
+    },
+  });
+  for (const t of [html, md]) {
+    assert.match(t, /Where search clicks changed/);
+    assert.match(t, /2026-05-21 to 2026-08-18/);
+    assert.match(t, /Information only/);
+  }
+  assert.match(html, /<td>mobile<\/td><td>300<\/td><td>100<\/td><td>−67%<\/td>/);
+  assert.match(html, /<td>desktop<\/td><td>60<\/td><td>60<\/td><td>\+0%<\/td>/);
+  assert.match(html, /<td>USA<\/td><td>200<\/td><td>40<\/td><td>−80%<\/td>/);
+  assert.match(html, /<td>&lt;B&gt;X&lt;\/B&gt;<\/td><td>0<\/td><td>5<\/td><td>new<\/td>/, "escaped");
+  assert.match(html, /<td>Web search<\/td><td>400<\/td><td>155<\/td><td>−61%<\/td>/);
+  assert.match(html, /<td>Discover<\/td><td>0<\/td><td>300<\/td><td>new<\/td>/);
+  assert.doesNotMatch(html, /GBR/, "a row with a malformed number is left out");
+  assert.match(md, /\| mobile \| 300 \| 100 \| −67% \|/);
+  const none = await renderWith({ changeBy: { from: "2026-05-21", to: "2026-08-18", device: [], country: null } });
+  assert.doesNotMatch(none.html + none.md, /Where search clicks changed/);
 });
 
 test("the Overview has no Search Console change, device, country or anomaly lines when that data is empty", async () => {

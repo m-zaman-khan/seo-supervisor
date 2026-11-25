@@ -35,6 +35,7 @@ import {
   neverShownPanel,
   updateImpactPanel,
   dropStartPanel,
+  changeByPanel,
 } from "./report/panels/data-search.mjs";
 import { schemaInventoryPanel } from "./report/panels/data-site.mjs";
 import { overviewHtml } from "./report/overview.mjs";
@@ -161,6 +162,7 @@ export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
   const tabs = byTab([
     [S, "Search traffic", searchGlance],
     [S, "Search traffic", () => dropStartPanel(m)],
+    [S, "Search traffic", () => changeByPanel(m)],
     [S, "Search traffic", () => updateImpactPanel(m)],
     [S, "Search traffic", () => topSearchesPanel(m)],
     [S, "Search traffic", () => brandTrendPanel(m)],

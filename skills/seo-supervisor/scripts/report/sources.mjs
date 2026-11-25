@@ -51,6 +51,7 @@ const SOURCES = /** @type {[string, string, string[][]][]} */ ([
       ["searchAppearance"],
       ["neverShown"],
       ["dropStart"],
+      ["changeBy"],
     ],
   ],
   [
