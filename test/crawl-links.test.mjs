@@ -358,6 +358,28 @@ test("a 503 makes the crawler wait for Retry-After and ask again, a dropped conn
   assert.match(notes[0], /1 request got no answer/);
 });
 
+test("a redirect loop, or more than 10 hops, is one high redirect-loop finding naming the hops, not a server error or a chain", async () => {
+  const r = await crawlSite(
+    { "/": page("Boiler repairs in Leeds", links("/loop/", "/long/0")) },
+    {
+      before(req, res) {
+        const p = new URL(req.url, "http://x").pathname,
+          n = /^\/long\/(\d+)$/.exec(p)?.[1];
+        const to = p === "/loop/" ? "/loop-b/" : p === "/loop-b/" ? "/loop/" : n ? `/long/${+n + 1}` : null;
+        return !!to && !!res.writeHead(301, { Location: to }).end();
+      },
+    },
+  );
+  const loop = findingOf(r, "redirect-loop");
+  assert.deepEqual([loop?.rule, loop?.severity], ["CRAWL-08", "high"]);
+  assert.deepEqual(loop.evidence.map(e => [path(e.url), e.detail.replace(/https?:\/\/[^/]+/g, "")]).sort(), [
+    ["/long/0", "more than 10 redirects: /long/0 → … → /long/10"],
+    ["/loop/", "a redirect loop: /loop/ → /loop-b/ → /loop/"],
+  ]);
+  for (const k of ["server-error", "redirect-chain"])
+    assert.ok(!findingOf(r, k), `${k}: ${JSON.stringify(findingOf(r, k)?.evidence)}`);
+});
+
 test("the pauses stop at our own 2-minute cap, so a struggling site can't stall the crawl", () => {
   const s = brake();
   s.pause(30000, 0);

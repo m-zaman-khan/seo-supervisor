@@ -221,6 +221,16 @@ export const CHECKS = {
     "Each extra hop slows crawling and loses a little signal. Chains also often end somewhere unintended.",
     "Point each old URL straight at its final destination in one 301/308.",
   ],
+  // Google follows up to 10 hops, and Search Console files a loop or a chain too long as a redirect error.
+  // https://developers.google.com/search/docs/crawling-indexing/http-network-errors
+  // https://support.google.com/webmasters/answer/7440203
+  "redirect-loop": [
+    "CRAWL-08",
+    "high",
+    n => `${n} URL(s) redirect in a loop or through more than 10 hops`,
+    "These URLs never reach a page: the redirects lead back to a URL already visited, or go on past the 10 hops Google's crawlers follow. Visitors get a browser error instead of the page, and Search Console lists the URL as a redirect error, so it can't be indexed.",
+    "Follow the hops in the evidence and fix the rule that sends a URL back to an earlier one, often two trailing-slash, www or http/https rules undoing each other (one at the CDN, one in the app). Each URL should reach its page in one 301 or 308.",
+  ],
   "link-to-redirect": [
     "CRAWL-08",
     "low",

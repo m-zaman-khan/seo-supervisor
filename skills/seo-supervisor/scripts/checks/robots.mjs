@@ -5,6 +5,15 @@ import { quote } from "../lib/findings.mjs";
 import { allowedBy, googleField, groupFor, groupOf, keyAndValue, parseRobots } from "../lib/robots.mjs";
 export { allowedBy, groupFor, groupOf, parseRobots, ruleRe } from "../lib/robots.mjs";
 
+/** A redirect chain that never ended: "a redirect loop: A → B → A", or "more than <max> redirects: A → … → Z". */
+export function endlessRedirect(chain, max) {
+  const urls = chain.map(c => c.url),
+    again = urls.findIndex((u, i) => urls.indexOf(u) < i);
+  return again > 0
+    ? `a redirect loop: ${[...urls.slice(0, again), urls[again]].join(" → ")}`
+    : `more than ${max} redirects: ${urls[0]} → … → ${urls.at(-1)}`;
+}
+
 // Returns the parsed rules (null when unreadable), whether the server failed, and the `User-agent: *` group.
 export function checkRobots(robotsRes, { add, evalRules, startOrigin: START_ORIGIN }) {
   const robots =
@@ -12,7 +21,7 @@ export function checkRobots(robotsRes, { add, evalRules, startOrigin: START_ORIG
   // Google treats a 4xx other than 429 as no rules, and a 5xx, 429 or no answer as a server error that halts crawling.
   // After five redirects it treats the file as missing.
   // https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt
-  const robotsHops = robotsRes.error === "too many redirects" ? robotsRes.chain.map(c => c.url) : null;
+  const robotsHops = robotsRes.error === "too many redirects";
   const robotsDown = !robotsHops && (robotsRes.status >= 500 || robotsRes.status === 429 || robotsRes.status === 0);
   evalRules("CRAWL-01", ...(robotsDown ? [] : ["MAP-01", "MAP-05", "MAP-06"]));
   const star = robots ? groupFor(robots, "*") : null;
@@ -22,14 +31,13 @@ export function checkRobots(robotsRes, { add, evalRules, startOrigin: START_ORIG
       START_ORIGIN + "/robots.txt",
       robotsRes.status ? `status ${robotsRes.status}` : `no answer: ${robotsRes.error}`,
     );
-  else if (robotsHops) {
-    const again = robotsHops.findIndex((u, i) => robotsHops.indexOf(u) < i);
+  else if (robotsHops)
     add(
       "robots-missing",
       START_ORIGIN + "/robots.txt",
-      `${again > 0 ? `a redirect loop: ${[...robotsHops.slice(0, again), robotsHops[again]].join(" → ")}` : `more than 5 redirects: ${robotsHops[0]} → … → ${robotsHops.at(-1)}`}. Google stops after 5 and reads that as no robots.txt`,
+      `${endlessRedirect(robotsRes.chain, 5)}. Google stops after 5 and reads that as no robots.txt`,
     );
-  } else if (!robots)
+  else if (!robots)
     add(
       "robots-missing",
       START_ORIGIN + "/robots.txt",

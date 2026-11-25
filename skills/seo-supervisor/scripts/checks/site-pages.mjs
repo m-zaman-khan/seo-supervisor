@@ -1,6 +1,6 @@
 // @ts-check
 // Per-page checks over every crawled HTML page, plus the site-wide ones that need the same pass.
-import { allowedBy, groupOf } from "./robots.mjs";
+import { allowedBy, endlessRedirect, groupOf } from "./robots.mjs";
 import { alternatesOf, checkHreflang } from "./hreflang.mjs";
 import { titleWidth, widthText } from "./content.mjs";
 import { judgeLocal, napDrift } from "./local.mjs";
@@ -65,8 +65,10 @@ export function checkPages(site) {
     finalOf,
   } = site;
   for (const p of all) {
-    if (p.status >= 500 || p.status === 0) add("server-error", p.url, p.error || `status ${p.status}`);
-    if (p.chain && p.chain.length > 2)
+    const endless = p.error === "too many redirects";
+    if (endless) add("redirect-loop", p.url, endlessRedirect(p.chain, 10));
+    else if (p.status >= 500 || p.status === 0) add("server-error", p.url, p.error || `status ${p.status}`);
+    if (p.chain && p.chain.length > 2 && !endless)
       add("redirect-chain", p.url, p.chain.map(c => `${c.status}`).join(" → ") + ` → ${p.finalUrl}`);
     const x = new URL(p.url);
     if (/[A-Z]/.test(x.pathname) || /_/.test(x.pathname) || /%20| /.test(x.pathname) || /\/\//.test(x.pathname))
