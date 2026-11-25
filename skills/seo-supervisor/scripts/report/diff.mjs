@@ -248,7 +248,7 @@ export function diffParts({ raw, findings }, { googleUpdatesText }) {
         `<section class="panel"><h2>${h}<span class="mono quiet"> ${l.length}</span></h2><ul class="lim">${l.map(p => `<li><span><code>${esc(p)}</code></span></li>`).join("")}</ul></section>`,
     )
     .join("")}
-  ${!diffSections(diff).length && !(diff.added || []).length && !(diff.removed || []).length ? `<section class="panel empty-state"><h2>Nothing changed</h2><p>Every page has the same ${sameFields(diff)}.</p></section>` : ""}
+  ${!diffSections(diff).length && !(diff.added || []).length && !(diff.removed || []).length && !(diff.filesRemoved || []).length ? `<section class="panel empty-state"><h2>Nothing changed</h2><p>Every page has the same ${sameFields(diff)}.</p></section>` : ""}
 </div>`;
   return {
     diff,

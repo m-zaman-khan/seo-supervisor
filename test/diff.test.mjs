@@ -868,4 +868,5 @@ test("the site's own images, PDFs and videos that went are listed as files gone,
     filesRemoved: d.filesRemoved,
   });
   for (const text of [html, md]) assert.match(text, /Files gone[\s\S]*\/docs\/price\.pdf/);
+  assert.doesNotMatch(html, /<h2>Nothing changed/);
 });
