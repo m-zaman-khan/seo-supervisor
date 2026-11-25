@@ -110,6 +110,7 @@ export const RULES = {
   "META-06": ["Robots meta depends on page type, using the object form", "Metadata"],
   "MEDIA-02": ["Images are described and named", "Media"],
   "MEDIA-03": ["Each page signals its preferred thumbnail", "Media"],
+  "MEDIA-01": ["Content images are real `<img>` elements", "Media"],
   "MEDIA-05": ["Videos get indexed on watch pages", "Media"],
   "PERF-08": ["Images are a sensible weight and in a modern format", "Performance"],
 };
@@ -584,6 +585,14 @@ export const CHECKS = {
     n => `${n} indexable page(s) don't allow large image previews`,
     "Without `max-image-preview:large`, Google shows small thumbnails at most, and pages are less likely to appear with large images in Discover.",
     "Add `max-image-preview:large` to the robots meta of indexable pages through the metadata helper.",
+  ],
+  // https://developers.google.com/search/docs/appearance/google-images
+  "picture-no-img": [
+    "MEDIA-01",
+    "low",
+    n => `${n} page(s) have a <picture> with no <img> fallback that has a src`,
+    'A `<picture>` only groups versions of one image: the `<img>` inside it is what browsers show, and Google asks for "an img element as a fallback with a src attribute". Without one, Google Images may not index the picture, and with no `<img>` at all, browsers show nothing. An `<img>` whose real file waits in `data-src` for a script has no src until that script runs.',
+    'Put an `<img src="…" alt="…" width="…" height="…">` last inside each `<picture>`, pointing at a JPEG, PNG or WebP version, after the `<source>` elements. Lazy-load it with `loading="lazy"` rather than a script.',
   ],
   // https://developers.google.com/search/docs/appearance/video
   "video-not-described": [

@@ -617,6 +617,11 @@ export function analyze(url, html, headers, xRobotsLines, site) {
       i => realSrc(i) && parseInt(i.width) > 1000 && !i.srcset && !i["data-srcset"] && !/\.svg(?:[?#]|$)/i.test(i.src),
     )
     .map(i => `${i.src} (${parseInt(i.width)} px)`);
+  // Each <picture> needs an <img> with a src as its fallback; its first source names it in the evidence.
+  // https://developers.google.com/search/docs/appearance/google-images
+  rec.pictureNoImg = [...body.matchAll(/<picture\b[^>]*>([\s\S]*?)<\/picture>/gi)]
+    .filter(([, inner]) => !tagsOf(inner, "img").some(i => i.src?.trim()))
+    .map(([, inner]) => tagsOf(inner, "source")[0]?.srcset?.trim().split(/\s+/)[0] || "no source");
   // Images from the 11th on with no loading attribute (an explicit eager is a choice), bar script-loaded and tiny ones.
   rec.eagerLate = imgs
     .slice(10)

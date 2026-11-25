@@ -16,6 +16,8 @@ export function pageMarkup(site) {
       add("video-not-described", u, `${p.watchVideo}, with no VideoObject, video sitemap entry or og:video`);
     if (p.unencoded.length)
       add("url-unencoded", u, `${p.unencoded.length} link(s), e.g. ${p.unencoded.slice(0, 3).join(", ")}`);
+    if (p.pictureNoImg.length)
+      add("picture-no-img", u, `${p.pictureNoImg.length} <picture> element(s), e.g. one showing ${p.pictureNoImg[0]}`);
     if (p.wideImgs.length)
       add("img-no-srcset", u, `${p.wideImgs.length} image(s) over 1,000 px wide, e.g. ${p.wideImgs[0]}`);
     if (p.eagerLate.length)

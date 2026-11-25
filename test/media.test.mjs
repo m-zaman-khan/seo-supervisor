@@ -1068,3 +1068,42 @@ test("a watch page with no VideoObject, video sitemap entry or og:video is flagg
   const md = readFileSync(join(SKILL, "rules", "media.md"), "utf8");
   assert.match(md.split("### MEDIA-05")[1].split("\n### ")[0], /`video-not-described`/);
 });
+
+test("a <picture> with no <img> fallback that has a src is flagged; one with a src, a placeholder src included, isn't", async () => {
+  const pages = {
+    "/a/": page(
+      "Picture without an img",
+      '<picture><source srcset="/hero.avif 1x, /hero@2x.avif 2x" type="image/avif"></picture>',
+    ),
+    "/b/": page(
+      "Picture with a lazy img",
+      '<picture><source srcset="/b.webp"><img data-src="/b.jpg" alt=""></picture>',
+    ),
+    "/c/": page(
+      "Picture done right",
+      '<picture><source srcset="/c.webp"><img src="/c.jpg" alt="A boiler" width="800" height="600"></picture>',
+    ),
+    "/d/": page(
+      "Picture with a placeholder",
+      '<picture><source srcset="/d.webp"><img src="data:image/gif;base64,R0lGOD" data-src="/d.jpg" alt=""></picture>',
+    ),
+  };
+  const r = await crawlSite({
+    "/": page(
+      "Pictures of boilers",
+      Object.keys(pages)
+        .map(p => `<a href="${p}">${p}</a>`)
+        .join(" "),
+    ),
+    ...pages,
+  });
+  const f = findingOf(r, "picture-no-img");
+  assert.deepEqual([f?.rule, f?.severity], ["MEDIA-01", "low"]);
+  assert.deepEqual(pathsOf(r, "picture-no-img"), ["/a/", "/b/"]);
+  assert.equal(
+    f.evidence.find(e => e.url.endsWith("/a/")).detail,
+    "1 <picture> element(s), e.g. one showing /hero.avif",
+  );
+  const md = readFileSync(join(SKILL, "rules", "media.md"), "utf8");
+  assert.match(md.split("### MEDIA-01")[1].split("\n### ")[0], /`picture-no-img`/);
+});

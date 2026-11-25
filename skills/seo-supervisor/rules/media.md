@@ -5,6 +5,7 @@
 ### MEDIA-01 · Content images are real `<img>` elements · high
 - **Check:** code: hero and content images set as CSS `background-image`; `<picture>` or `srcset` without a fallback `src`.
 - **Pass:** every image that should be found uses `<img src>` (Google doesn't index CSS background images), with a fallback `src` on `srcset`/`<picture>`. Inline SVG uses `<title>`.
+- **Crawler:** `picture-no-img` (low) on a page with a `<picture>` that holds no `<img>` with a non-empty `src` (a `data-src` alone doesn't count; a placeholder `src` does). Google's image guide: "make sure that you provide an `img` element as a fallback with a `src` attribute when using the `picture` element" (read 26 Nov 2026). CSS background images still need a read of the code.
 
 ### MEDIA-02 · Images are described and named · medium
 - **Check:** crawler `img-alt`, and `img-alt-quality` (low, under CONTENT-08): alt text that is a file name (`IMG_4032.jpg`, the image's own file name), a bare word such as "image" or "photo", a list of four or more short comma-separated keywords (Google's image guide warns against keyword-stuffed alt text), or over 150 characters (our own line; a long description belongs in the text or a caption). Empty alt on decorative images is right and isn't flagged. Filenames in the image folder or CMS.
