@@ -19,6 +19,7 @@ allowed-tools:
 Use the **seo-supervisor** skill in **audit** mode for this project. Follow its SKILL.md exactly: change no source, content or config; crawl the site, inspect the code and content data, then write `seo-audit/seo-audit.json` and render it, which produces `seo-audit/seo-audit.html` and `seo-audit/seo-audit.md`.
 
 - **One page:** when the user gives a URL with a path (`https://www.example.com/pricing/`), check that one page only. Crawl it with `seo-crawl.mjs --url <that URL> --max 1 --out seo-audit/page/seo-crawl.json` and skip the history step, so the full audit's files stay as they are. Report only the findings whose evidence is that URL, and say "one page only" in the answer. A URL without a path (or none) audits the whole site.
+- **A static site with no server running:** crawl its build folder with `seo-crawl.mjs --dir <folder>` (`out/`, `dist/`, `_site/`). The host's headers, redirects and HTTPS are then listed as not checked.
 - **AI search and local results** are part of the audit: the AI crawler table and AI referrals, and for a local business, the local checks.
 
 Finish with the score and band (and, while blockers are open, the score fixing them unlocks and who has to do it), the verdict, counts by severity, the top three problems, both report paths, and an offer to fix (`/seo-fix`). Then offer, once each and only where it fits:

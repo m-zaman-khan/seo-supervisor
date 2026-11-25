@@ -3,7 +3,7 @@
 // Read-only SEO crawler: GET and HEAD only, plus a TLS handshake with --check-live.
 // Regex HTML parsing is enough for audit evidence. Swap in a real parser if a site breaks it.
 
-import { mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import { mkdirSync, writeFileSync, readFileSync, existsSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { fileCrawl } from "./seo-diff.mjs";
@@ -16,6 +16,7 @@ import { createFindings, quote } from "./lib/findings.mjs";
 import { RULES, CHECKS, HOST_OR_CDN } from "./crawl/catalog.mjs";
 import { PAGE_MAX, clean, createFetcher, isLocal, isPublic, mapOrigin, readHeaderFile, urlOr } from "./crawl/fetch.mjs";
 import { createCrawler } from "./crawl/queue.mjs";
+import { serveFolder } from "./crawl/folder.mjs";
 import { checkRobots, versionedNote, aiBotAccess, aiRobotRules } from "./checks/robots.mjs";
 import { SITEMAP_KEEP, findSitemaps, checkSitemapFiles, checkSitemapEntries } from "./checks/sitemap.mjs";
 import { probeSite } from "./checks/probes.mjs";
@@ -77,6 +78,8 @@ requests. Point it at a local or staging server when you can; against production
 
 Basics
   --url <address>            where the crawl starts (required), like http://localhost:3000
+  --dir <folder>             or crawl a static build folder (out/, dist/, _site/) with no server
+                             running; the host's headers, redirects and HTTPS are then not checked
   --site-origin <address>    the public address canonicals and sitemaps should use,
                              like https://www.example.com
   --trailing-slash <style>   auto (the default: detect the site's style, flag a mix), always
@@ -140,6 +143,7 @@ Output
   --help, -h                 show this help`;
 const FLAGS = [
   "url",
+  "dir",
   "site-origin",
   "trailing-slash",
   "brand",
@@ -176,13 +180,25 @@ const BOOLEANS = [
 let options;
 await runMain(() => {
   const a = parseArgs(process.argv.slice(2), { flags: FLAGS, booleans: BOOLEANS, positionals: 0, usage: USAGE });
-  if (typeof a.url !== "string")
+  if (typeof a.url !== "string" && !("dir" in a))
     throw new Fail(
-      `${USAGE.slice(0, USAGE.indexOf("\n"))}\n--url is required. Every option: node seo-crawl.mjs --help`,
+      `${USAGE.slice(0, USAGE.indexOf("\n"))}\n--url is required (or --dir <folder>). Every option: node seo-crawl.mjs --help`,
     );
   const no = (k, why) => {
     throw new Fail(`seo-crawl: --${k} ${why}`);
   };
+  if ("dir" in a) {
+    if ("url" in a) no("dir", "crawls a folder instead of an address: pass --dir or --url, not both.");
+    let folder = false;
+    try {
+      folder = typeof a.dir === "string" && statSync(a.dir).isDirectory();
+    } catch {}
+    if (!folder) no("dir", `needs a folder, like out/ or dist/ (got “${a.dir}”).`);
+    if (a["check-live"])
+      no("check-live", "checks the live site, which a build folder isn't. Crawl the deployed site with it instead.");
+    for (const k of ["urls", "next-manifest"])
+      if (k in a) no(k, "tests redirects, which a build folder doesn't have. Crawl the running site with it instead.");
+  }
   for (const k of ["url", "site-origin"])
     if (k in a && !(URL.canParse(a[k]) && /^https?:$/.test(new URL(a[k]).protocol)))
       no(k, `needs a full web address, like http://localhost:3000 (got “${a[k]}”).`);
@@ -198,9 +214,9 @@ await runMain(() => {
       }
   let headers = null;
   if ("header-file" in a) {
-    const u = new URL(a.url);
+    const u = typeof a.url === "string" ? new URL(a.url) : null; // --dir is served on this computer
     if (typeof a["header-file"] !== "string") no("header-file", 'needs a file of "Name: value" lines.');
-    if (u.protocol !== "https:" && !loopback(u.hostname))
+    if (u && u.protocol !== "https:" && !loopback(u.hostname))
       no(
         "header-file",
         `sends its headers only over https:// or to this computer, so a password never travels in plain text (--url is ${u.origin}).`,
@@ -224,7 +240,9 @@ await runMain(() => {
 });
 if (!options) process.exit(); // runMain said why and set the exit code; nothing has been asked of the site yet
 const { args, browser, headers: HEADERS } = options;
-const START = new URL(args.url);
+const DIR = typeof args.dir === "string" ? args.dir : null;
+const folder = DIR ? await serveFolder(DIR) : null; // up until the crawl file is written
+const START = new URL(folder ? folder.origin + "/" : args.url);
 const START_ORIGIN = START.origin;
 const MAX = Number(args.max || 1000);
 const IGNORE_NOINDEX = !!args["ignore-noindex"];
@@ -255,6 +273,8 @@ const { get, follow, firstBytes, fetchSitemap, xRobotsLines, blocked, slow, with
   headers: HEADERS || {},
 });
 const notes = [];
+if (DIR)
+  notes.push(`Crawled the build folder “${basename(resolve(DIR))}”, served on this computer at ${START_ORIGIN}.`);
 // --include and --exclude: comma-separated path prefixes, so one crawl can cover one section such as /blog/.
 const pathList = k =>
   typeof args[k] === "string"
@@ -374,7 +394,7 @@ const mdHome = await probeSite({
   expectOrigin: EXPECT_ORIGIN,
   checkLive: CHECK_LIVE,
   conc: CONC,
-  home,
+  home: DIR ? null : home, // its headers are the folder server's, not the host's
   add,
   evalRules,
   notes,
@@ -517,9 +537,11 @@ else
       area: `${rule} ${RULES[rule][0]}`,
       reason: live
         ? `${new URL(EXPECT_ORIGIN).hostname} doesn't resolve in DNS yet; run --check-live once the site is live.`
-        : CHECK_LIVE
-          ? "--check-live needs a public https:// origin; pass --site-origin."
-          : "Pass --check-live once the site is live.",
+        : DIR
+          ? "A build folder has no HTTPS or host redirects. Crawl the deployed site with --check-live once it's live."
+          : CHECK_LIVE
+            ? "--check-live needs a public https:// origin; pass --site-origin."
+            : "Pass --check-live once the site is live.",
     });
 
 // ---------- outside checks: real-user speed ----------
@@ -1041,6 +1063,24 @@ const NOT_CRAWLABLE = [
   ],
 ];
 for (const [rule, area, reason] of NOT_CRAWLABLE) skip(rule, reason, `${rule} ${area}`);
+// A build folder has no server of its own: the host sets the headers, status codes and redirects once it's deployed,
+// so what the folder server sent proves nothing either way.
+if (DIR) {
+  for (const k of ["sec-headers", "csp-weak", "charset-mismatch", "redirect-chain", "link-to-redirect"])
+    findings.delete(k);
+  for (const [rule, area] of [
+    ["TRUST-01", "Security headers and HSTS"],
+    ["META-06", "Robots rules in the X-Robots-Tag header"],
+    ["CRAWL-05", "The status code of unknown addresses"],
+    ["CRAWL-08", "Server redirects"],
+    ["URL-02", "Trailing-slash redirects"],
+  ])
+    skip(
+      rule,
+      "A build folder has no web server, so these are up to the host once the site is deployed. Crawl the deployed site to check them.",
+      `${rule} ${area}`,
+    );
+}
 // MAP-01 is half the robots.txt Sitemap: line, so only a sitemap finding settles it while robots.txt is down.
 if (robotsDown)
   for (const rule of ["MAP-01", "MAP-05", "MAP-06"])
@@ -1060,7 +1100,9 @@ if (sm.cut && findings.delete("missing-from-sitemap") && evaluated.delete("MAP-0
 if (!redirectSources.length)
   skip(
     "URL-07",
-    "No redirect list given. Pass --urls (old site URLs) or --next-manifest .next/routes-manifest.json.",
+    DIR
+      ? "A build folder has no redirects. Pass --urls (old site URLs) when you crawl the running site."
+      : "No redirect list given. Pass --urls (old site URLs) or --next-manifest .next/routes-manifest.json.",
     "URL-07 Old-URL redirects",
   );
 if (!BANNED && !VERIFY)
@@ -1176,3 +1218,4 @@ console.log(
 );
 for (const n of noteList) console.log("note: " + n);
 console.log("wrote " + OUT);
+folder?.close();

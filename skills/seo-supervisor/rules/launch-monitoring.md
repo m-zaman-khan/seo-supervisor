@@ -31,6 +31,7 @@
   - `--fail-on high` exits 1 while any finding at high or worse is open (the levels are blocker, high, medium and low). Rule IDs and check ids can be added (`--fail-on high,TRUST-07,cert-expiring`): each fails while it's open, and also when the crawl couldn't check it, so a skipped check never passes by default.
   - It exits 2 when the audit couldn't run (the crawl read no pages), and prints every reason on one line.
   - Won't-fix findings never fail it, and `seo-audit/settings.json`'s check settings apply. A crawl in CI isn't reviewed by an agent, so turn off or lower a check there if the site means it (a noindex section, say), rather than dropping the gate.
+  - A static site needs no preview: after the build, crawl the folder with `seo-crawl.mjs --dir out` (the host's headers, redirects and HTTPS are then not checked).
   - A GitHub Actions step, after the preview is up (`PREVIEW_URL` is the preview's address):
     ```yaml
     - name: SEO gate
