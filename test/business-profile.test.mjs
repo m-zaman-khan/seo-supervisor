@@ -349,3 +349,29 @@ test("a missing crawl or place ID stops before anything is sent", async () => {
     e => e.code === 2 && /isn't a place ID/.test(e.stderr),
   );
 });
+
+test("the website check reads a local crawl run with --site-origin, whose URLs stay on the local address", () => {
+  const L = "http://127.0.0.1:4000";
+  const local = {
+    ...CRAWL,
+    pages: [{ url: `${L}/leeds/`, status: 200, noindex: true, canonical: null }],
+    redirects: [],
+    errors: [],
+  };
+  const c = compareProfile({ ...PLACE, websiteUri: `${O}/leeds/` }, local).find(x => x.check === "website");
+  assert.equal(c.result, "no-match", c.detail);
+  assert.match(c.detail, /noindex/);
+  assert.equal(c.url, `${O}/leeds/`, "named by the site's own address");
+});
+
+test("a unit number on the profile's side only doesn't make the address differ", () => {
+  const place = { ...PLACE, postalAddress: { ...PLACE.postalAddress, addressLines: ["Unit 3", "12 Park Row"] } };
+  const crawl = {
+    ...CRAWL,
+    localBusiness: {
+      ...CRAWL.localBusiness,
+      address: { ...CRAWL.localBusiness.address, streetAddress: "12 Park Row" },
+    },
+  };
+  assert.equal(results(compareProfile(place, crawl)).address, "match");
+});

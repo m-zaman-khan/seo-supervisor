@@ -66,11 +66,14 @@ function websiteCheck(uri, crawl) {
   if (bare(u.hostname) !== bare(site.hostname))
     return out("no-match", `the link goes to another site, not ${site.host}`);
   for (const k of [...u.searchParams.keys()]) if (/^utm_/i.test(k)) u.searchParams.delete(k);
+  // A local crawl run with --site-origin keeps its URLs on the local address.
+  const local = crawl.startUrl ? new URL(crawl.startUrl).origin : origin,
+    onSite = x => (x?.startsWith(local + "/") ? origin + x.slice(local.length) : x);
   const url = new URL(u.pathname + u.search, origin).href,
-    moved = (crawl.redirects || []).find(r => r.from === url),
-    final = moved?.to || url,
-    page = (crawl.pages || []).find(p => p.url === final),
-    error = (crawl.errors || []).find(e => e.url === final);
+    moved = (crawl.redirects || []).find(r => onSite(r.from) === url),
+    final = onSite(moved?.to) || url,
+    page = (crawl.pages || []).find(p => onSite(p.url) === final),
+    error = (crawl.errors || []).find(e => onSite(e.url) === final);
   if (error) return out("no-match", `the linked page answers ${error.status}`, final);
   if (!page) return out("not-checked", "the crawl didn't reach the linked page");
   if (page.status !== 200) return out("no-match", `the linked page answers ${page.status}`, final);
@@ -111,14 +114,14 @@ export function compareProfile(place, crawl) {
     postcode = pc(place.postalAddress?.postalCode),
     a = lb?.address;
   const street = str(a?.text) || str(a?.streetAddress) || "",
-    num = lines.join(" ").match(/\d+/)?.[0],
+    own = lines.join(" ").match(/\d+/g) || [],
     nums = [...street.matchAll(/\d+/g)].map(m => m[0]);
   const addressCheck =
     !lines.length && !postcode
       ? out("address", "not-checked", "the profile shows no address (a service-area business)")
       : !a
         ? out("address", "not-checked", "the site's business schema gives no address")
-        : (!num || !nums.length || nums.includes(num)) &&
+        : (!own.length || !nums.length || own.some(n => nums.includes(n))) &&
             (!postcode || (a.text ? pc(a.text).includes(postcode) : !a.postalCode || pc(a.postalCode) === postcode))
           ? out("address", "match", "the same address as the site")
           : out(
