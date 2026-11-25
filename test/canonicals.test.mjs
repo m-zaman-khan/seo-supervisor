@@ -70,14 +70,15 @@ test("most pages naming one URL as their canonical is one site-wide blocker, not
   assert.deepEqual(pathsOf(some, "canonical-not-self"), ["/a/", "/b/", "/c/"]);
 });
 
-test("pageOf reads the page number from ?page=, ?p=, ?pg=, ?paged= or /page/N/, and the first page's URL", () => {
+test("pageOf reads the page number from ?page=, ?pg=, ?paged= or /page/N/, and the first page's URL", () => {
   const O = "https://s.example";
   assert.deepEqual(pageOf(`${O}/blog/?page=3`), { n: 3, first: `${O}/blog/` });
-  for (const k of ["p", "pg", "paged", "PAGE"]) assert.equal(pageOf(`${O}/list?${k}=2`)?.n, 2, k);
+  for (const k of ["pg", "paged", "PAGE"]) assert.equal(pageOf(`${O}/list?${k}=2`)?.n, 2, k);
   assert.deepEqual(pageOf(`${O}/news/page/4/`), { n: 4, first: `${O}/news/` });
   assert.deepEqual(pageOf(`${O}/page/2`), { n: 2, first: `${O}/` });
   assert.deepEqual(pageOf(`${O}/shop/?sort=new&page=2#top`), { n: 2, first: `${O}/shop/?sort=new` });
-  for (const u of [`${O}/blog/`, `${O}/list/?page=two`, `${O}/pages/2/`, `${O}/page/`, "not a url"])
+  // WordPress's /?p=123 is a post shortlink, not page 123.
+  for (const u of [`${O}/?p=123`, `${O}/blog/`, `${O}/list/?page=two`, `${O}/pages/2/`, `${O}/page/`, "not a url"])
     assert.equal(pageOf(u), null, u);
 });
 
@@ -89,7 +90,11 @@ test("pagination: page-number links are followed, and pages 2 on aren't title or
   const blog = "Heating advice from our engineers",
     shop = "Shop boilers and radiators";
   const r = await crawlSite({
-    "/": page("Boiler repairs and servicing in Leeds", { head: canonical("/"), body: links(["/blog/", "/shop/"]) }),
+    "/": page("Boiler repairs and servicing in Leeds", {
+      head: canonical("/"),
+      body: links(["/blog/", "/shop/", "/?p=123"]),
+    }),
+    "/?p=123": page("Boiler servicing guide", { head: canonical("/boiler-servicing/") }),
     "/blog/": listing(blog, canonical("/blog/"), links(["/blog/page/2/"])),
     "/blog/page/2/": listing(blog, canonical("/blog/"), links(["/blog/page/3/"])),
     "/blog/page/3/": listing(blog, canonical("/blog/page/3/") + '<meta name="robots" content="noindex">'),
@@ -100,6 +105,7 @@ test("pagination: page-number links are followed, and pages 2 on aren't title or
   const crawled = r.pages.map(where);
   assert.ok(crawled.includes("/shop/?page=3"), crawled.join(" "));
   assert.ok(!crawled.includes("/shop/?sort=price"), "other queries still need --include-query");
+  assert.ok(!crawled.includes("/?p=123"), "a WordPress shortlink needs --include-query too");
   assert.deepEqual(pathsOf(r, "pagination-canonical-first"), ["/blog/page/2/", "/shop/?page=3"]);
   assert.deepEqual(
     ["pagination-canonical-first", "pagination-noindex"].map(k => [findingOf(r, k).rule, findingOf(r, k).severity]),

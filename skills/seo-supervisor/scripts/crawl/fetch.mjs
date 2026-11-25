@@ -74,12 +74,13 @@ export const pathKey = u => {
   const x = new URL(u);
   return x.pathname + x.search;
 };
-/** A paginated list's page number, from ?page= (or p, pg, paged) or /page/N/, and the URL of its first page.
+/** A paginated list's page number, from ?page= (or pg, paged) or /page/N/, and the URL of its first page. Not ?p=:
+ * on WordPress, /?p=123 is a post's shortlink.
  * @param {string} u @returns {{ n: number, first: string } | null} */
 export function pageOf(u) {
   const x = urlOr(clean(u));
   if (!x) return null;
-  const k = [...x.searchParams.keys()].find(k => /^(page|p|pg|paged)$/i.test(k) && /^\d+$/.test(x.searchParams.get(k)));
+  const k = [...x.searchParams.keys()].find(k => /^(page|pg|paged)$/i.test(k) && /^\d+$/.test(x.searchParams.get(k)));
   const m = /^(.*\/)page\/(\d+)\/?$/i.exec(x.pathname);
   if (!k && !m) return null;
   const n = Number(k ? x.searchParams.get(k) : m[2]);
