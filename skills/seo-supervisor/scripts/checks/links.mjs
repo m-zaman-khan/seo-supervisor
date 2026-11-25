@@ -460,6 +460,7 @@ export async function outboundLinks(site, OUTBOUND) {
         `${r.unreachable.length} link(s) to other sites couldn't be checked (the site turned the visit away, didn't answer, or isn't a public address), e.g. ${quote(r.unreachable[0].url)}: ${r.unreachable[0].reason}. They aren't counted as broken; outboundLinks in seo-crawl.json lists them.`,
       );
     if (outbound.size > 100) notes.push(`Links to other sites: the first 100 of ${outbound.size} were checked.`);
+    await sameAsProfiles(site, { urls: new Set([...outbound.keys()].slice(0, 100)), ...r });
   } else if (outbound.size)
     notChecked.push({
       rule: "CRAWL-07",
@@ -467,6 +468,38 @@ export async function outboundLinks(site, OUTBOUND) {
       reason: `The pages link to ${outbound.size} address(es) on other sites, which weren't visited: that contacts other sites, so it needs the owner's own yes. With it, --outbound-links checks up to 100 of them, 4 at a time, for broken links.`,
     });
   return outbound;
+}
+
+// The schema's sameAs profiles, with --outbound-links only. Ones the outbound check asked (checked: its urls and
+// answers) aren't asked again; 20 more at most is a local limit. A 404 or 410 reads as a profile gone, a 401, 403 or
+// 429 as the site turning the check away.
+export async function sameAsProfiles(site, checked, { check = checkOutbound } = {}) {
+  const { htmlPages, add, notes, indexable, selfHosts, bareHost } = site;
+  const profiles = new Map(); // profile URL -> the first page naming it
+  for (const p of htmlPages)
+    if (indexable(p) && !p.clientOnly)
+      for (const s of p.sameAs || []) {
+        const x = urlOr(s);
+        if (!x || !/^https?:$/.test(x.protocol) || selfHosts.has(bareHost(x.host))) continue;
+        x.hash = "";
+        if (!profiles.has(x.href)) profiles.set(x.href, p.finalUrl);
+      }
+  const fresh = [...profiles.keys()].filter(u => !checked.urls.has(u));
+  const r = fresh.length ? await check(fresh.slice(0, 20), { limit: 20 }) : { broken: [], unreachable: [] };
+  const broken = [...checked.broken, ...r.broken],
+    away = [...checked.unreachable, ...r.unreachable],
+    blocked = [];
+  for (const [u, page] of profiles) {
+    const b = broken.find(x => x.url === u);
+    if (b) add("sameas-dead", page, `${u}: status ${b.status}`);
+    else if (away.some(x => x.url === u && [401, 403, 429].includes(x.status))) blocked.push(u);
+  }
+  if (blocked.length)
+    notes.push(
+      `${blocked.length} sameAs profile(s) in the schema turned the check away (401, 403 or 429), as social sites often do with automated visits, so they weren't judged, e.g. ${quote(blocked[0])}.`,
+    );
+  if (fresh.length > 20)
+    notes.push(`sameAs profiles: the first 20 of ${fresh.length} not linked from the pages were checked.`);
 }
 
 // SECTION: a one-section crawl (--include or --exclude); capped: the crawl stopped at --max.

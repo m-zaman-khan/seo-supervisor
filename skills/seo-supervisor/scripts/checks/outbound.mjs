@@ -48,6 +48,10 @@ export async function checkOutbound(urls, { limit = 100, timeout = 15000, allow 
     broken: results.filter(r => r.status === 404 || r.status === 410).map(({ url, status }) => ({ url, status })),
     unreachable: results
       .filter(r => r.reason || (!ok(r.status) && r.status !== 404 && r.status !== 410))
-      .map(({ url, status, reason }) => ({ url, reason: reason || `the site answered ${status}` })),
+      .map(({ url, status, reason }) => ({
+        url,
+        ...(reason ? {} : { status }),
+        reason: reason || `the site answered ${status}`,
+      })),
   };
 }

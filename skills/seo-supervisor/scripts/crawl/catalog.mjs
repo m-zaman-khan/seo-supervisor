@@ -902,6 +902,14 @@ export const CHECKS = {
     "Google shows a site name above each result. The WebSite structured data on the home page is how a site states the name it wants, and Google requires two properties there: `name`, and `url` set to the home page of the domain or subdomain, since Google doesn't support site names for a subdirectory. Without them Google picks a name from other signals, such as `og:site_name`, the title and the headings.",
     'Give the home page\'s WebSite node `"name"` (the site\'s name as it should show, such as "Acme") and `"url"` set to the canonical home page (`https://www.example.com/`). Add `alternateName` for a second name Google may use.',
   ],
+  // https://developers.google.com/search/docs/appearance/structured-data/organization
+  "sameas-dead": [
+    "SCHEMA-02",
+    "low",
+    n => `${n} sameAs profile(s) in the schema look gone`,
+    "The schema lists these profiles in `sameAs`, the pages on other sites (social, review or directory profiles) that Google reads as more about the organization or person, and each answered 404 or 410. We read that as a deleted or renamed profile (our own reading: a site may answer that way for other reasons), so the schema points at nothing. Checked only with --outbound-links.",
+    "Open each URL. Update it to the profile's current address, or remove it from `sameAs`. Build `sameAs` from the same list of profiles the site links to, so they stay in step.",
+  ],
   "jsonld-none": [
     "SCHEMA-03",
     "low",

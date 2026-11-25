@@ -6,6 +6,9 @@ import { serve } from "./serve.mjs";
 import { SCRIPTS, node, tmp } from "./helpers.mjs";
 import { checkOutbound, CHECKS as OUTBOUND_CHECKS } from "../skills/seo-supervisor/scripts/checks/outbound.mjs";
 import { cookieProblems, CHECKS } from "../skills/seo-supervisor/scripts/checks/technical.mjs";
+import { sameAsProfiles } from "../skills/seo-supervisor/scripts/checks/links.mjs";
+import { analyze } from "../skills/seo-supervisor/scripts/crawl/page.mjs";
+import { CHECKS as CATALOG } from "../skills/seo-supervisor/scripts/crawl/catalog.mjs";
 
 // Pages ({ "/path/": html }) and sitemaps ({ "/file.xml": xml body }; the top-level ones are listed in robots.txt),
 // crawled as https://example.com. headers: response headers by path; args go to the crawler.
@@ -402,6 +405,68 @@ test("outbound links: 404 and 410 are broken; a HEAD refused but a GET answered 
     );
     assert.ok(!other.hits.includes("GET /fine"), "a page that answers HEAD isn't downloaded");
     assert.ok(!other.hits.some(h => h.startsWith("GET /slow")), "a page that didn't answer isn't asked again");
+  } finally {
+    await other.close();
+  }
+});
+
+test("sameAs profiles: 404 or 410 is a dead profile; 401, 403 or 429 is a note; links already checked aren't asked again", async () => {
+  const other = await otherSite((req, res) => {
+    const status = { "/gone": 404, "/removed": 410, "/private": 401, "/login": 403, "/busy": 429 }[
+      new URL(req.url, "http://x").pathname
+    ];
+    res.writeHead(status || 200).end();
+    return true;
+  });
+  try {
+    const u = p => other.url + p;
+    const html = `<!doctype html><html lang="en"><head><title>Acme</title><script type="application/ld+json">${JSON.stringify(
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        name: "Acme",
+        sameAs: [
+          u("/gone"),
+          u("/private"),
+          u("/login"),
+          u("/busy"),
+          u("/fine"),
+          u("/linked"),
+          "https://site.example/about/",
+        ],
+        founder: { "@type": "Person", name: "Ann", sameAs: u("/removed#x") },
+      },
+    )}</script></head><body><h1>Acme</h1></body></html>`;
+    const rec = analyze("https://site.example/", html, new Headers({ "content-type": "text/html" }), null, {
+      start: new URL("https://site.example/"),
+      startOrigin: "https://site.example",
+      toCrawl: x => x,
+      sitemapHreflang: () => [],
+    });
+    const added = [],
+      notes = [];
+    const site = {
+      htmlPages: [{ ...rec, finalUrl: "https://site.example/" }],
+      add: (check, url, detail) => added.push([check, url, detail]),
+      notes,
+      indexable: () => true,
+      selfHosts: new Set(["site.example"]),
+      bareHost: h => h.replace(/^www\./, ""),
+    };
+    // /linked is also a link on the page, checked with the outbound links, and answered 200.
+    const checked = { urls: new Set([u("/linked")]), broken: [], unreachable: [] };
+    await sameAsProfiles(site, checked, { check: (urls, o) => checkOutbound(urls, { ...o, ...anyAddress }) });
+    assert.deepEqual(added, [
+      ["sameas-dead", "https://site.example/", `${u("/gone")}: status 404`],
+      ["sameas-dead", "https://site.example/", `${u("/removed")}: status 410`],
+    ]);
+    assert.ok(!other.hits.some(h => h.endsWith("/linked")), "a link already checked isn't asked again");
+    assert.match(notes.join("\n"), /3 sameAs profile\(s\)[^\n]*401, 403 or 429/);
+    const [rule, severity, , why] = CATALOG["sameas-dead"];
+    assert.deepEqual([rule, severity], ["SCHEMA-02", "low"]);
+    assert.match(why, /our own/);
+    const r = await checkOutbound([u("/login")], anyAddress);
+    assert.equal(r.unreachable[0].status, 403, "a refusal keeps its status");
   } finally {
     await other.close();
   }

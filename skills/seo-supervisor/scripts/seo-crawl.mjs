@@ -124,8 +124,8 @@ Outside checks (each contacts more than the server being crawled, so each needs 
                              whether a firewall turns them away
   --hreflang-other-sites     with --outside: visit up to 20 language versions on other sites, to
                              see whether they link back
-  --outbound-links           visit up to 100 links to other sites, to find broken ones (never
-                             private or local addresses)
+  --outbound-links           visit up to 100 links to other sites, and up to 20 sameAs profiles in
+                             the schema, to find broken ones (never private or local addresses)
   --psi-endpoint <address>   send the PageSpeed requests here instead of to Google (for tests)
   --crux-endpoint <address>  send the speed-trend requests here instead of to Google (for tests)
 

@@ -831,6 +831,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     t => schemaOther.includes(t) || nodes.some(n => deepHas(n, o => typesOf(o).includes(t))),
   );
   const schemaImages = new Set(),
+    sameAs = new Set(),
     pick = (o, d) => {
       if (!o || typeof o !== "object" || d > 12) return;
       for (const k of ["image", "logo", "thumbnailUrl"])
@@ -838,10 +839,12 @@ export function analyze(url, html, headers, xRobotsLines, site) {
           const s = typeof x === "string" ? x : x?.contentUrl || x?.url;
           if (typeof s === "string" && s.trim()) schemaImages.add(s.trim());
         }
+      for (const s of [].concat(o.sameAs ?? [])) if (typeof s === "string" && s.trim()) sameAs.add(s.trim());
       Object.values(o).forEach(x => pick(x, d + 1));
     };
   nodes.forEach(n => pick(n, 0));
   rec.schemaImages = [...schemaImages];
+  rec.sameAs = [...sameAs];
 
   // Per Product: merchant listing problems, a missing required image, no adult label on a page rated adult for
   // SafeSearch, and the recommended fields given. A stand-in brand doesn't count as one.

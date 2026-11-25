@@ -282,7 +282,7 @@ One HTML file that works offline. It opens in dark mode and has a light-mode swi
 A few more things reach out, each only after its own yes:
 - **IndexNow** sends the URLs of changed pages to api.indexnow.org.
 - **The backlink check** visits the pages that link to you, to see if the links are still there. Useful after a redesign or a move.
-- **Broken outgoing links** (`--outbound-links`) visits up to 100 other websites your pages link to, to find broken links. It's asked about separately, even when outside checks are on.
+- **Broken outgoing links** (`--outbound-links`) visits up to 100 other websites your pages link to, and up to 20 profiles your structured data names, to find broken links. It's asked about separately, even when outside checks are on.
 - **Desktop speed** (`--desktop`) sends the same sample URLs to Google PageSpeed again, for desktop. It's also asked about separately.
 - **Testing every page in a browser** (`--render all`) runs every page's own scripts, analytics included, up to 200 pages. It's asked about separately, with the time it will take.
 - **Bing URL submission** (`connect-keys.mjs submit-bing`) sends the URLs you choose to Bing Webmaster Tools, within Bing's daily quota. It only sends after your yes. IndexNow already tells Bing about changed pages.
