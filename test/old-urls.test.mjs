@@ -1,0 +1,197 @@
+// The old site's URL list for seo-crawl.mjs --urls, from Search Console, the old sitemaps or a Pages export.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { serve } from "./serve.mjs";
+import { SCRIPTS, node, tmp } from "./helpers.mjs";
+import { oldUrlList } from "../skills/seo-supervisor/scripts/old-urls.mjs";
+import { parseCsv } from "../skills/seo-supervisor/scripts/lib/csv.mjs";
+
+const CLI = join(SCRIPTS, "old-urls.mjs"),
+  SITE = "https://www.example.com";
+const day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+
+// A local fake Search Console answering the page rows given, in pages of rowLimit.
+async function fakeGoogle(rows) {
+  const hits = [];
+  const routes = {
+    "POST /token": () => [200, { access_token: "fresh", expires_in: 3599 }],
+    "GET /webmasters/v3/sites": () => [
+      200,
+      { siteEntry: [{ siteUrl: "sc-domain:example.com", permissionLevel: "siteFullUser" }] },
+    ],
+    "POST /webmasters/v3/sites/sc-domain:example.com/searchAnalytics/query": ({ body }) => [
+      200,
+      { rows: rows.slice(body.startRow, body.startRow + body.rowLimit) },
+    ],
+  };
+  const server = createServer((req, res) => {
+    let raw = "";
+    req.on("data", c => (raw += c));
+    req.on("end", () => {
+      const hit = {
+        method: req.method,
+        path: new URL(req.url, "http://x").pathname,
+        body: /json/.test(req.headers["content-type"] || "") ? JSON.parse(raw) : raw,
+      };
+      hits.push(hit);
+      const [status, json] = routes[`${hit.method} ${decodeURIComponent(hit.path)}`]?.(hit) || [404, {}];
+      res.writeHead(status, { "content-type": "application/json", connection: "close" }).end(JSON.stringify(json));
+    });
+  });
+  await new Promise(ok => server.listen(0, "127.0.0.1", () => ok(undefined)));
+  const base = `http://127.0.0.1:${/** @type {any} */ (server.address()).port}`;
+  return {
+    hits,
+    endpoints: { token: base + "/token", searchConsole: base + "/webmasters/v3" },
+    close: () =>
+      new Promise(c => {
+        server.closeAllConnections();
+        server.close(c);
+      }),
+  };
+}
+function signedIn() {
+  const home = tmp();
+  mkdirSync(join(home, ".seo-supervisor"), { recursive: true });
+  writeFileSync(
+    join(home, ".seo-supervisor", "google.json"),
+    JSON.stringify({
+      method: "own-client",
+      client: { id: "own-id", secret: "own-secret" },
+      access_token: "fresh",
+      refresh_token: "r1",
+      expires_at: Date.now() + 3600e3,
+      scope: "https://www.googleapis.com/auth/webmasters.readonly",
+    }),
+  );
+  return home;
+}
+const row = (url, clicks) => ({ keys: [url], clicks, impressions: clicks * 10 + 1, ctr: 0.1, position: 4 });
+
+test("Search Console's pages for 16 months, most clicked first, www and http as one path, other hosts left out", async () => {
+  const g = await fakeGoogle([
+    row("https://www.example.com/a/", 90),
+    row("https://www.example.com/b?utm_source=x", 40),
+    row("http://example.com/a/", 20),
+    row("https://blog.example.com/c/", 99),
+    row("https://www.example.com/d/", 0),
+  ]);
+  try {
+    const r = await oldUrlList({ site: SITE, google: true, home: signedIn(), endpoints: g.endpoints, pageSize: 2 });
+    assert.deepEqual(
+      r.rows.map(x => [x.url, x.clicks]),
+      [
+        ["https://www.example.com/a/", 110],
+        ["https://www.example.com/b", 40],
+        ["https://www.example.com/d/", 0],
+      ],
+    );
+    const asked = g.hits.filter(h => h.path.endsWith("/query")).map(h => h.body);
+    assert.deepEqual(
+      asked.map(b => [b.startDate, b.endDate, b.dimensions.join(), b.type, b.startRow]),
+      [0, 2, 4].map(n => [day(482), day(3), "page", "web", n]),
+    );
+  } finally {
+    await g.close();
+  }
+});
+
+// A site whose robots.txt names a sitemap index with two children; broken: the second child answers 404.
+async function oldSite(broken) {
+  const dir = tmp();
+  let origin = "";
+  const site = await serve(dir, {
+    before(req, res) {
+      const p = new URL(req.url, "http://x").pathname;
+      const xml = {
+        "/robots.txt": `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap_index.xml\n`,
+        "/sitemap_index.xml": `<?xml version="1.0"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>${origin}/pages.xml</loc></sitemap><sitemap><loc>${origin}/posts.xml</loc></sitemap></sitemapindex>`,
+        "/pages.xml": `<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${origin}/about/</loc></url><url><loc>${origin}/a,b/</loc></url></urlset>`,
+        "/posts.xml": broken
+          ? null
+          : `<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${origin}/blog/x/</loc></url></urlset>`,
+      }[p];
+      if (xml == null) return false;
+      res.writeHead(200, { "Content-Type": p.endsWith(".txt") ? "text/plain" : "application/xml" }).end(xml);
+      return true;
+    },
+  });
+  origin = site.url;
+  return site;
+}
+
+test("--sitemap writes every URL in the old sitemaps, read from robots.txt, as a list --urls reads", async () => {
+  const site = await oldSite(false),
+    out = join(tmp(), "old-urls.csv");
+  try {
+    const { stdout } = await node([CLI, "--site", site.url, "--sitemap", "--out", out]);
+    assert.match(stdout, /3 old URLs/);
+    assert.match(stdout, /every sitemap file loaded/);
+  } finally {
+    await site.close();
+  }
+  const text = readFileSync(out, "utf8");
+  assert.match(text, /^old,new,clicks\n/);
+  assert.deepEqual(
+    parseCsv(text).map(r => [r.old.replace(site.url, ""), r.new, r.clicks]),
+    [
+      ["/about/", "", ""],
+      ["/a,b/", "", ""],
+      ["/blog/x/", "", ""],
+    ],
+    "a comma in a URL is quoted",
+  );
+});
+
+test("--sitemap fails closed: a sitemap file that won't load is named, and it exits 1", async () => {
+  const site = await oldSite(true),
+    out = join(tmp(), "old-urls.csv");
+  try {
+    await assert.rejects(node([CLI, "--site", site.url, "--sitemap", "--out", out]), e => {
+      assert.equal(e.code, 1);
+      assert.match(e.stdout, /posts\.xml/);
+      assert.match(e.stdout, /doesn't cover the whole old site/);
+      return true;
+    });
+  } finally {
+    await site.close();
+  }
+  assert.equal(parseCsv(readFileSync(out, "utf8")).length, 2, "what did load is still written");
+});
+
+test("--pages reads a Search Console Pages export, sorted by clicks, and refuses a file that isn't one", async () => {
+  const dir = tmp(),
+    out = join(dir, "old-urls.csv");
+  writeFileSync(
+    join(dir, "Pages.csv"),
+    '\uFEFFTop pages,Clicks,Impressions,CTR,Position\nhttps://www.example.com/x/,3,40,7.5%,6\nhttps://example.com/y/,"1,204",9000,13%,2\nhttps://other.example/z/,50,60,1%,1\n',
+  );
+  await node([CLI, "--pages", join(dir, "Pages.csv"), "--site", SITE, "--out", out]);
+  assert.deepEqual(
+    parseCsv(readFileSync(out, "utf8")).map(r => [r.old, r.clicks]),
+    [
+      ["https://example.com/y/", "1204"],
+      ["https://www.example.com/x/", "3"],
+    ],
+  );
+  writeFileSync(join(dir, "bad.csv"), "Query,Clicks\nboilers,4\n");
+  await assert.rejects(
+    node([CLI, "--pages", join(dir, "bad.csv"), "--out", out]),
+    e => e.code === 2 && /isn't a Search Console Pages export/.test(e.stderr),
+  );
+});
+
+test("old-urls needs a source, and --site for Search Console and the sitemaps", async () => {
+  for (const args of [[], ["--site", SITE], ["--google"], ["--sitemap"], ["--site", "example.com", "--google"]])
+    await assert.rejects(
+      node([CLI, ...args], { cwd: tmp() }),
+      e => e.code === 2 && /usage: node old-urls\.mjs/.test(e.stderr + e.stdout),
+      args.join(" "),
+    );
+  const { stdout } = await node([CLI, "--help"]);
+  assert.match(stdout, /^usage: node old-urls\.mjs/);
+  for (const line of stdout.split("\n")) assert.ok(line.length <= 100, line);
+});

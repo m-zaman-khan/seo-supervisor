@@ -1,0 +1,181 @@
+#!/usr/bin/env node
+// @ts-check
+// The old site's URL list for seo-crawl.mjs --urls, from Search Console, the old sitemaps or a Pages export.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { isMain } from "./lib/is-main.mjs";
+import { parseArgs } from "./lib/args.mjs";
+import { Fail, runMain, warnProxy } from "./lib/cli.mjs";
+import { parseCsv } from "./lib/csv.mjs";
+import { parseRobots } from "./lib/robots.mjs";
+import { createFetcher } from "./crawl/fetch.mjs";
+import { findSitemaps } from "./checks/sitemap.mjs";
+import { VERSION } from "./update-check.mjs";
+import { bare, daysOf, pagePath, periodOf, readRows, refused, searchConsole } from "./google/search-console.mjs";
+
+const UA = "seo-supervisor-crawler/" + VERSION;
+const USAGE = `usage: node old-urls.mjs --site https://www.example.com [--google [--days 480]] [--sitemap [<url>]]
+         [--pages Pages.csv] [--out seo-audit/old-urls.csv]
+
+The old site's addresses, most clicked first, as a CSV for seo-crawl.mjs --urls (old,new,clicks).
+Fill in the new column to make it a redirect map. Give one source or more:
+  --google           Search Console's pages for the last 16 months, with their clicks (sign in
+                     first: node google.mjs connect)
+  --days <n>         with --google, fewer days than 480
+  --sitemap [<url>]  every address in the old sitemaps: robots.txt's Sitemap: lines, else
+                     /sitemap.xml, or the sitemap named. If a sitemap file won't load, what did
+                     load is written, the list is said to be incomplete, and it exits 1
+  --pages <file>     a Search Console Pages export (Performance, Pages, Export, Download CSV)
+  --site <address>   the old site: needed for --google and --sitemap; with --pages, only its
+                     addresses are kept
+  --out <file>       where the list is written (default seo-audit/old-urls.csv)`;
+
+// Why a sitemap file didn't count, in a few words.
+const fileWhy = f =>
+  f.status !== 200
+    ? f.status
+      ? `status ${f.status}`
+      : "no answer"
+    : f.html
+      ? "an HTML page"
+      : `not valid XML: ${f.invalid}`;
+
+/** rows: { url, clicks }, most clicked first, one per host and path (www and http variants as one). incomplete says why
+ * the sitemaps don't cover the old site, or is null.
+ * @param {{ site?: string | null, google?: boolean, days?: number | string, sitemap?: string | boolean | null, pages?: string | null, home?: string, endpoints?: any, pageSize?: number }} o */
+export async function oldUrlList({
+  site = null,
+  google = false,
+  days = 480,
+  sitemap = null,
+  pages = null,
+  home,
+  endpoints,
+  pageSize = 25000,
+}) {
+  const host = site ? new URL(site).hostname : null,
+    byPath = new Map(),
+    notes = [],
+    counts = { google: 0, sitemap: 0, pages: 0 };
+  // Variants of one page add up within a source; across sources the larger count stands.
+  const put = (u, clicks, from) => {
+    let x;
+    try {
+      x = new URL(u);
+    } catch {
+      return;
+    }
+    const path = /^https?:$/.test(x.protocol) ? pagePath(u, host || x.hostname) : null;
+    if (path == null) return;
+    const key = bare(x.hostname) + path,
+      had = byPath.get(key);
+    if (!had) {
+      byPath.set(key, { url: x.origin + path, clicks, from });
+      counts[from]++;
+    } else if (clicks != null)
+      had.clicks = had.from === from ? (had.clicks ?? 0) + clicks : Math.max(had.clicks ?? 0, clicks);
+  };
+  if (google) {
+    days = daysOf(days, "old-urls");
+    const sc = await searchConsole({ site, home, endpoints }),
+      { startDate, endDate } = periodOf(days);
+    let rows;
+    try {
+      rows = await readRows(
+        body => sc.query({ startDate, endDate, type: "web", ...body }),
+        ["page"],
+        {},
+        pageSize,
+        notes,
+      );
+    } catch (e) {
+      throw refused(e, sc.explain(e));
+    }
+    for (const r of rows) put(r.keys[0], r.clicks, "google");
+  }
+  if (pages) {
+    const rows = parseCsv(readFileSync(pages, "utf8")).map(r => Object.values(r));
+    if (!rows.length || !rows.every(v => /^https?:\/\//i.test(v[0] || "")))
+      throw new Fail(
+        `old-urls: ${pages} isn't a Search Console Pages export. Expected a column of page addresses first, then Clicks, as Search Console's Export → Download CSV writes it.`,
+      );
+    // Clicks only when the second column is a count: the Page indexing export has dates there.
+    for (const v of rows) put(v[0], /^[\d.,\s]+$/.test(v[1] || "") ? Number(v[1].replace(/\D/g, "")) : null, "pages");
+  }
+  let incomplete = null;
+  if (sitemap) {
+    const origin = new URL(site).origin,
+      f = createFetcher({ startOrigin: origin, ua: UA, toCrawl: u => u });
+    let urls = typeof sitemap === "string" ? [new URL(sitemap, origin).href] : [];
+    if (!urls.length) {
+      const r = await f.follow(origin + "/robots.txt", undefined, 5);
+      if (r.status === 200 && !/^\s*</.test(r.body)) urls = parseRobots(r.body).sitemaps;
+    }
+    const sm = await findSitemaps(urls.length ? urls : [origin + "/sitemap.xml"], urls.length > 0, {
+      startOrigin: origin,
+      notes,
+      fetchSitemap: f.fetchSitemap,
+      toCrawl: u => u,
+      conc: 2,
+    });
+    for (const e of sm.entries) put(e.loc, null, "sitemap");
+    // Fail closed: a sitemap file that didn't load holds an unknown number of old URLs.
+    const why = [
+      ...sm.files.filter(x => x.status !== 200 || x.invalid || x.html).map(x => `${x.url} (${fileWhy(x)})`),
+      sm.filesLeft && "sitemap files past the first 60, which weren't read",
+      sm.cut && "addresses past the first 200,000, which weren't read",
+      !sm.entries.length && "no sitemap listed any address",
+    ].filter(Boolean);
+    if (why.length)
+      incomplete = `The old sitemaps didn't all load: ${why.join("; ")}. So this list is missing their addresses and doesn't cover the whole old site. Fix the sitemap, or name one that loads with --sitemap <url>, or add --google or --pages.`;
+  }
+  const rows = [...byPath.values()]
+    .sort((a, b) => (b.clicks ?? -1) - (a.clicks ?? -1))
+    .map(({ url, clicks }) => ({ url, clicks }));
+  if (rows.length > 1000)
+    notes.push(
+      "seo-crawl.mjs tests up to 2,000 addresses: the first 1,000 old URLs here, each with and without its trailing slash (2,000 with --old-origin). They're sorted by clicks, so the most clicked come first.",
+    );
+  return { rows, counts, notes, incomplete };
+}
+
+const cell = s => (/[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+export const csvOf = rows =>
+  ["old,new,clicks", ...rows.map(r => `${cell(r.url)},,${r.clicks ?? ""}`)].join("\n") + "\n";
+
+if (isMain(import.meta.url))
+  await runMain(async () => {
+    const a = parseArgs(process.argv.slice(2), {
+      flags: ["site", "days", "sitemap", "pages", "out"],
+      booleans: ["google"],
+      positionals: 0,
+      usage: USAGE,
+    });
+    const str = k => (typeof a[k] === "string" ? a[k] : null),
+      site = str("site"),
+      web = site && URL.canParse(site) && /^https?:$/.test(new URL(site).protocol);
+    if (!(a.google || a.sitemap || str("pages")) || ((a.google || a.sitemap || site) && !web)) throw new Fail(USAGE);
+    warnProxy();
+    const r = await oldUrlList({
+      site,
+      google: !!a.google,
+      days: a.days ?? 480,
+      sitemap: a.sitemap ?? null,
+      pages: str("pages"),
+    });
+    const out = resolve(str("out") || "seo-audit/old-urls.csv");
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, csvOf(r.rows));
+    const from = [
+      a.google && `Search Console ${r.counts.google}`,
+      str("pages") && `the Pages export ${r.counts.pages}`,
+      a.sitemap && `the sitemaps ${r.counts.sitemap}${r.incomplete ? "" : ", every sitemap file loaded"}`,
+    ].filter(Boolean);
+    console.log(`old-urls: ${r.rows.length} old URLs (${from.join("; ")}) · wrote ${out}`);
+    for (const n of r.notes) console.log("note: " + n);
+    if (r.incomplete) {
+      console.log(`old-urls: ${r.incomplete}`);
+      return 1;
+    }
+    return 0;
+  });
