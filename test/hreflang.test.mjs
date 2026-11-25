@@ -32,18 +32,25 @@ const run = (pages, statuses = {}) => {
   return found;
 };
 
-test("a correct pair passes, with uppercase codes, relative and absolute hrefs and slash variants", () => {
+test("a correct pair passes, with uppercase codes and slash variants; relative hrefs are flagged once per page", () => {
   const en = page("/en/", [
     { lang: "en-GB", href: "https://example.com/en" },
     { lang: "es", href: "/es/" },
-    { lang: "x-default", href: "/en/" },
+    { lang: "x-default", href: "//example.com/en/" },
   ]);
   const es = page("/es/", [
     { lang: "es", href: "https://example.com/es/" },
     { lang: "EN-GB", href: "../en/" },
     { lang: "x-default", href: "https://example.com/en/" },
   ]);
-  assert.deepEqual(run([en, es]), []);
+  assert.deepEqual(run([en, es]), [
+    { key: "hreflang-relative", url: `${LOCAL}/en/`, detail: "2 link(s), e.g. es → /es/" },
+    { key: "hreflang-relative", url: `${LOCAL}/es/`, detail: "1 link(s), e.g. EN-GB → ../en/" },
+  ]);
+  assert.deepEqual(
+    run([page("/en/", [{ lang: "en", href: "HTTPS://example.com/en/" }])]).map(f => f.key),
+    ["hreflang-no-xdefault"],
+  );
 });
 
 test("en-uk is an invalid code (the UK's region code is gb), and three-letter languages are invalid", () => {
@@ -174,6 +181,7 @@ const ES =
 const webPage = lang =>
   `<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","inLanguage":"${lang}"}</script>`;
 const NEW_CHECKS = [
+  "hreflang-relative",
   "hreflang-sources-disagree",
   "hreflang-missing-version",
   "lang-hreflang-mismatch",

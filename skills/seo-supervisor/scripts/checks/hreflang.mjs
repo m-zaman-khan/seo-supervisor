@@ -41,6 +41,13 @@ export const CHECKS = {
     "Codes search engines can't read are ignored. A common mistake is `en-uk`: the United Kingdom's region code is `gb`.",
     "Use an ISO 639-1 language, optionally followed by an ISO 3166-1 alpha-2 region (for example `en-GB`), or `x-default`.",
   ],
+  "hreflang-relative": [
+    "META-08",
+    "medium",
+    n => `${n} page(s) give hreflang links without the full address`,
+    "Google says alternate URLs must be fully qualified, with the protocol: `https://example.com/de/`, not `//example.com/de/` or `/de/`. These pages give some hreflang links as a path or without `https:`, so they break that rule and Google may not use them.",
+    "Build every hreflang URL from the production origin setting plus the path, as the canonical is, so each one reads `https://` and the host.",
+  ],
   "hreflang-no-self": [
     "META-08",
     "low",
@@ -125,10 +132,11 @@ const pathKey = u => u.pathname.replace(/\/+$/, "") || "/";
 // Links to the page's own or the public origin are ours and compared by path; other hosts can't be verified. A variant
 // is the site's host on the other protocol or with or without www: ours, but not where the pages live, so a bad target.
 const bareHost = u => u.host.replace(/^www\./i, "");
+// A protocol-relative href takes the live site's protocol, not the local crawl's.
 const entriesOf = (p, origin) =>
   (p.hreflang || []).flatMap(h => {
     try {
-      const u = new URL(h.href, p.finalUrl),
+      const u = new URL(h.href, (h.href.trim().startsWith("//") && origin) || p.finalUrl),
         homes = [origin, p.finalUrl].filter(Boolean).map(o => new URL(o)),
         exact = homes.some(o => o.origin === u.origin);
       const variant = !exact && /^https?:$/.test(u.protocol) && homes.some(o => bareHost(o) === bareHost(u)),
@@ -157,6 +165,9 @@ export function checkHreflang(pages, { add, canonicalFor, statusOf, origin }) {
       self = pathKey(new URL(u)),
       entries = entriesOf(p, origin);
     for (const h of p.hreflang) if (!validCode(h.lang)) add("hreflang-invalid-code", u, h.lang);
+    const relative = p.hreflang.filter(h => !/^https?:\/\//i.test(h.href.trim()));
+    if (relative.length)
+      add("hreflang-relative", u, `${relative.length} link(s), e.g. ${relative[0].lang} → ${relative[0].href}`);
     if (!entries.some(e => e.ours && e.path === self)) add("hreflang-no-self", u);
     if (!entries.some(e => e.lang === "x-default")) add("hreflang-no-xdefault", u);
     for (const e of entries) {

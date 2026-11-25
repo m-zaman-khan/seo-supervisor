@@ -260,7 +260,7 @@ test("hreflang to our own host over http:// or the other www host is our site at
     /\(this site at another address, http:\/\/example\.com; its pages are at https:\/\/example\.com\)$/,
   );
   assert.deepEqual(
-    found.filter(f => f.key !== "hreflang-bad-target"),
+    found.filter(f => !["hreflang-bad-target", "hreflang-relative"].includes(f.key)),
     [],
     "no extra no-return or no-self for the same link",
   );
