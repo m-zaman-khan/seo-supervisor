@@ -10,10 +10,12 @@ import { bodyUpTo } from "./lib/http.mjs";
 import { loopback } from "./lib/net.mjs";
 import { ancestors, isA, isLocalBusinessType } from "./lib/business.mjs";
 import {
+  ARTICLE_DOC,
   EVENT_DOC,
   MERCHANT_DOC,
   REVIEW_DOC,
   SUPERSEDED,
+  authorShape,
   merchantProblems,
   onlineOnly,
   otherReviewed,
@@ -481,6 +483,19 @@ export function checkJsonLd(text) {
         `"ratingValue" is ${off.value}, outside ${off.worst} to ${off.best}${off.assumed ? ` (no "${off.bound}", so Google takes ${off.bound === "bestRating" ? 5 : 1})` : ""}; give the scale the score uses in "bestRating" and "worstRating"`,
         { doc: REVIEW_DOC, rule: "SCHEMA-01", key: "ratingValue" },
       );
+    if (known.some(t => isA(t, "Article")))
+      for (const a of list(v.author)) {
+        const shape = authorShape(a);
+        if (shape)
+          add(
+            "warning",
+            "author-type",
+            `${path}.author`,
+            known,
+            `"author" is ${shape === "plain text" ? shape : shape === "no @type" ? "an item with no @type" : `typed ${shape}`}; Google wants a Person or an Organization for each author, never a Thing or plain text`,
+            { doc: ARTICLE_DOC, rule: "SCHEMA-01", key: "author" },
+          );
+      }
     if (known.some(t => isA(t, "Event")) && onlineOnly(v))
       add(
         "warning",

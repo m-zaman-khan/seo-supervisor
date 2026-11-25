@@ -149,6 +149,42 @@ export function ratingOutOfRange(r) {
   const bound = value > best ? "bestRating" : "worstRating";
   return { value, worst, best, bound, assumed: !given(bound) };
 }
+// Google wants each article author as a Person or an Organization, never a Thing. An untyped value with an @id is a
+// reference to a node described elsewhere, so it isn't judged.
+// https://developers.google.com/search/docs/appearance/structured-data/article#author-bp
+export const ARTICLE_DOC = "https://developers.google.com/search/docs/appearance/structured-data/article";
+/** Why an author isn't a Person or Organization (plain text, no type, or the types it gives), or null. */
+export function authorShape(a) {
+  if (typeof a === "string") return a.trim() ? "plain text" : null;
+  if (!a || typeof a !== "object") return null;
+  const types = list(a["@type"])
+    .filter(t => typeof t === "string" && t.trim())
+    .map(t => term(t.trim()));
+  if (!types.length) return a["@id"] ? null : "no @type";
+  return types.some(t => isA(t, "Person") || isA(t, "Organization")) ? null : types.join(", ");
+}
+/** For the crawler: each Article's author (BlogPosting and other subtypes too, at any depth) that authorShape flags. */
+export function authorProblems(nodes) {
+  const out = new Set(),
+    seen = new Set();
+  const walk = (o, d) => {
+    if (!o || typeof o !== "object" || d > 12 || seen.has(o)) return;
+    seen.add(o);
+    if (Array.isArray(o)) return o.forEach(x => walk(x, d + 1));
+    if (list(o["@type"]).some(t => typeof t === "string" && isA(term(t.trim()), "Article")))
+      for (const a of list(o.author)) {
+        const shape = authorShape(a),
+          name = typeof a === "string" ? a : a?.name;
+        if (shape)
+          out.add(
+            `“${nameKey(name) ? clip(name.trim()) : "an author"}” ${shape === "plain text" ? "as plain text" : shape === "no @type" ? "with no @type" : `typed ${shape}`}`,
+          );
+      }
+    Object.values(o).forEach(x => walk(x, d + 1));
+  };
+  nodes.forEach(n => walk(n, 0));
+  return [...out];
+}
 // Google's event results need a physical location; the online event properties went on 5 Jun 2025. Online mode with no
 // other place, or only VirtualLocations, is online only; Mixed or Offline mode, a Place or a text address isn't.
 export const EVENT_DOC = "https://developers.google.com/search/docs/appearance/structured-data/event";

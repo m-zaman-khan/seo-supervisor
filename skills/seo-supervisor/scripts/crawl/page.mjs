@@ -45,7 +45,14 @@ import {
   previewAddresses,
   appPromo,
 } from "../checks/hygiene.mjs";
-import { SUPERSEDED, placeholderIn, merchantProblems, sellsWithOffer, reviewEventProblems } from "../checks/schema.mjs";
+import {
+  SUPERSEDED,
+  placeholderIn,
+  merchantProblems,
+  sellsWithOffer,
+  reviewEventProblems,
+  authorProblems,
+} from "../checks/schema.mjs";
 import { isBusinessType, isLocalBusinessType, isSchemaA } from "../lib/business.mjs";
 import { mainWords as pickMainWords } from "../keyword-ideas.mjs";
 import { lazySrc, hintsOf, domShape } from "../checks/media.mjs";
@@ -740,6 +747,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
       preview: previewAddresses(html, resolve),
       app: appPromo(html),
       schema: reviewEventProblems(nodes),
+      authors: authorProblems(nodes),
       pdfs: [...new Set(anchors.map(a => pdfOf(a.href)).filter(Boolean))],
       navPdfs: [...new Set(navHrefs.map(pdfOf).filter(Boolean))],
       js: [

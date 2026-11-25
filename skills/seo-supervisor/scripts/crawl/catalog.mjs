@@ -848,6 +848,13 @@ export const CHECKS = {
     "Google reads Microdata and RDFa too, so these pages aren't missing structured data. But Google recommends JSON-LD as the easiest to keep right, and this audit validates JSON-LD only, so the markup on these pages wasn't checked for errors or missing fields.",
     "Move the markup to one JSON-LD block built from the page's data (keep the Microdata until the JSON-LD is live), or check these templates in Google's Rich Results Test.",
   ],
+  "article-author-type": [
+    "SCHEMA-01",
+    "low",
+    n => `${n} page(s) give an article's author as plain text or a Thing, not a Person or Organization`,
+    "Google's article guide wants each `author` as a Person (for people) or an Organization, and says not to use the Thing type. A name given as plain text, as a Thing, or as an item with no `@type` doesn't tell Google whether the author is a person or an organization, so it may not connect the article to its author.",
+    'Give each author as `{"@type": "Person", "name": "Ann Lee", "url": "https://…/team/ann-lee/"}` (or `"@type": "Organization"` for a company), with a `url` or `sameAs` that identifies them, and one `author` entry per author.',
+  ],
   "org-missing": [
     "SCHEMA-02",
     "medium",

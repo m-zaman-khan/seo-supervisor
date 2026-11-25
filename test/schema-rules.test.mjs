@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { serve } from "./serve.mjs";
 import { SCRIPTS, SKILL, node, tmp } from "./helpers.mjs";
 import { checkJsonLd } from "../skills/seo-supervisor/scripts/schema-check.mjs";
+import { authorProblems } from "../skills/seo-supervisor/scripts/checks/schema.mjs";
 
 const CTX = { "@context": "https://schema.org" };
 const run = o => checkJsonLd(typeof o === "string" ? o : JSON.stringify({ ...CTX, ...o }));
@@ -331,4 +332,35 @@ test("crawler: the home page's WebSite node needs a name and the home page as it
   assert.ok(!findingOf(good, "website-missing"));
   const md = readFileSync(join(SKILL, "rules", "structured-data.md"), "utf8");
   assert.match(md.split("### SCHEMA-02")[1].split("\n### ")[0], /`site-name-incomplete`/);
+});
+
+test("an article's author as plain text, a Thing or untyped is flagged; a Person, an Organization or an @id isn't", async () => {
+  const article = author => ({ "@type": "Article", headline: "H", author });
+  assert.deepEqual(
+    authorProblems([
+      article(["Ann Lee", { "@type": "Thing", name: "Bo" }, { name: "Cy" }]),
+      article([{ "@type": "Person", name: "Di" }, { "@type": "NewsMediaOrganization", name: "Ed" }, { "@id": "#ann" }]),
+      { "@type": "WebPage", mainEntity: { "@type": "BlogPosting", author: "Fay" } },
+      { "@type": "Book", author: "Gil" },
+    ]),
+    ["“Ann Lee” as plain text", "“Bo” typed Thing", "“Cy” with no @type", "“Fay” as plain text"],
+  );
+  const [w, ...more] = only(article("Ann Lee"), "author-type");
+  assert.ok(w && !more.length);
+  assert.deepEqual([w.severity, w.rule], ["warning", "SCHEMA-01"]);
+  assert.match(w.message, /"author" is plain text; Google wants a Person or an Organization/);
+  assert.match(only(article({ "@type": "Thing", name: "Bo" }), "author-type")[0].message, /"author" is typed Thing/);
+  assert.deepEqual(only(article({ "@type": "Person", name: "Ann Lee" }), "author-type"), []);
+
+  const r = await crawl({
+    "/": at("/", null, '<a href="/a/">a</a> <a href="/b/">b</a>'),
+    "/a/": at("/a/", article("Ann Lee")),
+    "/b/": at("/b/", article({ "@type": "Person", name: "Ann Lee", url: "https://site.example/team/ann/" })),
+  });
+  const f = findingOf(r, "article-author-type");
+  assert.deepEqual([f?.rule, f?.severity], ["SCHEMA-01", "low"]);
+  assert.deepEqual(pathsOf(r, "article-author-type"), ["/a/"]);
+  assert.equal(f.evidence[0].detail, "“Ann Lee” as plain text");
+  const md = readFileSync(join(SKILL, "rules", "structured-data.md"), "utf8");
+  assert.match(md.split("### SCHEMA-01")[1].split("\n### ")[0], /`article-author-type`/);
 });
