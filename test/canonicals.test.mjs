@@ -143,3 +143,16 @@ test("a list page with no <a href> to its next page: one the crawl found, its re
   assert.match(detail("/shop/"), /no link to \S+\/shop\/\?page=2$/);
   assert.match(detail("/jobs/"), /“Load more jobs”/);
 });
+
+test("a canonical naming a page whose own canonical names a third is a chain", async () => {
+  const r = await crawlSite({
+    "/": page("Boiler repairs and servicing in Leeds", { head: canonical("/"), body: links(["/old/"]) }),
+    "/old/": page("Boiler servicing, old guide", { head: canonical("/new/") }),
+    "/new/": page("Boiler servicing, new guide", { head: canonical("/final/") }),
+    "/final/": page("Boiler servicing guide", { head: canonical("/final/") }),
+  });
+  assert.deepEqual(pathsOf(r, "canonical-chain"), ["/old/"]);
+  const f = findingOf(r, "canonical-chain");
+  assert.deepEqual([f.rule, f.severity], ["URL-04", "low"]);
+  assert.equal(f.evidence[0].detail, `${ORIGIN}/new/ → ${ORIGIN}/final/`);
+});

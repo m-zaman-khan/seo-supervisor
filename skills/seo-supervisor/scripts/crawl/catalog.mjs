@@ -355,6 +355,15 @@ export const CHECKS = {
     "The canonical names the page Google should show in place of this one, but that page redirects, gives an error, is set to noindex or is blocked by the robots.txt group Googlebot obeys. A canonical pointing at a redirect or error is ignored. Google says a noindex “will completely block the page from Search”, and not to use robots.txt for canonicals: it can't crawl a blocked page to see that it's the same as this one.",
     "Point canonicals at the final, working URL that's meant to rank: one that answers 200, isn't noindex and that robots.txt lets Googlebot crawl.",
   ],
+  // Google asks for a self-referencing canonical on the canonical page itself.
+  // https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls
+  "canonical-chain": [
+    "URL-04",
+    "low",
+    n => `${n} canonical(s) point at a page whose own canonical names another URL`,
+    "The canonical names a page that in turn names a third URL as its canonical, so the page named isn't the canonical by its own account. Google asks for the canonical page itself to carry a canonical to itself; with a chain it gets two answers and has to pick one.",
+    "Point the canonical straight at the final URL: the page whose canonical names itself.",
+  ],
   "breadcrumb-dead-level": [
     "URL-05",
     "high",

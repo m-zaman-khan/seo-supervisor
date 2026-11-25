@@ -272,13 +272,15 @@ export function checkPages(site) {
         else if (pg?.n > 1 && (cp?.n ?? 1) === 1 && slashOnly(cp?.first ?? toCrawl(c.href), pg.first))
           add("pagination-canonical-first", u, `→ ${c.href}`);
         else if (!samePath(toCrawl(c.href), u)) add("canonical-not-self", u, `→ ${c.href}`);
-        const t = pages.get(clean(toCrawl(c.href)));
+        const t = pages.get(clean(toCrawl(c.href))),
+          chain = t?.html && canonicalElsewhere(t);
         if (t && (t.status !== 200 || (t.chain && t.chain.length > 1)))
           add("canonical-bad-target", u, `${c.href} → ${t.chain && t.chain.length > 1 ? "redirect" : t.status}`);
         else if (t && t.noindex && !IGNORE_NOINDEX) add("canonical-bad-target", u, `${c.href} → noindex`);
         // A page blocked like its target can't show Google its canonical anyway.
         else if (t && google && !allowedBy(google, pathKey(c.href)) && allowedBy(google, pathKey(u)))
           add("canonical-bad-target", u, `${c.href} → blocked by robots.txt`);
+        else if (chain) add("canonical-chain", u, `${c.href} → ${chain}`);
       }
     }
     // The next page is its rel=next, or the crawled page after it; with neither, a Load more control alone.
