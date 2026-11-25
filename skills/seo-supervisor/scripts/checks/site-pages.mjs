@@ -627,11 +627,15 @@ export function checkPages(site) {
   if (htmlPages.some(p => p.products?.length)) evalRules("SHOP-05");
   if (htmlPages.some(p => pageOf(p.finalUrl) || p.nextHref || p.loadMore)) evalRules("URL-08");
   evalRules("META-08");
-  checkHreflang(htmlPages, {
-    add,
-    canonicalFor,
-    statusOf: href => pages.get(clean(toCrawl(href)))?.status,
-    origin: EXPECT_ORIGIN,
-  });
+  checkHreflang(
+    htmlPages.filter(p => !robotsBlocked(p.finalUrl)),
+    {
+      add,
+      canonicalFor,
+      statusOf: href => pages.get(clean(toCrawl(href)))?.status,
+      origin: EXPECT_ORIGIN,
+      blocked: robotsBlocked,
+    },
+  );
   return { checkedPages, images, shareImages, titleWords, brandWords, acronyms, localBusiness };
 }

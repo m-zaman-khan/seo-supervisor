@@ -69,6 +69,13 @@ export const CHECKS = {
     "hreflang must point at the canonical, indexable, 200 version of each page, or the pair is ignored.",
     "Point each hreflang at the final canonical URL of that language version.",
   ],
+  "hreflang-target-blocked": [
+    "META-08",
+    "low",
+    n => `${n} hreflang link(s) point at a page robots.txt blocks for Googlebot`,
+    "robots.txt doesn't let Googlebot crawl the language version these links name, so Google can't read that page's hreflang link back, and it ignores a pair without one. That's inferred: Google's hreflang guide says only that each page must link back to the other.",
+    "Let Googlebot crawl every language version: remove the Disallow rule that covers it. Or take the blocked version out of hreflang until it's open.",
+  ],
   "hreflang-sources-disagree": [
     "META-08",
     "medium",
@@ -171,7 +178,11 @@ const entriesOf = (p, origin) =>
     }
   });
 
-export function checkHreflang(pages, { add, canonicalFor, statusOf, origin }) {
+// blocked(url): whether robots.txt keeps Googlebot out of a page on the site.
+export function checkHreflang(
+  pages,
+  { add, canonicalFor, statusOf, origin, blocked = /** @type {(url: string) => boolean} */ (() => false) },
+) {
   const byPath = new Map(pages.map(p => [pathKey(new URL(p.finalUrl)), p]));
   for (const p of pages) {
     if (!p.hreflang?.length) continue;
@@ -194,6 +205,10 @@ export function checkHreflang(pages, { add, canonicalFor, statusOf, origin }) {
         continue;
       }
       if (!e.ours || e.path === self) continue;
+      if (blocked(e.href)) {
+        add("hreflang-target-blocked", u, `${e.lang} → ${e.href}`);
+        continue;
+      }
       const t = byPath.get(e.path);
       if (!t) {
         const s = statusOf(e.href);

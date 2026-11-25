@@ -183,3 +183,41 @@ test("files on the site's other hosts are judged by those hosts' robots.txt, rea
     await cdn.close();
   }
 });
+
+test("an hreflang link to a page robots.txt blocks for Googlebot is the low hreflang-target-blocked", async () => {
+  const { checkHreflang, CHECKS } = await import("../skills/seo-supervisor/scripts/checks/hreflang.mjs");
+  const L = "http://127.0.0.1:4000",
+    versions = [
+      { lang: "en", href: "/en/" },
+      { lang: "de", href: "https://example.com/de/" },
+      { lang: "x-default", href: "/en/" },
+    ];
+  const found = [];
+  checkHreflang(
+    ["/en/", "/de/"].map(p => ({ finalUrl: L + p, status: 200, noindex: false, canonicals: [], hreflang: versions })),
+    {
+      add: (key, url, detail) => found.push([key, new URL(url).pathname, detail]),
+      canonicalFor: () => null,
+      statusOf: () => 200,
+      origin: "https://example.com",
+      blocked: u => new URL(u).pathname.startsWith("/de/"),
+    },
+  );
+  assert.deepEqual(found, [["hreflang-target-blocked", "/en/", "de → https://example.com/de/"]]);
+  assert.deepEqual(CHECKS["hreflang-target-blocked"].slice(0, 2), ["META-08", "low"]);
+  assert.match(CHECKS["hreflang-target-blocked"][3], /inferred/);
+  // In a crawl, the blocked version's own hreflang isn't judged: Google never reads it.
+  const head = versions
+    .map(v => `<link rel="alternate" hreflang="${v.lang}" href="${v.href.replace("https://example.com", O)}">`)
+    .join("");
+  const r = await crawlSite(
+    {
+      "/": page("Boiler repairs", links("/en/", "/de/")),
+      "/en/": page("Boilers", "", head),
+      "/de/": page("Kessel", "", head),
+    },
+    { robots: "User-agent: *\nDisallow: /de/\n" },
+  );
+  assert.deepEqual(pathsOf(r, "hreflang-target-blocked"), ["/en/"]);
+  assert.ok(!findingOf(r, "hreflang-no-return"));
+});
