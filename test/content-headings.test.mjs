@@ -95,6 +95,47 @@ test("h1-count is split into h1-missing and h1-multiple, both low; heading-skip 
   assert.equal(CHECKS["h1-missing-sitewide"][1], "blocker", "a site with no H1s anywhere stays a blocker");
 });
 
+test("an empty <h1> isn't an H1: h1-missing says so, and it's no second H1; a logo with alt text counts", async () => {
+  const dir = tmp(),
+    out = join(tmp(), "crawl.json");
+  const pages = {
+    "/": page({
+      title: "Northwind Plumbing in Leeds",
+      main: `<h1>Plumbing in Leeds</h1><p>${TEXT.repeat(6)}</p><a href="/empty/">e</a> <a href="/logo/">l</a> <a href="/second/">s</a>`,
+    }),
+    "/empty/": page({
+      title: "Boiler repair in Leeds | Northwind",
+      main: `<h1></h1><h1 class="title"> <span></span> </h1><p>${TEXT.repeat(6)}</p>`,
+    }),
+    "/logo/": page({
+      title: "Radiator fitting in Leeds | Northwind",
+      main: `<h1><img src="/logo.png" alt="Northwind Plumbing"></h1><p>${TEXT.repeat(6)}</p>`,
+    }),
+    "/second/": page({
+      title: "Leak detection in Leeds | Northwind",
+      main: `<h1>Leak detection</h1><h1></h1><p>${TEXT.repeat(6)}</p>`,
+    }),
+  };
+  for (const [p, html] of Object.entries(pages)) {
+    mkdirSync(join(dir, p), { recursive: true });
+    writeFileSync(join(dir, p, "index.html"), html.replace(`${ORIGIN}/"`, `${ORIGIN}${p}"`));
+  }
+  writeFileSync(join(dir, "robots.txt"), "User-agent: *\nAllow: /\n");
+  const site = await serve(dir);
+  try {
+    await node([join(SCRIPTS, "seo-crawl.mjs"), "--url", site.url, "--site-origin", ORIGIN, "--out", out]);
+  } finally {
+    await site.close();
+  }
+  const r = JSON.parse(readFileSync(out, "utf8"));
+  assert.deepEqual(
+    findingOf(r, "h1-missing")?.evidence.map(e => [new URL(e.url).pathname, e.detail]),
+    [["/empty/", "2 empty <h1> tag(s)"]],
+  );
+  assert.equal(findingOf(r, "h1-multiple"), undefined);
+  assert.equal(r.pages.find(p => p.url.endsWith("/second/")).h1Text, "Leak detection");
+});
+
 test("the old id maps to the new ones, for settings.json and the diff", () => {
   assert.deepEqual(ID_ALIASES["h1-count"], ["h1-missing", "h1-multiple"]);
   assert.deepEqual(currentIds("h1-count"), ["h1-missing", "h1-multiple"]);

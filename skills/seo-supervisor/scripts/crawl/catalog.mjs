@@ -1491,8 +1491,8 @@ Object.assign(CHECKS, {
     "CONTENT-01",
     "low",
     n => `${n} page(s) have no H1`,
-    "The H1 is the page's main heading. Visitors read it to check they're in the right place, and Google reads headings, the H1 among them, when it writes a page's title link in results.",
-    "Give the page one H1 that names its topic, usually close to its title. Logos and card titles are not H1s.",
+    "The H1 is the page's main heading. Visitors read it to check they're in the right place, and Google reads headings, the H1 among them, when it writes a page's title link in results. An empty <h1> tag, with no text and no image with alt text, names nothing, so it doesn't count.",
+    "Give the page one H1 that names its topic, usually close to its title. If the template has an empty <h1>, fill it from the page's title field in the server HTML, or remove it. Logos and card titles are not H1s.",
   ],
   "h1-multiple": [
     "CONTENT-01",

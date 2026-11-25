@@ -1,7 +1,7 @@
 # Headings and content (CONTENT)
 
 ### CONTENT-01 · Exactly one H1 per page · low (blocker when it's missing site-wide)
-- **Check:** crawler `h1-missing` and `h1-multiple`, both low (a single `h1-count` finding in 1.x).
+- **Check:** crawler `h1-missing` and `h1-multiple`, both low (a single `h1-count` finding in 1.x). An empty `<h1>`, with no text and no image with alt text, isn't counted as an H1: a page with only empty ones is `h1-missing`, and its detail says how many.
 - **Pass:** one H1 that states the page's main topic. Logos, card titles and modal titles are not H1s.
 - **Why low:** Google's SEO Starter Guide says there's "no magical, ideal amount of headings" a page should have (checked 22 Nov 2026), so a second H1 isn't a Search problem. One clear H1 is still the goal: visitors read it to check they're in the right place, and Google reads headings, the H1 among them, when it writes a page's title link ("Influencing title links").
 - **Site-wide:** when the H1 is missing on at least 80% of indexable pages (and at least 3), the crawler reports one `*-sitewide` finding as a **blocker**, not one high per page. Keep it a blocker: it's the usual sign of a site with no SEO work.

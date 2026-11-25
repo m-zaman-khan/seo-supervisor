@@ -227,10 +227,15 @@ export function analyze(url, html, headers, xRobotsLines, site) {
       .map(l => l.href);
   const headIcons = iconsIn(headLinks),
     icons = headIcons.length ? headIcons : iconsIn(bodyLinksOf());
-  const headings = [...body.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)].map(m => ({
-    level: +m[1],
-    text: textOf(m[2]),
-  }));
+  // An empty H1 (a slot a script fills, a leftover tag) names nothing, so it isn't a heading; a logo with alt text is.
+  const headingTags = [...body.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)],
+    emptyH1 = m => m[1] === "1" && !textOf(m[2]) && !/<img\b[^>]*\salt\s*=\s*["']?\s*[^\s"'>]/i.test(m[2]);
+  const headings = headingTags
+    .filter(m => !emptyH1(m))
+    .map(m => ({
+      level: +m[1],
+      text: textOf(m[2]),
+    }));
   const anchors = [...body.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)].map(m => ({
     href: attrs("<a " + m[1] + ">").href,
     text: textOf(m[2]),
@@ -504,6 +509,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     largePreview: directives.includes("max-image-preview:large"),
     headings,
     h1Count: headings.filter(h => h.level === 1).length,
+    emptyH1s: headingTags.filter(emptyH1).length,
     words,
     normText: norm(text),
     caps: capsOf(text),
