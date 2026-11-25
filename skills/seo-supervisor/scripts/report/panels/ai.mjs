@@ -114,6 +114,8 @@ export function aiPanels({ raw, lighthouse }) {
         },
         paidPages.length && { p: PAID_INTRO },
         { rows: paidPages.map(p => [{ code: notePath(p.url) }, paidRow(p)]) },
+        userRefused.length && { p: USER_INTRO },
+        { rows: userRefused.map(p => [{ code: notePath(p.url) }, p.detail]) },
         noLandmarks && { p: landmarkLine() },
         noLandmarks && { rows: noLandmarks.pages.map(p => [{ code: notePath(p.url) }, `no ${p.missing.join(", ")}`]) },
         agentic.length && { p: AGENTIC_INTRO },
@@ -129,6 +131,9 @@ export function aiPanels({ raw, lighthouse }) {
   const paidPages = (Array.isArray(raw.aiBotPaid) ? raw.aiBotPaid : [])
     .filter(p => obj(p) && typeof p.url === "string" && typeof p.bot === "string")
     .slice(0, 20);
+  const userRefused = (Array.isArray(raw.aiUserRefused) ? raw.aiUserRefused : [])
+    .filter(p => obj(p) && typeof p.url === "string" && typeof p.detail === "string")
+    .slice(0, 20);
   const botSync = raw.botPreferenceSync === true;
   const BRAVE_LINE =
     "Brave Search's crawler has no user agent of its own, so robots.txt can't name it, and it won't crawl a page Googlebot can't. Brave says robots.txt doesn't keep a page out of its results: a `noindex` robots meta tag does, once Brave fetches the page again, which search.brave.com/submit-url asks it to do.";
@@ -142,8 +147,11 @@ export function aiPanels({ raw, lighthouse }) {
     "Content-Usage lines in robots.txt, shown as written. They come from the IETF's AI preferences drafts (August and September 2026), which aren't final, so the crawl doesn't judge them.";
   const PAID_INTRO =
     "Asked as an AI search crawler, these pages answered 402 Payment Required: the site asks crawlers to pay for the page. Cloudflare's pay per crawl answers this way, with the price in a crawler-price header. That's paid access, not a refusal, so it isn't a finding.";
+  // https://developers.openai.com/api/docs/bots
+  const USER_INTRO =
+    "Asked as ChatGPT-User or Claude-User, which fetch a page when a person asks ChatGPT or Claude about it, these pages answered with an error, a bot challenge or a block page, while a visitor got the page. So a person who asks about the page may get an answer without it. OpenAI says robots.txt rules may not apply to ChatGPT-User, as a person asked for the page, so a firewall like this is what keeps it out. A firewall that checks the vendors' IP addresses is right to refuse this test. Information only, so it isn't a finding: decide whether these fetchers should get in.";
   const paidRow = p => `${p.bot}${typeof p.price === "string" ? ` · crawler-price: ${p.price}` : ""}`;
-  const aiExtrasOn = () => contentUsage.length || paidPages.length || botSync;
+  const aiExtrasOn = () => contentUsage.length || paidPages.length || userRefused.length || botSync;
   // aiAnswers comes from ai-answers.json: per engine, how many sampled answers cited the site and each rival. It's a
   // count from a small sample, so never a score or a finding. Questions, rivals, pages and errors are user or provider
   // text, so they're escaped.

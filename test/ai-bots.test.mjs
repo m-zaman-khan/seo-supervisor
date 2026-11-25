@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { SCRIPTS, SKILL, node, tmp } from "./helpers.mjs";
 import { AI_BOTS, BOTS, aiRobots } from "../skills/seo-supervisor/scripts/checks/agents.mjs";
 import { aiBotAccess, allowedBy, checkRobots } from "../skills/seo-supervisor/scripts/checks/robots.mjs";
+import { CHECKS } from "../skills/seo-supervisor/scripts/crawl/catalog.mjs";
 
 const DATA = JSON.parse(readFileSync(join(SCRIPTS, "data", "ai-bots.json"), "utf8"));
 
@@ -20,7 +21,11 @@ function readRobots(body) {
     { add, evalRules: () => {}, startOrigin: "https://site.example" },
   );
   aiBotAccess({ robots, robotsRes: { body }, star }, { add, extra, startOrigin: "https://site.example" });
-  return { blocked: found.filter(f => f.check === "ai-bots-blocked").map(f => f.detail), table: extra.aiBots };
+  return {
+    blocked: found.filter(f => f.check === "ai-bots-blocked").map(f => f.detail),
+    table: extra.aiBots,
+    found,
+  };
 }
 
 test("every row of the data file is well formed", () => {
@@ -45,8 +50,8 @@ test("the robots table is the data file's AI crawlers, in its order", () => {
   );
   assert.deepEqual(
     DATA.filter(b => b.probeUa).map(b => b.name),
-    ["OAI-SearchBot", "Claude-SearchBot", "PerplexityBot"],
-    "the probe's three user agents",
+    ["OAI-SearchBot", "Claude-SearchBot", "PerplexityBot", "ChatGPT-User", "Claude-User"],
+    "the probe's user agents: three AI search crawlers and two fetchers for users",
   );
 });
 
@@ -98,9 +103,36 @@ test("Meta's WebIndexer and ExternalAds crawlers are listed; YandexAdditional do
   );
 });
 
-test("Anthropic's retired names are in no list and raise nothing", () => {
+test("Anthropic's retired names aren't rows; a group naming only them, with no ClaudeBot group, is flagged", () => {
   assert.ok(!DATA.some(b => /^(anthropic-ai|claude-web)$/i.test(b.name)));
-  assert.deepEqual(readRobots("User-agent: anthropic-ai\nUser-agent: Claude-Web\nDisallow: /\n").blocked, []);
+  const old = readRobots("User-agent: anthropic-ai\nUser-agent: Claude-Web\nDisallow: /\n");
+  assert.deepEqual(old.blocked, []);
+  assert.deepEqual(
+    old.found.filter(f => f.check === "anthropic-old-names").map(f => f.detail),
+    ["User-agent: anthropic-ai, Claude-Web, and no group names ClaudeBot"],
+  );
+  const both = readRobots("User-agent: anthropic-ai\nUser-agent: ClaudeBot\nDisallow: /\n");
+  assert.ok(!both.found.some(f => f.check === "anthropic-old-names"), "ClaudeBot is named");
+  const open = readRobots("User-agent: Claude-Web\nAllow: /\n");
+  assert.ok(!open.found.some(f => f.check === "anthropic-old-names"), "nothing kept out");
+  const [, sev, , why, fix] = CHECKS["anthropic-old-names"];
+  assert.equal(sev, "low");
+  assert.match(why, /ClaudeBot, Claude-SearchBot and Claude-User/);
+  assert.match(fix, /User-agent: ClaudeBot/);
+});
+
+test("YouBot is a search crawler, and robots.txt blocking Meta's link preview crawler is flagged", () => {
+  const you = DATA.find(b => b.name === "YouBot");
+  assert.deepEqual([you?.vendor, you?.kind, you?.group], ["You.com", "search", "ai-search"]);
+  const share = f => f.found.filter(x => x.check === "share-crawler-blocked").map(x => x.detail);
+  assert.deepEqual(share(readRobots("User-agent: facebookexternalhit\nDisallow: /\n")), [
+    "User-agent: facebookexternalhit disallows /",
+  ]);
+  assert.deepEqual(share(readRobots("User-agent: *\nDisallow: /private/\n")), []);
+  assert.deepEqual(share(readRobots("User-agent: facebookexternalhit\nDisallow: /private/\n")), []);
+  const [rule, sev, , why] = CHECKS["share-crawler-blocked"];
+  assert.deepEqual([rule, sev], ["META-04", "low"]);
+  assert.match(why, /inferred/);
 });
 
 test("log-scan's bots are the data file's bots that visit, with their vendor, group and purpose", async () => {

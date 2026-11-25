@@ -746,6 +746,15 @@ export const CHECKS = {
     "Without og:image:width and og:image:height, Facebook and LinkedIn have to download the image before they can lay out the card, so the first share of a page often shows no image.",
     "Emit `og:image:width` and `og:image:height` next to og:image in the metadata helper.",
   ],
+  // Inferred: Meta says content its crawler can't reach can't be displayed, not what a robots.txt block does.
+  // https://developers.facebook.com/docs/sharing/webmasters/web-crawlers
+  "share-crawler-blocked": [
+    "META-04",
+    "low",
+    () => "robots.txt blocks facebookexternalhit, the crawler behind link previews in Meta's apps",
+    "facebookexternalhit fetches a page when someone shares its link in one of Meta's apps, such as Facebook, and shows its title, description and picture. Meta's crawler page says the content must be reachable by this crawler, or Facebook will be unable to display it, so with it blocked, links to the site may be shared without a preview (inferred: Meta's page doesn't say what a robots.txt block does). Meta also says it may skip robots.txt for security checks, so the block doesn't keep it out entirely.",
+    "Unless keeping Meta's apps from showing previews is deliberate, remove the `Disallow` lines from the `User-agent: facebookexternalhit` group, or the whole group. Meta says robots.txt changes can take up to 24 hours to apply.",
+  ],
   "twitter-card-missing": [
     "META-04",
     "low",
@@ -1152,6 +1161,14 @@ export const CHECKS = {
     n => `robots.txt blocks ${n} AI crawler(s)`,
     "Blocking an AI search crawler, or a fetcher for pages a person asks about, can keep the site out of that assistant's answers, such as ChatGPT, Claude or Perplexity. OpenAI says a site that blocks OAI-SearchBot isn't shown in ChatGPT's search answers, though it can still show as a navigational link. Blocking a training crawler keeps the content out of that vendor's AI training only: Google-Extended, for one, doesn't remove a site from AI Overviews or AI Mode.",
     "Confirm this is deliberate. A common middle ground blocks training crawlers and allows search crawlers. After a change to robots.txt, give it a day: OpenAI says ChatGPT search takes about 24 hours to adjust, and Perplexity up to 24 hours.",
+  ],
+  // https://support.claude.com/en/articles/8896518
+  "anthropic-old-names": [
+    "MAP-06",
+    "low",
+    () => "robots.txt keeps out Anthropic's old crawler names, which no Anthropic bot uses",
+    "Anthropic's crawler page lists three bots: ClaudeBot, Claude-SearchBot and Claude-User. `anthropic-ai` and `Claude-Web` aren't among them, so a group that names only those keeps none of Anthropic's bots out. With no group naming ClaudeBot, Anthropic's training crawler follows the `User-agent: *` group instead.",
+    "If the aim is to keep Anthropic from training on the site, add `User-agent: ClaudeBot` to that group, and `Claude-SearchBot` or `Claude-User` too if Claude shouldn't cite or fetch the site either. The old names can go.",
   ],
   "content-signal-invalid": [
     "MAP-06",

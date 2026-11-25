@@ -418,6 +418,43 @@ test("the AI crawler probe catches a block page sent with a 200: a different tit
   );
 });
 
+test("the AI crawler probe lists ChatGPT-User and Claude-User refusals as information, not a finding", async () => {
+  const answer = (status, body, finalUrl, headers = {}) => ({
+    status,
+    ct: "text/html; charset=utf-8",
+    body,
+    finalUrl,
+    headers: new Headers({ "content-type": "text/html; charset=utf-8", ...headers }),
+  });
+  const found = [],
+    extra = {};
+  await aiBotProbe(
+    {
+      add: (key, url, detail) => found.push({ key, url, detail }),
+      notes: [],
+      extra,
+      follow: async (u, ua) => {
+        const path = new URL(u).pathname;
+        if (/ChatGPT-User/.test(ua) && path === "/") return answer(403, "Forbidden", u);
+        if (/Claude-User/.test(ua) && path === "/about/")
+          return answer(403, "<!doctype html><title>Just a moment...</title>", u, { "cf-mitigated": "challenge" });
+        return answer(200, PAGES[path], u);
+      },
+    },
+    {
+      page: { sitemapHreflang: () => [] },
+      botSample: [ORIGIN + "/", ORIGIN + "/about/"],
+      aiProbe: true,
+      outside: true,
+    },
+  );
+  assert.deepEqual(found, [], "a fetcher for users isn't ai-bot-refused");
+  assert.deepEqual(extra.aiUserRefused.map(p => [new URL(p.url).pathname, p.detail]).sort(), [
+    ["/", "ChatGPT-User got 403, a visitor 200"],
+    ["/about/", "Claude-User got a Cloudflare bot challenge (403), a visitor 200"],
+  ]);
+});
+
 // ---------- report ----------
 const renderReport = async data => {
   const dir = tmp();
@@ -444,6 +481,7 @@ test("the AI panel shows Brave's fallback, Content-Usage lines, the sync block a
       { agents: null, rule: "search=y" },
     ],
     aiBotPaid: [{ url: `${ORIGIN}/pricing/`, bot: "OAI-SearchBot", price: `USD 0.01 ${evil}` }],
+    aiUserRefused: [{ url: `${ORIGIN}/contact/`, detail: `ChatGPT-User got 403, a visitor 200 ${evil}` }],
   };
   const on = await renderReport(data),
     only = await renderReport({ ...base, aiBots });
@@ -466,6 +504,8 @@ test("the AI panel shows Brave's fallback, Content-Usage lines, the sync block a
     assert.match(s, /402 Payment Required/);
     assert.match(s, /OAI-SearchBot/);
     assert.match(s, /crawler-price: USD 0\.01/);
+    assert.match(s, /\/contact\/[^]{0,40}ChatGPT-User got 403, a visitor 200/);
+    assert.match(s, /robots\.txt rules may not apply/);
   }
   assert.ok(panel(on.html).includes("/pricing/"));
   assert.ok(

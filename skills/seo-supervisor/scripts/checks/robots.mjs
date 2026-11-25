@@ -69,6 +69,20 @@ export function checkRobots(robotsRes, { add, evalRules, startOrigin: START_ORIG
       const g = ownGroup(robots, bot, alias);
       if (g && !allowedBy(g, "/")) add("ai-bots-blocked", START_ORIGIN + "/robots.txt", bot);
     }
+    // Anthropic names only ClaudeBot, Claude-SearchBot and Claude-User, so a group for its old names keeps none out.
+    // https://support.claude.com/en/articles/8896518
+    const old = ["anthropic-ai", "Claude-Web"].filter(n => groupFor(robots, n)?.rules.some(r => !r.allow && r.path));
+    if (old.length && !groupFor(robots, "ClaudeBot"))
+      add(
+        "anthropic-old-names",
+        START_ORIGIN + "/robots.txt",
+        `User-agent: ${old.join(", ")}, and no group names ClaudeBot`,
+      );
+    // Meta's share previews come from facebookexternalhit, which must be able to crawl the page.
+    // https://developers.facebook.com/docs/sharing/webmasters/web-crawlers
+    const fb = groupFor(robots, "facebookexternalhit");
+    if (fb && !allowedBy(fb, "/"))
+      add("share-crawler-blocked", START_ORIGIN + "/robots.txt", "User-agent: facebookexternalhit disallows /");
     if (!robots.sitemaps.length) add("sitemap-not-in-robots", START_ORIGIN + "/robots.txt");
     for (const [id, d] of robotsLint(robotsRes.body)) add(id, START_ORIGIN + "/robots.txt", d);
     // A line may start with the path it applies to: `Content-Signal: /blog/ search=yes`. https://contentsignals.org

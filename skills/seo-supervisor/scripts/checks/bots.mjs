@@ -176,15 +176,16 @@ export async function aiBotProbe(site, { page, botSample, aiProbe: AI_PROBE, out
       await sleep(1000);
       return follow(u, ua);
     };
-  // User agents as the vendors publish them; Anthropic names only the Claude-SearchBot token, so its string is built
-  // around that.
+  // User agents as the vendors publish them; Anthropic names only tokens, so its strings are built around them.
   // https://developers.openai.com/api/docs/bots
   // https://docs.perplexity.ai/guides/bots
   // https://support.claude.com/en/articles/8896518
   const AI_PROBE_UAS = Object.fromEntries(BOTS.filter(b => b.probeUa).map(b => [b.name, b.probeUa])); // data/ai-bots.json
+  // Fetchers for users turned away are listed, not findings: OpenAI says robots.txt rules may not apply to them.
+  const FOR_USERS = new Set(BOTS.filter(b => b.kind === "user").map(b => b.name));
   if (AI_PROBE && !OUTSIDE)
     notes.push(
-      "--ai-bot-probe runs only with outside checks on (--outside) and the owner's own yes: it asks a few pages again as OAI-SearchBot, Claude-SearchBot and PerplexityBot. It didn't run.",
+      "--ai-bot-probe runs only with outside checks on (--outside) and the owner's own yes: it asks a few pages again as OAI-SearchBot, Claude-SearchBot and PerplexityBot, and as the ChatGPT-User and Claude-User fetchers. It didn't run.",
     );
   else if (AI_PROBE)
     await Promise.all(
@@ -194,7 +195,8 @@ export async function aiBotProbe(site, { page, botSample, aiProbe: AI_PROBE, out
         if (busy(vr)) vr = await askAgain(u, PHONE_UA);
         const v = pageOf(vr);
         if (!v) return; // the visitor got no page either
-        const got = [];
+        const got = [],
+          forUsers = [];
         let fightMode = false;
         for (let [i, br] of brs.entries()) {
           if (busy(br)) br = await askAgain(u, uas[i][1]);
@@ -216,14 +218,16 @@ export async function aiBotProbe(site, { page, botSample, aiProbe: AI_PROBE, out
               challenge &&
               (/^challenge$/i.test(br.headers.get("cf-mitigated") || "") ||
                 /\/cdn-cgi\/challenge-platform\//.test(br.body || ""));
-          fightMode ||= cf;
+          const user = FOR_USERS.has(uas[i][0]),
+            list = user ? forUsers : got;
+          fightMode ||= cf && !user;
           const b = pageOf(br);
           if (challenge || br.status >= 400 || br.status === 0)
-            got.push(
+            list.push(
               `${uas[i][0]} got ${challenge ? `a ${cf ? "Cloudflare " : ""}bot challenge (${br.status})` : br.status || `no answer (${br.error})`}`,
             );
           else if (b && (b.title ?? "") !== (v.title ?? "") && muchShorter(b, v))
-            got.push(
+            list.push(
               `${uas[i][0]} got another title and under half the words (200: “${b.title ?? "no title"}”, ${b.words} words against ${v.words})`,
             );
         }
@@ -233,6 +237,8 @@ export async function aiBotProbe(site, { page, botSample, aiProbe: AI_PROBE, out
             vr.finalUrl,
             `${got.join("; ")}, a visitor 200${fightMode ? ". Cloudflare's Bot Fight Mode is a likely cause: custom firewall rules can't make an exception to it" : ""}`,
           );
+        if (forUsers.length)
+          (extra.aiUserRefused ??= []).push({ url: vr.finalUrl, detail: `${forUsers.join("; ")}, a visitor 200` });
       }),
     );
 }

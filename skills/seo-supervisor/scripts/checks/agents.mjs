@@ -244,6 +244,7 @@ const LANDMARKS = { main: "main", nav: "navigation", header: "banner", footer: "
 // https://support.apple.com/en-us/119829
 // https://docs.cohere.com/docs/cohere-web-crawlers
 // https://allenai.org/crawler
+// https://you.com/docs/youbot
 /** @type {{ name: string, vendor: string, kind?: string, mayIgnore?: boolean, alias?: string, fallback?: string, ownGroupOnly?: boolean, group?: string, purpose?: string, ips?: string[], ipsAt?: string, probeUa?: string }[]} */
 export const BOTS = JSON.parse(readFileSync(new URL("../data/ai-bots.json", import.meta.url), "utf8"));
 // The robots table's rows, in file order.
