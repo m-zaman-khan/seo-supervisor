@@ -186,3 +186,35 @@ test("deploy-check --format github turns blockers, warnings and information into
       bad.join(" "),
     );
 });
+
+test("deploy-check reads robots meta tags only outside comments and scripts", async () => {
+  let c = await checkOf(home('<!-- <meta name="robots" content="noindex"> -->'), "noindex");
+  assert.equal(c.state, "ok", c.text);
+  c = await checkOf(home('<script>var t = \'<meta name="robots" content="noindex">\';</script>'), "noindex");
+  assert.equal(c.state, "ok", c.text);
+  c = await checkOf(home('<meta name="robots"\n  content="noindex">'), "noindex");
+  assert.equal(c.state, "blocker");
+  assert.doesNotMatch(c.text, /\n/, "the quoted tag stays on one line");
+});
+
+test("deploy-check reads a robots.txt past 5 redirects as no rules, as Google does, not as a blocker", async () => {
+  const hops = Object.fromEntries(
+    ["/robots.txt", "/r1", "/r2", "/r3", "/r4", "/r5"].map((p, i) => [p, [301, "", { location: `/r${i + 1}` }]]),
+  );
+  const c = await checkOf({ ...home(), ...hops, "/r6": ROBOTS }, "robots");
+  assert.equal(c.state, "warning", c.text);
+  assert.match(c.text, /redirects more than 5 times.*no rules/);
+});
+
+test("deploy-check judges the staging copy's robots.txt as Googlebot reads it", async () => {
+  const fetchFn = async url => {
+    const u = new URL(url);
+    if (u.host === "staging.test")
+      return u.pathname === "/robots.txt"
+        ? new Response("User-agent: *\nDisalow: /\n", { headers: { "content-type": "text/plain" } })
+        : new Response("<html><head></head><body>Copy</body></html>", { headers: { "content-type": "text/html" } });
+    return web(home())(url);
+  };
+  const c = (await deployCheck(SITE, { fetchFn, staging: "http://staging.test" })).checks.find(x => x.id === "staging");
+  assert.match(c.text, /robots\.txt blocks Googlebot/, c.text);
+});

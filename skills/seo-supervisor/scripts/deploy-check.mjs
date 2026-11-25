@@ -8,7 +8,7 @@ import { Fail, annotation, runMain, warnProxy } from "./lib/cli.mjs";
 import { isPublic, pinnedGet } from "./lib/net.mjs";
 import { tlsCert } from "./checks/tls.mjs";
 import { allowedBy, groupFor, groupOf, parseRobots } from "./lib/robots.mjs";
-import { headEndOf, tagsOf } from "./lib/html.mjs";
+import { headEndOf, stripNonContent, tagsOf } from "./lib/html.mjs";
 import { canonicalsOf } from "./crawl/canonical.mjs";
 import { urlOr } from "./crawl/fetch.mjs";
 import { VERSION } from "./update-check.mjs";
@@ -52,7 +52,7 @@ async function load(url, origin, { fetchFn, lookup, stay = false }) {
       await res.body?.cancel();
       url = new URL(loc, url).href;
     }
-    return { error: "it redirects more than 5 times", url, hops };
+    return { error: "it redirects more than 5 times", url, hops, redirects: true };
   } catch (e) {
     return {
       error:
@@ -107,10 +107,10 @@ const tags = (html, el) => html.match(new RegExp(`<${el}\\b[^>]*>`, "gi")) || []
 // Known limit: a directive after another crawler's name ("otherbot: nofollow, noindex") reads as everyone's. Carry the
 // crawler name across the list, as backlinks.mjs pageNofollow does, if that matters.
 function noindexOf(html, header, bot = "googlebot") {
-  const meta = tags(html, "meta")
+  const meta = tags(stripNonContent(html), "meta")
     .filter(t => ["robots", bot].includes((attr(t, "name") || "").toLowerCase()))
     .find(t => (attr(t, "content") || "").split(",").some(d => /^(noindex|none)$/i.test(d.trim())));
-  if (meta) return `a meta tag says ${meta}`;
+  if (meta) return `a meta tag says ${meta.replace(/\s+/g, " ")}`;
   const h = (header || "")
     .split(",")
     .map(d => d.trim())
@@ -148,7 +148,7 @@ async function stagingState(staging, o) {
       robots.res?.status === 200 ? await robots.res.text().catch(() => "") : (await robots.res?.body?.cancel(), null);
   const fix =
     "Put it behind a login (the surest way), or redirect it to the live site or answer 410, or at least add noindex.";
-  return txt != null && !/<html/i.test(txt) && !allowedBy(groupOf(parseRobots(txt), "googlebot"), "/")
+  return txt != null && !/<html/i.test(txt) && !allowedBy(groupOf(parseRobots(txt).google, "googlebot"), "/")
     ? [
         "warning",
         `${is} answers 200 with no login and no noindex. Its robots.txt blocks Googlebot, but that doesn't keep it out of Google: a blocked URL can still be indexed from links to it. ${fix}`,
@@ -275,7 +275,9 @@ export async function deployCheck(
   // Googlebot obeys only its own group, or `User-agent: *` when it has none.
   const rules = txt != null ? parseRobots(txt) : null,
     ownGoogle = rules && groupFor(rules.google, "googlebot");
-  if (robots.error || rs >= 500 || rs === 429)
+  // Past 5 redirects Google treats robots.txt as a 404: no rules, not an error.
+  // https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt#http-status-codes
+  if ((robots.error && !robots.redirects) || rs >= 500 || rs === 429)
     put(
       "robots",
       "blocker",
@@ -285,7 +287,7 @@ export async function deployCheck(
     put(
       "robots",
       "warning",
-      `robots.txt ${rs === 200 ? "is an HTML page, not a robots.txt file" : `answers ${rs}`}, so Google reads it as no rules: nothing is blocked, and no sitemap is listed there.`,
+      `robots.txt ${robots.redirects ? "redirects more than 5 times" : rs === 200 ? "is an HTML page, not a robots.txt file" : `answers ${rs}`}, so Google reads it as no rules: nothing is blocked, and no sitemap is listed there.`,
     );
   else if (!allowedBy(groupOf(rules.google, "googlebot"), "/"))
     put(
