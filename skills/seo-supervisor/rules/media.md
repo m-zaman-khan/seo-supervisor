@@ -24,6 +24,7 @@
 ### MEDIA-05 · Videos get indexed on watch pages · medium
 - **Check:** pages with video; robots rules for video files and thumbnails.
 - **Pass:** a video gets video results only on a page where it's the main content (a watch page). Embeds inside articles, products or categories generally don't. Video files and thumbnails aren't blocked by robots.txt, noindex or login, and use stable URLs (expiring CDN URLs break indexing). Thumbnails are at least 60×30.
+- **Crawler:** `video-not-described` (low) on a watch page with none of VideoObject (JSON-LD at any depth, or Microdata or RDFa), an entry in a video sitemap, or `og:video`. Google's video guide: "We support structured data, video sitemaps, and the Open Graph protocol", and it recommends, but doesn't require, giving the video's details (read 26 Nov 2026). A watch page is our own reading of Google's "main purpose is to show users a single video": exactly one `<video>` element or YouTube or Vimeo iframe in the main content, with under 300 words of main text or a `video`, `videos` or `watch` folder in the path. A blog post that embeds a video isn't one.
 - **Video sitemaps:** crawler `video-sitemap-tags` (low, under MAP-01): a `<video:video>` without `<video:thumbnail_loc>`, `<video:title>`, a `<video:description>` of at most 2,048 characters, and either `<video:content_loc>` (preferred) or `<video:player_loc>`.
 
 ### MEDIA-06 · VideoObject is complete · high (on watch pages)

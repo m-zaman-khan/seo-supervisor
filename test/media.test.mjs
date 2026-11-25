@@ -1019,3 +1019,52 @@ test("lazy-lcp takes the image marked fetchpriority=high as the likely LCP, even
     [["/", "/qs-icon.svg"]],
   );
 });
+
+const pathsOf = (r, check) => (findingOf(r, check)?.evidence || []).map(e => new URL(e.url).pathname).sort();
+
+test("a watch page with no VideoObject, video sitemap entry or og:video is flagged; one with any of them, or an article with a video, isn't", async () => {
+  const yt = '<iframe src="https://www.youtube.com/embed/abc123" width="560" height="315"></iframe>';
+  const ld = o =>
+    `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", ...o })}</script>`;
+  const video = {
+    "@type": "VideoObject",
+    name: "C",
+    thumbnailUrl: `${ORIGIN}/c.jpg`,
+    uploadDate: "2026-11-01T10:00:00+00:00",
+  };
+  const pages = {
+    "/videos/intro/": page("Intro video", yt),
+    "/watch/b/": page(
+      "Video b",
+      '<video src="/b.mp4" controls></video>',
+      `<meta property="og:video" content="${ORIGIN}/b.mp4">`,
+    ),
+    "/watch/c/": page("Video c", '<iframe src="https://player.vimeo.com/video/76979871"></iframe>', ld(video)),
+    "/watch/d/": page("Video d", yt),
+    "/blog/post/": page(
+      "A long post with a video",
+      `${yt}<p>${"More words about boilers and radiators here. ".repeat(50)}</p>`,
+    ),
+    "/two/": page("Two videos", yt + yt),
+  };
+  const sitemap = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">${["/", ...Object.keys(pages)].map(p => `<url><loc>${ORIGIN}${p}</loc></url>`).join("")}<url><loc>${ORIGIN}/watch/d/</loc><video:video><video:thumbnail_loc>${ORIGIN}/d.jpg</video:thumbnail_loc><video:title>D</video:title><video:description>D</video:description><video:player_loc>https://www.youtube.com/embed/abc123</video:player_loc></video:video></url></urlset>`;
+  const r = await crawlSite(
+    {
+      "/": page(
+        "Videos about boilers",
+        Object.keys(pages)
+          .map(p => `<a href="${p}">${p}</a>`)
+          .join(" "),
+      ),
+      ...pages,
+    },
+    { files: { "/sitemap.xml": { type: "application/xml", body: sitemap } } },
+  );
+  const f = findingOf(r, "video-not-described");
+  assert.deepEqual([f?.rule, f?.severity], ["MEDIA-05", "low"]);
+  assert.deepEqual(pathsOf(r, "video-not-described"), ["/videos/intro/"]);
+  assert.equal(f.evidence[0].detail, "a YouTube embed, with no VideoObject, video sitemap entry or og:video");
+  assert.match(f.why, /our own/);
+  const md = readFileSync(join(SKILL, "rules", "media.md"), "utf8");
+  assert.match(md.split("### MEDIA-05")[1].split("\n### ")[0], /`video-not-described`/);
+});

@@ -622,6 +622,28 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     .slice(10)
     .filter(i => realSrc(i) && !("loading" in i) && !i["data-src"] && !(parseInt(i.width) < 100))
     .map(i => i.src);
+  // A watch page's main purpose is one video; read here as one video in the main content, with under 300 words of main
+  // text or a videos or watch folder in its path (local lines). Kept only when the page gives no video metadata.
+  // https://developers.google.com/search/docs/appearance/video
+  const players = [
+    ...tagsOf(mainHtml, "video").map(() => "a <video> element"),
+    ...tagsOf(mainHtml, "iframe").flatMap(f => {
+      const h = urlOr(f.src || f["data-src"] || "", base)?.hostname || "";
+      return /(^|\.)(youtube(-nocookie)?\.com|youtu\.be)$/i.test(h)
+        ? ["a YouTube embed"]
+        : /(^|\.)vimeo\.com$/i.test(h)
+          ? ["a Vimeo embed"]
+          : [];
+    }),
+  ];
+  if (
+    players.length === 1 &&
+    (mw.length < 300 || /\/(videos?|watch)(\/|$)/i.test(new URL(url).pathname)) &&
+    !["og:video", "og:video:url", "og:video:secure_url"].some(n => meta(n)) &&
+    !schemaOther.includes("VideoObject") &&
+    !nodes.some(n => deepHas(n, o => typesOf(o).some(t => isSchemaA(t, "VideoObject"))))
+  )
+    rec.watchVideo = players[0];
 
   // hreflang from the HTML, Link header and sitemap is merged before the checks run, noting where sources disagree.
   Object.assign(

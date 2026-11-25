@@ -8,10 +8,12 @@ import { quote, urlPattern } from "../lib/findings.mjs";
 import { isSchemaA } from "../lib/business.mjs";
 
 export function pageMarkup(site) {
-  const { htmlPages, add, indexable } = site;
+  const { htmlPages, add, indexable, videoListed } = site;
   for (const p of htmlPages) {
     if (p.clientOnly || !indexable(p)) continue;
     const u = p.finalUrl;
+    if (p.watchVideo && !videoListed.has(p.url))
+      add("video-not-described", u, `${p.watchVideo}, with no VideoObject, video sitemap entry or og:video`);
     if (p.unencoded.length)
       add("url-unencoded", u, `${p.unencoded.length} link(s), e.g. ${p.unencoded.slice(0, 3).join(", ")}`);
     if (p.wideImgs.length)

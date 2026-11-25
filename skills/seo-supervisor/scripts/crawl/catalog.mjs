@@ -110,6 +110,7 @@ export const RULES = {
   "META-06": ["Robots meta depends on page type, using the object form", "Metadata"],
   "MEDIA-02": ["Images are described and named", "Media"],
   "MEDIA-03": ["Each page signals its preferred thumbnail", "Media"],
+  "MEDIA-05": ["Videos get indexed on watch pages", "Media"],
   "PERF-08": ["Images are a sensible weight and in a modern format", "Performance"],
 };
 
@@ -583,6 +584,14 @@ export const CHECKS = {
     n => `${n} indexable page(s) don't allow large image previews`,
     "Without `max-image-preview:large`, Google shows small thumbnails at most, and pages are less likely to appear with large images in Discover.",
     "Add `max-image-preview:large` to the robots meta of indexable pages through the metadata helper.",
+  ],
+  // https://developers.google.com/search/docs/appearance/video
+  "video-not-described": [
+    "MEDIA-05",
+    "low",
+    n => `${n} video page(s) give Google no details about their video`,
+    "These look like watch pages, pages whose main purpose is one video: one video in the main content, with little other text or a videos or watch folder in the address (our own reading). Google can find the video in the page, but recommends describing it, and supports three ways: VideoObject structured data, a video sitemap and Open Graph's `og:video`. These pages use none, so Google has to guess the title, thumbnail and upload date, and the video is less likely to show in video results. None of the three is required.",
+    "Add VideoObject JSON-LD with `name`, `thumbnailUrl` and `uploadDate` (plus `contentUrl` or `embedUrl`, `description` and `duration`), built from the same data as the player. A video sitemap entry or `og:video` tags work too.",
   ],
   "heavy-image": [
     "PERF-08",

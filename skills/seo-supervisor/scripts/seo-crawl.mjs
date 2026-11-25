@@ -514,6 +514,8 @@ const site = {
   htmlPages,
   home,
   smSet,
+  // smSet keeps one entry per URL, which may not be its video sitemap entry.
+  videoListed: new Set(sm.entries.filter(e => e.videos).map(e => clean(toCrawl(e.loc)))),
   robots,
   star,
   add,
