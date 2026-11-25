@@ -1,7 +1,8 @@
 // @ts-check
 // Probes run after the crawl: soft 404, llms.txt, Markdown negotiation, security.txt and security headers.
-import { isLocal } from "../crawl/fetch.mjs";
+import { devServer, isLocal } from "../crawl/fetch.mjs";
 import { pool } from "../crawl/queue.mjs";
+import { quote } from "../lib/findings.mjs";
 import { tagsOf } from "../lib/html.mjs";
 
 const noindexed = r =>
@@ -124,6 +125,34 @@ export async function probeSite({
     if (isLocal(START_ORIGIN))
       notes.push(
         "Security headers were read from a local server; production headers set by a CDN or proxy may differ.",
+      );
+  }
+  // One conditional request, as Google's crawlers revalidate, to the first page that sent a validator. A local build
+  // isn't asked: production servers and CDNs often add or strip validators.
+  // https://developers.google.com/search/blog/2024/12/crawling-december-caching
+  const tagged =
+    !devServer(START) &&
+    [home, ...pages.values()].find(p => p?.html && (p.headers.has("etag") || p.headers.has("last-modified")));
+  if (tagged) {
+    const etag = tagged.headers.get("etag"),
+      since = tagged.headers.get("last-modified"),
+      asked = etag ? "If-None-Match" : "If-Modified-Since";
+    const r = await get(tagged.finalUrl, {
+      text: false,
+      headers: { ...(etag ? { "if-none-match": etag } : {}), ...(since ? { "if-modified-since": since } : {}) },
+    });
+    const now = r.headers?.get("etag");
+    if (r.status === 304)
+      notes.push(
+        `A conditional request for ${quote(tagged.finalUrl)} (${asked}) got 304 Not Modified, so Google's crawlers can check the site's pages without downloading them again.`,
+      );
+    else if (r.status === 200)
+      add(
+        "html-no-304",
+        tagged.finalUrl,
+        etag && now && now !== etag
+          ? `the ETag changed between two requests (${etag} → ${now}), so it can never match`
+          : `asked with ${asked}: ${etag ?? since}, it sent the whole page again (200) instead of 304 Not Modified`,
       );
   }
   return mdHome;

@@ -1268,8 +1268,15 @@ export const CHECKS = {
     "CRAWL-12",
     "low",
     n => `${n} page(s) send neither an ETag nor a Last-Modified header`,
-    "Google's crawlers can ask whether a page has changed since their last visit (with `If-None-Match` for an ETag, or `If-Modified-Since` for a Last-Modified date), and a server that answers `304 Not Modified` saves sending the page again. Without either header they download every page in full each time. It matters most on a large site whose pages rarely change; on a small site it's a cheap fix, not a priority.",
-    "Have the server or framework send an `ETag` (Google prefers it) or a `Last-Modified` date that changes only when the content does, and answer conditional requests with 304. Many hosts and CDNs do this once it's switched on.",
+    "Google's crawlers can ask whether a page has changed since their last visit (with `If-None-Match` for an ETag, or `If-Modified-Since` for a Last-Modified date), and a server that answers `304 Not Modified` saves sending the page again. Without either header they download every page in full each time. It matters most on a large site whose pages rarely change; on a small site it's a cheap fix, not a priority. Cloudflare removes the server's ETag, or turns it into a weak one, when one of its features changes the page on the way (Email Obfuscation, Rocket Loader, Automatic HTTPS Rewrites, Replace insecure JavaScript libraries), so the evidence says when a page came through Cloudflare.",
+    "Have the server or framework send an `ETag` (Google prefers it) or a `Last-Modified` date that changes only when the content does, and answer conditional requests with 304. Many hosts and CDNs do this once it's switched on. On Cloudflare, turn on Respect Strong ETags under Caching, which turns Rocket Loader, Email Obfuscation and Automatic HTTPS Rewrites off, or turn those features off yourself.",
+  ],
+  "html-no-304": [
+    "CRAWL-12",
+    "low",
+    () => "The server doesn't answer a conditional request with 304",
+    "The page sends an ETag or a Last-Modified date, so Google's crawlers ask with `If-None-Match` or `If-Modified-Since` whether it changed since their last visit. Asked the same way, this server sent the whole page again instead of `304 Not Modified`, so the validator saves nothing. An ETag that changes on every request (built from a timestamp, a nonce or a token in the page) can never match. The crawler asks once, for the first page with a validator. It matters most on a large site whose pages rarely change.",
+    "Have the server or framework compare the request's `If-None-Match` (or `If-Modified-Since`) with the page's current value and answer 304 with no body when they match. Build the ETag from the content without its per-request parts, or from the content's last change. Many frameworks and CDNs do this once it's switched on.",
   ],
   "sec-headers": [
     "TRUST-01",
@@ -1466,7 +1473,7 @@ CHECKS["own-file-broken"] = [
   "Restore each file at its address, or change the pages to the file's new address (a hashed build file often moves on every deploy), and remove references to files you dropped.",
 ];
 RULES["LAUNCH-04"] ??= ["Measure what visitors do", "Launch & monitoring"]; // only failed here; passing needs a look at the analytics setup
-RULES["CRAWL-12"] ??= ["Crawl budget, only for large sites", "Crawling & indexing"]; // only failed here, by html-no-validators
+RULES["CRAWL-12"] ??= ["Crawl budget, only for large sites", "Crawling & indexing"]; // only failed here, by html-no-validators and html-no-304
 // Sitemap, soft-404 and old-URL checks. Severities are local choices, in line with their siblings.
 Object.assign(CHECKS, {
   "sitemap-url-invalid": [

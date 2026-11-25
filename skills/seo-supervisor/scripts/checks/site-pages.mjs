@@ -412,7 +412,15 @@ export function checkPages(site) {
     if (live) {
       if (p.bytes >= 10 * 1024 && /^(identity)?$/i.test((p.headers.get("content-encoding") || "").trim()))
         add("html-uncompressed", u, `${Math.round(p.bytes / 1024)} KB, with no Content-Encoding`);
-      if (!p.headers.has("etag") && !p.headers.has("last-modified")) add("html-no-validators", u);
+      // https://developers.cloudflare.com/cache/reference/etag-headers/
+      if (!p.headers.has("etag") && !p.headers.has("last-modified"))
+        add(
+          "html-no-validators",
+          u,
+          p.headers.has("cf-ray")
+            ? "served through Cloudflare, which drops an ETag when one of its features changes the page"
+            : undefined,
+        );
     }
     if (p.nosnippet) add("nosnippet", u);
     else {

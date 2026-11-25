@@ -215,6 +215,7 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
       accept = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       max = PAGE_MAX,
       lang = /** @type {string | undefined} */ (undefined),
+      headers: more = /** @type {Record<string, string>} */ ({}),
     } = {},
   ) {
     if (!manual) return follow(url, ua);
@@ -226,7 +227,7 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
         const t = performance.now(); // time to the response headers, in ms
         const res = await request(url, {
           redirect: "manual",
-          headers: withSite(url, { "user-agent": ua, accept, ...(lang ? { "accept-language": lang } : {}) }),
+          headers: withSite(url, { "user-agent": ua, accept, ...(lang ? { "accept-language": lang } : {}), ...more }),
           signal: AbortSignal.timeout(20000),
         });
         if ((res.status === 429 || (res.status === 503 && own)) && !waited) {
