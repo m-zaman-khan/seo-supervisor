@@ -465,7 +465,43 @@ export const MORE_CHECKS = {
     "Ads take more than 30% of the page's height on a phone, measured between the header and the footer. The Coalition for Better Ads lists mobile ad density over 30% among the ad experiences people find most annoying (betterads.org/mobile-ad-density-higher-than-30), and Google's page-experience questions ask whether a page avoids “an excessive amount of ads that distract from or interfere with the main content”.",
     "Show fewer ad slots on phones: drop some in-content units and sticky stacks, and keep ads under 30% of the height between the header and the footer.",
   ],
+  "hidden-text": [
+    "CONTENT-11",
+    "low",
+    n => `${n} page(s) may hide text from visitors in ways Google's spam policies name`,
+    "Chrome loaded these pages at desktop size and found text visitors can't see because of how it's styled: the same colour as the background (a contrast under 1.1:1, our own line), a font size or opacity of 0, or placed off the screen with CSS. Google's spam policies name each of these as hidden text when it's there to manipulate search engines. This is only a possible issue: it counts from 20 words (our own line), and accordions, tabs, sliders, menus, tooltips and text for screen readers aren't counted, as Google allows them, nor is text that fades in as the page scrolls or that sits over an image.",
+    "Look at the text named. If it's there for search engines, remove it or show it to visitors. If it's a design slip (a colour that matches the background only in this layout, a label meant for screen readers), restyle it so visitors can read it, or use a screen-reader-only class (`sr-only`, `visually-hidden`).",
+  ],
 };
+
+// Google's spam policies name same-colour text, a font size or opacity of 0, and text moved off-screen with CSS. The
+// contrast ratio is WCAG's; under 1.1:1 is a local line. Runs in the page as source text, so it's self-contained.
+// https://developers.google.com/search/docs/essentials/spam-policies#hidden-text-and-links
+// https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio
+/** @param {{ fontSize: number, opacity: number, animated: boolean, right: number, bottom: number, color: number[] | null, background: number[] | null, behind: boolean }} f */
+export function hiddenHow(f) {
+  if (f.fontSize < 1) return "font size 0";
+  if (f.opacity === 0 && !f.animated) return "opacity 0";
+  if (f.right <= 0 || f.bottom <= 0) return "off-screen";
+  const lum = c =>
+    c
+      .slice(0, 3)
+      .map(v => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+      .reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
+  if (f.color?.[3] === 1 && f.background?.[3] === 1) {
+    const [a, b] = [lum(f.color), lum(f.background)].sort((x, y) => y - x);
+    if ((a + 0.05) / (b + 0.05) < 1.1 && !f.behind) return "same colour as the background";
+  }
+  return null;
+}
+// Local line: 20 words, so a stray label or two isn't a finding.
+export function hiddenTextOf(t) {
+  if (!t || !(t.words >= 20)) return null;
+  const e = t.examples?.[0];
+  return `${t.words} words: ${Object.entries(t.by || {})
+    .map(([how, n]) => `${how} ${n}`)
+    .join(", ")}${e ? `; e.g. “${e.text}” (${e.how})` : ""}`;
+}
 
 // Local lines: twice the HTML's words and at least 200 more, since a consent banner or small widget adds less.
 export const addsText = (html, rendered) => html != null && rendered >= 2 * html && rendered - html >= 200;
@@ -554,14 +590,16 @@ const {
   location,
   innerWidth,
   innerHeight,
+  scrollX,
   scrollY,
   scrollBy,
   scrollTo,
 } = /** @type {any} */ ({});
 // Words are counted as the crawler counts them, without consent and chat widgets. Hidden text leaves out accordions,
-// tabs, menus and dialogs, which Google's spam policies don't count as hidden. raw is HTML to count the same way.
+// tabs, menus, dialogs and text for screen readers, which Google's spam policies don't count as hidden. raw is HTML to
+// count the same way; judge is hiddenHow, for the text styled out of sight (tricks).
 // https://developers.google.com/search/docs/essentials/spam-policies#hidden-text-and-links
-function pageMore(withHtml, raw) {
+function pageMore(withHtml, raw, judge) {
   const css = e => getComputedStyle(e),
     shown = e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
   const cls = e => `${e.id} ${e.getAttribute("class") || ""}`;
@@ -588,7 +626,7 @@ function pageMore(withHtml, raw) {
       for (const w = d.createTreeWalker(d.body, NodeFilter.SHOW_TEXT); w.nextNode();) {
         const p = w.currentNode.parentElement;
         if (p && w.currentNode.data.trim() && !p.closest("script, style, noscript, template, svg, title"))
-          out.push([w.currentNode.data, p]);
+          out.push([w.currentNode.data, p, w.currentNode]);
       }
     return out;
   };
@@ -674,40 +712,111 @@ function pageMore(withHtml, raw) {
   const TOGGLED =
     /accordion|collaps|tab-?pane|tabpanel|tab-content|dropdown|sub-?menu|mega-?menu|modal|popup|popover|tooltip|offcanvas|drawer|slide|carousel|swiper|faq|menu/i;
   const SR =
-    /\b(sr-only|visually-?hidden|screen-reader-text|screen-reader-only|a11y-hidden|assistive-text|element-invisible|u-hidden-visually)\b/i;
+    /\b(sr-only|visually-?hidden|screen-reader-text|screen-reader-only|a11y-hidden|assistive-text|element-invisible|u-hidden-visually|off-?screen)\b/i;
   const hideOf = memo((e, self) => {
     if (!e || e.tagName === "BODY") return null;
     const up = self(e.parentElement);
     if (up === "skip" || e.matches(SKIP) || TOGGLED.test(cls(e)) || controlled.has(e.id) || junk(e)) return "skip";
     if (up) return up;
     const s = css(e);
+    if (
+      SR.test(cls(e)) ||
+      (s.position === "absolute" &&
+        e.offsetWidth <= 1 &&
+        e.offsetHeight <= 1 &&
+        (s.overflow === "hidden" || s.clip !== "auto"))
+    )
+      return "skip";
     const how = e.hidden
       ? "hidden attribute"
       : s.display === "none"
         ? "display:none"
         : e.getAttribute("aria-hidden") === "true"
           ? "aria-hidden"
-          : SR.test(cls(e)) ||
-              (s.position === "absolute" &&
-                e.offsetWidth <= 1 &&
-                e.offsetHeight <= 1 &&
-                (s.overflow === "hidden" || s.clip !== "auto"))
-            ? "screen-reader only"
-            : null;
+          : null;
     return how ? { how, block: e } : null;
   });
-  const blocks = new Map(),
-    by = {};
-  let hiddenWords = 0;
-  for (const [t, p] of texts) {
-    const h = hideOf(p),
-      n = h && h !== "skip" ? count(t) : 0;
-    if (!n) continue;
-    hiddenWords += n;
-    by[h.how] = (by[h.how] || 0) + n;
-    const b = blocks.get(h.block) || blocks.set(h.block, { how: h.how, words: 0, text: "" }).get(h.block);
+  // What judge (hiddenHow) reads for text shown the ordinary way. behind is read only when asked: whether a picture, a
+  // background or another painted box overlaps the text, so what's behind it can't be told.
+  const rgb = s => {
+    const m = /^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)$/.exec(s);
+    return m ? [+m[1], +m[2], +m[3], m[4] == null ? 1 : +m[4]] : null;
+  };
+  const fadeOf = memo((e, self) => {
+    if (!e) return { opacity: 1, animated: false };
+    const up = self(e.parentElement),
+      s = css(e);
+    if (up.opacity === 0 || +s.opacity !== 0) return up;
+    const animated =
+      s.transitionDuration.split(",").some(d => parseFloat(d) > 0) ||
+      s.animationName !== "none" ||
+      e.hasAttribute("data-aos") ||
+      /\b(aos|wow|animate|animated|fade|reveal)/i.test(cls(e));
+    return { opacity: 0, animated };
+  });
+  const bgOf = memo((e, self) => {
+    if (!e) return [255, 255, 255, 1]; // the canvas
+    const s = css(e);
+    if (s.backgroundImage !== "none") return null;
+    const c = rgb(s.backgroundColor);
+    return c && c[3] > 0 ? c : self(e.parentElement);
+  });
+  let painted = null;
+  const behindOf = (p, r) =>
+    (painted ||= [...document.body.querySelectorAll("*")]
+      .filter(e => {
+        if (/^(img|video|canvas|picture|iframe|object|embed|svg)$/i.test(e.tagName)) return true;
+        const s = css(e);
+        return s.backgroundImage !== "none" || (rgb(s.backgroundColor)?.[3] || 0) > 0;
+      })
+      .map(e => [e, box(e)])).some(
+      ([e, b]) => !e.contains(p) && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top,
+    );
+  const range = document.createRange();
+  const factsOf = (p, node) => {
+    range.selectNodeContents(node);
+    const r = range.getBoundingClientRect(),
+      s = css(p),
+      f = fadeOf(p),
+      none = !r.width && !r.height;
+    return {
+      fontSize: parseFloat(s.fontSize),
+      opacity: f.opacity,
+      animated: f.animated,
+      right: none ? Infinity : r.right + scrollX,
+      bottom: none ? Infinity : r.bottom + scrollY,
+      color: rgb(s.color),
+      background: bgOf(p),
+      get behind() {
+        return behindOf(p, r);
+      },
+    };
+  };
+  const tally = () => ({ words: 0, by: {}, blocks: new Map() });
+  const put = (t, how, block, text) => {
+    const n = count(text);
+    if (!n) return;
+    t.words += n;
+    t.by[how] = (t.by[how] || 0) + n;
+    const b = t.blocks.get(block) || t.blocks.set(block, { how, words: 0, text: "" }).get(block);
     b.words += n;
-    if (b.text.length < 80) b.text += " " + t.trim();
+    if (b.text.length < 80) b.text += " " + text.trim();
+  };
+  const report = t => ({
+    words: t.words,
+    by: t.by,
+    examples: [...t.blocks.values()]
+      .sort((a, b) => b.words - a.words)
+      .slice(0, 3)
+      .map(b => ({ how: b.how, words: b.words, text: b.text.replace(/\s+/g, " ").trim().slice(0, 80) })),
+  });
+  const hidden = tally(),
+    tricks = tally();
+  for (const [t, p, node] of texts) {
+    const h = hideOf(p),
+      k = !h && judge ? judge(factsOf(p, node)) : null;
+    if (h && h !== "skip") put(hidden, h.how, h.block, t);
+    else if (k) put(tricks, k, p, t);
   }
   return {
     words: wordsIn(document),
@@ -723,14 +832,8 @@ function pageMore(withHtml, raw) {
     target,
     ads,
     region: [hdr ? box(hdr).bottom + scrollY : 0, ftr ? box(ftr).top + scrollY : document.documentElement.scrollHeight],
-    hidden: {
-      words: hiddenWords,
-      by,
-      examples: [...blocks.values()]
-        .sort((a, b) => b.words - a.words)
-        .slice(0, 3)
-        .map(b => ({ how: b.how, words: b.words, text: b.text.replace(/\s+/g, " ").trim().slice(0, 80) })),
-    },
+    hidden: report(hidden),
+    tricks: report(tricks),
     ...(withHtml ? { html: document.documentElement.outerHTML } : {}),
   };
 }
@@ -1004,7 +1107,7 @@ export async function checkPages(
               x.v = await evaluate(p, MEASURE);
             }
             if (more) {
-              x.m = await evaluate(p, `(${pageMore})(true)`);
+              x.m = await evaluate(p, `(${pageMore})(true, null, ${hiddenHow})`);
               x.m.gate = gateOf(x.m.html);
               delete x.m.html;
               if (!x.m.gate) await shots(p, "desktop");
@@ -1147,6 +1250,8 @@ export async function checkPages(
             `the menu button “${mm.menu.toggle}” showed ${mm.menu.revealed} of the ${mm.menu.hidden} menu links desktop shows`,
           );
         if (rec.menu === "no-button") noButton.push(new URL(url).pathname);
+        const tricked = hiddenTextOf(dm.tricks);
+        if (tricked) add("hidden-text", url, tricked);
         if (rec.ads > 0.3)
           add(
             "mobile-ad-density",

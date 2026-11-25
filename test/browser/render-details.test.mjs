@@ -40,6 +40,10 @@ const SITE = {
   hidden: doc(
     `<main><h1>Hidden</h1><p>${words(100)}</p><div style="display:none">${words(200)}</div><span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden">${words(30)}</span><details><summary>FAQ</summary><p>${words(200)}</p></details><div class="tab-pane" hidden>${words(100)}</div></main>`,
   ),
+  // White on white, font size 0 and off-screen count; fading in, text over a picture and screen-reader text don't.
+  tricks: doc(
+    `<main><h1>Tricks</h1><p>${words(100)}</p><p style="color:#fff">${words(15)}</p><p style="font-size:0">${words(10)}</p><p style="position:absolute;left:-9999px">${words(10)}</p><p style="opacity:0;transition:opacity .5s">${words(30)}</p><div style="position:relative"><img src="/pic.png" width="400" height="200" style="position:absolute;inset:0"><p style="position:relative;color:#fff">${words(30)}</p></div><span class="visually-hidden">${words(30)}</span></main>`,
+  ),
   // Scrolls to the top and drops the #fragment once loaded, as some routers do.
   jump: doc(
     `<main><h1>Jump</h1><p><a href="#missing">Missing</a> ${words(100)}</p><div style="height:1600px"></div><h2 id="part">Part</h2><p>${words(100)}</p></main><script>addEventListener("load", () => setTimeout(() => { scrollTo(0, 0); history.replaceState(null, "", location.pathname); }, 100))</script>`,
@@ -94,11 +98,20 @@ test(
       await site.close();
     }
     const page = n => r.pages.find(p => p.url === at(n));
-    assert.equal(r.checked, 8, r.notes.join(" "));
+    assert.equal(r.checked, 9, r.notes.join(" "));
     assert.deepEqual(
       Object.fromEntries(Object.entries(found).filter(([k]) => !k.includes(" "))),
-      { jsadded: ["render-adds-text"], menu: ["mobile-menu-closed"], ads: ["mobile-ad-density"] },
+      {
+        jsadded: ["render-adds-text"],
+        menu: ["mobile-menu-closed"],
+        ads: ["mobile-ad-density"],
+        tricks: ["hidden-text"],
+      },
       "the clean page and the rest stay quiet",
+    );
+    assert.equal(
+      found["hidden-text detail"].replace(/; e\.g\..*/, ""),
+      "35 words: same colour as the background 15, font size 0 10, off-screen 10",
     );
     assert.match(found["render-adds-text detail"], /^22 words in the HTML, 4\d\d after JavaScript runs$/);
     assert.match(found["mobile-menu-closed detail"], /“Menu” showed 0 of the 6 menu links/);
@@ -117,8 +130,8 @@ test(
     assert.match(errs, /404.*\(missing\.png\)/);
     assert.deepEqual(
       page("hidden").hidden.by,
-      { "display:none": 200, "screen-reader only": 30 },
-      "the closed <details> and the hidden tab aren't counted",
+      { "display:none": 200 },
+      "the closed <details>, the hidden tab and the screen-reader text aren't counted",
     );
     assert.deepEqual(page("jump").jumpLinks.broken, ["missing"]);
     assert.equal(page("jump").jumpLinks.deepLink, "both", "scrolled away and dropped the #fragment");

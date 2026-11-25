@@ -10,6 +10,8 @@ import {
   adShare,
   addsText,
   errorOf,
+  hiddenHow,
+  hiddenTextOf,
   menuVerdict,
   parityGaps,
   parseSteps,
@@ -115,6 +117,46 @@ test("a page gets most of its text from JavaScript only past both of our own lin
   assert.equal(addsText(100, 199), false, "under twice the HTML's words");
   assert.equal(addsText(100, 250), false, "under 200 words added: a consent banner or a widget");
   assert.equal(addsText(null, 900), false, "no HTML count to compare with");
+});
+
+test("hidden text by the techniques Google's spam policies name, from the styles Chrome computed", () => {
+  const WHITE = [255, 255, 255, 1],
+    seen = {
+      fontSize: 16,
+      opacity: 1,
+      animated: false,
+      right: 900,
+      bottom: 400,
+      color: [20, 20, 20, 1],
+      background: WHITE,
+      behind: false,
+    };
+  assert.equal(hiddenHow(seen), null);
+  assert.equal(hiddenHow({ ...seen, color: WHITE }), "same colour as the background");
+  assert.equal(hiddenHow({ ...seen, color: [250, 250, 250, 1] }), "same colour as the background", "near enough");
+  assert.equal(hiddenHow({ ...seen, color: [119, 119, 119, 1] }), null, "pale grey still reads");
+  assert.equal(hiddenHow({ ...seen, color: WHITE, behind: true }), null, "an image or another layer may be behind it");
+  assert.equal(hiddenHow({ ...seen, color: WHITE, background: null }), null, "a background image or gradient");
+  assert.equal(hiddenHow({ ...seen, color: [255, 255, 255, 0.5] }), null, "see-through text isn't judged");
+  assert.equal(hiddenHow({ ...seen, fontSize: 0 }), "font size 0");
+  assert.equal(hiddenHow({ ...seen, opacity: 0 }), "opacity 0");
+  assert.equal(hiddenHow({ ...seen, opacity: 0, animated: true }), null, "text that fades in");
+  assert.equal(hiddenHow({ ...seen, right: -9000 }), "off-screen");
+  assert.equal(hiddenHow({ ...seen, bottom: -5 }), "off-screen");
+});
+
+test("hidden-text counts from 20 words, our own line, and names how", () => {
+  assert.equal(hiddenTextOf({ words: 19, by: { "opacity 0": 19 }, examples: [] }), null);
+  assert.equal(hiddenTextOf(undefined), null);
+  assert.equal(
+    hiddenTextOf({
+      words: 60,
+      by: { "same colour as the background": 45, "off-screen": 15 },
+      examples: [{ how: "same colour as the background", words: 45, text: "cheap boilers leeds" }],
+    }),
+    "60 words: same colour as the background 45, off-screen 15; e.g. “cheap boilers leeds” (same colour as the background)",
+  );
+  assert.deepEqual(MORE_CHECKS["hidden-text"].slice(0, 2), ["CONTENT-11", "low"]);
 });
 
 test("the phone menu verdict", () => {
