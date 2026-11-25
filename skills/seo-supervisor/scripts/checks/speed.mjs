@@ -43,7 +43,7 @@ export async function speedTrend(
     body: JSON.stringify({
       [page ? "url" : "origin"]: target,
       formFactor,
-      metrics: [...Object.values(TREND), ...Object.values(LCP_PARTS)],
+      metrics: [...Object.values(TREND), ...Object.values(LCP_PARTS), "navigation_types"],
     }),
     signal: AbortSignal.timeout(30000),
   });
@@ -78,6 +78,17 @@ export async function speedTrend(
     ...Object.fromEntries(latest.map(([k, v]) => [k, Math.round(Number(v))])),
   };
   const last = day(periods.at(-1)?.lastDate) ? periods.at(-1) : null;
+  // Shares of page views by how they were reached (back_forward_cache, prerender…), from the latest period with
+  // visits: one with too few is "NaN" in every label.
+  // https://developer.chrome.com/docs/crux/methodology/metrics#navigation-types
+  const nav = Object.entries(m.navigation_types?.fractionTimeseries || {}).map(([k, v]) => [
+    k,
+    (Array.isArray(v?.fractions) ? v.fractions : []).map(Number),
+  ]);
+  let at = Math.max(0, ...nav.map(([, f]) => f.length)) - 1;
+  while (at >= 0 && !nav.some(([, f]) => Number.isFinite(f[at]))) at--;
+  const navigation =
+    at >= 0 && Object.fromEntries(nav.filter(([, f]) => Number.isFinite(f[at])).map(([k, f]) => [k, f[at]]));
   return {
     trend: {
       weeks: periods.length,
@@ -86,6 +97,7 @@ export async function speedTrend(
       series: Object.fromEntries(Object.entries(TREND).map(([k, id]) => [k, weekly(m[id])])),
       periods: periods.map(p => day(p.lastDate)),
       ...(last ? { period: { from: day(last.firstDate), to: day(last.lastDate) } } : {}),
+      ...(navigation ? { navigation } : {}),
     },
     ...(lcpBreakdown ? { lcpBreakdown } : {}),
   };

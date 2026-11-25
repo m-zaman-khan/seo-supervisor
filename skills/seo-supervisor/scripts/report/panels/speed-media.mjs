@@ -121,6 +121,18 @@ export function speedPanels({ raw, mdFile, lighthouse }) {
       L.push(`Real-user data period: CrUX's latest 28 days, ${mediaDay(p.from)} – ${mediaDay(p.to, true)}.`);
     else if (v && (v.shares || v.fcp != null || v.ttfb != null))
       L.push("Real-user data period: PageSpeed's numbers cover the last 28 days of Chrome visits.");
+    const nav = obj(t?.navigation),
+      navShare = k => (Number.isFinite(nav?.[k]) && nav[k] >= 0 && nav[k] <= 1 ? nav[k] : null),
+      navPct = x => `${(100 * x).toFixed(x < 0.1 ? 1 : 0)}%`;
+    const navParts = [
+      ["back_forward_cache", "straight from the back/forward cache"],
+      ["back_forward", "Back or Forward visits that loaded again"],
+      ["prerender", "prerendered"],
+    ].filter(([k]) => navShare(k) != null);
+    if (navParts.length)
+      L.push(
+        `How real Chrome visits reached the pages (CrUX): ${navParts.map(([k, w]) => `${navPct(navShare(k))} ${w}`).join(", ")}. Back and Forward visits that load again are the ones the back/forward cache could make instant (PERF-10); prerendering comes from speculation rules (PERF-09).`,
+      );
     const late = mediaPairs(t, ["inp", "cls"]),
       avg = mediaPairs(obj(t?.avg4));
     if (weeks && (late || avg))

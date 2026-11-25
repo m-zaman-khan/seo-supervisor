@@ -401,6 +401,17 @@ function cruxRecord({ formFactor = "PHONE", url } = {}) {
         largest_contentful_paint_image_resource_load_delay: { percentilesTimeseries: { p75s: series(300, 200) } },
         largest_contentful_paint_image_resource_load_duration: { percentilesTimeseries: { p75s: series(500, 300) } },
         largest_contentful_paint_image_element_render_delay: { percentilesTimeseries: { p75s: series(100, 150) } },
+        // The latest period had too few visits: "NaN" in every label, as the API marks it.
+        navigation_types: {
+          fractionTimeseries: Object.fromEntries(
+            [
+              ["navigate", 0.6],
+              ["back_forward_cache", 0.0677],
+              ["back_forward", 0.0403],
+              ["prerender", 0.0031],
+            ].map(([k, v]) => [k, { fractions: [...Array(24).fill(v), "NaN"] }]),
+          ),
+        },
       },
       collectionPeriods: Array.from({ length: 25 }, (_, i) => ({ firstDate: date(i * 7), lastDate: date(i * 7 + 27) })),
     },
@@ -430,6 +441,12 @@ test("the CrUX history keeps every week, 4-week averages, the latest period, and
   );
   assert.deepEqual(t.trend.period, { from: "2026-10-26", to: "2026-11-22" });
   assert.equal(t.trend.weeks, 25);
+  assert.ok(sent[0].metrics.includes("navigation_types"));
+  assert.deepEqual(
+    t.trend.navigation,
+    { navigate: 0.6, back_forward_cache: 0.0677, back_forward: 0.0403, prerender: 0.0031 },
+    "the latest period with visits",
+  );
   const tablet = await speedTrend(ORIGIN, { key: "k", fetchFn, formFactor: "TABLET" });
   assert.deepEqual(sent[1], { ...sent[0], formFactor: "TABLET" });
   assert.deepEqual(tablet.trend.lcp, [2480, 1920]);
@@ -794,6 +811,7 @@ test("the report's media panel shows this information, escaped, and nothing with
     cls: [0.12, 0.05],
     avg4: { lcp: [3080, 2460], inp: [236, 192], cls: [0.12, 0.05] },
     period: { from: "2026-10-26", to: "2026-11-22" },
+    navigation: { navigate: 0.6, back_forward_cache: 0.0677, back_forward: 0.0403, prerender: 0.0031 },
   };
   data.speed = {
     strategy: "mobile",
@@ -859,6 +877,10 @@ test("the report's media panel shows this information, escaped, and nothing with
     assert.match(text, /FCP 1\.6 s \(good\) · TTFB 0\.9 s \(needs improvement\)/);
     assert.match(text, /26 Oct – 22 Nov 2026/);
     assert.match(text, /4-week averages: LCP 3\.1 → 2\.5 s · INP 236 → 192 ms · CLS 0\.12 → 0\.05/);
+    assert.match(
+      text,
+      /How real Chrome visits reached the pages \(CrUX\): 6\.8% straight from the back\/forward cache, 4\.0% Back or Forward visits that loaded again, 0\.3% prerendered\./,
+    );
     assert.match(text, /Home page alone: LCP 3\.4 → 2\.6 s/);
     assert.match(
       text,
