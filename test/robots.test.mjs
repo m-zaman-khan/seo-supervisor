@@ -266,7 +266,7 @@ test("a Bing-only noindex is bing-noindex, and noindex-blocked checks Bingbot's 
       "/e/": page("Boiler installs", "", meta("bingbot", "nosnippet")),
     },
     {
-      // Bingbot has its own group, so `*` allows everything for Google alone.
+      // Bingbot has its own group, so the `*` rule for /d/ is Googlebot's alone.
       robots: "User-agent: *\nDisallow: /d/\n\nUser-agent: Bingbot\nDisallow: /a/\nDisallow: /c/\n",
       headers: { "/b/": { "X-Robots-Tag": "bingbot: noindex" } },
     },
@@ -283,4 +283,33 @@ test("a Bing-only noindex is bing-noindex, and noindex-blocked checks Bingbot's 
       ["/d/", "blocked for Googlebot"],
     ],
   );
+});
+
+test("Crawl-delay in the group Bingbot obeys caps its URLs a day; medium once the site has more", async () => {
+  const { bingDelay, parseRobots } = await import("../skills/seo-supervisor/scripts/checks/robots.mjs");
+  const { CHECKS } = await import("../skills/seo-supervisor/scripts/crawl/catalog.mjs");
+  const run = (txt, urls) => {
+    const found = [],
+      notes = [];
+    bingDelay(parseRobots(txt), { add: (k, u, d) => found.push([k, d]), notes, startOrigin: O, urls });
+    return { found, notes };
+  };
+  assert.deepEqual(run("User-agent: Bingbot\nCrawl-delay: 10\nDisallow: /cart/\n", 12000), {
+    found: [
+      [
+        "bing-crawl-delay",
+        "Crawl-delay: 10 in Bingbot's own group (User-agent: Bingbot): at most 8,640 URLs a day, and the crawl knew of 12,000",
+      ],
+    ],
+    notes: [],
+  });
+  const small = run("User-agent: *\nCrawl-delay: 30\nDisallow: /cart/\n", 500);
+  assert.deepEqual(small.found, []);
+  assert.match(small.notes[0] || "", /Crawl-delay: 30 .*User-agent: \*.* 2,880 URLs a day.*Crawl Control/);
+  // Bing ignores the `*` group's Crawl-delay once Bingbot has a group of its own.
+  assert.deepEqual(
+    run("User-agent: *\nCrawl-delay: 10\nDisallow: /tmp/\n\nUser-agent: bingbot\nDisallow: /x/\n", 99999),
+    { found: [], notes: [] },
+  );
+  assert.deepEqual(CHECKS["bing-crawl-delay"].slice(0, 2), ["CRAWL-12", "medium"]);
 });

@@ -36,6 +36,7 @@ import {
   aiRobotRules,
   allowedBy,
   blockedFiles,
+  bingDelay,
   groupOf,
 } from "./checks/robots.mjs";
 import { SITEMAP_KEEP, findSitemaps, checkSitemapFiles, checkSitemapEntries } from "./checks/sitemap.mjs";
@@ -970,6 +971,7 @@ if (HEADERS)
   );
 
 versionedNote(robots, notes);
+bingDelay(robots, { add, notes, startOrigin: START_ORIGIN, urls: Math.max(seen.size, sm.entries.length) });
 checkCoverage(site, {
   section: SECTION,
   include: INCLUDE,

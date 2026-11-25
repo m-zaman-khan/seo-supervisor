@@ -150,6 +150,30 @@ function judgeFiles(robots, used, add, at = null) {
   }
 }
 
+// Bing honours Crawl-delay, from Bingbot's own group or else `*`, over Crawl Control: one URL per delay, so 86,400 / delay
+// a day. Medium once the site has more URLs than that, a local line, else a note. urls: the URLs the crawl knew of.
+// https://www.bing.com/webmasters/help/crawl-error-alerts-e29a3f3e
+// https://www.bing.com/webmasters/help/crawl-control-55a30303
+export function bingDelay(robots, { add, notes, startOrigin: START_ORIGIN, urls }) {
+  const g = robots && groupOf(robots, "bingbot");
+  if (!g?.delay) return;
+  const day = Math.floor(86400 / g.delay),
+    n = x => x.toLocaleString("en-US"),
+    which = groupFor(robots, "bingbot")
+      ? "Bingbot's own group (User-agent: Bingbot)"
+      : "User-agent: *, which Bingbot follows as it has no group of its own";
+  if (urls > day)
+    add(
+      "bing-crawl-delay",
+      START_ORIGIN + "/robots.txt",
+      `Crawl-delay: ${g.delay} in ${which}: at most ${n(day)} URLs a day, and the crawl knew of ${n(urls)}`,
+    );
+  else
+    notes.push(
+      `robots.txt sets Crawl-delay: ${g.delay} in ${which}, so Bing fetches at most ${n(day)} URLs a day, and that overrides Crawl Control in Bing Webmaster Tools. It's more than the ${n(urls)} URLs the crawl knew of.`,
+    );
+}
+
 // Google skips the fields in OTHER_FIELDS, but other crawlers read them.
 // https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt
 const OTHER_FIELDS = new Set([

@@ -1409,6 +1409,13 @@ export const CHECKS = {
     "The page sends an ETag or a Last-Modified date, so Google's crawlers ask with `If-None-Match` or `If-Modified-Since` whether it changed since their last visit. Asked the same way, this server sent the whole page again instead of `304 Not Modified`, so the validator saves nothing. An ETag that changes on every request (built from a timestamp, a nonce or a token in the page) can never match. The crawler asks once, for the first page with a validator. It matters most on a large site whose pages rarely change.",
     "Have the server or framework compare the request's `If-None-Match` (or `If-Modified-Since`) with the page's current value and answer 304 with no body when they match. Build the ETag from the content without its per-request parts, or from the content's last change. Many frameworks and CDNs do this once it's switched on.",
   ],
+  "bing-crawl-delay": [
+    "CRAWL-12",
+    "medium",
+    () => "Crawl-delay lets Bingbot fetch fewer URLs a day than the site has",
+    "Bing honours `Crawl-delay`: Bingbot fetches at most one URL per that many seconds, so `Crawl-delay: 10` allows about 8,640 a day. The site has more URLs than that, so Bing takes days to see new and changed pages, and Copilot answers grounded in Bing's index lag with it. Bingbot reads the delay from its own group when it has one, else from `User-agent: *`, and the robots.txt setting overrides Crawl Control in Bing Webmaster Tools. More URLs than a day's allowance is our own line.",
+    "Remove the `Crawl-delay` line, or lower it, and set Bing's pace with Crawl Control in Bing Webmaster Tools instead, which can follow the site's busy and quiet hours. Google ignores `Crawl-delay`.",
+  ],
   "sec-headers": [
     "TRUST-01",
     "low",
@@ -1612,7 +1619,7 @@ CHECKS["own-file-broken"] = [
   "Restore each file at its address, or change the pages to the file's new address (a hashed build file often moves on every deploy), and remove references to files you dropped.",
 ];
 RULES["LAUNCH-04"] ??= ["Measure what visitors do", "Launch & monitoring"]; // only failed here; passing needs a look at the analytics setup
-RULES["CRAWL-12"] ??= ["Crawl budget, only for large sites", "Crawling & indexing"]; // only failed here, by html-no-validators and html-no-304
+RULES["CRAWL-12"] ??= ["Crawl budget, only for large sites", "Crawling & indexing"]; // only failed here, by html-no-validators, html-no-304 and bing-crawl-delay
 // Sitemap, soft-404 and old-URL checks. Severities are local choices, in line with their siblings.
 Object.assign(CHECKS, {
   "sitemap-url-invalid": [

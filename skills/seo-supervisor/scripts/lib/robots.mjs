@@ -28,7 +28,7 @@ export const googleField = key => GOOGLE_FIELDS.find(([, re]) => re.test(key))?.
 export const keyAndValue = line => /^\S+\s+\S+$/.test(line);
 /** @param {string} txt @param {boolean} google */
 function readRobots(txt, google) {
-  /** @type {{ agents: string[], names: string[], rules: { allow: boolean, path: string }[], signals: { line: number, k: string, v: string }[], usage: { line: number, k: string, v: string }[] }[]} */
+  /** @type {{ agents: string[], names: string[], rules: { allow: boolean, path: string }[], signals: { line: number, k: string, v: string }[], usage: { line: number, k: string, v: string }[], delay?: number }[]} */
   const groups = [];
   const sitemaps = [],
     versioned = [],
@@ -54,6 +54,7 @@ function readRobots(txt, google) {
       } else if (k === "content-signal" || k === "content-usage")
         (cur ? cur[k === "content-signal" ? "signals" : "usage"] : loose).push({ line: i + 1, k, v });
       else if ((k === "allow" || k === "disallow") && cur) cur.rules.push({ allow: k === "allow", path: v });
+      else if (k === "crawl-delay" && cur && Number(v) > 0) cur.delay = Number(v);
     });
   return { groups, sitemaps, versioned, loose };
 }
@@ -80,11 +81,14 @@ export function allowedBy(group, path) {
   }
   return !best || best.allow;
 }
-// Every group naming the crawler, combined into one, as RFC 9309 2.2.1 requires, or null.
+// Every group naming the crawler, combined into one, as RFC 9309 2.2.1 requires, or null. delay: the longest
+// Crawl-delay among them, in seconds.
 export const groupFor = (robots, agent) => {
   const a = agent.toLowerCase(),
     gs = robots.groups.filter(g => g.agents.includes(a));
-  return gs.length ? { agents: [a], rules: gs.flatMap(g => g.rules) } : null;
+  return gs.length
+    ? { agents: [a], rules: gs.flatMap(g => g.rules), delay: Math.max(0, ...gs.map(g => g.delay ?? 0)) || null }
+    : null;
 };
 // The one group a crawler obeys: its own groups combined, else the `User-agent: *` groups. Google never merges
 // agent-specific and global groups.
