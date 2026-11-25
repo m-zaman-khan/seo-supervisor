@@ -209,9 +209,9 @@ async function notFoundState(home, origin, o, sections, id) {
   ];
 }
 
-/** The checks, in order, each { id, state: "ok" | "warning" | "blocker" | "skipped", text }. staging is the staging
- * copy's address, checked last. notFoundPaths: the sections to ask a made-up URL in, besides the root (default: the
- * ones the home page links to most).
+/** The checks, in order, each { id, state: "ok" | "warning" | "blocker" | "skipped" | "info", text }; info never
+ * counts. staging is the staging copy's address, checked last. notFoundPaths: the sections to ask a made-up URL in,
+ * besides the root (default: the ones the home page links to most).
  * @param {string} site
  * @param {{ fetchFn?: typeof fetch, connect?: typeof tlsCert, lookup?: any, now?: number, staging?: string | null, notFoundPaths?: string[] | null }} [options] */
 export async function deployCheck(
@@ -312,6 +312,17 @@ export async function deployCheck(
       "robots.txt blocks every crawler without a group of its own (User-agent: *) from the whole site. Googlebot and Bingbot have their own groups that let them in, but other search engines without one are kept out.",
     );
   else put("robots", "ok", "robots.txt doesn't block the home page.");
+  // Google caches robots.txt for up to 24 hours, and may keep it longer or shorter by its max-age.
+  // https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt#caching
+  const maxAge = rules
+    ? Number(/(?:^|[\s,])max-age\s*=\s*"?(\d+)/i.exec(robots.res.headers.get("cache-control"))?.[1])
+    : 0;
+  if (maxAge > 86400)
+    put(
+      "robots-cache",
+      "info",
+      `robots.txt is sent with Cache-Control max-age=${maxAge} (${+(maxAge / 86400).toFixed(1)} days). Google keeps robots.txt for up to 24 hours, and may keep it longer when max-age says so, so a change to it can take longer to reach Google. Information only.`,
+    );
   if (!rules?.sitemaps.length)
     put(
       "sitemap",
@@ -531,7 +542,14 @@ export async function searchHourly({ site, since, now = Date.now(), home, endpoi
   };
 }
 
-const LABEL = { ok: "OK", warning: "WARNING", blocker: "BLOCKER", skipped: "SKIPPED", "too-little-data": "INFO" };
+const LABEL = {
+  ok: "OK",
+  warning: "WARNING",
+  blocker: "BLOCKER",
+  skipped: "SKIPPED",
+  "too-little-data": "INFO",
+  info: "INFO",
+};
 const NOISY =
   "Hourly data is fresh and noisy: a slow hour, a holiday or a Google update can move it, so take it as a hint, not proof. This part never fails the deploy check.";
 const hourlyOf = h => [

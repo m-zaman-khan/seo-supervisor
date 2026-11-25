@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { SCRIPTS, node, tmp } from "./helpers.mjs";
-import { deployCheck } from "../skills/seo-supervisor/scripts/deploy-check.mjs";
+import { deployCheck, textOf } from "../skills/seo-supervisor/scripts/deploy-check.mjs";
 
 const SITE = "http://site.test";
 // routes: path -> [status, body, headers]; any other path answers 404.
@@ -131,4 +131,25 @@ test("deploy-check asks only the root and the sections --404-paths names", async
     node([cli, "--site", SITE, "--404-paths", "docs"], { cwd: tmp() }),
     e => e.code === 2 && /--404-paths takes paths that start with \//.test(e.stderr),
   );
+});
+
+test("deploy-check notes a robots.txt cached for more than a day, and never counts it", async () => {
+  const cached = cc =>
+    run({
+      ...home(`<link rel="canonical" href="${SITE}/">`),
+      "/robots.txt": [200, `${ROBOTS[1]}Sitemap: ${SITE}/sitemap.xml\n`, { ...ROBOTS[2], "cache-control": cc }],
+      "/sitemap.xml": [200, "<urlset/>"],
+    });
+  let r = await cached("public, max-age=604800");
+  const c = r.checks.find(c => c.id === "robots-cache");
+  assert.equal(c?.state, "info", JSON.stringify(r.checks));
+  assert.match(c.text, /max-age=604800 \(7 days\)/);
+  assert.match(c.text, /up to 24 hours/);
+  assert.equal(r.warnings + r.blockers, 0);
+  assert.match(textOf(r), /INFO +robots\.txt is sent with/);
+  assert.match(textOf(r), /Everything checked is fine/);
+  for (const cc of ["max-age=86400", "s-maxage=604800", "no-cache"]) {
+    r = await cached(cc);
+    assert.ok(!r.checks.some(c => c.id === "robots-cache"), cc);
+  }
 });
