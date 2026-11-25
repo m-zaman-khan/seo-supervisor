@@ -388,6 +388,30 @@ export const CHECKS = {
     "Lorem ipsum, TODO, template tokens or mangled characters on a live page look unfinished to visitors and quality reviewers.",
     "Replace the text with real content and add a build check that fails on these strings.",
   ],
+  // RFC 2606 reserves the example domains; NANPA keeps 555-0100 to 555-0199 for fiction. The rest is a local list.
+  // https://www.rfc-editor.org/rfc/rfc2606
+  // https://nanpa.com/numbering/555-line-numbers
+  "placeholder-contact": [
+    "CONTENT-09",
+    "medium",
+    n => `${n} page(s) show made-up contact details`,
+    "These pages give an email address or link at example.com, example.net, example.org or a .example name, which RFC 2606 keeps for examples only, a US phone number from 555-0100 to 555-0199, which the numbering plan keeps for films and adverts, or “123 Main St” (our own pick of a stock address). None of them reaches the business: a visitor who writes or calls gets nowhere, and the page looks unfinished. Code samples and text inside forms aren't read, and a site that is itself on an example domain isn't flagged for its own address. It's fine on a page that explains how to fill something in, where the details are clearly an example.",
+    "Put the real email address, phone number and address in, from the one business-details setting the rest of the site uses (LOCAL-05), and add these patterns to a build check that fails.",
+  ],
+  "placeholder-image": [
+    "CONTENT-09",
+    "medium",
+    n => `${n} page(s) show images from a placeholder image service`,
+    "These images come from a service that makes stand-in pictures for designs, such as placehold.co, via.placeholder.com, dummyimage.com or picsum.photos (the list is our own). Visitors see grey boxes or random photos instead of your own, the page depends on another site staying up, and the images can't show for your business in image search.",
+    "Replace each with your own photo or illustration, saved on your site with its real width and height and alt text.",
+  ],
+  "unrendered-markup": [
+    "CONTENT-09",
+    "medium",
+    n => `${n} page(s) show Markdown or shortcodes as plain text`,
+    'Formatting code reached the page as text: Markdown such as **bold** or [link text](address), or a WordPress-style shortcode such as [contact-form-7 id="12"] or [vc_row]. WordPress shows a shortcode whose plugin is gone as plain text, and Markdown shows as typed when the page skips the step that turns it into HTML. Visitors see the symbols, and the form, gallery or link that should be there is missing. The patterns are our own, and code samples in <pre> and <code> aren\'t read.',
+    "Turn the Markdown into HTML when the page is built, or put back the plugin or theme that handled the shortcode. If the shortcode belonged to a plugin you removed on purpose, take it out of the content (a search and replace over the posts finds every copy).",
+  ],
   "doc-basics": [
     "REND-09",
     "medium",

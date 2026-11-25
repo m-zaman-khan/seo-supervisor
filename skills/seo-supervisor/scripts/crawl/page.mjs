@@ -32,7 +32,15 @@ import { SUPERSEDED, placeholderIn, merchantProblems, sellsWithOffer, reviewEven
 import { isBusinessType, isLocalBusinessType } from "../lib/business.mjs";
 import { mainWords as pickMainWords } from "../keyword-ideas.mjs";
 import { lazySrc, hintsOf, domShape } from "../checks/media.mjs";
-import { obsoleteMore, keywordUse, isGuide, newestDate } from "../checks/content.mjs";
+import {
+  obsoleteMore,
+  keywordUse,
+  isGuide,
+  newestDate,
+  fakeContact,
+  PLACEHOLDER_IMG,
+  unrenderedMarkup,
+} from "../checks/content.mjs";
 import { localFeatures } from "../checks/local.mjs";
 
 // Google's rules from one robots meta content or X-Robots-Tag line. A "<crawler>:" prefix holds for the rules after it,
@@ -246,6 +254,8 @@ export function analyze(url, html, headers, xRobotsLines, site) {
   const deprecated = RETIRED.filter(uses).map(r => r.type),
     kept = KEPT.filter(uses).map(r => r.type);
   const phMatch = text.match(PH);
+  // Code samples and form hints show example details on purpose.
+  const prose = textOf(body.replace(/<(pre|code|kbd|samp|textarea|form)\b[\s\S]*?<\/\1\s*>/gi, " "));
   const MAIN = /<main\b[^>]*>([\s\S]*?)<\/main>/i,
     mainM = body.match(MAIN),
     mainOf = b => (mainM ? (b.match(MAIN)?.[1] ?? "") : b.replace(/<(header|nav|footer|aside)\b[\s\S]*?<\/\1>/gi, " "));
@@ -489,6 +499,18 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     shingles,
     titleCount,
     placeholder: phMatch ? phMatch[0] : null,
+    fakeContact: fakeContact(
+      prose,
+      anchors.map(a => a.href),
+    ),
+    placeholderImgs: [
+      ...new Set(
+        imgs
+          .flatMap(i => [i.src, i["data-src"], ...(i.srcset || "").split(",").map(s => s.trim().split(/\s+/)[0])])
+          .filter(s => s && PLACEHOLDER_IMG.test(urlOr(s, url)?.hostname || "")),
+      ),
+    ],
+    markup: unrenderedMarkup(prose),
     hashLinks: anchors.filter(l => !l.href || l.href === "#" || /^javascript:/i.test(l.href)).length,
     scripts: (html.match(/<script\b[^>]*\bsrc=/gi) || []).length,
     bytes: Buffer.byteLength(html),

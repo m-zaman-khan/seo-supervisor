@@ -17,6 +17,8 @@ import {
   newestDate,
   claimsIn,
   invisibleChar,
+  fakeContact,
+  unrenderedMarkup,
 } from "../skills/seo-supervisor/scripts/checks/content.mjs";
 
 const DAY = 864e5;
@@ -765,4 +767,115 @@ test("tag characters, bidi controls and other hidden characters; real scripts an
   assert.equal(code("한국어ㅤ"), null);
   assert.equal(code("Plain English, café, naïve, 👩‍💻 and 👍🏽, “quotes” — dashes."), null);
   assert.equal(code("zero​width"), "U+200B", "the old ones still count");
+});
+
+// ---------- made-up contact details, placeholder images and unrendered markup ----------
+test("fakeContact: RFC 2606 example addresses, 555-01xx numbers and 123 Main St, in text and links; real details don't count", () => {
+  assert.deepEqual(
+    fakeContact("Email jane@example.com or call (212) 555-0123. Visit 123 Main Street, Anytown.", [
+      "mailto:sales@mail.example.org",
+      "tel:+1-646-555-0199",
+      "https://www.example.net/brochure.pdf",
+      "https://shop.example/",
+    ]),
+    [
+      { text: "jane@example.com", host: "example.com" },
+      { text: "(212) 555-0123", host: null },
+      { text: "123 Main Street", host: null },
+      { text: "sales@mail.example.org", host: "mail.example.org" },
+      { text: "tel:+1-646-555-0199", host: null },
+      { text: "https://www.example.net/brochure.pdf", host: "www.example.net" },
+      { text: "https://shop.example/", host: "shop.example" },
+    ],
+  );
+  assert.deepEqual(
+    fakeContact("Call 0113 555 0123 or (212) 555-0200, write to hello@examples.com or 12 Main St.", [
+      "tel:+442079460123",
+      "mailto:jo@counterexample.com",
+    ]),
+    [],
+    "a UK number, a 555 number outside the fictional block, and look-alike domains",
+  );
+});
+
+test("unrenderedMarkup: Markdown and shortcodes left as text; brackets in ordinary writing don't count", () => {
+  for (const [s, hit] of [
+    ["Our **award-winning** team", "**award-winning**"],
+    ["See [our prices](/prices/) for more.", "[our prices](/prices/)"],
+    ["![Boiler](https://site.example/b.jpg)", "![Boiler](https://site.example/b.jpg)"],
+    ['Get in touch [contact-form-7 id="12" title="Contact"]', '[contact-form-7 id="12" title="Contact"]'],
+    ["[vc_row][vc_column]Welcome[/vc_column][/vc_row]", "[vc_row]"],
+    ['[testimonials count="3"]', '[testimonials count="3"]'],
+    ["Read on [/accordion]", "[/accordion]"],
+  ])
+    assert.equal(unrenderedMarkup(s), hit, s);
+  for (const s of [
+    "A footnote[1] and [sic], [edit] or [citation needed].",
+    "Prices from £99** (see terms) and 5* reviews.",
+    "Languages: [cs] [en] [de]",
+    "Choose [x] for yes.",
+  ])
+    assert.equal(unrenderedMarkup(s), null, s);
+});
+
+async function crawlPages(pages, origin) {
+  const dir = tmp(),
+    out = join(tmp(), "crawl.json");
+  const links = Object.keys(pages)
+    .map(p => `<a href="${p}">${p}</a>`)
+    .join(" ");
+  for (const [p, html] of Object.entries(pages)) {
+    mkdirSync(join(dir, p), { recursive: true });
+    writeFileSync(join(dir, p, "index.html"), html.replace("</main>", `</main><nav>${links}</nav>`));
+  }
+  writeFileSync(join(dir, "robots.txt"), "User-agent: *\nAllow: /\n");
+  const site = await serve(dir);
+  try {
+    await node([join(SCRIPTS, "seo-crawl.mjs"), "--url", site.url, "--site-origin", origin, "--out", out]);
+  } finally {
+    await site.close();
+  }
+  return JSON.parse(readFileSync(out, "utf8"));
+}
+const doc = (title, body, head = "") =>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>${head}</head><body><main><h1>${title}</h1><p>${"Our engineers fix leaks, radiators and hot water faults across the city every day of the week. ".repeat(3)}</p>${body}</main></body></html>`;
+const evidenceOf = (r, check) =>
+  Object.fromEntries(
+    (r.findings.find(f => f.check === check)?.evidence || []).map(e => [new URL(e.url).pathname, e.detail]),
+  );
+
+test("crawler: made-up contact details, placeholder images and unrendered markup, each on its page; code samples, form hints and the site's own example domain stay quiet", async () => {
+  const r = await crawlPages(
+    {
+      "/": doc(
+        "Boiler repairs in Leeds",
+        '<p>Call (212) 555-0123 or email <a href="mailto:hello@example.com">hello@example.com</a>.</p>',
+      ),
+      "/team/": doc(
+        "Our engineers",
+        '<img src="https://via.placeholder.com/600x400" alt="Engineer" width="600" height="400"><img src="/img/van.jpg" alt="Van" width="600" height="400">',
+      ),
+      "/prices/": doc("Boiler prices", "<p>Our **fixed prices** start at £79. [vc_row]Book now[/vc_row]</p>"),
+      "/guide/": doc(
+        "Setting up the booking form",
+        '<pre><code>[contact-form-7 id="12"] **bold** jane@example.com</code></pre><form><label>Email (e.g. you@example.com)</label><input type="email"></form><p>Write to us at office@northwind.test.</p>',
+      ),
+    },
+    "https://www.northwind.test",
+  );
+  assert.deepEqual(evidenceOf(r, "placeholder-contact"), { "/": "“hello@example.com”, “(212) 555-0123”" });
+  assert.deepEqual(evidenceOf(r, "placeholder-image"), {
+    "/team/": "1 image(s), e.g. https://via.placeholder.com/600x400",
+  });
+  assert.deepEqual(evidenceOf(r, "unrendered-markup"), { "/prices/": "“**fixed prices**”" });
+  for (const check of ["placeholder-contact", "placeholder-image", "unrendered-markup"]) {
+    const f = r.findings.find(x => x.check === check);
+    assert.deepEqual([f.rule, f.severity], ["CONTENT-09", "medium"], check);
+  }
+
+  const own = await crawlPages(
+    { "/": doc("Example Ltd", '<p>Email <a href="mailto:hello@example.com">hello@example.com</a>.</p>') },
+    "https://www.example.com",
+  );
+  assert.ok(!own.findings.some(f => f.check === "placeholder-contact"), "example.com's own address is real for it");
 });

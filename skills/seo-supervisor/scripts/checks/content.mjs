@@ -249,6 +249,49 @@ export function newestDate(html, nodes = [], now = Date.now()) {
   return { time: best.time, date: new Date(best.time).toISOString().slice(0, 10), from: best.from };
 }
 
+// ---------- placeholders beyond placeholder-text (CONTENT-09) ----------
+// RFC 2606 reserves example.com, .net and .org and the .example TLD for examples, and NANPA keeps 555-0100 to 555-0199
+// for fiction and advertising. "123 Main St", the image hosts and the markup patterns are our own.
+// https://www.rfc-editor.org/rfc/rfc2606
+// https://nanpa.com/numbering/555-line-numbers
+const EXAMPLE_HOST = /(?:^|\.)example(?:\.(?:com|net|org))?$/i;
+const EMAIL = /[\w.+-]+@((?:[\w-]+\.)+[\w-]+)/g;
+const US_PHONE = /(?<![\d+])(?:\+?1[\s.-]?)?\(?[2-9]\d{2}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)/g;
+const fictional = s => /^\d{3}55501\d\d$/.test(s.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""));
+const MAIN_ST = /\b123\s+Main\s+St(?:reet)?\b/i;
+/** Made-up contact details in a page's text and link targets, as [{ text, host }]: host is the example domain, for the
+ * caller to compare with the site's own, or null. */
+export function fakeContact(text, hrefs = []) {
+  const out = [];
+  for (const m of text.matchAll(EMAIL)) if (EXAMPLE_HOST.test(m[1])) out.push({ text: m[0], host: m[1].toLowerCase() });
+  for (const [m] of text.matchAll(US_PHONE)) if (fictional(m)) out.push({ text: m, host: null });
+  const st = text.match(MAIN_ST);
+  if (st) out.push({ text: st[0], host: null });
+  for (const h of hrefs.map(h => (h || "").trim())) {
+    const mail = /^mailto:([^?]+)/i.exec(h)?.[1],
+      host = mail ? mail.split("@")[1] : /^https?:\/\//i.test(h) && URL.canParse(h) ? new URL(h).hostname : null;
+    if (host && EXAMPLE_HOST.test(host)) out.push({ text: mail || h, host: host.toLowerCase() });
+    else if (/^tel:/i.test(h) && fictional(h)) out.push({ text: h, host: null });
+  }
+  return [...new Map(out.map(x => [x.text.toLowerCase(), x])).values()];
+}
+export const PLACEHOLDER_IMG =
+  /(?:^|\.)(?:placehold\.co|placehold\.it|placeholder\.com|dummyimage\.com|fakeimg\.pl|picsum\.photos|loremflickr\.com|lorempixel\.com|placekitten\.com|placeimg\.com)$/i;
+// Markdown (**bold**, [text](url)) and WordPress-style shortcodes left as text: with attributes, a closing tag, a page
+// builder's prefix or a common plugin's name. WordPress shows an unregistered shortcode as plain text.
+// https://developer.wordpress.org/apis/shortcode/
+const MARKUP = new RegExp(
+  [
+    String.raw`\*\*[^\s*][^*]{0,60}?[^\s*]\*\*`,
+    String.raw`!?\[[^\]]{1,80}\]\((?:https?:\/\/|\/|#)[^\s)]*\)`,
+    String.raw`\[\/?(?:vc|et_pb|fusion|av|cs|ux|mk|tatsu)_[\w-]+(?:\s[^\]]{0,80})?\]`,
+    String.raw`\[(?:contact-form-7|wpforms|gravityforms?|gallery|caption|embed|playlist|rev_slider|elementor-template|woocommerce_\w+)\b[^\]]{0,80}\]`,
+    String.raw`\[[a-z][\w-]{1,40}\s+[a-z][\w-]*=(?:"[^"\]]*"|'[^'\]]*'|[^\s\]]+)[^\]]{0,80}\]`,
+    String.raw`\[\/[a-z][\w-]{1,40}\]`,
+  ].join("|"),
+);
+export const unrenderedMarkup = text => text.match(MARKUP)?.[0] ?? null;
+
 // ---------- claims ----------
 // One claim per sentence, the first kind that matches. Each pattern needs a figure, a trend or a named study, so
 // prices, discounts ("save 20%"), opening hours and founding years aren't claims.

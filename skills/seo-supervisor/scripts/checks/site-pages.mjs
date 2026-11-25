@@ -61,6 +61,7 @@ export function checkPages(site) {
     samePath,
     indexable,
     bareHost,
+    selfHosts,
   } = site;
   for (const p of all) {
     if (p.status >= 500 || p.status === 0) add("server-error", p.url, p.error || `status ${p.status}`);
@@ -256,6 +257,21 @@ export function checkPages(site) {
     }
     if (p.titleCount > 1) add("title-multiple", u, `${p.titleCount} <title> tags`);
     if (p.placeholder) add("placeholder-text", u, `“${p.placeholder}”`);
+    const fake = p.fakeContact.filter(
+      x => !x.host || ![...selfHosts].some(h => x.host === h || x.host.endsWith("." + h)),
+    );
+    if (fake.length)
+      add(
+        "placeholder-contact",
+        u,
+        fake
+          .slice(0, 3)
+          .map(x => `“${x.text}”`)
+          .join(", "),
+      );
+    if (p.placeholderImgs.length)
+      add("placeholder-image", u, `${p.placeholderImgs.length} image(s), e.g. ${p.placeholderImgs[0]}`);
+    if (p.markup) add("unrendered-markup", u, `“${p.markup}”`);
     if (p.hashLinks) add("href-hash", u, `${p.hashLinks} link(s)`);
     if (!p.lang) add("lang-missing", u);
     if (sitewide.title.has(p)) add("title-missing-sitewide", u, p.title ? `“${p.title}”` : undefined);
