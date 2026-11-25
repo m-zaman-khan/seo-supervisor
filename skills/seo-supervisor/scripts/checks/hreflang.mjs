@@ -76,6 +76,13 @@ export const CHECKS = {
     "Google reads hreflang from all three places, treats them alike and combines them, and says using more than one brings no benefit. It doesn't say which wins when they conflict, so a version can be paired with the wrong URL or language. Two lists usually drift apart after a URL change, when one is updated and the other isn't.",
     "Keep hreflang in one place (HTML tags, the Link header or the sitemap) and remove the others, or build every one from the same list.",
   ],
+  "hreflang-code-twice": [
+    "META-08",
+    "low",
+    n => `${n} page(s) give one hreflang code two different URLs`,
+    "One list (the HTML, the Link header or the sitemap) pairs the same language code with two addresses. Each code should name one version of the page, so search engines are left to guess which one is meant. Google doesn't say what it does then; flagging it is our own rule.",
+    "Keep one URL per code. For two regional versions, give each its own code (`en-GB`, `en-US`), and use the language alone (`en`) for one catch-all version, as Google suggests.",
+  ],
   "hreflang-missing-version": [
     "META-08",
     "low",
@@ -261,8 +268,9 @@ export const linkHreflang = header =>
       : [];
   });
 
-// One page's hreflang merged from { html, header, sitemap }, one entry per language and target, and the first conflict
-// between sources. same maps an absolute URL onto the one it's compared as (the public origin onto the crawled one).
+// One page's hreflang merged from { html, header, sitemap }, one entry per language and target, the first conflict
+// between sources, and the first code listed at two URLs in one source. same maps an absolute URL onto the one it's
+// compared as (the public origin onto the crawled one).
 const SOURCE = { html: "the HTML", header: "the Link header", sitemap: "the sitemap" };
 export function mergeHreflang(sources, base, same = u => u) {
   const at = h => {
@@ -303,7 +311,17 @@ export function mergeHreflang(sources, base, same = u => u) {
         if (o) disagree = `${SOURCE[a]} lists ${e.h.lang} → ${e.h.href}, ${SOURCE[b]} lists ${o.h.lang} → ${o.h.href}`;
       }
     }
-  return { hreflang: [...merged.values()], hreflangDisagree: disagree };
+  // The same code at two URLs inside one source names no single version.
+  let twice = null;
+  for (const [s, l] of lists) {
+    const first = new Map();
+    for (const e of l.values()) {
+      const o = first.get(e.lang);
+      if (!o) first.set(e.lang, e);
+      else twice ||= `${SOURCE[s]} lists ${o.h.lang} → ${o.h.href} and ${e.h.lang} → ${e.h.href}`;
+    }
+  }
+  return { hreflang: [...merged.values()], hreflangDisagree: disagree, hreflangTwice: twice };
 }
 
 // The Translate widget (its loader, or the goog-te-* classes it adds, which sites style or hide) and schema inLanguage
@@ -346,7 +364,7 @@ const langParam = u =>
     ([k, v]) => LANG_PARAM.test(k) && v.toLowerCase() !== "x-default" && validCode(v.replace(/_/g, "-")),
   );
 // pages: the indexable crawled pages, with merged hreflang, lang, title, shingles (5-word sets of the main text),
-// hreflangDisagree, translateWidget, inLanguage and links.
+// hreflangDisagree, hreflangTwice, translateWidget, inLanguage and links.
 export function checkLanguages(pages, { add, origin }) {
   const byPath = new Map(pages.map(p => [pathKey(new URL(p.finalUrl)), p]));
   const ent = new Map(pages.map(p => [p, entriesOf(p, origin).filter(e => e.lang !== "x-default")]));
@@ -379,6 +397,7 @@ export function checkLanguages(pages, { add, origin }) {
       self = pathKey(new URL(u)),
       es = ent.get(p);
     if (p.hreflangDisagree) add("hreflang-sources-disagree", u, p.hreflangDisagree);
+    if (p.hreflangTwice) add("hreflang-code-twice", u, p.hreflangTwice);
     const lang = p.lang && LANG_TAG.test(p.lang) ? primary(p.lang) : null;
     if (lang) langs.add(lang);
     if (p.lang && !lang) add("lang-invalid", u, `lang="${p.lang}"`);

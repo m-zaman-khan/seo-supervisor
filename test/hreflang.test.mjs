@@ -287,6 +287,23 @@ test("hreflang sources conflict when a code has another URL or a URL another lan
   );
 });
 
+test("one code at two URLs inside one source is flagged; the same URL twice, a slash variant or another source isn't", () => {
+  const list = (...pairs) => pairs.map(([lang, path]) => ({ lang, href: `https://example.com${path}` }));
+  const twice = sources => mergeHreflang(sources, "https://example.com/en/").hreflangTwice;
+  assert.equal(
+    twice({ sitemap: list(["en", "/en/"], ["de", "/de/"], ["DE", "/de-de/"]) }),
+    "the sitemap lists de → https://example.com/de/ and DE → https://example.com/de-de/",
+  );
+  assert.equal(
+    twice({ html: list(["x-default", "/"], ["en", "/en/"], ["x-default", "/en/"]) }),
+    "the HTML lists x-default → https://example.com/ and x-default → https://example.com/en/",
+  );
+  assert.equal(twice({ html: list(["de", "/de/"], ["de", "/de"], ["de", "/de/"]) }), null);
+  assert.equal(twice({ html: list(["de", "/de/"]), header: list(["de", "/de-de/"]) }), null, "sources-disagree's");
+  const found = languages([page("/en/", [], { lang: "en", hreflangTwice: "the HTML lists de → a and de → b" })]);
+  assert.deepEqual(found, [{ key: "hreflang-code-twice", path: "/en/", detail: "the HTML lists de → a and de → b" }]);
+});
+
 test("a language version missing from a cluster is flagged; a complete cluster isn't", () => {
   const versions = d => [
     { lang: "en-GB", href: `/en/${d}/` },
