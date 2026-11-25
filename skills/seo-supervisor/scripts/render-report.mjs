@@ -358,17 +358,18 @@ async function main(argv) {
     inPath = args._[0];
   if (!inPath || args.out === true || args.md === true || args["fail-on"] === true)
     throw new Fail(USAGE.slice(0, USAGE.indexOf("\n")));
-  const failOn =
-    typeof args["fail-on"] === "string"
-      ? args["fail-on"]
-          .split(",")
-          .map(w => w.trim())
-          .filter(Boolean)
-          .map(w => (/^[a-z]+-\d+$/i.test(w) ? w.toUpperCase() : w.toLowerCase()))
-      : null;
+  // A word shaped like a rule ID is one, unless it's a check id with digits (soft-404).
+  const known = knownChecks(),
+    failOn =
+      typeof args["fail-on"] === "string"
+        ? args["fail-on"]
+            .split(",")
+            .map(w => w.trim())
+            .filter(Boolean)
+            .map(w => (/^[a-z]+-\d+$/i.test(w) && !known.has(w.toLowerCase()) ? w.toUpperCase() : w.toLowerCase()))
+        : null;
   if (failOn) {
-    const known = knownChecks(),
-      bad = failOn.find(w => !SEV.includes(w) && !/^[A-Z]+-\d+$/.test(w) && !known.has(w));
+    const bad = failOn.find(w => !SEV.includes(w) && !/^[A-Z]+-\d+$/.test(w) && !known.has(w));
     if (!failOn.length || bad !== undefined)
       throw new Fail(
         `render-report: --fail-on takes blocker, high, medium or low, rule IDs like TRUST-07 and check ids like cert-expired, comma-separated${bad ? ` (got “${bad}”)` : ""}.`,

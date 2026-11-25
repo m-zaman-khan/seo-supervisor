@@ -125,3 +125,12 @@ test("--format github prints each --fail-on reason as an error annotation, at it
   assert.equal(down.code, 2);
   assert.match(down.out, /^::error title=SEO gate \(--fail-on high\)::.*couldn't run/m);
 });
+
+test("a check id with digits, like soft-404, is a check in --fail-on, not a rule ID", async () => {
+  const r = await run({ findings: [F("F-001", "high", { check: "soft-404", rule: "CRAWL-03" })] }, [
+    "--fail-on",
+    "soft-404",
+  ]);
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.err, /F-001/);
+});
