@@ -416,6 +416,12 @@
           "detail": "no mobile viewport"
         }
       ],
+      "groups": [
+        {
+          "detail": "no mobile viewport",
+          "pages": 5
+        }
+      ],
       "source": "crawler",
       "status": "open",
       "id": "C-016"
@@ -450,6 +456,12 @@
         {
           "url": "http://127.0.0.1:<port>/tools/dmarc-checker/",
           "detail": "A perfectly reasonable description for this test page that runs to about one hun"
+        }
+      ],
+      "groups": [
+        {
+          "detail": "A perfectly reasonable description for this test page that runs to about one hun",
+          "pages": 5
         }
       ],
       "source": "crawler",
@@ -781,6 +793,12 @@
           "detail": "“La versión en español de la página de herramientas, que no enlaza de vuelta a la”: 2 of 10 main words are on the page"
         }
       ],
+      "groups": [
+        {
+          "detail": "“A perfectly reasonable description for this test page that runs to about one hun”: 0 of 9 main words are on the page",
+          "pages": 5
+        }
+      ],
       "source": "crawler",
       "status": "open",
       "id": "C-029"
@@ -961,6 +979,12 @@
           "detail": "112 chars"
         }
       ],
+      "groups": [
+        {
+          "detail": "112 chars",
+          "pages": 5
+        }
+      ],
       "source": "crawler",
       "status": "open",
       "id": "C-034"
@@ -991,6 +1015,12 @@
         {
           "url": "http://127.0.0.1:<port>/es/",
           "detail": "og:title, og:image"
+        }
+      ],
+      "groups": [
+        {
+          "detail": "og:title, og:image",
+          "pages": 4
         }
       ],
       "source": "crawler",
@@ -1675,7 +1705,7 @@
     {
       "rule": "CONTENT-11",
       "area": "CONTENT-11 Spam policies (scaled content, doorways, site reputation, back-button hijacking)",
-      "reason": "Needs a read of content strategy and scripts. The crawler covers parts of it: near-duplicate pages, links in comment sections without rel=\"ugc\" or \"nofollow\", and inline scripts that may trap the Back button; scripts loaded from files aren't read."
+      "reason": "Needs a read of content strategy and scripts. The crawler covers parts of it: near-duplicate pages, links in comment sections without rel=\"ugc\" or \"nofollow\", affiliate links without rel=\"sponsored\" or \"nofollow\", inline scripts that may trap the Back button, and text for AI tools hidden in comments, hidden elements and data attributes; scripts loaded from files aren't read."
     },
     {
       "rule": "AI-02",

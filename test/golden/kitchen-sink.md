@@ -153,14 +153,14 @@ Status: Open · Area: Performance · Rule: PERF-01 · Cases: 2 · Effort: an hou
 
 **How to fix.** Serve the hero as WebP at 1,600 px, give it `fetchpriority="high"` and drop `loading="lazy"` in `src/components/Hero.tsx`.
 
-Search Console: 420 clicks · 18,000 impressions · Google Analytics: 340 organic visits · Matomo: 31 organic visits · PostHog: 12 organic visits (last 3 months) on `/boilers/combi/`
+Search Console: 960 clicks · 31,200 impressions · Bing: 9 clicks · 410 impressions · Google Analytics: 1,580 organic visits · Matomo: 420 organic visits (last 3 months) on `/boilers/`
 
 Microsoft Clarity (the 3 days before 20 Nov 2026): 40 sessions · average scroll depth 61% · quick backs in 35% of sessions on `/boilers/combi/`
 
 | Where | Detail |
 | --- | --- |
-| `https://www.example.com/boilers/combi/` | LCP 4.6 s (poor), hero.jpg 2.4 MB, loading="lazy" |
 | `https://www.example.com/boilers/` | LCP 3.1 s, same hero component |
+| `https://www.example.com/boilers/combi/` | LCP 4.6 s (poor), hero.jpg 2.4 MB, loading="lazy" |
 
 **Next step.** `/seo-fix F-004` fixes it and checks the fix.
 
@@ -515,6 +515,16 @@ Bing AI answers: 120 citations of 2 pages (top: /blog/boiler-sizes/ 80 · / 40)
 
 Bing: 3 sites link to www.example.net but not to this site: guide.example.org, forum.example.org, directory.example.org
 
+### Google vs Bing
+
+Pages with 10 or more clicks on one engine (our own line) that the other engine's page list doesn't have: Search Console (last 3 months), Bing Webmaster Tools (2026-05-18 to 2026-11-15). A page one engine sends people to and the other doesn't show is worth a look in the other's own tool. The totals aren't compared, as the engines count differently. Information only.
+
+#### Shown on Google, not on Bing
+
+- `/boilers/combi/` 420 clicks · 18,000 impressions on Google
+- `/plumber-zurich/` 310 clicks · 9,800 impressions on Google
+- `/blog/boiler-sizes/` 120 clicks · 9,800 impressions on Google
+
 ### Google Search Central
 
 Google Search Central announcements in this period: Update to the site reputation policy & “parasite” pages (28 Aug) · A new \<report\> in Search Console (5 Nov)
@@ -675,7 +685,7 @@ Real-user speed (desktop): LCP 1.6 s (good) · INP 90 ms (good) · CLS 0.12 (nee
 
 Lab speed, slow mobile (indicative): LCP 3.2 s · CLS 0.04 · TBT 450 ms on the home page
 
-LCP breakdown (real visitors): most of the time goes on the wait before the main image starts loading (1.2 s). Preload the hero image, give it fetchpriority="high" and don't lazy-load it.
+LCP breakdown (real visitors): the wait before the main image starts loading takes 1.2 s, 50% of LCP, where web.dev's target is under 10%. Preload the hero image, give it fetchpriority="high" and don't lazy-load it.
 
 Lighthouse (mobile, home page): Performance 72 · SEO 92 · Accessibility 88 · Best practices 96. Lowest performance of 12 pages: /shop/ 31 · /blog/boiler-sizes/ 35 · /boilers/combi/ 41
 
@@ -1178,7 +1188,7 @@ You chose `/heat-pumps/?model=x2&size=8kw`: 120 words in the HTML, 940 after Jav
 
 ### HSTS preload
 
-HSTS preload: not ready yet. The header still needs a max-age of at least 31536000 (one year) and includeSubDomains and preload. hstspreload.org also needs the header on the bare domain, http:// sent to https:// on the same host first, and every subdomain on HTTPS. Joining the list is optional and slow to undo. Information only: it doesn't change the score.
+HSTS preload: the header doesn't meet the preload list's rules: it lacks a max-age of at least 31536000 (one year) and includeSubDomains and preload. hstspreload.org says HSTS is recommended but preloading isn't: leaving the list is slow, and each change takes months to reach users. Information only: it doesn't change the score.
 
 ### App links and PDFs
 
