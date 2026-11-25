@@ -1572,6 +1572,20 @@ test("fetch: pages with clicks that the crawl found dead are a finding; unreache
   }
 });
 
+test("fetch: two pages sharing a brand search aren't competing pages", async () => {
+  const g = await fakeGoogle(apiRoutes()),
+    home = tmp();
+  store(home);
+  try {
+    const competing = async extra =>
+      (await fetchWith(g, home, { ga4Property: "222", ...extra })).findings.some(f => f.check === "query-competition");
+    assert.equal(await competing({}), true);
+    assert.equal(await competing({ brand: "Widgets" }), false);
+  } finally {
+    await g.close();
+  }
+});
+
 test("fetch from the CLI writes seo-audit/google.json", async () => {
   const g = await fakeGoogle(apiRoutes()),
     home = tmp(),

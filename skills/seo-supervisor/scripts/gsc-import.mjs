@@ -11,6 +11,7 @@ import { Fail, runMain } from "./lib/cli.mjs";
 import { foundOn } from "./lib/findings.mjs";
 import { FILE_EXT } from "./lib/html.mjs";
 import { slashKey } from "./google/search-console.mjs";
+import { hasBrand, withSiteName } from "./links-import.mjs";
 
 // http/https and www variants of a page add up; position is weighted by impressions.
 export function addTraffic(traffic, path, m) {
@@ -31,9 +32,20 @@ export function addTraffic(traffic, path, m) {
   };
 }
 
+// A URL's or path's key: path and query, trailing slash loose.
+const keyOf = u => {
+  try {
+    const x = new URL(u, "https://site.invalid");
+    return slashKey(x.pathname + x.search);
+  } catch {
+    return null;
+  }
+};
+
 // traffic and pageQueries are keyed by path; urls gives each path's full URL for the evidence. crawl, a parsed
 // seo-crawl.json, adds the findings that hold Search Console's pages against it; notes gets what it couldn't judge.
-export function gscFindings(traffic, pageQueries, urls, crawl = null, notes = []) {
+// brand: the brand names, "Acme|Acme Ltd", whose searches don't count as competing.
+export function gscFindings(traffic, pageQueries, urls, crawl = null, notes = [], brand = "") {
   const findings = [];
   const fmtN = n => n.toLocaleString("en-US"),
     pct = x => `${Math.round(x * 1000) / 10}%`;
@@ -99,14 +111,32 @@ export function gscFindings(traffic, pageQueries, urls, crawl = null, notes = []
     nearTop,
   );
   // Competing pages (per-page exports only): two or more pages each with a real share of one query's impressions.
-  // The home page is left out (it shows for brand queries by design), and so is the long tail (under 10 impressions).
+  // Left out: the home page (it shows for brand queries by design), brand queries, the long tail (under 10
+  // impressions), pages at position 20 or worse, a page's hreflang alternates, and two pages both in the top 2.
+  // https://developers.google.com/search/docs/specialty/international/localized-versions
+  const alternates = new Map();
+  for (const p of crawl?.pages || []) {
+    const group = [p.url, ...(p.hreflang || []).map(h => h.href)].map(keyOf).filter(Boolean);
+    for (const k of group) alternates.set(k, new Set([...(alternates.get(k) || []), ...group]));
+  }
+  const isAlternate = (a, b) => alternates.get(keyOf(a))?.has(keyOf(b));
   const byQuery = {};
   for (const [path, list] of Object.entries(pageQueries))
     for (const q of list)
-      if (q.impressions >= 10 && path !== "/") (byQuery[q.query.toLowerCase()] ||= []).push([path, q]);
+      if (q.impressions >= 10 && q.position < 20 && path !== "/" && !hasBrand(q.query, brand))
+        (byQuery[q.query.toLowerCase()] ||= []).push([path, q]);
   const competing = Object.values(byQuery)
-    .map(l => l.sort((a, b) => b[1].impressions - a[1].impressions))
-    .filter(l => l.length > 1 && l[1][1].impressions >= 0.2 * l.reduce((n, [, q]) => n + q.impressions, 0))
+    .map(l =>
+      l
+        .sort((a, b) => b[1].impressions - a[1].impressions)
+        .reduce((kept, x) => (kept.some(([p]) => isAlternate(p, x[0])) ? kept : [...kept, x]), []),
+    )
+    .filter(
+      l =>
+        l.length > 1 &&
+        l[1][1].impressions >= 0.2 * l.reduce((n, [, q]) => n + q.impressions, 0) &&
+        !(l[0][1].position <= 2 && l[1][1].position <= 2),
+    )
     .map(l => ({
       url: urls[l[0][0]],
       detail: `“${l[0][1].query}”: ${l.map(([p, q]) => `${p} (${fmtN(q.impressions)} impressions, position ${q.position})`).join(" · ")}`,
@@ -116,7 +146,7 @@ export function gscFindings(traffic, pageQueries, urls, crawl = null, notes = []
     "INTENT-02",
     "medium",
     `${competing.length} quer${competing.length === 1 ? "y has" : "ies have"} two or more of the site's pages competing`,
-    "Search Console shows several of the site's pages getting impressions for the same query, so they split clicks and links and none ranks as well as one page would.",
+    "Search Console shows several of the site's pages getting impressions for the same query, so they split clicks and links and none ranks as well as one page would. Counted, by our own cut-offs: pages with 10 or more impressions for the query at an average position under 20, the second with at least 20% of the query's impressions. Brand searches, the home page, language versions of one page joined by hreflang, and two pages both in the top 2 (a double listing, which helps) are left out.",
     "Pick one page per query and make it the clear answer. Link the others to it, and merge or refocus pages that cover the same thing.",
     competing,
   );
@@ -132,36 +162,28 @@ export function gscFindings(traffic, pageQueries, urls, crawl = null, notes = []
 // so that's a note. Files and ?query pages, which the crawl doesn't fetch, are left out.
 // https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes
 function crawlStatus(traffic, urls, crawl, notes, finding, fmtN) {
-  const key = u => {
-    try {
-      const x = new URL(u, "https://site.invalid");
-      return slashKey(x.pathname + x.search);
-    } catch {
-      return null;
-    }
-  };
   const met = new Map([
-    ...(crawl.redirects || []).map(r => [key(r.from), r.status]),
-    ...crawl.pages.map(p => [key(p.url), p.status ?? 200]),
-    ...(crawl.errors || []).map(e => [key(e.url), e.status]),
+    ...(crawl.redirects || []).map(r => [keyOf(r.from), r.status]),
+    ...crawl.pages.map(p => [keyOf(p.url), p.status ?? 200]),
+    ...(crawl.errors || []).map(e => [keyOf(e.url), e.status]),
   ]);
-  const crawled = new Map(crawl.pages.map(p => [key(p.url), p]));
+  const crawled = new Map(crawl.pages.map(p => [keyOf(p.url), p]));
   const dead = [],
     unreached = [],
     ignored = [],
     noindexed = [];
   for (const [path, t] of Object.entries(traffic)) {
-    const p = crawled.get(key(path));
+    const p = crawled.get(keyOf(path));
     // Search Console files a page's data under the canonical Google picked.
     // https://support.google.com/webmasters/answer/17011259
-    if (p && !p.noindex && p.canonical && key(p.canonical) !== key(path) && t.impressions > 0)
+    if (p && !p.noindex && p.canonical && keyOf(p.canonical) !== keyOf(path) && t.impressions > 0)
       ignored.push({
         url: urls[path] || path,
         impressions: t.impressions,
         detail: `canonical names ${p.canonical} · ${fmtN(t.impressions)} impressions in Search Console under this URL`,
       });
     if (!(t.clicks > 0)) continue;
-    const s = met.get(key(path)),
+    const s = met.get(keyOf(path)),
       clicks = `${fmtN(t.clicks)} click${t.clicks === 1 ? "" : "s"} in Search Console`,
       row = { url: urls[path] || path, clicks: t.clicks };
     if (p?.noindex && !crawl.options?.ignoreNoindex) noindexed.push({ ...row, detail: `noindex · ${clicks}` });
@@ -262,10 +284,10 @@ function aiReport(rows, metric, host) {
 
 // --site is the other scripts' name for --site-origin.
 const USAGE =
-  "usage: node gsc-import.mjs --pages Pages.csv [--queries Queries.csv] [--page-queries dir/] [--site-origin https://x] [--crawl seo-audit/seo-crawl.json] [--out seo-audit/gsc.json]\n       node gsc-import.mjs --ai-google Pages.csv [--ai-bing ai-pages.csv] [--site-origin https://x] [--out seo-audit/ai-reports.json]";
+  'usage: node gsc-import.mjs --pages Pages.csv [--queries Queries.csv] [--page-queries dir/] [--site-origin https://x] [--crawl seo-audit/seo-crawl.json] [--brand "Acme|Acme Ltd"] [--out seo-audit/gsc.json]\n       node gsc-import.mjs --ai-google Pages.csv [--ai-bing ai-pages.csv] [--site-origin https://x] [--out seo-audit/ai-reports.json]';
 function main(argv) {
   const args = parseArgs(argv, {
-    flags: ["pages", "queries", "page-queries", "site-origin", "out", "ai-google", "ai-bing", "crawl"],
+    flags: ["pages", "queries", "page-queries", "site-origin", "out", "ai-google", "ai-bing", "crawl", "brand"],
     aliases: { site: "site-origin" },
     positionals: 0,
     usage: USAGE,
@@ -392,8 +414,16 @@ function main(argv) {
     } catch (e) {
       throw new Fail(`gsc-import: --crawl ${args.crawl} isn't a readable seo-crawl.json (${e.code || e.message}).`);
     }
+  const brand = typeof args.brand === "string" ? args.brand : crawl?.options?.brand;
   const notes = [],
-    findings = gscFindings(traffic, pageQueries, urls, crawl, notes);
+    findings = gscFindings(
+      traffic,
+      pageQueries,
+      urls,
+      crawl,
+      notes,
+      host ? withSiteName(brand, host) : String(brand ?? ""),
+    );
   mkdirSync(dirname(OUT), { recursive: true });
   writeFileSync(
     OUT,

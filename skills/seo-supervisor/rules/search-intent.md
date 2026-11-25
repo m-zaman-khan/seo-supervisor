@@ -12,8 +12,8 @@
 - **Never** from the phrase's words alone: an intent read from words like "how" or "best" is a guess for planning, never evidence for this finding.
 
 ### INTENT-02 · One page per query · medium
-- **Check:** `gsc-import.mjs` with per-page exports: two or more of the site's pages getting impressions for the same query.
-- **Pass:** each important query has one clear page. Brand queries and the home page are usually fine.
+- **Check:** `gsc-import.mjs` with per-page exports, or `google.mjs fetch`: two or more of the site's pages getting impressions for the same query. Our own cut-offs: a page counts with 10 or more impressions for the query at an average position under 20, and the second page needs at least 20% of the query's impressions. Left out: the home page, brand searches (the names from `--brand`, else the crawl's, plus the site's own name), two pages both in the top 2 (a double listing, which helps), and hreflang alternates of a page already counted, read from the crawl: Google treats them as "localized variations of the same content", not duplicates (https://developers.google.com/search/docs/specialty/international/localized-versions).
+- **Pass:** each important query has one clear page.
 - **Fix:** choose the page that should rank, make it the best answer, link the others to it with that phrase, and merge or refocus overlapping pages (`fixBy: "owner"` when it removes or merges pages).
 
 ### INTENT-03 · A low click rate gets a better snippet · low

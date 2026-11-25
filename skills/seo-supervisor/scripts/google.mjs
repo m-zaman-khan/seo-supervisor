@@ -184,16 +184,8 @@ export async function fetchGoogle({
   const { searchTypes, typeChange } = await readSearchTypes(c, was);
   const searchAppearance = await readAppearances(c);
   const { byDevice, byCountry, deviceChange, countryChange } = await readDeviceAndCountry(c, was);
-  const brandSplit = await readBrandSplit(
-    c,
-    days,
-    prevStart,
-    prevEnd,
-    queries,
-    queriesRead,
-    withSiteName(brand ?? crawl?.options?.brand, h),
-    before,
-  );
+  const names = withSiteName(brand ?? crawl?.options?.brand, h);
+  const brandSplit = await readBrandSplit(c, days, prevStart, prevEnd, queries, queriesRead, names, before);
   const inspection = await inspectPages(c, crawl, inspect, traffic, urls, trafficChange?.drops);
   const sitemaps = await readSitemaps(c);
   const { analytics, gaProp, gaRead, gaCut } = await readAnalytics(c, scope, ga4Property);
@@ -202,7 +194,7 @@ export async function fetchGoogle({
   const keyEventNames = await readKeyEvents(c, gaProp, gaRead);
   const missingVisits = pagesWithoutVisits(notes, traffic, analytics, gaRead, gaCut);
   notes.push(...analyticsQuality(gaReports));
-  const findings = googleFindings(notes, inspection, sitemaps, traffic, pageQueries, urls, crawl);
+  const findings = googleFindings(notes, inspection, sitemaps, traffic, pageQueries, urls, crawl, names);
   const anomalies = anomalyNotes(notes, trafficChange, searchTypes, startDate, endDate, prevStart);
 
   return {
@@ -1252,7 +1244,7 @@ function analyticsQuality(reports) {
 
 // ---------- findings ----------
 // These stay in this file: lib/score.mjs knownChecks() reads check names from scripts/ and scripts/checks/ only.
-function googleFindings(notes, inspection, sitemaps, traffic, pageQueries, urls, crawl) {
+function googleFindings(notes, inspection, sitemaps, traffic, pageQueries, urls, crawl, names) {
   const own = [];
   const finding = (check, rule, severity, category, title, why, fix, evidence) => {
     if (!evidence.length) return;
@@ -1345,7 +1337,7 @@ function googleFindings(notes, inspection, sitemaps, traffic, pageQueries, urls,
     "Open each page in Search Console's URL Inspection, or Google's Rich Results Test, to see where the error is. Fix the markup in the template, then click Request indexing.",
     rich,
   );
-  return [...gscFindings(traffic, pageQueries, urls, crawl, notes), ...own].map((f, i) => ({
+  return [...gscFindings(traffic, pageQueries, urls, crawl, notes, names), ...own].map((f, i) => ({
     ...f,
     id: "G-" + String(i + 1).padStart(3, "0"),
   }));

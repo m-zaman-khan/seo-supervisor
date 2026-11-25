@@ -151,6 +151,63 @@ test("pages sharing only long-tail or home-page queries aren't reported as compe
   );
 });
 
+test("competing pages leave out brand searches, language versions, double listings and pages past position 20", async () => {
+  const { gscFindings } = await import("../skills/seo-supervisor/scripts/gsc-import.mjs");
+  const Q = (query, impressions, position) => ({ query, clicks: 1, impressions, ctr: 0.01, position });
+  const pageQueries = {
+    "/a/": [Q("widgets", 300, 6), Q("Acme widgets", 300, 5), Q("red widgets", 300, 1.2), Q("green widgets", 300, 6)],
+    "/b/": [Q("widgets", 200, 8), Q("acme widgets", 200, 7), Q("red widgets", 200, 1.8)],
+    "/c/": [Q("green widgets", 200, 25)],
+    "/en/blue/": [Q("blue widgets", 300, 4)],
+    "/de/blue/": [Q("blue widgets", 250, 5)],
+    "/blue-guide/": [Q("blue widgets", 100, 9)],
+  };
+  const crawl = {
+    pages: [
+      {
+        url: "http://localhost:3000/en/blue/",
+        hreflang: [
+          { lang: "en", href: "https://example.com/en/blue/" },
+          { lang: "de", href: "https://example.com/de/blue" },
+        ],
+      },
+    ],
+  };
+  const urls = Object.fromEntries(Object.keys(pageQueries).map(p => [p, "https://example.com" + p]));
+  const f = gscFindings({}, pageQueries, urls, crawl, [], "Acme|example").find(x => x.check === "query-competition");
+  assert.deepEqual(
+    f.evidence.map(e => e.detail),
+    [
+      "“widgets”: /a/ (300 impressions, position 6) · /b/ (200 impressions, position 8)",
+      "“blue widgets”: /en/blue/ (300 impressions, position 4) · /blue-guide/ (100 impressions, position 9)",
+    ],
+  );
+  assert.match(f.why, /our own cut-offs/);
+});
+
+test("gsc-import --brand leaves the brand's searches out of competing pages", async () => {
+  const dir = tmp();
+  writeFileSync(
+    join(dir, "Pages.csv"),
+    "Top pages,Clicks,Impressions,CTR,Position\nhttps://example.com/a/,1,100,1%,9\n",
+  );
+  for (const [name, imp] of [
+    ["a", 300],
+    ["b", 200],
+  ]) {
+    mkdirSync(join(dir, "pq", name), { recursive: true });
+    writeFileSync(
+      join(dir, "pq", name, "Queries.csv"),
+      `Top queries,Clicks,Impressions,CTR,Position\nwidgetco prices,1,${imp},1%,6\n`,
+    );
+    writeFileSync(join(dir, "pq", name, "Filters.csv"), `Filter,Value\nPage,https://example.com/${name}/\n`);
+  }
+  const competing = async extra =>
+    (await run(dir, ["--page-queries", join(dir, "pq"), ...extra])).findings.some(f => f.check === "query-competition");
+  assert.equal(await competing([]), true);
+  assert.equal(await competing(["--brand", "WidgetCo"]), false);
+});
+
 // ---------- pages with clicks against the crawl ----------
 const T = (clicks, impressions = clicks * 20 + 5) => ({ clicks, impressions, ctr: 0.05, position: 5 });
 const trafficOf = paths => Object.fromEntries(paths.map(([p, c]) => [p, T(c)]));
