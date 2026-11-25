@@ -168,6 +168,14 @@ export const CHECKS = {
     "These pages say noindex, but the robots.txt group Googlebot obeys doesn't let it crawl them, so Google never reads the noindex. Google can still index such a URL when other pages link to it, and show it in results without its content.",
     "If a page should stay out of search, remove the Disallow rule that covers it, so Googlebot can crawl it and see the noindex. If it mustn't be crawled at all, put it behind a login instead.",
   ],
+  // https://developers.google.com/search/blog/2019/07/a-note-on-unsupported-rules-in-robotstxt
+  "robots-noindex": [
+    "CRAWL-02",
+    "medium",
+    n => `robots.txt has ${n} Noindex line(s), which Google doesn't read`,
+    "Google stopped reading `Noindex:` lines in robots.txt on 1 September 2019, and had never documented them. The pages they name can still be indexed.",
+    "Remove the `Noindex:` lines. Keep those pages out of search with a noindex robots meta tag or `X-Robots-Tag` header instead, and let Googlebot crawl them so it sees it.",
+  ],
   "soft-404": [
     "CRAWL-05",
     "high",
@@ -740,6 +748,14 @@ export const CHECKS = {
     "The `Sitemap:` line lets every crawler find it without manual submission.",
     "Add `Sitemap: https://…/sitemap.xml` (absolute URL) to robots.txt.",
   ],
+  // https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt
+  "robots-sitemap-relative": [
+    "MAP-01",
+    "low",
+    n => `robots.txt lists ${n} sitemap(s) without a full URL`,
+    "Google's robots.txt rules say a `Sitemap:` line must give a fully qualified URL, with the protocol and host. A path such as `/sitemap.xml` doesn't, so crawlers may not find the sitemap through it.",
+    "Write each `Sitemap:` line as a full URL, such as `Sitemap: https://www.example.com/sitemap.xml`.",
+  ],
   "sitemap-invalid": [
     "MAP-01",
     "high",
@@ -827,12 +843,29 @@ export const CHECKS = {
     "Google reads a missing robots.txt (a 4xx answer) as no rules, so everything may be crawled, and a site only needs one to keep crawlers out of something. It's still where the sitemap is listed for every crawler, and where junk URLs (search results, filters, carts) are kept out.",
     "Serve robots.txt that allows crawling, blocks only junk, and lists the sitemap.",
   ],
+  // https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt
+  "robots-too-big": [
+    "MAP-05",
+    "medium",
+    () => "robots.txt is over Google's 500 KiB limit",
+    "Google reads only the first 500 KiB of robots.txt and ignores everything after it, so the rules past that point don't apply to Googlebot.",
+    "Make the file smaller: merge rules that share a path, use `*` patterns instead of listing URLs one by one, and move what you keep crawlers out of into one folder you can block with one line.",
+  ],
   "robots-blocks-assets": [
     "MAP-05",
     "medium",
     n => `robots.txt blocks ${n} asset path(s) needed to render pages`,
     "Google renders pages with their CSS and JavaScript. Blocking them can make pages look broken to Google.",
     "Remove Disallow rules for script, style and framework asset paths.",
+  ],
+  // Google skips lines it can't read but forgives a missing colon and a few misspellings; RFC 9309 crawlers don't.
+  // https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt
+  "robots-line-ignored": [
+    "MAP-05",
+    "low",
+    n => `robots.txt has ${n} line(s) that crawlers skip`,
+    "Crawlers read only the fields they know (`User-agent`, `Allow`, `Disallow` and `Sitemap`), each followed by a colon, and an `Allow` or `Disallow` rule only inside a group that starts with a `User-agent:` line. They skip any other line without a word, so a misspelt `Disallow` quietly lets them crawl what it was meant to block. Google's own parser forgives a missing colon and a few common misspellings, such as `Disalow`, but crawlers that follow the robots.txt standard (RFC 9309) don't. Lines other crawlers use on purpose, such as `Crawl-delay`, `Host`, `Clean-param` and `Content-Signal`, aren't counted.",
+    "Fix each line listed: spell the field `User-agent`, `Allow`, `Disallow` or `Sitemap`, put a colon after it, and move each rule under the `User-agent:` line it's for. Search Console's robots.txt report shows how Google read the file.",
   ],
   "ai-bots-blocked": [
     "MAP-06",

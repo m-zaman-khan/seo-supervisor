@@ -93,6 +93,52 @@ test("robots.txt is judged by Googlebot's most specific group, not only User-age
   );
 });
 
+test("robots.txt lines crawlers skip or misread are flagged with their line numbers", () => {
+  const r = robotsOf(
+    [
+      "Disallow: /tmp/",
+      "User-agent: *",
+      "Dissalow: /cart/",
+      "Disalow /checkout/",
+      "Blah: /x",
+      "Crawl-delay: 5",
+      "Host: site.example",
+      "Clean-param: ref /",
+      "Content-Signal: search=yes",
+      "Allow: / # a comment: with a colon",
+      "Noindex: /private/",
+      "Sitemap: /sitemap.xml",
+      "Sitemap: https://site.example/sitemap.xml",
+      "No colon here at all",
+    ].join("\r\n"),
+  );
+  const details = id => r.findings.get(id)?.evidence.map(e => e.detail);
+  assert.deepEqual(details("robots-line-ignored"), [
+    'line 1: "Disallow: /tmp/" comes before any User-agent line, so it belongs to no group',
+    'line 3: "Dissalow: /cart/" has an unknown field: Google reads it anyway, but crawlers that follow RFC 9309 skip it',
+    'line 4: "Disalow /checkout/" has no colon: Google reads it anyway, but crawlers that follow RFC 9309 skip it',
+    'line 5: "Blah: /x" has an unknown field, so crawlers skip it',
+    'line 14: "No colon here at all" has no colon, so crawlers skip it',
+  ]);
+  assert.deepEqual(details("robots-noindex"), ['line 11: "Noindex: /private/"']);
+  assert.deepEqual(details("robots-sitemap-relative"), ['line 12: "Sitemap: /sitemap.xml"']);
+  assert.ok(!r.findings.has("robots-too-big"));
+  // 14 bytes a line: Google's 512,000 bytes end 6 bytes into line 36,572.
+  const big = robotsOf("User-agent: *\n" + "Disallow: /x/\n".repeat(40000));
+  assert.deepEqual(
+    big.findings.get("robots-too-big").evidence.map(e => e.detail),
+    ["547 KiB: Google stops reading partway through line 36572"],
+  );
+  assert.equal(robotsOf("User-agent: *\nAllow: /\nSitemap: https://site.example/sitemap.xml\n").findings.size, 0);
+  for (const [id, rule, severity] of [
+    ["robots-line-ignored", "MAP-05", "low"],
+    ["robots-too-big", "MAP-05", "medium"],
+    ["robots-sitemap-relative", "MAP-01", "low"],
+    ["robots-noindex", "CRAWL-02", "medium"],
+  ])
+    assert.deepEqual(CHECKS[id]?.slice(0, 2), [rule, severity], id);
+});
+
 const fakeSite = routes => async url => {
   const r = routes[new URL(url).pathname];
   return new Response(r ? r[1] : "", { status: r ? r[0] : 404, headers: { "content-type": "text/plain" } });

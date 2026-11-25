@@ -56,6 +56,7 @@ export function checkRobots(robotsRes, { add, evalRules, startOrigin: START_ORIG
       if (g && !allowedBy(g, "/")) add("ai-bots-blocked", START_ORIGIN + "/robots.txt", bot);
     }
     if (!robots.sitemaps.length) add("sitemap-not-in-robots", START_ORIGIN + "/robots.txt");
+    for (const [id, d] of robotsLint(robotsRes.body)) add(id, START_ORIGIN + "/robots.txt", d);
     // A line may start with the path it applies to: `Content-Signal: /blog/ search=yes`. https://contentsignals.org
     for (const m of robotsRes.body.matchAll(/^\s*content-signal\s*:\s*(?:\/\S*\s+)?(.*)$/gim))
       for (const pair of m[1]
@@ -69,6 +70,62 @@ export function checkRobots(robotsRes, { add, evalRules, startOrigin: START_ORIG
       }
   }
   return { robots, robotsDown, star };
+}
+
+// Google's parser matches a key by its start and forgives these misspellings, and a missing colon when a key and one
+// value are left; RFC 9309 crawlers don't. Google skips the fields in OTHER_FIELDS, but other crawlers read them.
+// https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt
+// https://github.com/google/robotstxt/blob/master/robots.cc
+// https://www.rfc-editor.org/rfc/rfc9309#section-2.2
+const GOOGLE_KEY =
+    /^(?:user-?agent|user agent|allow|disallow|dissallow|dissalow|disalow|diasllow|disallaw|sitemap|site-map)/,
+  OTHER_FIELDS = new Set([
+    "crawl-delay",
+    "host",
+    "clean-param",
+    "content-signal",
+    "content-usage",
+    "request-rate",
+    "visit-time",
+  ]),
+  ROBOTS_MAX = 500 * 1024;
+/** [finding id, detail] for each line crawlers skip or misread, and a file over Google's size limit. @param {string} txt */
+export function robotsLint(txt) {
+  /** @type {[string, string][]} */
+  const out = [];
+  let grouped = false;
+  txt.split(/\r\n|\r|\n/).forEach((raw, i) => {
+    const line = raw.replace(/#.*/, "").trim();
+    if (!line) return;
+    const c = line.indexOf(":"),
+      key = (c < 0 ? line.split(/\s+/)[0] : line.slice(0, c).trim()).toLowerCase(),
+      at = `line ${i + 1}: ${quote(line)}`,
+      forgiven = GOOGLE_KEY.test(key) && (c >= 0 || line.split(/\s+/).length === 2),
+      skipped = why =>
+        out.push([
+          "robots-line-ignored",
+          `${at} ${why}${forgiven ? ": Google reads it anyway, but crawlers that follow RFC 9309 skip it" : ", so crawlers skip it"}`,
+        ]);
+    if (c < 0) skipped("has no colon");
+    else if (key === "user-agent") grouped = true;
+    else if (key === "allow" || key === "disallow") {
+      if (!grouped)
+        out.push(["robots-line-ignored", `${at} comes before any User-agent line, so it belongs to no group`]);
+    } else if (key === "sitemap") {
+      const v = line.slice(c + 1).trim();
+      if (v && !/^https?:\/\//i.test(v)) out.push(["robots-sitemap-relative", at]);
+    } else if (key === "noindex") out.push(["robots-noindex", at]);
+    else if (!OTHER_FIELDS.has(key)) skipped("has an unknown field");
+  });
+  const bytes = Buffer.byteLength(txt);
+  if (bytes > ROBOTS_MAX) {
+    const kept = Buffer.from(txt).subarray(0, ROBOTS_MAX).toString();
+    out.push([
+      "robots-too-big",
+      `${Math.round(bytes / 1024)} KiB: Google stops reading partway through line ${kept.split(/\r\n|\r|\n/).length}`,
+    ]);
+  }
+  return out;
 }
 
 // A versioned user-agent still matches by its bare name, so this is a note, not a finding.
