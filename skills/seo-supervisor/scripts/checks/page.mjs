@@ -176,6 +176,28 @@ export function paywallLeak(body, nodes) {
   return words >= PAID_WORDS ? { selector: [...classes].map(c => "." + c).join(", "), words } : null;
 }
 
+// ---------- data-nosnippet (AI-01) ----------
+// Google reads data-nosnippet only on span, div and section, and one left open runs to the end of the page. Returns
+// the HTML without those elements, and the other tags that carry it.
+// https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag
+export function snippetBlocks(html) {
+  const on = new Set();
+  let kept = "",
+    from = 0;
+  for (const m of html.matchAll(/<([a-z][\w-]*)\b[^>]*\bdata-nosnippet\b[^>]*>/gi)) {
+    if (m.index < from || attr(m[0], "data-nosnippet") === null) continue;
+    const t = m[1].toLowerCase();
+    if (!/^(span|div|section)$/.test(t)) {
+      on.add(t);
+      continue;
+    }
+    const end = elementEnd(html, m.index, t);
+    kept += html.slice(from, m.index) + " ";
+    from = end < 0 ? html.length : end;
+  }
+  return { kept: kept + html.slice(from), on: [...on] };
+}
+
 // ---------- head tags after the head ends (REND-08) ----------
 // The head ends where Google ends it (headEndOf): at </head>, <body> or the first element a head can't hold.
 // When nothing ends it (at < 0), no tag can be called late.

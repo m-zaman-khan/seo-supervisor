@@ -346,6 +346,13 @@ export function checkPages(site) {
       if (!p.headers.has("etag") && !p.headers.has("last-modified")) add("html-no-validators", u);
     }
     if (p.nosnippet) add("nosnippet", u);
+    else {
+      // Local cut-offs: 50 characters, and half the main text.
+      if (p.maxSnippet != null && p.maxSnippet < 50) add("max-snippet-small", u, `max-snippet:${p.maxSnippet}`);
+      if (p.nosnippetShare > 0.5)
+        add("data-nosnippet-most", u, `${Math.round(p.nosnippetShare * 100)}% of the main text`);
+    }
+    if (p.nosnippetOn.length) add("data-nosnippet-unsupported", u, p.nosnippetOn.map(t => `<${t}>`).join(", "));
     if (p.nofollow && !p.noindex)
       add(
         "page-nofollow",

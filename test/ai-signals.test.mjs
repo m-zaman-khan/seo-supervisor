@@ -94,6 +94,40 @@ test("AI-03: indexable pages that still use noarchive or nocache need a decision
   assert.ok(!r.pages.find(p => new URL(p.url).pathname === "/").bingAi, "pages with no Bing rules carry nothing extra");
 });
 
+// ---------- Snippet limits (AI-01) ----------
+test("AI-01: a small max-snippet, data-nosnippet over most of the main text, and data-nosnippet where Google ignores it", async () => {
+  const r = await crawlSite({
+    "/": page("Boiler repairs and servicing in Leeds", "", links),
+    "/a/": page("Boiler servicing prices", '<meta name="googlebot" content="max-snippet:20">'),
+    "/b/": page("Emergency plumber in Leeds", '<meta name="robots" content="max-snippet:160, max-snippet:-1">'),
+    "/c/": page("Radiator repairs").replace("<main>", "<div data-nosnippet><main>").replace("</main>", "</main></div>"),
+    "/d/": page(
+      "Hot water faults",
+      "",
+      "<p data-nosnippet>Call-out fee</p><table data-nosnippet><tr><td>£60</td></tr></table>",
+    ),
+    "/e/": page("Gas safety checks", "", "<span data-nosnippet>Prices may change.</span>"),
+    "/f/": page("Old offers page", '<meta name="robots" content="noindex, max-snippet:10">'),
+  });
+  const max = findingOf(r, "max-snippet-small"),
+    most = findingOf(r, "data-nosnippet-most"),
+    other = findingOf(r, "data-nosnippet-unsupported");
+  assert.deepEqual(byPath(r, "max-snippet-small"), { "/a/": "max-snippet:20" }, "/f/ isn't indexable");
+  assert.deepEqual(byPath(r, "data-nosnippet-most"), { "/c/": "100% of the main text" });
+  assert.deepEqual(byPath(r, "data-nosnippet-unsupported"), { "/d/": "<p>, <table>" });
+  assert.deepEqual(
+    [max, most, other].map(f => [f.rule, f.severity]),
+    [
+      ["AI-01", "needs-decision"],
+      ["AI-01", "needs-decision"],
+      ["AI-01", "low"],
+    ],
+  );
+  assert.match(max.why, /AI Overviews and AI Mode/);
+  assert.match(max.why, /our own/);
+  assert.match(most.why, /our own/);
+});
+
 // ---------- Bot names, Applebot's Googlebot fallback, the shared training opt-out ----------
 test("the robots table knows Apple, Amazon, DuckDuckGo, Mistral, Meta and Yandex bots, Applebot follows the Googlebot group, and the shared training opt-out is read", async () => {
   for (const name of [

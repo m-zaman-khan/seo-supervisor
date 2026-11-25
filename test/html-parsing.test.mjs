@@ -211,6 +211,23 @@ test("hreflang is read from the head as Google reads it: one after an <img> in t
   );
 });
 
+test("snippet limits: the smallest max-snippet, the main text under data-nosnippet, and data-nosnippet on other elements", () => {
+  const words = n => Array.from({ length: n }, (_, i) => `word${i}`).join(" ");
+  const rec = read(
+    page(
+      '<meta name="robots" content="max-snippet:120"><meta name="googlebot" content="max-snippet: 30, max-image-preview:large">',
+      `<main><p>${words(40)}</p><div data-nosnippet><div>${words(30)}</div>${words(30)}</div><p data-nosnippet>x</p></main><footer><img data-nosnippet src="/a.png"></footer>`,
+    ),
+  );
+  assert.equal(rec.maxSnippet, 30);
+  assert.equal(Math.round(rec.nosnippetShare * 101), 60, "60 of the main text's 101 words, the nested div's included");
+  assert.deepEqual(rec.nosnippetOn, ["p", "img"]);
+  const wrapped = read(page("", `<div data-nosnippet><main><p>${words(50)}</p></main></div>`));
+  assert.equal(wrapped.nosnippetShare, 1, "a div around <main> hides all of it");
+  const plain = read(page('<meta name="robots" content="max-snippet:-1, max-snippet:many">', `<p>${words(5)}</p>`));
+  assert.deepEqual([plain.maxSnippet, plain.nosnippetShare, plain.nosnippetOn], [null, 0, []]);
+});
+
 test("unavailable_after is read in RFC 822, RFC 850 and ISO 8601 dates, commas and all; the earliest of Google's counts", () => {
   const rec = read(
     page(

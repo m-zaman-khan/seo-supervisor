@@ -1039,6 +1039,29 @@ export const CHECKS = {
     "Pages that block snippets can't appear as text snippets or be used in Google's AI Overviews and AI Mode.",
     "Remove nosnippet/max-snippet:0 from pages meant to be found; use data-nosnippet on specific sections instead.",
   ],
+  // max-snippet also limits what AI Overviews and AI Mode may use; data-nosnippet works only on span, div and section.
+  // https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag
+  "max-snippet-small": [
+    "AI-01",
+    "needs-decision",
+    n => `${n} indexable page(s) cap their snippet at under 50 characters (max-snippet)`,
+    "`max-snippet` sets how many characters of the page Google may show as its text snippet, and Google says it also limits how much of the content may be used as a direct input for AI Overviews and AI Mode. Under 50 characters (our own line) leaves a few words, so the page has little to show in results or to offer AI answers. Some sites set a small cap on purpose.",
+    "If the cap isn't deliberate, remove `max-snippet` or raise it; `max-snippet:-1` lets Google choose the length. If it is, record the choice in the SEO profile.",
+  ],
+  "data-nosnippet-most": [
+    "AI-01",
+    "needs-decision",
+    n => `${n} indexable page(s) keep most of their main text out of snippets (data-nosnippet)`,
+    "Elements marked `data-nosnippet` hold more than half of the page's main text (our own line), and Google doesn't use text marked that way in the page's snippet, so the snippet has little left to draw on. A `data-nosnippet` element around the whole content, often from a theme or a layout component, is the usual cause.",
+    "Keep `data-nosnippet` for the few parts that must stay out of snippets, such as a price that changes or a legal notice, and take it off the main content. If the choice is deliberate, record it in the SEO profile.",
+  ],
+  "data-nosnippet-unsupported": [
+    "AI-01",
+    "low",
+    n => `${n} page(s) put data-nosnippet on elements where Google ignores it`,
+    "Google reads `data-nosnippet` only on `span`, `div` and `section` elements. On any other element, such as a `<p>` or a table, it does nothing, so that text can still show in snippets.",
+    "Move the attribute to a `<div>`, `<span>` or `<section>` around the text. A custom element needs one of those as a wrapper too.",
+  ],
   "html-over-2mb": [
     "REND-08",
     "high",

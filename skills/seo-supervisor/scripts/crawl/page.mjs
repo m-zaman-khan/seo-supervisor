@@ -24,7 +24,7 @@ import { VALUED, agentFeatures, bingAiRules } from "../checks/agents.mjs";
 import { writingText, writingFeatures } from "../checks/writing.mjs";
 import { linkHreflang, mergeHreflang, languageFeatures } from "../checks/hreflang.mjs";
 import { insecureResources } from "../checks/technical.mjs";
-import { ugcLinks, backTrap, paywallLeak, lateHead, schemaIds } from "../checks/page.mjs";
+import { ugcLinks, backTrap, paywallLeak, lateHead, schemaIds, snippetBlocks } from "../checks/page.mjs";
 import { fragmentLinks } from "../checks/crawl.mjs";
 import { analyticsTwice, secretsIn, hiddenLinks, appPromo } from "../checks/hygiene.mjs";
 import { SUPERSEDED, placeholderIn, merchantProblems, sellsWithOffer, reviewEventProblems } from "../checks/schema.mjs";
@@ -245,8 +245,10 @@ export function analyze(url, html, headers, xRobotsLines, site) {
   const deprecated = RETIRED.filter(uses).map(r => r.type),
     kept = KEPT.filter(uses).map(r => r.type);
   const phMatch = text.match(PH);
-  const mainM = body.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
-  const mainHtml = mainM ? mainM[1] : body.replace(/<(header|nav|footer|aside)\b[\s\S]*?<\/\1>/gi, " ");
+  const MAIN = /<main\b[^>]*>([\s\S]*?)<\/main>/i,
+    mainM = body.match(MAIN),
+    mainOf = b => (mainM ? (b.match(MAIN)?.[1] ?? "") : b.replace(/<(header|nav|footer|aside)\b[\s\S]*?<\/\1>/gi, " "));
+  const mainHtml = mainOf(body);
   const mainText = textOf(mainHtml),
     mw = wordsOf(mainText.toLowerCase());
   const mainHrefs = [...mainHtml.matchAll(/<a\b([^>]*)>/gi)].map(m => attrs("<a " + m[1] + ">").href).filter(Boolean);
@@ -413,6 +415,8 @@ export function analyze(url, html, headers, xRobotsLines, site) {
       return resolved.get(s);
     };
   const canon = canonicalsOf(googleHeadLinks, headers.get("link"), url, base);
+  const snippetCaps = directives.flatMap(r => /^max-snippet:(\d+)$/.exec(r)?.[1] ?? []).map(Number),
+    snip = snippetBlocks(body);
   const rec = {
     base,
     title: titleM ? textOf(titleM[1]) : null,
@@ -443,6 +447,12 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     products,
     amounts,
     nosnippet: directives.some(r => r === "nosnippet" || r === "max-snippet:0"),
+    maxSnippet: snippetCaps.length ? Math.min(...snippetCaps) : null,
+    nosnippetShare:
+      snip.kept === body || !mw.length
+        ? 0
+        : Math.max(0, 1 - wordsOf(textOf(mainOf(snip.kept)).toLowerCase()).length / mw.length),
+    nosnippetOn: snip.on,
     // The earliest valid date, as the most restrictive rule applies; Google ignores the rule without a valid one.
     unavailableAfter:
       directives

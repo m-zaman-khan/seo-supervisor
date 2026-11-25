@@ -84,6 +84,7 @@ const KINDS = /** @type {[(u: string) => string, string, string[]][]} */ ([
       "robots-conflict",
       "page-nofollow",
       "nosnippet",
+      "max-snippet-small",
       "ai-legacy-noarchive",
     ],
   ],
