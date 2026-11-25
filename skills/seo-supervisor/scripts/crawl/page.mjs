@@ -42,6 +42,7 @@ import {
   hiddenLinks,
   aiInstructions,
   localAddresses,
+  previewAddresses,
   appPromo,
 } from "../checks/hygiene.mjs";
 import { SUPERSEDED, placeholderIn, merchantProblems, sellsWithOffer, reviewEventProblems } from "../checks/schema.mjs";
@@ -719,6 +720,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
       hidden: hiddenLinks(body),
       ai: aiInstructions(html),
       dev: localAddresses(html, resolve),
+      preview: previewAddresses(html, resolve),
       app: appPromo(html),
       schema: reviewEventProblems(nodes),
       pdfs: [...new Set(anchors.map(a => pdfOf(a.href)).filter(Boolean))],

@@ -58,6 +58,10 @@ export const guarded = dns => (name, opts, cb) =>
   });
 // This machine, by name or address (0.0.0.0: what Django and Rails print).
 export const loopback = h => /^(localhost|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|0\.0\.0\.0|\[::1\])$/i.test(h);
+// A host's preview and tunnel domains: Vercel, Netlify, Cloudflare Pages and ngrok's.
+// https://ngrok.com/docs/universal-gateway/domains/
+export const previewHost = h =>
+  /(?:^|\.)(?:vercel\.app|netlify\.app|pages\.dev|ngrok(?:-free)?\.(?:app|dev|io|pizza))$/i.test(h);
 
 const open = (u, opts) =>
   new Promise((ok, ko) => (u.startsWith("https:") ? httpsRequest : httpRequest)(u, opts, ok).on("error", ko).end());

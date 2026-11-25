@@ -13,6 +13,8 @@ import {
   aiInstructions,
   localAddresses,
   devLeftovers,
+  previewAddresses,
+  previewLeftovers,
   appPromo,
   appFile,
 } from "../skills/seo-supervisor/scripts/checks/hygiene.mjs";
@@ -317,6 +319,60 @@ test("the crawl flags a file on disk as a dev leftover, notes other local server
       ),
     ),
     r.notes.join("\n"),
+  );
+});
+
+test("previewAddresses and previewLeftovers: preview hosts, and staging. or dev. only on the site's own domain", () => {
+  const html = `<body><a href="https://northwind-git-main-acme.vercel.app/prices/">Prices</a><img src="https://deploy-preview-42--northwind.netlify.app/van.jpg" alt=""><script src="https://abc123.northwind.pages.dev/app.js"></script><a href="https://quiet-fox.ngrok-free.app/">Demo</a><a href="https://staging.site.example/about/">About</a><a href="https://dev.site.example/">Dev</a><a href="https://dev.to/northwind">Our blog</a><a href="https://staging.other.example/">Other</a><a href="https://www.site.example/">Home</a><a href="https://vercel.com/docs">Vercel</a></body>`;
+  const found = previewAddresses(html, at("https://site.example/"));
+  assert.deepEqual(
+    found.map(d => `${d.kind} ${d.url}`),
+    [
+      "link https://northwind-git-main-acme.vercel.app/prices/",
+      "link https://quiet-fox.ngrok-free.app/",
+      "link https://staging.site.example/about/",
+      "link https://dev.site.example/",
+      "link https://dev.to/northwind",
+      "link https://staging.other.example/",
+      "image https://deploy-preview-42--northwind.netlify.app/van.jpg",
+      "script https://abc123.northwind.pages.dev/app.js",
+    ],
+  );
+  assert.deepEqual(
+    previewLeftovers(found, new URL("http://127.0.0.1:3000/"), new Set(["site.example"])).map(d => d.url),
+    [
+      "https://northwind-git-main-acme.vercel.app/prices/",
+      "https://quiet-fox.ngrok-free.app/",
+      "https://staging.site.example/about/",
+      "https://dev.site.example/",
+      "https://deploy-preview-42--northwind.netlify.app/van.jpg",
+      "https://abc123.northwind.pages.dev/app.js",
+    ],
+    "dev.to and another site's staging aren't the site's own",
+  );
+  assert.deepEqual(
+    previewLeftovers(found, new URL("https://staging.site.example/"), new Set(["staging.site.example", "site.example"]))
+      .map(d => d.url)
+      .filter(u => u.includes("site.example")),
+    ["https://dev.site.example/"],
+    "the crawled staging host is the site's own",
+  );
+});
+
+test("the crawl flags links and files on a preview host or the site's own staging subdomain as preview-address", async () => {
+  const { r } = await crawlSite({
+    "/": page("Boiler repairs in Leeds", {
+      body: '<a href="https://northwind-git-main-acme.vercel.app/prices/">Prices</a><a href="https://dev.to/northwind">Blog</a>',
+    }),
+    "/about/": page("About our engineers", { body: '<img src="https://staging.site.example/van.jpg" alt="Van">' }),
+  });
+  assert.deepEqual(byPath(r, "preview-address"), {
+    "/": "1 address(es), e.g. https://northwind-git-main-acme.vercel.app/prices/ (link)",
+    "/about/": "1 address(es), e.g. https://staging.site.example/van.jpg (image)",
+  });
+  assert.deepEqual(
+    [findingOf(r, "preview-address").rule, findingOf(r, "preview-address").severity],
+    ["CRAWL-07", "medium"],
   );
 });
 

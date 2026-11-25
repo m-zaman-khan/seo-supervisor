@@ -1,5 +1,14 @@
 // @ts-check
-import { HIDDEN_MIN, PDF_PAGES, JS_CAPS, APP_FILES, secretsIn, appFile, devLeftovers } from "./hygiene.mjs";
+import {
+  HIDDEN_MIN,
+  PDF_PAGES,
+  JS_CAPS,
+  APP_FILES,
+  secretsIn,
+  appFile,
+  devLeftovers,
+  previewLeftovers,
+} from "./hygiene.mjs";
 import { pathKey, upTo, urlOr } from "../crawl/fetch.mjs";
 import { pool } from "../crawl/queue.mjs";
 import { NOSPACE_RUN } from "../lib/html.mjs";
@@ -42,6 +51,9 @@ export async function hygieneChecks(site, UA) {
     if (dev.found.length)
       add("dev-address", u, `${dev.found.length} address(es), e.g. ${dev.found[0].url} (${dev.found[0].kind})`);
     if (dev.devOnly.length && !devPages++) devExample = dev.devOnly[0].url;
+    const preview = previewLeftovers(h.preview, START, selfHosts);
+    if (preview.length)
+      add("preview-address", u, `${preview.length} address(es), e.g. ${preview[0].url} (${preview[0].kind})`);
     if (h.keys.length) add("secret-key-exposed", u, h.keys.join("; "));
     // Keeps the key's words out of the words file.
     if (h.scrub.length && typeof p.mainWordsText === "string") {

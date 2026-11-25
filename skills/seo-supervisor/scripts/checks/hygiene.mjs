@@ -2,7 +2,7 @@
 // Every cut-off here is local. HTML is read with regexes, as in the crawler; swap in a parser if a site breaks them.
 import { attrs, decode, tagsOf } from "../lib/html.mjs";
 import { quote } from "../lib/findings.mjs";
-import { isPublic, loopback } from "../lib/net.mjs";
+import { isPublic, loopback, previewHost } from "../lib/net.mjs";
 import { ANTHROPIC_KEY, OPENAI_KEY } from "../lib/redact.mjs";
 
 export const HIDDEN_MIN = 3; // links to other sites hidden on one page before it's flagged
@@ -290,17 +290,35 @@ const POINTS = [
 const SHARE_IMAGE = /^(?:og:image(?::url|:secure_url)?|twitter:image)$/i;
 /** What a page points at that only a local machine or network can reach, as [{ kind, url }]: file:// URLs, Windows
  * drive paths (C:\…, read as a c: scheme), and web addresses isPublic refuses. resolve(s) gives a URL or null. */
-export function localAddresses(html, resolve) {
+export const localAddresses = (html, resolve) =>
+  pointsAt(
+    html,
+    resolve,
+    x => x.protocol === "file:" || /^[a-z]:$/.test(x.protocol) || (/^https?:$/.test(x.protocol) && !isPublic(x.href)),
+  );
+const STAGING = /^(?:staging|dev)\./i;
+/** Web addresses on a preview or tunnel host, or on any staging. or dev. subdomain, for previewLeftovers to narrow. */
+export const previewAddresses = (html, resolve) =>
+  pointsAt(html, resolve, x => /^https?:$/.test(x.protocol) && (previewHost(x.hostname) || STAGING.test(x.hostname)));
+/** A page's preview addresses less the crawled host's, keeping staging. and dev. only on the site's own domain.
+ * selfHosts are hosts without www. */
+export const previewLeftovers = (addrs, start, selfHosts) =>
+  addrs.filter(d => {
+    const x = new URL(d.url),
+      bare = h => h.replace(/^www\./, "");
+    return (
+      x.host !== start.host &&
+      !selfHosts.has(bare(x.host)) &&
+      (previewHost(x.hostname) || selfHosts.has(bare(x.host.replace(STAGING, ""))))
+    );
+  });
+/** @param {string} html @param {(s: string) => URL | null} resolve @param {(x: URL) => boolean} keep */
+function pointsAt(html, resolve, keep) {
   const h = noComments(html).replace(/<(script|style)\b([^>]*)>[\s\S]*?<\/\1\s*>/gi, "<$1$2>");
   const out = new Map();
   const look = (kind, s) => {
     const x = s?.trim() ? resolve(s.trim()) : null;
-    if (
-      x &&
-      !out.has(x.href) &&
-      (x.protocol === "file:" || /^[a-z]:$/.test(x.protocol) || (/^https?:$/.test(x.protocol) && !isPublic(x.href)))
-    )
-      out.set(x.href, { kind, url: x.href });
+    if (x && !out.has(x.href) && keep(x)) out.set(x.href, { kind, url: x.href });
   };
   for (const [tag, at, kind] of POINTS)
     for (const a of tagsOf(h, tag)) {

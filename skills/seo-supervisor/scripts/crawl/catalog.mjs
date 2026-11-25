@@ -1285,6 +1285,15 @@ Object.assign(CHECKS, {
     "These pages link to, load or send a form to an address that only the machine or network that built them can reach: localhost or 127.0.0.1, a private network address (10.x, 172.16–31.x, 192.168.x), a name with no dot or one ending in .local, .internal, .lan, .test, .localhost or .home.arpa, a file:// address or a Windows drive path (C:\\…). For visitors and search engines these links are broken, the images, scripts and styles don't load, and the forms go nowhere. It's usually a development setting that went live, such as a base URL or API address, or a file linked from a folder on someone's computer. The crawled site's own host and its public address don't count, since frameworks fill those in from the address they were asked for. It's fine in a tutorial that tells readers to open a server on their own machine.",
     "Build these addresses from production settings (one site URL and API URL setting per environment), or write them as paths on the site (`/images/van.jpg`). Upload files that are linked from a computer's folders, and link to their address on the site.",
   ],
+  // Vercel marks previews noindex, but not a staging custom domain.
+  // https://vercel.com/docs/deployments/environments
+  "preview-address": [
+    "CRAWL-07",
+    "medium",
+    n => `${n} page(s) link to or load files from a preview or staging address`,
+    "These pages link to, load or send a form to a preview or test copy of a site: an address on vercel.app, netlify.app, pages.dev or an ngrok tunnel, or the site's own staging. or dev. subdomain (the list is our own). Previews are often behind a login, out of date or taken down, so visitors and search engines meet a sign-in page, old content or an error, and files stop loading when the preview goes. Vercel marks its previews noindex, but says a staging domain of your own can be indexed unless you protect it, and then it competes with the live pages. It's usually a link pasted while testing, or a site URL setting from the preview build. The crawled host and the live site's own address don't count.",
+    "Link to the live address, or write the link as a path on the site (`/prices/`), and build addresses from the production site URL setting. Keep staging behind a login or a noindex header.",
+  ],
 });
 Object.assign(CHECKS, {
   "schema-placeholder": [
