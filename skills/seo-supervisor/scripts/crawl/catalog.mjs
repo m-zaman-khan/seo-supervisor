@@ -441,18 +441,20 @@ export const CHECKS = {
     "CONTENT-09",
     "high",
     n => `${n} page(s) show placeholder, test or broken-encoding text`,
-    "Lorem ipsum, TODO or FIXME notes, template code that never ran ({{ name }}, {% if %}, <%= title %>, ${price}), a script's [object Object], or undefined, null or NaN where a value should be, and mangled characters (“donâ€™t” for “don’t”, “cafÃ©” for “café”, or a visible &nbsp;) on a live page look unfinished to visitors and quality reviewers. The title, the description and the H1 are read too: Google lists a title with a part missing as a common problem, and then takes the title link from other text on the page. The patterns are our own, and code samples in <pre> and <code> aren't read.",
+    "Lorem ipsum, TODO or FIXME notes, template code that never ran ({{ name }}, {% if %}, <%= title %>, ${price}), a script's [object Object], undefined, null or NaN where a value should be, a theme's stock name (“Your Company Name”), and mangled characters (“donâ€™t” for “don’t”, “cafÃ©” for “café”, or a visible &nbsp;) on a live page look unfinished to visitors and quality reviewers. The title, the description and the H1 are read too: Google lists a title with a part missing as a common problem, and then takes the title link from other text on the page. The patterns are our own, and code samples in <pre> and <code> aren't read.",
     "Replace the text with real content. For template code or undefined, fix the template or the data it reads, so the value is filled in when the page is built. Mangled characters come from text saved in one encoding and read as another, or encoded twice: save and serve everything as UTF-8, and escape text once, when the page is built. Add these strings to a build check that fails.",
   ],
-  // RFC 2606 reserves the example domains; NANPA keeps 555-0100 to 555-0199 for fiction. The rest is a local list.
+  // RFC 2606 reserves the example domains; NANPA keeps 555-0100 to 555-0199 for fiction, Ofcom 07700 900000 to
+  // 07700 900999 for drama. The rest is a local list.
   // https://www.rfc-editor.org/rfc/rfc2606
   // https://nanpa.com/numbering/555-line-numbers
+  // https://www.ofcom.org.uk/phones-and-broadband/phone-numbers/numbers-for-drama
   "placeholder-contact": [
     "CONTENT-09",
     "medium",
     n => `${n} page(s) show made-up contact details`,
-    "These pages give an email address or link at example.com, example.net, example.org or a .example name, which RFC 2606 keeps for examples only, a US phone number from 555-0100 to 555-0199, which the numbering plan keeps for films and adverts, or “123 Main St” (our own pick of a stock address). None of them reaches the business: a visitor who writes or calls gets nowhere, and the page looks unfinished. Code samples and text inside forms aren't read, and a site that is itself on an example domain isn't flagged for its own address. It's fine on a page that explains how to fill something in, where the details are clearly an example.",
-    "Put the real email address, phone number and address in, from the one business-details setting the rest of the site uses (LOCAL-05), and add these patterns to a build check that fails.",
+    "These pages give an email address or link at example.com, example.net, example.org or a .example name, which RFC 2606 keeps for examples only, a US phone number from 555-0100 to 555-0199, which the numbering plan keeps for films and adverts, a UK mobile number from 07700 900000 to 07700 900999, which Ofcom keeps for TV and radio drama, “123 Main St”, or a theme's sample social links: a link to a network's home page, or to a profile such as facebook.com/yourpage, or a handle such as @yourhandle (the stock address and the social patterns are our own). None of them reaches the business: a visitor who writes or calls gets nowhere, and the page looks unfinished. Code samples and text inside forms aren't read, and a site that is itself on an example domain isn't flagged for its own address. It's fine on a page that explains how to fill something in, where the details are clearly an example.",
+    "Put the real email address, phone number and address in, from the one business-details setting the rest of the site uses (LOCAL-05), and add these patterns to a build check that fails. Point each social link at the business's own profile, set in the theme's social settings, or remove the ones it doesn't have.",
   ],
   "placeholder-image": [
     "CONTENT-09",

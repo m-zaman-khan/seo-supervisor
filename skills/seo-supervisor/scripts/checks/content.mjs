@@ -1,5 +1,6 @@
 // @ts-check
 // Content checks shared by the crawler and content-scan.mjs. Thresholds are local unless a source is named.
+import { decode } from "../lib/html.mjs";
 
 const norm = s =>
   String(s ?? "")
@@ -374,13 +375,24 @@ const SERVER_TAG = /<%[\s\S]{0,80}?%>|>\s*(?:undefined|NaN)\s*</;
 // null is a word in prose and data tables, so it counts only as a whole field or title part.
 const BARE = /^(?:undefined|null|NaN)$/,
   TITLE_PARTS = /\s+[|:·•»–—-]\s+|\s*[|·•»]\s*/;
+// "Your Company Name" is a fair headline ("How to pick your business name"), so it counts only as a whole element or
+// title part, or after ©.
+const STOCK_NAME = String.raw`(?:company|business|your) name here|your (?:company|business|brand|site|website|shop|store) name`,
+  STOCK_PART = new RegExp(`^(?:${STOCK_NAME})$`, "i"),
+  STOCK_TEXT = new RegExp(
+    String.raw`\b(?:company|business|your) name here\b|>\s*(?:(?:©|&copy;)\s*(?:\d{4}\s*)?)?(?:${STOCK_NAME})\.?\s*<`,
+    "i",
+  );
 /** Placeholder or template text, as the finding's detail: a field's whole value ("title “undefined | Acme”"), else
  * the first match in the visible text, or null. fields are [label, value]; html is the visible body. */
 export function placeholderText(fields, text, html) {
+  const stock = s => BARE.test(s.trim()) || STOCK_PART.test(s.trim());
   for (const [label, v] of fields)
-    if (v && (PH.test(v) || v.split(TITLE_PARTS).some(s => BARE.test(s.trim())))) return `${label} “${v.slice(0, 80)}”`;
-  const m = text.match(PH) ?? html.match(SERVER_TAG);
-  return m ? `“${m[0].replace(/^>\s*|\s*<$/g, "")}”` : null;
+    if (v && (PH.test(v) || v.split(TITLE_PARTS).some(stock))) return `${label} “${v.slice(0, 80)}”`;
+  const m = text.match(PH);
+  if (m) return `“${m[0]}”`;
+  const h = html.match(SERVER_TAG) ?? html.match(STOCK_TEXT);
+  return h ? `“${decode(h[0].replace(/^>\s*|\s*<$/g, ""))}”` : null;
 }
 
 // ---------- placeholders beyond placeholder-text (CONTENT-09) ----------
@@ -392,6 +404,15 @@ const EMAIL = /[\w.+-]+@((?:[\w-]+\.)+[\w-]+)/g;
 const US_PHONE = /(?<![\d+])(?:\+?1[\s.-]?)?\(?[2-9]\d{2}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)/g;
 const fictional = s => /^\d{3}55501\d\d$/.test(s.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""));
 const MAIN_ST = /\b123\s+Main\s+St(?:reet)?\b/i;
+// Ofcom keeps 07700 900000 to 07700 900999 for TV and radio drama.
+// https://www.ofcom.org.uk/phones-and-broadband/phone-numbers/numbers-for-drama
+const UK_DRAMA = /(?<![\d+])(?:\+44\s?(?:\(0\)\s?)?|0)7700[\s.-]?900[\s.-]?\d{3}(?!\d)/g;
+const drama = s => /^(?:44|0)7700900\d{3}$/.test(s.replace(/\D/g, "").replace(/^440/, "44"));
+// A theme's sample social links: a network's home page, or a profile named like "yourpage" or "username".
+const HANDLE = /(?<![\w@])@(?:your|my)[-_.]?(?:handle|username|user|name|page|account|company|brand|business)\b/gi;
+const SOCIAL = /(?:^|\.)(?:facebook|fb|twitter|x|instagram|linkedin|youtube|tiktok|pinterest|threads)\.(?:com|net)$/i,
+  SAMPLE_PROFILE =
+    /^\/(?:(?:in|company|pages|channel|c|user)\/)?@?(?:(?:your|my)[-_.]?(?:page|handle|username|user|name|account|profile|company|business|brand|channel)?|username|example)?\/?$/i;
 /** Made-up contact details in a page's text and link targets, as [{ text, host }]: host is the example domain, for the
  * caller to compare with the site's own, or null. */
 export function fakeContact(text, hrefs = []) {
@@ -400,11 +421,15 @@ export function fakeContact(text, hrefs = []) {
   for (const [m] of text.matchAll(US_PHONE)) if (fictional(m)) out.push({ text: m, host: null });
   const st = text.match(MAIN_ST);
   if (st) out.push({ text: st[0], host: null });
+  for (const re of [UK_DRAMA, HANDLE]) for (const [m] of text.matchAll(re)) out.push({ text: m, host: null });
   for (const h of hrefs.map(h => (h || "").trim())) {
     const mail = /^mailto:([^?]+)/i.exec(h)?.[1],
-      host = mail ? mail.split("@")[1] : /^https?:\/\//i.test(h) && URL.canParse(h) ? new URL(h).hostname : null;
+      web = !mail && /^https?:\/\//i.test(h) && URL.canParse(h) ? new URL(h) : null,
+      host = mail ? mail.split("@")[1] : (web?.hostname ?? null);
     if (host && EXAMPLE_HOST.test(host)) out.push({ text: mail || h, host: host.toLowerCase() });
-    else if (/^tel:/i.test(h) && fictional(h)) out.push({ text: h, host: null });
+    else if (/^tel:/i.test(h) && (fictional(h) || drama(h))) out.push({ text: h, host: null });
+    else if (web && SOCIAL.test(web.hostname) && !web.search && SAMPLE_PROFILE.test(web.pathname))
+      out.push({ text: h, host: null });
   }
   return [...new Map(out.map(x => [x.text.toLowerCase(), x])).values()];
 }

@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "./serve.mjs";
 import { SCRIPTS, node, tmp } from "./helpers.mjs";
+import { textOf } from "../skills/seo-supervisor/scripts/lib/html.mjs";
 import {
   titleWidth,
   widthText,
@@ -821,6 +822,58 @@ test("unrenderedMarkup: Markdown and shortcodes left as text; brackets in ordina
     assert.equal(unrenderedMarkup(s), null, s);
 });
 
+test("fakeContact: sample social links, @yourhandle and UK drama mobile numbers; real profiles and numbers don't count", () => {
+  assert.deepEqual(
+    fakeContact("Follow @yourhandle or call 07700 900123, +44 7700 900 456 or +44 (0)7700 900789.", [
+      "https://www.facebook.com/yourpage",
+      "https://twitter.com/YourHandle",
+      "https://instagram.com/",
+      "https://www.linkedin.com/company/your-company",
+      "https://x.com/username",
+      "tel:+447700900999",
+    ]),
+    [
+      { text: "07700 900123", host: null },
+      { text: "+44 7700 900 456", host: null },
+      { text: "+44 (0)7700 900789", host: null },
+      { text: "@yourhandle", host: null },
+      { text: "https://www.facebook.com/yourpage", host: null },
+      { text: "https://twitter.com/YourHandle", host: null },
+      { text: "https://instagram.com/", host: null },
+      { text: "https://www.linkedin.com/company/your-company", host: null },
+      { text: "https://x.com/username", host: null },
+      { text: "tel:+447700900999", host: null },
+    ],
+  );
+  assert.deepEqual(
+    fakeContact("Call 07700 901123 or 07700 900, email @northwind on X.", [
+      "https://www.facebook.com/northwindplumbing",
+      "https://www.facebook.com/sharer/sharer.php?u=https://www.northwind.test/",
+      "https://x.com/intent/post?text=Hi",
+      "https://www.linkedin.com/company/northwind",
+      "https://www.youtube.com/@northwind",
+      "tel:+447700901123",
+    ]),
+    [],
+    "a mobile number just outside the drama block, real profiles and share links",
+  );
+});
+
+test("placeholderText: a stock company name as a whole element, title part or after ©", () => {
+  for (const [html, hit] of [
+    ["<footer><p>&copy; 2026 Your Company Name</p></footer>", "“© 2026 Your Company Name”"],
+    ['<a class="logo" href="/">YOUR BUSINESS NAME</a>', "“YOUR BUSINESS NAME”"],
+    ["<p>Welcome to Company Name Here.</p>", "“Company Name Here”"],
+  ])
+    assert.equal(placeholderText([], textOf(html), html), hit, html);
+  assert.equal(
+    placeholderText([["title", "Home | Your Company Name"]], "x", "<p>x</p>"),
+    "title “Home | Your Company Name”",
+  );
+  for (const h of ["<h1>How to Pick Your Business Name</h1>", "<p>Choose your company name with care.</p>"])
+    assert.equal(placeholderText([["H1", textOf(h)]], textOf(h), h), null, h);
+});
+
 test("unrenderedMarkup: Markdown headings, code fences and escaped HTML shown as text; tags named in a sentence don't count", () => {
   for (const [s, hit] of [
     ["Welcome ## Our services We fix boilers.", "## Our services We"],
@@ -971,6 +1024,23 @@ test("placeholderText: mojibake and entities encoded twice; accented and right-t
     "Vietnamese: Ẫn, ã, Ã",
   ])
     assert.equal(placeholderText([], s, `<p>${s}</p>`), null, s);
+});
+
+test("crawler: a theme's sample social links and drama number are placeholder-contact, its stock name placeholder-text", async () => {
+  const r = await crawlPages(
+    {
+      "/": doc(
+        "Boiler repairs in Leeds",
+        '<p>Call 07700 900123.</p><footer><a href="https://www.facebook.com/yourpage">Facebook</a><a href="https://www.instagram.com/northwind">Instagram</a></footer>',
+      ),
+      "/about/": doc("About us", '<p>We started in 2009.</p><a class="logo" href="/">Your Company Name</a>'),
+    },
+    "https://www.northwind.test",
+  );
+  assert.deepEqual(evidenceOf(r, "placeholder-contact"), {
+    "/": "“07700 900123”, “https://www.facebook.com/yourpage”",
+  });
+  assert.deepEqual(evidenceOf(r, "placeholder-text"), { "/about/": "“Your Company Name”" });
 });
 
 test("crawler: escaped HTML and a Markdown heading are unrendered-markup; tags named in a sentence aren't", async () => {
