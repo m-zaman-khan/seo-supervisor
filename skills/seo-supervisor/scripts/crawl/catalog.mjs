@@ -1292,6 +1292,14 @@ export const CHECKS = {
     "security.txt tells researchers how to report vulnerabilities.",
     "Publish one following RFC 9116 with Contact and Expires.",
   ],
+  // https://www.rfc-editor.org/rfc/rfc9116
+  "security-txt-invalid": [
+    "TRUST-02",
+    "low",
+    () => "security.txt breaks the rules of RFC 9116",
+    "RFC 9116 asks for at least one `Contact` line, exactly one `Expires` line with a full date and time (like `2027-06-30T23:00:00Z`), and the file sent as `text/plain` over https://. Without a Contact line the file gives researchers no way to reach you, and RFC 9116 says a file past its Expires date is stale and shouldn't be used.",
+    "Fix the lines the evidence names. Give each way to report a problem its own `Contact:` line (a `mailto:` or an `https://` address), set one `Expires:` date less than a year ahead (RFC 9116's advice) and renew it before it passes, and serve the file as `text/plain; charset=utf-8`.",
+  ],
 };
 
 Object.assign(CHECKS, HREFLANG_CHECKS, TLS_CHECKS, SPEED_CHECKS, RENDER_CHECKS, VISUAL_CHECKS);

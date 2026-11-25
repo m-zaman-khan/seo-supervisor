@@ -16,6 +16,7 @@ import {
   serverHoles,
 } from "../skills/seo-supervisor/scripts/checks/technical.mjs";
 import { redact, hideSecrets } from "../skills/seo-supervisor/scripts/lib/redact.mjs";
+import { securityTxtProblems } from "../skills/seo-supervisor/scripts/checks/probes.mjs";
 import { renderArgs, startGuard } from "../skills/seo-supervisor/scripts/checks/render.mjs";
 import { runLighthouse } from "../skills/seo-supervisor/scripts/checks/lighthouse.mjs";
 import { CHROME_FLAGS } from "../skills/seo-supervisor/scripts/lib/cdp.mjs"; // in Lighthouse's flags too
@@ -233,7 +234,7 @@ test("serverHoles: Apache and nginx versions with the vendor's top-rated holes, 
 const page = (title, body = "", head = "") =>
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><meta name="description" content="What ${title} is about, in a sentence or two for search results."><meta property="og:title" content="${title}">${head}</head><body><main><h1>${title}</h1><p>Boiler repairs and servicing across Leeds, with a written estimate before any work starts and a guarantee after.</p>${body}</main></body></html>`;
 // Pages ({ "/path/": html }) crawled as https://example.com; headers by path; sitemaps by path (listed in robots.txt).
-async function crawl(pages, { headers = {}, sitemaps = {}, args = [] } = {}) {
+async function crawl(pages, { headers = {}, sitemaps = {}, args = [], files: more = {}, before } = {}) {
   const dir = tmp(),
     out = join(tmp(), "crawl.json");
   for (const [p, html] of Object.entries(pages)) {
@@ -249,7 +250,7 @@ async function crawl(pages, { headers = {}, sitemaps = {}, args = [] } = {}) {
   const files = Object.fromEntries(
     Object.entries(sitemaps).map(([p, body]) => [p, { type: "application/xml", body: Buffer.from(body) }]),
   );
-  const site = await serve(dir, { headers, files });
+  const site = await serve(dir, { headers, files: { ...files, ...more }, before });
   try {
     await node([
       join(SCRIPTS, "seo-crawl.mjs"),
@@ -375,6 +376,79 @@ test("crawler: secret query values in sitemap URLs never reach the findings, the
     text = JSON.stringify({ findings: r.findings, notes: r.notes, notChecked: r.notChecked, redirects: r.redirects });
   assert.ok(text.includes("token=[hidden]"), "the URL is still reported, with its value hidden");
   assert.ok(!text.includes("s3cr3t-value"), text.match(/.{60}s3cr3t-value.{20}/)?.[0]);
+});
+
+// ---------- security.txt (RFC 9116) ----------
+
+const SECTXT =
+  "Contact: mailto:security@example.com\nContact: https://example.com/report\nExpires: 2027-06-30T23:00:00Z\n";
+test("securityTxtProblems: Contact at least once, Expires once in RFC 3339 and not past, text/plain, over https", () => {
+  const NOW = Date.parse("2026-11-26T12:00:00Z"),
+    at = "https://example.com/.well-known/security.txt";
+  const problems = (body, ct = "text/plain; charset=utf-8", url = at) =>
+    securityTxtProblems({ body, ct, finalUrl: url }, { now: NOW });
+  assert.deepEqual(problems(SECTXT), []);
+  assert.deepEqual(
+    problems(
+      `# Our policy\n-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA512\n\n${SECTXT}-----BEGIN PGP SIGNATURE-----\n`,
+    ),
+    [],
+    "comments and a PGP signature around the fields are fine",
+  );
+  assert.deepEqual(
+    problems("contact: mailto:a@example.com\nexpires: 2027-01-01t00:00:00z\n"),
+    [],
+    "names and T, Z in any case",
+  );
+  assert.deepEqual(problems("Expires: 2027-06-30T23:00:00Z\n"), ["no Contact field"]);
+  assert.deepEqual(problems("Contact: mailto:a@example.com\n"), ["no Expires field"]);
+  assert.deepEqual(problems(`${SECTXT}Expires: 2027-07-30T23:00:00Z\n`), [
+    "Expires appears 2 times; it must appear once",
+  ]);
+  assert.deepEqual(problems("Contact: mailto:a@example.com\nExpires: 30 June 2027\n"), [
+    'Expires isn\'t an RFC 3339 date and time: "30 June 2027"',
+  ]);
+  assert.deepEqual(problems("Contact: mailto:a@example.com\nExpires: 2026-01-31T00:00:00Z\n"), [
+    "expired on 2026-01-31T00:00:00Z, so RFC 9116 calls the file stale",
+  ]);
+  assert.deepEqual(
+    problems("Contact: mailto:a@example.com\nExpires: 2030-01-01T00:00:00Z\n"),
+    [],
+    "more than a year ahead is only advised against",
+  );
+  assert.deepEqual(problems(SECTXT, "application/octet-stream"), [
+    "served as application/octet-stream, not text/plain",
+  ]);
+  assert.deepEqual(problems(SECTXT, undefined, "http://example.com/.well-known/security.txt"), [
+    "served over http://, not https://",
+  ]);
+});
+
+test("crawler: security.txt missing, only at the legacy /security.txt, or breaking RFC 9116; a 403 or 5xx answer is not checked", async () => {
+  const txt = body => ({ type: "text/plain; charset=utf-8", body: Buffer.from(body) });
+  const pages = { "/": page("Boiler repairs in Leeds") },
+    byPath = r => find(r, "security-txt")?.evidence.map(e => e.detail);
+  const none = await crawl(pages);
+  assert.deepEqual(byPath(none), ["status 404"]);
+  const legacy = await crawl(pages, { files: { "/security.txt": txt(SECTXT) } });
+  assert.deepEqual(byPath(legacy), [
+    "only at /security.txt, the legacy place; RFC 9116 asks for /.well-known/security.txt",
+  ]);
+  const bad = await crawl(pages, { files: { "/.well-known/security.txt": txt("Expires: 2027-06-30T23:00:00Z\n") } });
+  assert.ok(!find(bad, "security-txt"));
+  assert.deepEqual(details(bad, "security-txt-invalid"), ["no Contact field"]);
+  assert.deepEqual(
+    [find(bad, "security-txt-invalid").rule, find(bad, "security-txt-invalid").severity],
+    ["TRUST-02", "low"],
+  );
+  for (const status of [403, 503]) {
+    const refused = await crawl(pages, {
+      before: (req, res) =>
+        req.url === "/.well-known/security.txt" && !!res.writeHead(status, { "Content-Type": "text/html" }).end("No"),
+    });
+    assert.ok(!find(refused, "security-txt") && !refused.passed.some(p => p.rule === "TRUST-02"), `${status}`);
+    assert.match(refused.notChecked.find(n => n.rule === "TRUST-02")?.reason ?? "", new RegExp(`answered ${status}`));
+  }
 });
 
 // ---------- the report ----------

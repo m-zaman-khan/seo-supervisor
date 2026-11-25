@@ -417,6 +417,7 @@ const mdHome = await probeSite({
   home: DIR ? null : home, // its headers are the folder server's, not the host's
   add,
   evalRules,
+  skip,
   notes,
   follow,
   get,

@@ -19,7 +19,9 @@
 - **The audit's own safety:** headless Chrome (renders, phone and desktop loads) and Lighthouse can't reach private or cloud-metadata addresses (169.254.169.254, `metadata.google.internal`, 10.x, 192.168.x, other loopback addresses): a name counts by every address it resolves to, and only the site's own addresses stay open. Renders and Lighthouse go through a local guard proxy; phone and desktop loads check each request and run without service workers. With the owner's own proxy set (`HTTPS_PROXY`), Chrome goes through that instead and a note says the guard is off. Home folders, email addresses and tokens are masked in error messages, and secret query values (`token`, `key`, `password`, `signature`, `credential`…) in reported URLs.
 
 ### TRUST-02 · /.well-known/security.txt is published · low (high for security companies)
-- **Check:** crawler `security-txt`.
+- **Check:** crawler `security-txt`, `security-txt-invalid`.
+- **Missing:** `security-txt` (low) when `/.well-known/security.txt` answers 404 or another 4xx, or an HTML page. RFC 9116 puts the file under `/.well-known/`; a top-level `/security.txt` is allowed only for legacy compatibility, so a file found only there is still `security-txt`, with a detail saying so. A 401, 403, 429, 5xx or no answer isn't proof of no file: TRUST-02 is then listed as not checked.
+- **Its contents:** `security-txt-invalid` (low) names what breaks RFC 9116 (read 26 Nov 2026): no `Contact` line (it must be there, and may repeat); `Expires` missing, given more than once, not an RFC 3339 date and time, or already past (the file is then stale and "should not be used"); a content type other than `text/plain`; or the file served over http://. Field names are case-insensitive, and comments and a PGP signature around the fields are fine. An `Expires` more than a year ahead is only advised against, so it isn't flagged.
 - **Pass:** RFC 9116 with `Contact` and `Expires` (renewed before it lapses), plus `Policy` and `Canonical`.
 
 ### TRUST-03 · Privacy is stated wherever visitors enter data · medium

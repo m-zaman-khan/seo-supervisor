@@ -11,6 +11,39 @@ const noindexed = r =>
     m => /^(robots|googlebot)$/i.test(m.name || "") && /\b(noindex|none)\b/i.test(m.content || ""),
   );
 
+// RFC 9116: Contact at least once, Expires exactly once as an RFC 3339 date and time and not past, text/plain, over
+// https. Under a year ahead is only recommended, so it isn't checked. A body that wasn't read (another content type)
+// isn't judged for its fields.
+// https://www.rfc-editor.org/rfc/rfc9116#section-2.5
+const RFC3339 = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$/i;
+export function securityTxtProblems({ body = "", ct = "", finalUrl = "" }, { now = Date.now(), local = false } = {}) {
+  const plain = /^text\/plain\s*(;|$)/i.test(ct),
+    fields = body.split(/\r?\n/).flatMap(l => {
+      const m = /^([a-z][\w-]*):[ \t]*(.*?)\s*$/i.exec(l);
+      return m ? [[m[1].toLowerCase(), m[2]]] : [];
+    });
+  const all = name => fields.filter(([k]) => k === name).map(([, v]) => v),
+    contact = all("contact"),
+    expires = all("expires"),
+    when = expires.length === 1 && RFC3339.test(expires[0]) ? Date.parse(expires[0].toUpperCase()) : NaN;
+  return [
+    !plain && `served as ${ct || "no content type"}, not text/plain`,
+    !local && finalUrl.startsWith("http:") && "served over http://, not https://",
+    ...(body || plain
+      ? [
+          !contact.length && "no Contact field",
+          !expires.length
+            ? "no Expires field"
+            : expires.length > 1
+              ? `Expires appears ${expires.length} times; it must appear once`
+              : isNaN(when)
+                ? `Expires isn't an RFC 3339 date and time: ${quote(expires[0])}`
+                : when < now && `expired on ${expires[0]}, so RFC 9116 calls the file stale`,
+        ]
+      : []),
+  ].filter(Boolean);
+}
+
 // Returns the start page's Markdown, or null, for site-hygiene.mjs markdownCheck. checkLive is --check-live, which
 // reads HSTS on the live origin itself; pages (the crawl's records) give the top sections to probe.
 export async function probeSite({
@@ -22,12 +55,13 @@ export async function probeSite({
   home,
   add,
   evalRules,
+  skip,
   notes,
   follow,
   get,
   pages = new Map(),
 }) {
-  evalRules("CRAWL-05", "URL-02", "TRUST-01", "TRUST-02");
+  evalRules("CRAWL-05", "URL-02", "TRUST-01");
   // A made-up URL at the root and in up to 10 top sections (local cap), largest first, since a dynamic route
   // (/blog/[slug]) can answer 200 for any slug. Once the root answers 200 the sections would only repeat it. A 200 with
   // noindex is low: Google accepts noindex on error pages where a real status is impractical.
@@ -93,12 +127,35 @@ export async function probeSite({
   if (isMd && !vary.includes("accept") && !vary.includes("*"))
     add("markdown-no-vary", START.href, `Vary: ${md.headers?.get("vary") || "(none)"}`);
   if (md.status === 200 && isMd && !md.over) mdHome = md.body;
-  if (sectxt.status !== 200 || /<html/i.test(sectxt.body || ""))
+  // A refusal, rate limit or server error says nothing about the file. The top-level /security.txt is for legacy
+  // compatibility only; RFC 9116 keeps the file under /.well-known/.
+  // https://www.rfc-editor.org/rfc/rfc9116#section-3
+  const sectxtAt = START_ORIGIN + "/.well-known/security.txt";
+  if ([0, 401, 403, 429].includes(sectxt.status) || sectxt.status >= 500)
+    skip(
+      "TRUST-02",
+      `/.well-known/security.txt answered ${sectxt.status || `nothing (${sectxt.error})`}, so whether the site has one wasn't checked. Open it in a browser to see.`,
+    );
+  else if (sectxt.status !== 200 || /<html/i.test(sectxt.body || "")) {
+    evalRules("TRUST-02");
+    const legacy = await get(START_ORIGIN + "/security.txt", { manual: false });
     add(
       "security-txt",
-      START_ORIGIN + "/.well-known/security.txt",
-      sectxt.status === 200 ? "returns an HTML page instead (soft 404)" : `status ${sectxt.status}`,
+      sectxtAt,
+      legacy.status === 200 && /^text\/plain/i.test(legacy.ct) && legacy.body
+        ? "only at /security.txt, the legacy place; RFC 9116 asks for /.well-known/security.txt"
+        : sectxt.status === 200
+          ? "returns an HTML page instead (soft 404)"
+          : `status ${sectxt.status}`,
     );
+  } else {
+    evalRules("TRUST-02");
+    // An http:// crawl of a staging copy says nothing about the https:// site.
+    const problems = securityTxtProblems(sectxt, {
+      local: devServer(START) || (START_ORIGIN.startsWith("http:") && EXPECT_ORIGIN.startsWith("https:")),
+    });
+    if (problems.length) add("security-txt-invalid", sectxtAt, problems.join("; "));
+  }
   if (home && home.headers) {
     const h = home.headers,
       missing = [];
@@ -132,7 +189,7 @@ export async function probeSite({
   // https://developers.google.com/search/blog/2024/12/crawling-december-caching
   const tagged =
     !devServer(START) &&
-    [home, ...pages.values()].find(p => p?.html && (p.headers.has("etag") || p.headers.has("last-modified")));
+    [home, ...pages.values()].find(p => p?.html && (p.headers?.has("etag") || p.headers?.has("last-modified")));
   if (tagged) {
     const etag = tagged.headers.get("etag"),
       since = tagged.headers.get("last-modified"),
