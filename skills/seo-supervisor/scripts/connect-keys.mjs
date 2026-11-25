@@ -285,7 +285,7 @@ async function main(argv) {
         topics.length || channel
           ? `your key, ${Math.min(topics.length, YT_TOPICS)} topic search(es)${topics.length ? ` (${topics.slice(0, YT_TOPICS).join(", ")})` : ""}${channel ? ` and the channel ${channel}` : ""}`
           : "nothing (no --topics or --youtube-channel given)";
-      const bingWhat = `your site's address (${siteUrl})${bingPages.length ? `, ${bingPages.length} chosen page(s) for their links` : ""}${bingSister ? `, the sister site ${bingSister}` : ""}`;
+      const bingWhat = `your site's address (${siteUrl})${bingPages.length ? `, ${bingPages.length} chosen page(s) for their links` : ""}${bingSister ? `, the sister site ${bingSister}` : ""}, up to 10 of its page addresses that Bing already lists (the home page and your top Bing pages) for their index details`;
       const lines = Object.entries(SERVICES)
         .filter(([, s]) => !s.answers && !s.script)
         .map(([id, s]) =>

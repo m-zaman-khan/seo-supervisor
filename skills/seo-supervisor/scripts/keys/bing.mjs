@@ -8,7 +8,7 @@ export const bing = {
   env: "BING_WEBMASTER_KEY",
   endpointEnv: "BING_WEBMASTER_ENDPOINT",
   endpoint: "https://ssl.bing.com/webmaster/api.svc/json",
-  adds: "Bing clicks and impressions by page and query, the pages other sites link to, and problems Bing hit crawling the site",
+  adds: "Bing clicks and impressions by page and query, the pages other sites link to, problems Bing hit crawling the site, and Bing's own view: pages in its index over time, the sitemaps it knows and when it last crawled key pages",
   where: "bing.com/webmasters → Settings → API Access",
   guide: [
     "Bing Webmaster Tools (free) adds Bing clicks and impressions by page and query, the pages other sites link to, and the problems Bing hit while crawling your site.",
@@ -192,6 +192,7 @@ export async function fetchBing(key, site, base, notes, { pages: chosen = [], si
     notes.push(`Bing didn't give crawl issues, so they weren't checked: ${e.message}`);
   }
 
+  const { crawlStats, feeds, urlInfo } = await bingView(get, siteUrl, p, notes);
   return {
     siteUrl,
     period: dates.length ? { from: day(Math.min(...dates)), to: day(Math.max(...dates)) } : null,
@@ -199,8 +200,81 @@ export async function fetchBing(key, site, base, notes, { pages: chosen = [], si
     queries,
     backlinks: { pages: pages.sort((a, b) => b.count - a.count), sample, ...(byPage && { byPage }) },
     crawlIssues,
+    crawlStats,
+    feeds,
+    urlInfo,
     ...(sister && { sister: sisterOut }),
   };
+}
+
+// Bing's own view: its daily crawl counts (the last 6 months), the sitemaps it knows and its index details for the home
+// page and the pages with the most Bing clicks. A part Bing refuses is a note.
+// https://learn.microsoft.com/dotnet/api/microsoft.bing.webmaster.api.interfaces.iwebmasterapi.getcrawlstats
+// https://learn.microsoft.com/dotnet/api/microsoft.bing.webmaster.api.interfaces.iwebmasterapi.getfeeds
+// https://learn.microsoft.com/dotnet/api/microsoft.bing.webmaster.api.interfaces.iwebmasterapi.geturlinfo
+const KEY_PAGES = 10;
+// Bing sends DateTime.MinValue, a negative /Date(…)/, for "never".
+const bingDay = d => {
+  const ms = Number(/\/Date\((-?\d+)/.exec(String(d ?? ""))?.[1]);
+  return ms > 0 ? day(ms) : null;
+};
+const count = v => (Number.isFinite(v) && v >= 0 ? v : null);
+async function bingView(get, siteUrl, traffic, notes) {
+  const part = async (what, fn) => {
+    try {
+      return await fn();
+    } catch (e) {
+      if (!(e instanceof Refused)) throw e;
+      notes.push(`Bing didn't give its ${what}: ${e.message}`);
+      return null;
+    }
+  };
+  const crawlStats = await part("crawl statistics", async () =>
+    ((await get("GetCrawlStats", { siteUrl })) || [])
+      .map(r => ({
+        date: bingDay(r.Date),
+        inIndex: count(r.InIndex),
+        crawled: count(r.CrawledPages),
+        errors: count(r.CrawlErrors),
+        blocked: count(r.BlockedByRobotsTxt),
+      }))
+      .filter(r => r.date)
+      .sort((a, b) => a.date.localeCompare(b.date)),
+  );
+  const feeds = await part("sitemap list", async () =>
+    ((await get("GetFeeds", { siteUrl })) || []).map(f => ({
+      url: f.Url,
+      type: f.Type ?? null,
+      status: f.Status ?? null,
+      submitted: bingDay(f.Submitted),
+      lastCrawled: bingDay(f.LastCrawled),
+      urls: count(f.UrlCount),
+    })),
+  );
+  if (feeds && !feeds.length)
+    notes.push(
+      "Bing Webmaster Tools knows no sitemap for this site. Submit it under Sitemaps in Bing Webmaster Tools, or list it in robots.txt, so Bing finds new and changed pages sooner.",
+    );
+  const top = [...traffic]
+    .sort((a, b) => b[1].clicks - a[1].clicks || b[1].impressions - a[1].impressions)
+    .map(([path]) => path);
+  // A refusal, such as a used-up quota, would repeat for every page after it, so it stops the loop and keeps the rest.
+  const urlInfo = [];
+  for (const path of [...new Set(["/", ...top])].slice(0, KEY_PAGES)) {
+    const url = new URL(path, siteUrl).href,
+      x = await part(`index details for ${url}, so the pages after it weren't asked`, async () =>
+        Object(await get("GetUrlInfo", { siteUrl, url })),
+      );
+    if (x === null) break;
+    urlInfo.push({
+      url,
+      httpStatus: x.HttpStatus > 0 ? x.HttpStatus : null,
+      discovered: bingDay(x.DiscoveryDate),
+      lastCrawled: bingDay(x.LastCrawledDate),
+      size: x.DocumentSize > 0 ? x.DocumentSize : null,
+    });
+  }
+  return { crawlStats, feeds, urlInfo };
 }
 
 // ---------- Bing URL submission: a write to Bing, so the CLI runs it only with --yes ----------

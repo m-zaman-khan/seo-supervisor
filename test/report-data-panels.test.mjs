@@ -14,6 +14,7 @@ import {
   indexVerdictPanel,
 } from "../skills/seo-supervisor/scripts/report/panels/data-search.mjs";
 import { schemaInventoryPanel } from "../skills/seo-supervisor/scripts/report/panels/data-site.mjs";
+import { connectionPanels } from "../skills/seo-supervisor/scripts/report/panels/connections.mjs";
 import { loadSources, fromFile } from "../skills/seo-supervisor/scripts/report/sources.mjs";
 import { render } from "../skills/seo-supervisor/scripts/render-report.mjs";
 
@@ -108,6 +109,30 @@ test("a brand split by the owner's brand names says so, on the Search tab line a
   );
   assert.ok(page.md.includes(`Brand searches, ${label}: 35 clicks`), "the Search at a glance line");
   assert.ok(page.html.includes("&lt;b&gt;x&lt;/b&gt;") && !page.html.includes("<b>x</b>"));
+});
+
+test("Bing's own view: pages in its index over time, the sitemaps it knows and its last crawl of key pages", () => {
+  const bing = {
+    crawlStats: [
+      { date: "2026-06-01", inIndex: 1000, crawled: 300, errors: 2, blocked: 1 },
+      { date: "2026-11-24", inIndex: 1240, crawled: 320, errors: 3, blocked: 0 },
+    ],
+    feeds: [{ url: "https://x.com/sitemap.xml", status: "<b>Success</b>", urls: 1023, lastCrawled: "2026-11-20" }],
+    urlInfo: [
+      { url: "https://x.com/", httpStatus: 200, discovered: "2023-11-14", lastCrawled: "2026-11-13" },
+      { url: "https://x.com/new/", httpStatus: null, discovered: "2026-11-01", lastCrawled: null },
+    ],
+  };
+  const { bingView } = connectionPanels({ raw: { bing } });
+  const { html, md } = draw(bingView());
+  assert.match(md, /^## Bing's own view/);
+  assert.match(md, /Pages in Bing's index: 1,000 on 1 Jun 2026 → 1,240 on 24 Nov 2026 \(\+24%\)/);
+  assert.match(md, /On 24 Nov 2026 Bing crawled 320 pages: 3 crawl errors, 0 blocked by robots\.txt\./);
+  assert.match(md, /\| `https:\/\/x\.com\/sitemap\.xml` \| \\<b\\>Success\\<\/b\\> \| 1,023 \| 20 Nov 2026 \|/);
+  assert.match(md, /\| `https:\/\/x\.com\/new\/` \| not crawled yet \|  \| 1 Nov 2026 \|/);
+  assert.ok(!html.includes("<b>Success"));
+  assert.match(md, /Information only/);
+  assert.equal(connectionPanels({ raw: { bing: { traffic: {} } } }).bingView(), null);
 });
 
 test("each data panel is null when its data is missing or empty", () => {

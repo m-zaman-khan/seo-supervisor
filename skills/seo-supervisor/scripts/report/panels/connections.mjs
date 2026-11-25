@@ -153,5 +153,52 @@ export function connectionPanels({ raw }) {
     const l = newSearchLine();
     return l && { title: "New searches", blocks: [{ quiet: l }] };
   };
-  return { connections, changeCheck, newSearches };
+  // keys/bing.mjs's crawlStats (by day, oldest first), feeds and urlInfo. Sitemap status is Bing's own word.
+  const bingView = () => {
+    const day = d => /^\d{4}-\d{2}-\d{2}$/.test(d),
+      list = x => (Array.isArray(x) ? x.filter(obj) : []),
+      stats = list(bing?.crawlStats).filter(r => day(r.date) && isCount(r.inIndex)),
+      feeds = list(bing?.feeds).filter(f => isText(f.url)),
+      pages = list(bing?.urlInfo).filter(u => isText(u.url));
+    if (!stats.length && !feeds.length && !pages.length) return null;
+    const [a, z] = [stats[0], stats.at(-1)],
+      when = d => (day(d) ? fmtDate(d) : "");
+    const change = a?.inIndex > 0 ? Math.round((100 * (z.inIndex - a.inIndex)) / a.inIndex) : null;
+    return {
+      tab: "search-ai",
+      cls: "bingview",
+      title: "Bing's own view",
+      blocks: [
+        { p: "From Bing Webmaster Tools. Information only: none of this changes the score." },
+        stats.length && {
+          p: `Pages in Bing's index: ${
+            stats.length > 1
+              ? `${num(a.inIndex)} on ${fmtDate(a.date)} → ${num(z.inIndex)} on ${fmtDate(z.date)}${change != null ? ` (${change >= 0 ? "+" : "−"}${Math.abs(change)}%)` : ""}`
+              : `${num(z.inIndex)} on ${fmtDate(z.date)}`
+          }. On ${fmtDate(z.date)} Bing crawled ${plural(isCount(z.crawled) ? z.crawled : 0, "page")}: ${plural(isCount(z.errors) ? z.errors : 0, "crawl error")}, ${num(isCount(z.blocked) ? z.blocked : 0)} blocked by robots.txt.`,
+        },
+        feeds.length && {
+          head: ["Sitemap", "Status", "URLs", "Last read by Bing"],
+          align: ["---", "---", "---:", "---"],
+          rows: feeds.map(f => [
+            { code: f.url },
+            isText(f.status) ? f.status : "",
+            isCount(f.urls) ? num(f.urls) : "",
+            when(f.lastCrawled),
+          ]),
+        },
+        pages.length && {
+          head: ["Page", "Last crawled", "HTTP status", "First found"],
+          align: ["---", "---", "---:", "---"],
+          rows: pages.map(u => [
+            { code: u.url },
+            when(u.lastCrawled) || "not crawled yet",
+            isCount(u.httpStatus) ? String(u.httpStatus) : "",
+            when(u.discovered),
+          ]),
+        },
+      ],
+    };
+  };
+  return { connections, changeCheck, newSearches, bingView };
 }

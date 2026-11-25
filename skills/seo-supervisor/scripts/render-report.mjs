@@ -103,7 +103,7 @@ export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
   const { writing, productData, descriptions, appsPdfs, audience } = contentPanels(m);
   const { images, lighthouseDetail, speedDetails, a11y } = speedPanels(m);
   const { local, geoGridHtml, geoGridMd } = localPanels(m);
-  const { connections, changeCheck, newSearches } = connectionPanels(m);
+  const { connections, changeCheck, newSearches, bingView } = connectionPanels(m);
 
   // The one-line summaries, each topic's as one panel of quiet lines at the top of its tab.
   const lines = (title, list) => () => {
@@ -160,6 +160,7 @@ export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
     [S, "Search traffic", () => indexVerdictPanel(m)],
     [S, "Search traffic", newSearches],
     [S, "Search traffic", connections],
+    [S, "Search traffic", bingView],
     [S, "Search traffic", posts],
     [S, "Search ideas", () => keywordIdeasPanel(m)],
     [S, "Search ideas", () => keywordDataPanel(m)],

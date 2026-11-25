@@ -79,6 +79,43 @@ const BING = {
       { Url: "https://www.example.com/old", HttpCode: 301, Issues: 1, InLinks: 2 },
     ],
   },
+  GetCrawlStats: {
+    d: [
+      { Date: "/Date(1763000000000-0700)/", InIndex: 1240, CrawledPages: 320, CrawlErrors: 3, BlockedByRobotsTxt: 0 },
+      { Date: "/Date(1760000000000-0700)/", InIndex: 1000, CrawledPages: 300, CrawlErrors: 2, BlockedByRobotsTxt: 1 },
+    ],
+  },
+  GetFeeds: {
+    d: [
+      {
+        Url: "https://www.example.com/sitemap.xml",
+        Type: "Sitemap",
+        Status: "Success",
+        Submitted: "/Date(1762000000000-0700)/",
+        LastCrawled: "/Date(1763000000000-0700)/",
+        UrlCount: 1023,
+      },
+    ],
+  },
+  // DateTime.MinValue is Bing's "never".
+  GetUrlInfo: (_, q) => ({
+    d:
+      q.get("url") === "https://www.example.com/"
+        ? {
+            Url: q.get("url"),
+            HttpStatus: 200,
+            DiscoveryDate: "/Date(1700000000000-0700)/",
+            LastCrawledDate: "/Date(1763000000000-0700)/",
+            DocumentSize: 5120,
+          }
+        : {
+            Url: q.get("url"),
+            HttpStatus: 0,
+            DiscoveryDate: "/Date(1762000000000-0700)/",
+            LastCrawledDate: "/Date(-62135596800000)/",
+            DocumentSize: 0,
+          },
+  }),
 };
 
 // Matomo's flat entry-page rows and PostHog's [host, path, visits] rows, with the cases fetch must leave out.
@@ -155,7 +192,7 @@ async function fake({ bing = BING, reply = {} } = {}) {
         // A Bing route that answers an array gives [status, json]; Bing's own answers are always an object ({ d }).
         if (route === "bing") {
           const r = bing[method],
-            x = typeof r === "function" ? r(u.searchParams.get("page")) : r;
+            x = typeof r === "function" ? r(u.searchParams.get("page"), u.searchParams) : r;
           return !r ? send(404, {}) : Array.isArray(x) ? send(...x) : send(200, x);
         }
         if (route === "opr")
@@ -357,7 +394,7 @@ test("fetch without --yes is a dry run: it says what would be sent and sends not
   }
 });
 
-test("Bing: matches the site, then reads traffic, queries, links and crawl issues", async () => {
+test("Bing: matches the site, then reads traffic, queries, links, crawl issues and its own view of the site", async () => {
   const home = tmp(),
     srv = await fake();
   try {
@@ -371,7 +408,16 @@ test("Bing: matches the site, then reads traffic, queries, links and crawl issue
       "GetLinkCounts",
       "GetUrlLinks",
       "GetCrawlIssues",
+      "GetCrawlStats",
+      "GetFeeds",
+      "GetUrlInfo",
+      "GetUrlInfo",
     ]);
+    assert.deepEqual(
+      srv.hits.filter(h => h.method === "GetUrlInfo").map(h => h.query.get("url")),
+      ["https://www.example.com/", "https://www.example.com/pricing"],
+      "the home page, then the pages with the most Bing clicks",
+    );
     assert.ok(
       srv.hits.slice(1).every(h => h.query.get("siteUrl") === "https://www.example.com/"),
       "uses Bing's own URL for the site",
@@ -396,6 +442,36 @@ test("Bing: matches the site, then reads traffic, queries, links and crawl issue
     ]);
     assert.deepEqual(o.bing.backlinks.sample, [{ url: "https://blog.example.net/post", anchorText: "Example" }]);
     assert.equal(o.bing.crawlIssues.length, 2);
+    assert.deepEqual(o.bing.crawlStats, [
+      { date: "2025-10-09", inIndex: 1000, crawled: 300, errors: 2, blocked: 1 },
+      { date: "2025-11-13", inIndex: 1240, crawled: 320, errors: 3, blocked: 0 },
+    ]);
+    assert.deepEqual(o.bing.feeds, [
+      {
+        url: "https://www.example.com/sitemap.xml",
+        type: "Sitemap",
+        status: "Success",
+        submitted: "2025-11-01",
+        lastCrawled: "2025-11-13",
+        urls: 1023,
+      },
+    ]);
+    assert.deepEqual(o.bing.urlInfo, [
+      {
+        url: "https://www.example.com/",
+        httpStatus: 200,
+        discovered: "2023-11-14",
+        lastCrawled: "2025-11-13",
+        size: 5120,
+      },
+      {
+        url: "https://www.example.com/pricing",
+        httpStatus: null,
+        discovered: "2025-11-01",
+        lastCrawled: null,
+        size: null,
+      },
+    ]);
     assert.deepEqual(o.authority, []);
     assert.equal(o.attribution, null);
 
@@ -408,6 +484,29 @@ test("Bing: matches the site, then reads traffic, queries, links and crawl issue
     assert.match(f.what, /\/broken` \(.*server error.*500/);
     assert.ok(f.why && f.fix && f.category);
     assert.ok(o.notChecked.some(n => /Open PageRank/.test(n.area)) && o.notChecked.some(n => /Ahrefs/.test(n.area)));
+  } finally {
+    await srv.close();
+  }
+});
+
+test("Bing: no sitemap known to Bing is a note, and a part of its own view Bing refuses is a note too", async () => {
+  const home = tmp(),
+    srv = await fake({ bing: { ...BING, GetFeeds: { d: [] }, GetCrawlStats: [503, {}] } });
+  try {
+    const r = await fetchCli(home, srv, { BING_WEBMASTER_KEY: "b-key-0001" }, ["--yes"]);
+    assert.equal(r.code ?? 0, 0, "the rest of Bing's data stays: no refusal");
+    const o = output(home);
+    assert.deepEqual(o.bing.feeds, []);
+    assert.equal(o.bing.crawlStats, null);
+    assert.equal(o.bing.urlInfo.length, 2);
+    assert.ok(
+      o.notes.some(n => /no sitemap/i.test(n) && /Bing/.test(n)),
+      o.notes.join("\n"),
+    );
+    assert.ok(
+      o.notes.some(n => /crawl statistics/.test(n)),
+      o.notes.join("\n"),
+    );
   } finally {
     await srv.close();
   }
