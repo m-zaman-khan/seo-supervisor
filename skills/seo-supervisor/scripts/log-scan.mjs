@@ -136,7 +136,7 @@ async function main(argv) {
   }));
   // Every vendor list uses the { prefixes: [{ ipv4Prefix | ipv6Prefix }] } format. Google doesn't tie Gemini Notebook
   // or Messages to one of its two user-triggered files, so either counts.
-  // https://developers.google.com/search/docs/crawling-indexing/verifying-googlebot
+  // https://developers.google.com/crawling/docs/crawlers-fetchers/verify-google-requests
   // Lists published only as TOML or web pages (a row's ipsAt) can't be read here; UNREADABLE names them in a note.
   const IP_LISTS = Object.fromEntries(BOT_ROWS.filter(b => b.group && b.ips).map(b => [b.name, b.ips]));
   const UNREADABLE = Object.fromEntries(BOT_ROWS.filter(b => b.group && b.ipsAt).map(b => [b.name, b.ipsAt]));
@@ -622,12 +622,16 @@ async function main(argv) {
       : "User agents can be spoofed, so every count here is requests claiming to be that bot. Before acting on one bot's numbers, check its IPs against the vendor's published IP list: --verify-ips does that.",
   );
   if (ipLists) {
-    const fakes = Object.values(bots)
-      .filter(b => b.ip?.other)
-      .map(b => `${b.bot.name} ${b.ip.other} of ${b.requests}`);
+    const fakeBots = Object.values(bots).filter(b => b.ip?.other),
+      fakes = fakeBots.map(b => `${b.bot.name} ${b.ip.other} of ${b.requests}`);
+    // The crawl's probes: checks/bots.mjs's Googlebot comparison and --ai-bot-probe's user agents.
+    const probed = BOT_ROWS.filter(b => b.probeUa).map(b => b.name),
+      ours = fakeBots.some(b => b.bot.name === "Googlebot" || probed.includes(b.bot.name))
+        ? ` This audit's own crawl asks up to 10 pages as Googlebot, and with --ai-bot-probe up to 3 as ${new Intl.ListFormat("en-GB").format(probed)}, from this computer's address, so those requests are among these when the logs cover the time of a crawl.`
+        : "";
     if (fakes.length)
       notes.push(
-        `Some requests claiming to be a known bot came from addresses outside the vendor's published list (for YandexBot, addresses whose DNS name isn't Yandex's or doesn't lead back to them), so they're most likely fakes (or the log records a proxy's or CDN's address instead of the visitor's): ${fakes.join(", ")}. The finding about refused AI crawlers counts only requests from the vendors' addresses.`,
+        `Some requests claiming to be a known bot came from addresses outside the vendor's published list (for YandexBot, addresses whose DNS name isn't Yandex's or doesn't lead back to them), so they're most likely fakes (or the log records a proxy's or CDN's address instead of the visitor's): ${fakes.join(", ")}.${ours} The finding about refused AI crawlers counts only requests from the vendors' addresses.`,
       );
     const noIp = Object.values(bots)
       .filter(b => b.ip && !checked(b) && !b.noAnswer)

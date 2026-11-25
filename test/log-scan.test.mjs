@@ -454,3 +454,28 @@ test("crawl-waste is a finding only from 10,000 URLs asked and a quarter of Goog
   const low = await scanLines([...many(10000, i => `/p${i}/`), ...many(3000, i => `/s/?q=${i}`)]);
   assert.equal(byCheck(low, "crawl-waste"), undefined, "23% is under a quarter");
 });
+
+// ---------- --verify-ips with saved lists ----------
+const savedLists = (lists, creationTime = "2026-11-12T00:00:00.000000") => {
+  const dir = tmp();
+  for (const [file, prefix] of Object.entries(lists))
+    writeFileSync(join(dir, file), JSON.stringify({ creationTime, prefixes: [{ ipv4Prefix: prefix }] }));
+  return dir;
+};
+const fakesNote = r => r.notes.find(n => /most likely fakes/.test(n)) || "";
+
+test("the likely-fakes note says the audit's own probes come from this computer, when the fakes include a probed bot", async () => {
+  const lists = savedLists({
+    "common-crawlers.json": "66.249.64.0/27",
+    "bingbot.json": "157.55.39.0/24",
+    "perplexitybot.json": "30.0.0.0/24",
+  });
+  const probes =
+    /up to 10 pages as Googlebot.*--ai-bot-probe.*OAI-SearchBot, Claude-SearchBot and PerplexityBot.*this computer's address/;
+  assert.match(fakesNote(await scanLines(hits(UA.google, 3, 0), ["--verify-ips", lists])), probes);
+  const pplx = "Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)";
+  assert.match(fakesNote(await scanLines(hits(pplx, 3, 0), ["--verify-ips", lists])), probes);
+  const bing = fakesNote(await scanLines(hits(UA.bing, 3, 0), ["--verify-ips", lists]));
+  assert.match(bing, /Bingbot 3 of 3/);
+  assert.doesNotMatch(bing, /this computer's address/, "the audit never sends Bingbot's user agent");
+});
