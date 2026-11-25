@@ -216,6 +216,7 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
       max = PAGE_MAX,
       lang = /** @type {string | undefined} */ (undefined),
       headers: more = /** @type {Record<string, string>} */ ({}),
+      method = "GET",
     } = {},
   ) {
     if (!manual) return follow(url, ua);
@@ -226,6 +227,7 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
         if (slow.until > Date.now()) await sleep(slow.until - Date.now());
         const t = performance.now(); // time to the response headers, in ms
         const res = await request(url, {
+          method,
           redirect: "manual",
           headers: withSite(url, { "user-agent": ua, accept, ...(lang ? { "accept-language": lang } : {}), ...more }),
           signal: AbortSignal.timeout(20000),
@@ -439,4 +441,29 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
       req.on("timeout", () => req.destroy(new Error("timeout"))).on("error", () => ok(null));
     });
   return { get, follow, firstBytes, fetchSitemap, xRobotsLines, blocked, slow, withSite, hideSent };
+}
+
+/** The same site on another origin: www added or dropped, http upgraded to https, or another address on this computer.
+ * @param {URL} a @param {URL} b */
+export const sameSite = (a, b) =>
+  (loopback(a.hostname) && loopback(b.hostname)) ||
+  ((a.protocol === b.protocol || b.protocol === "https:") &&
+    a.hostname.replace(/^www\./, "") === b.hostname.replace(/^www\./, ""));
+
+/** Where the start URL's redirects lead off its own origin, or null. The crawl follows links on one origin only, so a
+ * start URL that moves to www or https would otherwise give one page. HEAD asks no page body; another site is named,
+ * not asked, and an address that doesn't answer or that the private-address guard refuses counts as no redirect.
+ * @param {URL} start @param {{ ua: string, headers?: Record<string, string> }} o */
+export async function landing(start, { ua, headers }) {
+  const { get } = createFetcher({ startOrigin: start.origin, ua, toCrawl: u => u, headers });
+  let u = start;
+  for (let hop = 0; hop < 10; hop++) {
+    const r = await get(u.href, { method: "HEAD", text: false });
+    if (!r.status) return null;
+    const next = r.status >= 300 && r.status < 400 && r.location ? urlOr(r.location, u) : null;
+    if (!next) break;
+    if (!sameSite(start, next)) return next;
+    u = next;
+  }
+  return u.origin !== start.origin ? u : null;
 }

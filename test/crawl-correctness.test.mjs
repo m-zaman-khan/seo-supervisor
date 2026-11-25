@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { serve } from "./serve.mjs";
 import { SCRIPTS, node, tmp } from "./helpers.mjs";
 import { actionLink } from "../skills/seo-supervisor/scripts/crawl/queue.mjs";
+import { sameSite } from "../skills/seo-supervisor/scripts/crawl/fetch.mjs";
 
 const ORIGIN = "https://site.example";
 const COPY =
@@ -216,4 +217,41 @@ test("a crawl stopped at --max judges no page an orphan, since the pages past th
   );
   assert.ok(!capped.passed.some(p => p.rule === "LINK-02"));
   assert.match(capped.notChecked.find(n => n.rule === "LINK-02")?.reason || "", /--max/);
+});
+
+test("a start URL that redirects to the same site on another host is crawled from where it lands, with a note", async () => {
+  let other = 0;
+  const r = await crawlSite(
+    {
+      "/": page("Boiler repairs in Leeds", links("/about/")),
+      "/about/": page("About our Leeds heating engineers", links("/")),
+    },
+    {
+      // localhost stands in for the bare domain, 127.0.0.1 for www: the test can't resolve real names.
+      url: u => u.replace("127.0.0.1", "localhost"),
+      before: (req, res) => {
+        if (!/^localhost:/.test(req.headers.host || "")) return false;
+        other++;
+        return !!res.writeHead(301, { Location: `http://127.0.0.1:${req.headers.host.split(":")[1]}${req.url}` }).end();
+      },
+    },
+  );
+  assert.deepEqual(r.pages.map(p => pathOf(p.url)).sort(), ["/", "/about/"]);
+  assert.equal(new URL(r.startUrl).hostname, "127.0.0.1");
+  assert.equal(other, 1, "only the start URL was asked on the host it redirects from");
+  assert.match(
+    r.notes.find(n => /redirects to/.test(n) && /the crawl started at/.test(n)) ?? assert.fail(r.notes.join("\n")),
+    /localhost/,
+  );
+});
+
+test("the same site is www added or dropped, http upgraded to https, or another address on this computer", () => {
+  const same = (a, b) => sameSite(new URL(a), new URL(b));
+  assert.ok(same("https://example.com/", "https://www.example.com/"));
+  assert.ok(same("https://www.example.com/", "https://example.com/en/"));
+  assert.ok(same("http://example.com/", "https://www.example.com/"));
+  assert.ok(same("http://localhost:3000/", "http://127.0.0.1:3000/"));
+  assert.ok(!same("https://example.com/", "http://example.com/"), "never down to http");
+  assert.ok(!same("https://example.com/", "https://example.org/"));
+  assert.ok(!same("https://example.com/", "https://shop.example.com/"));
 });

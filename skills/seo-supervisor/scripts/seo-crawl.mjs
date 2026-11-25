@@ -14,7 +14,18 @@ import { loopback } from "./lib/net.mjs";
 import { redact, hideSecrets } from "./lib/redact.mjs";
 import { createFindings, quote } from "./lib/findings.mjs";
 import { RULES, CHECKS, HOST_OR_CDN } from "./crawl/catalog.mjs";
-import { PAGE_MAX, clean, createFetcher, isLocal, isPublic, mapOrigin, readHeaderFile, urlOr } from "./crawl/fetch.mjs";
+import {
+  PAGE_MAX,
+  clean,
+  createFetcher,
+  isLocal,
+  isPublic,
+  landing,
+  mapOrigin,
+  readHeaderFile,
+  sameSite,
+  urlOr,
+} from "./crawl/fetch.mjs";
 import { createCrawler } from "./crawl/queue.mjs";
 import { serveFolder } from "./crawl/folder.mjs";
 import { checkRobots, versionedNote, aiBotAccess, aiRobotRules } from "./checks/robots.mjs";
@@ -261,7 +272,10 @@ if (!options) process.exit(); // runMain said why and set the exit code; nothing
 const { args, browser, headers: HEADERS } = options;
 const DIR = typeof args.dir === "string" ? args.dir : null;
 const folder = DIR ? await serveFolder(DIR) : null; // up until the crawl file is written
-const START = new URL(folder ? folder.origin + "/" : args.url);
+const GIVEN = new URL(folder ? folder.origin + "/" : args.url);
+const LANDED = folder ? null : await landing(GIVEN, { ua: UA, headers: HEADERS || {} });
+// The start URL's path on the origin it lands on, which then redirects within its own origin as usual.
+const START = LANDED && sameSite(GIVEN, LANDED) ? new URL(GIVEN.pathname + GIVEN.search, LANDED.origin) : GIVEN;
 const START_ORIGIN = START.origin;
 const MAX = Number(args.max || 1000);
 const IGNORE_NOINDEX = !!args["ignore-noindex"];
@@ -294,6 +308,12 @@ const { get, follow, firstBytes, fetchSitemap, xRobotsLines, blocked, slow, with
   headers: HEADERS || {},
 });
 const notes = [];
+if (LANDED)
+  notes.push(
+    START === GIVEN
+      ? `The start URL ${GIVEN.href} redirects to ${LANDED.href}, another site, so only that one page was read. Crawl the site it redirects to with --url instead.`
+      : `The start URL ${GIVEN.href} redirects to ${LANDED.origin}, the same site on another address, so the crawl started at ${START.href}: the crawler follows links on one address only.`,
+  );
 if (DIR)
   notes.push(`Crawled the build folder “${basename(resolve(DIR))}”, served on this computer at ${START_ORIGIN}.`);
 // --include and --exclude: comma-separated path prefixes, so one crawl can cover one section such as /blog/.
