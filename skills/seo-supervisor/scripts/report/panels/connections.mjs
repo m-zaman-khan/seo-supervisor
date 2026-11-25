@@ -29,7 +29,16 @@ export function connectionPanels({ raw }) {
       ch = obj(yt?.channel),
       st = obj(raw.siteTotals),
       ad = obj(raw.analyticsDetail),
-      ai = obj(ad?.aiAssistant);
+      ai = obj(ad?.aiAssistant),
+      aiOut = obj(ad?.aiOutsideChannel);
+    const inChannels = c => {
+      const l = Object.entries(obj(c) || {}).filter(([, v]) => n(v) > 0);
+      return l.length === 1
+        ? ` in ${l[0][0]}`
+        : l.length
+          ? ` in ${l.map(([k, v]) => `${k} ${num(n(v))}`).join(", ")}`
+          : "";
+    };
     const sister = obj(bing?.sister),
       others = Array.isArray(sister?.onlySister) ? sister.onlySister.filter(h => typeof h === "string" && h) : [];
     const sisterHost = (() => {
@@ -74,6 +83,15 @@ export function connectionPanels({ raw }) {
       ai &&
         n(ai.sessions) > 0 &&
         `Google Analytics AI Assistant channel: ${plural(n(ai.sessions), "session")}${top(ai.bySource, "sessions") ? ` (${top(ai.bySource, "sessions")})` : ""}`,
+      aiOut &&
+        n(aiOut.sessions) > 0 &&
+        `Google Analytics, AI assistants it files in other channels (by SEO Supervisor's own list of their addresses): ${plural(n(aiOut.sessions), "session")} (${Object.entries(
+          obj(aiOut.bySource) || {},
+        )
+          .filter(([, v]) => n(v?.sessions) > 0)
+          .slice(0, 10)
+          .map(([k, v]) => `${k} ${num(n(v.sessions))}${inChannels(v.channels)}`)
+          .join(" · ")}). GA4's AI Assistant channel leaves them out.`,
       top(matomo?.byChannel, "visits") && `Matomo visits by channel: ${top(matomo.byChannel, "visits")}${when(matomo)}`,
       top(matomo?.byEngine, "visits") &&
         `Matomo search visits by search engine: ${top(matomo.byEngine, "visits")}${when(matomo)}`,

@@ -632,6 +632,21 @@ async function readAnalytics({ g, E, attempt, notes, h, startDate, endDate }, sc
   return { analytics, gaProp, gaRead };
 }
 
+// AI assistants' addresses (and their subdomains), matched against GA4's session source as RE2 FULL_REGEXP.
+const AI_SOURCES = `(.*\\.)?(${[
+  "chatgpt.com",
+  "chat.openai.com",
+  "perplexity.ai",
+  "claude.ai",
+  "gemini.google.com",
+  "copilot.microsoft.com",
+  "chat.deepseek.com",
+  "grok.com",
+  "meta.ai",
+  "chat.mistral.ai",
+]
+  .map(h => h.replace(/\./g, "\\."))
+  .join("|")})`;
 // Runs only after the landing pages were read: a refusal or a used-up quota there would only repeat here.
 async function readAnalyticsDetail({ g, E, attempt, startDate, endDate }, gaProp, gaRead) {
   let analyticsDetail = null;
@@ -680,6 +695,30 @@ async function readAnalyticsDetail({ g, E, attempt, startDate, endDate }, gaProp
         const ai = Object.entries(byName(await rows("sessionSource", "AI Assistant"), 10)).map(
           ([k, v]) => /** @type {const} */ ([k, { sessions: v.sessions }]),
         );
+        // The channel takes only the referrers on Google's own AI list, so other assistants land in Referral or
+        // Unassigned. Its own rows are skipped here, so no session counts twice.
+        const outside = {};
+        for (const r of (
+          await g.call(`${E.analyticsData}/properties/${gaProp}:runReport`, {
+            dateRanges: [{ startDate, endDate }],
+            dimensions: [{ name: "sessionSource" }, { name: "sessionDefaultChannelGroup" }],
+            metrics: [{ name: "sessions" }],
+            dimensionFilter: {
+              filter: { fieldName: "sessionSource", stringFilter: { matchType: "FULL_REGEXP", value: AI_SOURCES } },
+            },
+            limit: 1000,
+          })
+        ).rows || []) {
+          const [source, channel] = (r.dimensionValues || []).map(d => d?.value),
+            n = Number(r.metricValues?.[0]?.value) || 0;
+          if (!source || !channel || channel === "AI Assistant" || n <= 0) continue;
+          const s = (outside[source] ||= { sessions: 0, channels: {} });
+          s.sessions += n;
+          s.channels[channel] = (s.channels[channel] || 0) + n;
+        }
+        const elsewhere = Object.entries(outside)
+          .sort((a, b) => b[1].sessions - a[1].sessions)
+          .slice(0, 10);
         analyticsDetail = {
           sessions,
           users,
@@ -687,6 +726,10 @@ async function readAnalyticsDetail({ g, E, attempt, startDate, endDate }, gaProp
           byDevice,
           byCountry,
           aiAssistant: { sessions: ai.reduce((s, [, v]) => s + v.sessions, 0), bySource: Object.fromEntries(ai) },
+          aiOutsideChannel: {
+            sessions: elsewhere.reduce((s, [, v]) => s + v.sessions, 0),
+            bySource: Object.fromEntries(elsewhere),
+          },
         };
       },
     );

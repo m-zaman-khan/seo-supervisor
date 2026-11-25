@@ -889,6 +889,18 @@ function googleRoute(queriesClicks = [20, 5]) {
         channel = body.dimensionFilter.filter.stringFilter.value;
       if (channel === "AI Assistant")
         return [200, { rows: [ga(["chatgpt.com"], 5, 4), ga(["gemini.google.com"], 2, 2)] }];
+      if (body.dimensions?.[1]?.name === "sessionDefaultChannelGroup")
+        return [
+          200,
+          {
+            rows: [
+              ga(["chatgpt.com", "AI Assistant"], 5),
+              ga(["perplexity.ai", "Referral"], 3),
+              ga(["claude.ai", "Referral"], 2),
+              ga(["claude.ai", "Unassigned"], 1),
+            ],
+          },
+        ];
       const rows = {
         undefined: [ga([], 120, 90)],
         landingPage: [ga(["/a/"], 100, 70)],
@@ -991,6 +1003,22 @@ test("Google Analytics: organic users, sessions per day, by device and country, 
     sessions: 7,
     bySource: { "chatgpt.com": { sessions: 5 }, "gemini.google.com": { sessions: 2 } },
   });
+  const outside = reports.find(b => b.dimensions?.[1]?.name === "sessionDefaultChannelGroup");
+  assert.equal(outside.dimensionFilter.filter.fieldName, "sessionSource");
+  assert.equal(outside.dimensionFilter.filter.stringFilter.matchType, "FULL_REGEXP");
+  assert.ok(new RegExp(`^${outside.dimensionFilter.filter.stringFilter.value}$`).test("www.perplexity.ai"));
+  assert.ok(!new RegExp(`^${outside.dimensionFilter.filter.stringFilter.value}$`).test("notclaude.ai"));
+  assert.deepEqual(
+    r.analyticsDetail.aiOutsideChannel,
+    {
+      sessions: 6,
+      bySource: {
+        "perplexity.ai": { sessions: 3, channels: { Referral: 3 } },
+        "claude.ai": { sessions: 3, channels: { Referral: 2, Unassigned: 1 } },
+      },
+    },
+    "the AI Assistant channel's own row isn't counted twice",
+  );
   assert.deepEqual(
     r.analytics,
     { "/a/": { sessions: 100, engaged: 70, keyEvents: 0 } },
@@ -1073,6 +1101,13 @@ test("the report shows these connections as information-only lines, escaped, and
       users: 90,
       byDevice: { desktop: { sessions: 70 }, mobile: { sessions: 50 } },
       aiAssistant: { sessions: 7, bySource: { "chatgpt.com": { sessions: 5 }, [XSS]: { sessions: 2 } } },
+      aiOutsideChannel: {
+        sessions: 6,
+        bySource: {
+          "perplexity.ai": { sessions: 3, channels: { Referral: 3 } },
+          [XSS]: { sessions: 3, channels: { Referral: 2, [XSS]: 1 } },
+        },
+      },
     },
     matomo: {
       byChannel: { "Search Engines": { visits: 300 }, "Direct Entry": { visits: 200 } },
@@ -1093,6 +1128,7 @@ test("the report shows these connections as information-only lines, escaped, and
     "Search Console totals for the whole property: 40 clicks · 2,000 impressions. The queries listed cover 63% of the clicks; Google doesn't list rare queries.",
     "Google Analytics organic: 120 sessions from 90 users · desktop 70 · mobile 50 (last 3 months)",
     `Google Analytics AI Assistant channel: 7 sessions (chatgpt.com 5 · ${XSS} 2)`,
+    `Google Analytics, AI assistants it files in other channels (by SEO Supervisor's own list of their addresses): 6 sessions (perplexity.ai 3 in Referral · ${XSS} 3 in Referral 2, ${XSS} 1). GA4's AI Assistant channel leaves them out.`,
     "Matomo visits by channel: Search Engines 300 · Direct Entry 200",
     "Matomo search visits by search engine: Google 250",
     "PostHog visits by referrer: www.google.com 50 · direct 30",
