@@ -1365,6 +1365,13 @@ export const CHECKS = {
     "These pages carry Google Optimize's anti-flicker snippet (the `async-hide` class), which hides the whole page until Optimize says its experiment is ready, or until the snippet's timeout (4 seconds by default). Google shut Optimize down on 30 September 2023, so the wait buys nothing: each visitor's first view of the page can be held back for it. Chrome's guide to flicker-free A/B testing says hiding the entire page this way gives up progressive rendering.",
     "Delete the snippet: the `<style>.async-hide …</style>` line and the script that adds `async-hide` to `<html>`, usually just above the Google Tag Manager or gtag code. Remove any `optimize.js` script tag too.",
   ],
+  "font-preload-no-crossorigin": [
+    "PERF-03",
+    "low",
+    n => `${n} page(s) preload a font without crossorigin, so the preload may go unused`,
+    "Browsers fetch web fonts in CORS mode, even from the page's own site, and a preloaded file serves only a later request made the same way. MDN says a font preload needs the `crossorigin` attribute, set to match the font's request even when it isn't cross-origin. Without it the preload may go unused: it takes bandwidth early in the load without making the text show sooner.",
+    'Add `crossorigin` to each font preload: `<link rel="preload" href="/fonts/body.woff2" as="font" type="font/woff2" crossorigin>`. It\'s needed for fonts on your own site too.',
+  ],
   "img-dimensions": [
     "PERF-04",
     "low",

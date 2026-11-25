@@ -115,6 +115,12 @@ export function hintsOf(html) {
       .filter(l => l.rels.includes("prerender"))
       .map(l => l.href || "")
       .slice(0, 3),
+    // A font preload needs crossorigin, even on the same site, to match the font's own request.
+    // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/rel/preload#cors-enabled_fetches
+    fontNoCors: links
+      .filter(l => l.rels.includes("preload") && (l.as || "").toLowerCase() === "font" && !("crossorigin" in l))
+      .map(l => l.href || "")
+      .slice(0, 3),
   };
 }
 

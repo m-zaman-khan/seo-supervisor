@@ -310,6 +310,38 @@ test("Chrome's own lab load decides lazy-lcp, fetchpriority and discovery only w
   );
 });
 
+test("a font preload without crossorigin is flagged, with the fonts named", () => {
+  const O = "https://e.example",
+    { findings, add } = createFindings(CHECKS);
+  const p = (path, fontNoCors) => ({
+    finalUrl: O + path,
+    base: O + path,
+    imgs: [],
+    prerender: [],
+    fontNoCors,
+    domShape: { depth: 1, widest: { children: 0 } },
+  });
+  mediaData(
+    {
+      htmlPages: [p("/", ["/fonts/a.woff2", "/fonts/b.woff2"]), p("/ok/", [])],
+      add,
+      extra: {},
+      startOrigin: O,
+      expectOrigin: O,
+      indexable: () => true,
+      findings,
+    },
+    { speed: null, lighthouse: [], imageInfo: new Map() },
+  );
+  assert.deepEqual(findings.get("font-preload-no-crossorigin")?.evidence, [
+    { url: O + "/", detail: "2 font preload(s) without crossorigin: /fonts/a.woff2, /fonts/b.woff2" },
+  ]);
+  const [rule, severity, , why] = CHECKS["font-preload-no-crossorigin"];
+  assert.deepEqual([rule, severity], ["PERF-03", "low"]);
+  assert.match(why, /may go unused/);
+  assert.doesNotMatch(why, /twice/, "MDN says the preload may go unused, not that the font downloads twice");
+});
+
 test("a Report-Only CSP alone doesn't count as a Content-Security-Policy", async () => {
   const run = async headers => {
     const found = [],

@@ -161,7 +161,13 @@ test("image preloads count once per hero, and rel=prerender is found", () => {
     hintsOf(
       `<link rel="preload" as="image" href="/a.jpg"><link rel=preload as=image imagesrcset="/b.jpg 1x, /b2.jpg 2x"><link rel="preload" as="font" href="/f.woff2" crossorigin>`,
     ),
-    { imagePreloads: 2, preloadHrefs: ["/a.jpg", "/b.jpg"], prerender: [] },
+    { imagePreloads: 2, preloadHrefs: ["/a.jpg", "/b.jpg"], prerender: [], fontNoCors: [] },
+  );
+  assert.deepEqual(
+    hintsOf(
+      `<link rel="preload" as="font" href="/a.woff2" type="font/woff2"><link rel="preload" as="font" href="/b.woff2" crossorigin="anonymous"><link rel="preload" href="/c.woff2" as="FONT"><!-- <link rel="preload" as="font" href="/d.woff2"> -->`,
+    ).fontNoCors,
+    ["/a.woff2", "/c.woff2"],
   );
   assert.equal(
     hintsOf(

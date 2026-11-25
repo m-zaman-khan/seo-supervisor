@@ -331,6 +331,12 @@ export function mediaData(site, { speed, lighthouse, labSpeed = [], imageInfo })
     if (p.imagePreloads > 1)
       add("image-preloads", u, `${p.imagePreloads} image preloads: ${p.preloadHrefs.join(", ")}`);
     if (p.prerender.length) add("prerender-hint", u, `<link rel="prerender" href="${p.prerender[0]}">`);
+    if (p.fontNoCors?.length)
+      add(
+        "font-preload-no-crossorigin",
+        u,
+        `${p.fontNoCors.length} font preload(s) without crossorigin: ${p.fontNoCors.join(", ")}`,
+      );
   }
   const heroes = new Map(),
     byUrl = new Map(htmlPages.map(p => [p.finalUrl, p]));
