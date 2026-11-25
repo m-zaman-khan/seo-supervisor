@@ -106,6 +106,12 @@ test("--dir crawls the folder and lists the server's part as not checked", async
     );
   for (const rule of ["TRUST-07", "URL-03"])
     assert.match(r.notChecked.find(n => n.rule === rule).reason, /build folder/);
+  const passed = new Set(r.passed.map(p => p.rule));
+  assert.deepEqual(
+    r.notChecked.filter(n => passed.has(n.rule)).map(n => n.rule),
+    [],
+    "a rule is passed or not checked, never both",
+  );
 });
 
 test("--dir needs a folder and stands in for --url and the live checks", async () => {

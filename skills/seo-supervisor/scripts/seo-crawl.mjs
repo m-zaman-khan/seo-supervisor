@@ -1213,12 +1213,14 @@ if (DIR) {
     ["CRAWL-05", "The status code of unknown addresses"],
     ["CRAWL-08", "Server redirects"],
     ["URL-02", "Trailing-slash redirects"],
-  ])
+  ]) {
+    evaluated.delete(rule);
     skip(
       rule,
       "A build folder has no web server, so these are up to the host once the site is deployed. Crawl the deployed site to check them.",
       `${rule} ${area}`,
     );
+  }
 }
 // MAP-01 is half the robots.txt Sitemap: line, so only a sitemap finding settles it while robots.txt is down.
 if (robotsDown)
