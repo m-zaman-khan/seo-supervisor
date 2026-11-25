@@ -14,6 +14,86 @@ import { Fail, runMain } from "./lib/cli.mjs";
 import { findingOf, numbered } from "./lib/findings.mjs";
 import { BOTS as BOT_ROWS } from "./checks/agents.mjs";
 
+// ---------- parsing ----------
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const clfTime = s => {
+  // "10/Oct/2026:13:55:36 +0500"
+  const m = /^(\d{2})\/(\w{3})\/(\d{4}):(\d{2}:\d{2}:\d{2}) ([+-]\d{2})(\d{2})$/.exec(s),
+    mo = m && MONTHS.indexOf(m[2].toLowerCase()) + 1;
+  return mo ? new Date(`${m[3]}-${String(mo).padStart(2, "0")}-${m[1]}T${m[4]}${m[5]}:${m[6]}`) : null;
+};
+const anyTime = v => {
+  if (typeof v === "string" && /^\d+(\.\d+)?$/.test(v)) v = Number(v);
+  if (typeof v === "number") return new Date(v > 1e15 ? v / 1e6 : v > 1e11 ? v : v * 1000); // ns, ms or s since 1970
+  return typeof v === "string" ? clfTime(v) || new Date(v) : null;
+};
+const pick = (o, ...keys) => {
+  for (const k of keys) if (o[k] != null && o[k] !== "") return o[k];
+};
+const Q = String.raw`"((?:[^"\\]|\\.)*)"`; // a quoted field; Apache escapes quotes inside it as \"
+// Detected per line: Apache/Nginx combined and common format (anything may precede [time], so vhost_combined works),
+// or JSON lines, Cloudflare Logpush field names included.
+const CLF = new RegExp(String.raw`\[([^\]]+)\] ${Q} (\d{3}) \S+(?: ${Q} ${Q})?`);
+// Path plus query, whether the log wrote "/a?b" or "https://host/a?b".
+const pathOf = t => {
+  try {
+    const u = new URL(t, "http://x.invalid");
+    return u.pathname + u.search;
+  } catch {
+    return null;
+  }
+};
+// One trimmed line as a record, or null when it has no path or no valid status.
+const parseLine = line => {
+  let r;
+  if (line[0] === "{") {
+    let o;
+    try {
+      o = JSON.parse(line);
+    } catch {
+      return null;
+    }
+    r = {
+      time: anyTime(
+        pick(o, "time", "timestamp", "@timestamp", "date", "time_local", "time_iso8601", "EdgeStartTimestamp"),
+      ),
+      ip: pick(o, "ip", "remote_addr", "client_ip", "clientIp", "ClientIP", "remote_ip", "remoteIp"),
+      method: pick(o, "method", "request_method", "http_method", "ClientRequestMethod"),
+      target: pick(o, "path", "url", "uri", "request_uri", "ClientRequestURI", "ClientRequestPath"),
+      status: Number(pick(o, "status", "status_code", "EdgeResponseStatus")),
+      ua: pick(o, "ua", "user_agent", "userAgent", "http_user_agent", "ClientRequestUserAgent"),
+      referer: pick(o, "referer", "referrer", "http_referer", "ClientRequestReferer"),
+    };
+  } else {
+    const m = CLF.exec(line);
+    if (!m) return null;
+    const [method, target] = m[2].split(" ");
+    // The client address is the third field before [time] (host ident user), whatever comes before it.
+    r = {
+      time: clfTime(m[1]),
+      ip: /(\S+) \S+ \S+ \[/.exec(line)?.[1],
+      method,
+      target,
+      status: Number(m[3]),
+      ua: m[5],
+      referer: m[4],
+    };
+  }
+  const path = typeof r.target === "string" ? pathOf(r.target) : null;
+  if (!path || !(r.status >= 100 && r.status < 600)) return null;
+  const time = r.time && !isNaN(r.time.getTime()) ? r.time : null;
+  return { time, ip: r.ip, method: r.method, path, status: r.status, ua: r.ua, referer: r.referer };
+};
+/** Access-log lines as records; blank and unreadable lines are left out.
+ * @param {string} text
+ * @returns {{ time: Date | null, ip?: string, method?: string, path: string, status: number, ua?: string, referer?: string }[]} */
+export function parseLogLines(text) {
+  return String(text)
+    .split(/\r?\n/)
+    .map(l => parseLine(l.replace(/^﻿/, "").trim()))
+    .filter(r => r !== null);
+}
+
 // --site is the other scripts' name for --site-origin.
 const USAGE =
   "usage: node log-scan.mjs --log access.log [--log logs/] [--since YYYY-MM-DD] [--site-origin https://x] [--crawl seo-audit/seo-crawl.json] [--verify-ips [folder]] [--out seo-audit/log-scan.json]";
@@ -143,67 +223,6 @@ async function main(argv) {
     GOOGLE_APP = /^android-app:\/\/com\.google\.android\.googlequicksearchbox(\/|$)/i;
   const FILE = /\.(?!html?$|php$|aspx?$)[a-z0-9]{1,5}$/i;
 
-  // ---------- parsing ----------
-  const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-  const clfTime = s => {
-    // "10/Oct/2026:13:55:36 +0500"
-    const m = /^(\d{2})\/(\w{3})\/(\d{4}):(\d{2}:\d{2}:\d{2}) ([+-]\d{2})(\d{2})$/.exec(s),
-      mo = m && MONTHS.indexOf(m[2].toLowerCase()) + 1;
-    return mo ? new Date(`${m[3]}-${String(mo).padStart(2, "0")}-${m[1]}T${m[4]}${m[5]}:${m[6]}`) : null;
-  };
-  const anyTime = v => {
-    if (typeof v === "string" && /^\d+(\.\d+)?$/.test(v)) v = Number(v);
-    if (typeof v === "number") return new Date(v > 1e15 ? v / 1e6 : v > 1e11 ? v : v * 1000); // ns, ms or s since 1970
-    return typeof v === "string" ? clfTime(v) || new Date(v) : null;
-  };
-  const pick = (o, ...keys) => {
-    for (const k of keys) if (o[k] != null && o[k] !== "") return o[k];
-  };
-  const Q = String.raw`"((?:[^"\\]|\\.)*)"`; // a quoted field; Apache escapes quotes inside it as \"
-  // Detected per line: Apache/Nginx combined and common format (anything may precede [time], so vhost_combined works),
-  // or JSON lines, Cloudflare Logpush field names included.
-  const CLF = new RegExp(String.raw`\[([^\]]+)\] ${Q} (\d{3}) \S+(?: ${Q} ${Q})?`);
-  const parse = line => {
-    if (line[0] === "{") {
-      let o;
-      try {
-        o = JSON.parse(line);
-      } catch {
-        return null;
-      }
-      return {
-        time: anyTime(
-          pick(o, "time", "timestamp", "@timestamp", "date", "time_local", "time_iso8601", "EdgeStartTimestamp"),
-        ),
-        target: pick(o, "path", "url", "uri", "request_uri", "ClientRequestURI", "ClientRequestPath"),
-        status: Number(pick(o, "status", "status_code", "EdgeResponseStatus")),
-        ua: pick(o, "ua", "user_agent", "userAgent", "http_user_agent", "ClientRequestUserAgent"),
-        referer: pick(o, "referer", "referrer", "http_referer", "ClientRequestReferer"),
-        ip: pick(o, "ip", "remote_addr", "client_ip", "clientIp", "ClientIP", "remote_ip", "remoteIp"),
-      };
-    }
-    const m = CLF.exec(line);
-    // The client address is the third field before [time] (host ident user), whatever comes before it.
-    return (
-      m && {
-        time: clfTime(m[1]),
-        target: m[2].split(" ")[1],
-        status: Number(m[3]),
-        ua: m[5],
-        referer: m[4],
-        ip: /(\S+) \S+ \S+ \[/.exec(line)?.[1],
-      }
-    );
-  };
-  // Path plus query, whether the log wrote "/a?b" or "https://host/a?b".
-  const pathOf = t => {
-    try {
-      const u = new URL(t, "http://x.invalid");
-      return u.pathname + u.search;
-    } catch {
-      return null;
-    }
-  };
   const hostOf = s => {
     try {
       return new URL(s).hostname.toLowerCase();
@@ -250,13 +269,12 @@ async function main(argv) {
     const line = raw.replace(/^﻿/, "").trim();
     if (!line) return;
     stats.lines++;
-    const r = parse(line),
-      path = r && typeof r.target === "string" ? pathOf(r.target) : null;
-    if (!path || !(r.status >= 100 && r.status < 600)) {
+    const r = parseLine(line);
+    if (!r) {
       stats.unparsed++;
       return;
     }
-    const time = r.time && !isNaN(r.time.getTime()) ? r.time : null;
+    const { path, time } = r;
     if (SINCE !== null && !time) {
       stats.undated++;
       return;

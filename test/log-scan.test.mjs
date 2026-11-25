@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, copyFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { ROOT, SCRIPTS, node, tmp } from "./helpers.mjs";
+import { parseLogLines } from "../skills/seo-supervisor/scripts/log-scan.mjs";
 
 const L = join(ROOT, "test", "fixtures", "logs");
 const FIXTURES = ["access.log", "common.log", "app.jsonl"].flatMap(f => ["--log", join(L, f)]);
@@ -51,6 +52,54 @@ test("combined, common and JSON-lines logs parse, and bots are classified by use
     r.notes.some(n => /claiming to be/i.test(n) && /spoof/i.test(n)),
     "counts are stated as claims, since user agents can be spoofed",
   );
+});
+
+test("parseLogLines reads combined, common and JSON lines into one shape, and leaves out the rest", () => {
+  const text = [
+    `203.0.113.9 - - [10/Oct/2026:13:55:36 +0500] "GET /a?b=1 HTTP/1.1" 200 512 "https://chatgpt.com/" "Mozilla/5.0 (compatible; Googlebot/2.1)"`,
+    `shop.example 198.51.100.2 - - [10/Oct/2026:13:55:36 +0000] "HEAD /b HTTP/1.1" 301 0`,
+    JSON.stringify({
+      time: 1760100000,
+      url: "https://x.example/c/",
+      status: "404",
+      http_user_agent: "bingbot",
+      remote_addr: "::ffff:192.0.2.4",
+      request_method: "POST",
+    }),
+    "",
+    "junk",
+    '{"broken',
+    `203.0.113.9 - - [10/Oct/2026:13:55:36 +0000] "GET /x HTTP/1.1" 999 0`,
+  ].join("\r\n");
+  assert.deepEqual(parseLogLines("﻿" + text), [
+    {
+      time: new Date("2026-10-10T08:55:36Z"),
+      ip: "203.0.113.9",
+      method: "GET",
+      path: "/a?b=1",
+      status: 200,
+      ua: "Mozilla/5.0 (compatible; Googlebot/2.1)",
+      referer: "https://chatgpt.com/",
+    },
+    {
+      time: new Date("2026-10-10T13:55:36Z"),
+      ip: "198.51.100.2",
+      method: "HEAD",
+      path: "/b",
+      status: 301,
+      ua: undefined,
+      referer: undefined,
+    },
+    {
+      time: new Date(1760100000 * 1000),
+      ip: "::ffff:192.0.2.4",
+      method: "POST",
+      path: "/c/",
+      status: 404,
+      ua: "bingbot",
+      referer: undefined,
+    },
+  ]);
 });
 
 test("gzip files and whole directories read like plain logs", async () => {
