@@ -1,5 +1,6 @@
 // @ts-check
 // hreflang and page-language checks.
+import { rateLimited } from "./crawl.mjs";
 
 // ISO 639-1 languages and ISO 3166-1 alpha-2 regions, the formats Google names.
 // https://developers.google.com/search/docs/specialty/international/localized-versions
@@ -212,9 +213,11 @@ export function checkHreflang(
       const t = byPath.get(e.path);
       if (!t) {
         const s = statusOf(e.href);
-        if (s !== undefined && s !== 200) add("hreflang-bad-target", u, `${e.lang} → ${e.href} (status ${s})`);
+        if (s !== undefined && s !== 200 && s !== 429)
+          add("hreflang-bad-target", u, `${e.lang} → ${e.href} (status ${s})`);
         continue;
       }
+      if (rateLimited(t)) continue;
       const c = canonicalFor(t);
       const why =
         t.status !== 200

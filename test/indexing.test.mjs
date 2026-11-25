@@ -582,3 +582,32 @@ test("both Cloudflare robots.txt blocks are recognised, in any case, and the rep
   assert.match(md, /# BEGIN Cloudflare Managed content/);
   assert.match(md, /# BEGIN Cloudflare Bot Preference Sync/);
 });
+
+test("a rate-limited canonical, breadcrumb or hreflang target isn't called broken", async () => {
+  const crumbs = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Shoes", item: `${O}/busy/` },
+      { "@type": "ListItem", position: 2, name: "Red shoes", item: `${O}/b/` },
+    ],
+  });
+  const r = await crawlSite(
+    {
+      "/": page("Shoe shop in Leeds", '<a href="/a/">A</a> <a href="/b/">B</a> <a href="/busy/">Shoes</a>'),
+      "/a/": page("Shoe repairs", "", `<link rel="canonical" href="${O}/busy/">`),
+      "/b/": page(
+        "Red shoes",
+        "",
+        `<script type="application/ld+json">${crumbs}</script><link rel="alternate" hreflang="de" href="${O}/busy/"><link rel="alternate" hreflang="en" href="${O}/b/">`,
+      ),
+      "/busy/": page("Shoes"),
+    },
+    {
+      before: (req, res) =>
+        req.url.startsWith("/busy") && (res.writeHead(429, { "Retry-After": "0" }).end("slow down"), true),
+    },
+  );
+  for (const id of ["canonical-bad-target", "breadcrumb-dead-level", "hreflang-bad-target"])
+    assert.ok(!findingOf(r, id), `${id}: ${JSON.stringify(findingOf(r, id)?.evidence)}`);
+});

@@ -299,7 +299,9 @@ export function checkPages(site) {
         else if (pg?.n > 1 && (cp?.n ?? 1) === 1 && slashOnly(cp?.first ?? toCrawl(c.href), pg.first))
           add("pagination-canonical-first", u, `→ ${c.href}`);
         else if (!samePath(toCrawl(c.href), u)) add("canonical-not-self", u, `→ ${c.href}`);
-        const t = pages.get(clean(toCrawl(c.href))),
+        // A rate-limited target is noted as busy, not judged.
+        const hit = pages.get(clean(toCrawl(c.href))),
+          t = hit && !rateLimited(hit) ? hit : undefined,
           chain = t?.html && canonicalElsewhere(t);
         if (t && (t.status !== 200 || (t.chain && t.chain.length > 1)))
           add("canonical-bad-target", u, `${c.href} → ${t.chain && t.chain.length > 1 ? "redirect" : t.status}`);
@@ -569,7 +571,7 @@ export function checkPages(site) {
     if (smSet.size && !smSet.has(p.url) && !smSet.has(u)) add("missing-from-sitemap", u);
     for (const b of p.crumbs.slice(0, -1)) {
       const t = pages.get(clean(toCrawl(b)));
-      if (t && t.status !== 200) add("breadcrumb-dead-level", u, `${b} → ${t.status}`);
+      if (t && t.status !== 200 && !rateLimited(t)) add("breadcrumb-dead-level", u, `${b} → ${t.status}`);
     }
   }
   for (const [u, d] of napDrift(
