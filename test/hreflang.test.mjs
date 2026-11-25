@@ -422,6 +422,20 @@ test("a Translate widget is flagged on a one-language site, not on one with real
   );
 });
 
+test("language versions on a URL parameter are flagged once for the site, from the site's own links", () => {
+  const linking = (path, ...urls) =>
+    page(path, [], { lang: "en", links: urls.map(u => ({ url: LOCAL + u, text: "" })) });
+  const found = languages([
+    linking("/", "/about/", "/?page=2", "/stores/?loc=london", "/search/?hl=", "/?lang=x-default"),
+    linking("/about/", "/about/?lang=fr", "/about/?hl=de-AT"),
+    linking("/contact/", "/contact/?locale=en_GB", "/about/?lang=fr"),
+  ]);
+  assert.deepEqual(found, [
+    { key: "lang-parameter", path: "/about/", detail: "3 address(es) linked from 2 page(s), e.g. /about/?lang=fr" },
+  ]);
+  assert.deepEqual(languages([linking("/", "/?loc=gb", "/?lang=english")]), [], "not language codes");
+});
+
 test("untranslated copies, lang=auto, a Translate widget and inLanguage mismatches are flagged; a properly translated pair isn't", async () => {
   const TITLE = "Boiler repair and heating service in your area";
   const WIDGET =

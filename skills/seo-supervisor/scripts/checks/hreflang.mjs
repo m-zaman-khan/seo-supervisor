@@ -111,6 +111,13 @@ export const CHECKS = {
     "The widget translates the page in the visitor's browser, on the same URL, after they pick a language. Google indexes the text the page shows and recommends a separate URL for each language version, so search engines see only the original language and the translations never appear in search.",
     "For languages that matter, publish translated pages on their own URLs (`/de/`, `de.example.com`) linked with hreflang. Keep the widget only as an extra for the other languages.",
   ],
+  "lang-parameter": [
+    "META-08",
+    "low",
+    () => "The site switches language with a URL parameter",
+    "The site's own links change the language with a parameter such as `?lang=de`, `?hl=de`, `?locale=de` or `?loc=de`. Google's guide to multilingual sites calls URL parameters (`site.com?loc=de`) \"Not recommended\" for language versions: visitors can't tell the language from the address, and the versions are hard to tell apart by URL.",
+    "Give each language its own folder, subdomain or country domain (`/de/`, `de.example.com`, `example.de`), linked with hreflang, and 301-redirect the parameter URLs to them.",
+  ],
   // Raised by checks/bots.mjs compareLanguages.
   "lang-redirect": [
     "META-08",
@@ -333,8 +340,13 @@ const dice = (a, b) => {
   return (2 * n) / (a.size + b.size);
 };
 
+const LANG_PARAM = /^(lang|hl|locale|loc)$/i;
+const langParam = u =>
+  [...new URL(u).searchParams].some(
+    ([k, v]) => LANG_PARAM.test(k) && v.toLowerCase() !== "x-default" && validCode(v.replace(/_/g, "-")),
+  );
 // pages: the indexable crawled pages, with merged hreflang, lang, title, shingles (5-word sets of the main text),
-// hreflangDisagree, translateWidget and inLanguage.
+// hreflangDisagree, translateWidget, inLanguage and links.
 export function checkLanguages(pages, { add, origin }) {
   const byPath = new Map(pages.map(p => [pathKey(new URL(p.finalUrl)), p]));
   const ent = new Map(pages.map(p => [p, entriesOf(p, origin).filter(e => e.lang !== "x-default")]));
@@ -418,6 +430,17 @@ export function checkLanguages(pages, { add, origin }) {
       }
     }
     if (missing.size) add("hreflang-missing-version", u, [...missing.values()].join("; "));
+  }
+  // Language codes in the site's own links, en_US read as en-US.
+  // https://developers.google.com/search/docs/specialty/international/managing-multi-regional-sites
+  const byParam = pages.flatMap(p => (p.links || []).filter(l => langParam(l.url)).map(l => [p.finalUrl, l.url]));
+  if (byParam.length) {
+    const at = new URL(byParam[0][1]);
+    add(
+      "lang-parameter",
+      byParam[0][0],
+      `${new Set(byParam.map(([, l]) => l)).size} address(es) linked from ${new Set(byParam.map(([p]) => p)).size} page(s), e.g. ${at.pathname}${at.search}`,
+    );
   }
   // The widget as the site's only translation: every page is in one language, and none lists versions in two.
   const widget = pages.filter(p => p.translateWidget);
