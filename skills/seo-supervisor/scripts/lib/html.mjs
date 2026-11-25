@@ -48,11 +48,25 @@ export function attrs(tag) {
 // count. Returns the index and the tag that ended it as written, spaces collapsed ("</head>", "<img src=x>"), or
 // { at: -1, by: null }.
 // https://developers.google.com/search/docs/crawling-indexing/valid-page-metadata
+// Text outside any tag other than these five spaces ends it too (a PHP notice, a stray U+FEFF from an included file),
+// as the HTML parser closes the head there; by is then the text, quoted and cut.
+// https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inhead
 const HEAD_OK = /^(html|head|title|meta|link|script|style|base|noscript|template)$/,
-  RAW = /^(script|style|template|noscript|title)$/;
+  RAW = /^(script|style|template|noscript|title)$/,
+  TEXT = /[^\t\n\f\r ][^<]*/;
+const said = t => {
+  const s = t
+    .replace(/\uFEFF/g, "U+FEFF")
+    .replace(/[\t\n\f\r ]+/g, " ")
+    .trimEnd();
+  return `"${s.length > 78 ? s.slice(0, 77) + "…" : s}"`;
+};
 export function headEndOf(html) {
-  const tag = /<!--[\s\S]*?-->|<(\/?)([a-z][\w-]*)[^>]*>/gi;
-  for (let m; (m = tag.exec(html));) {
+  // A quoted attribute value may hold a ">", and a doctype or <?xml ?> isn't text.
+  const tag = /<!--[\s\S]*?-->|<[!?][^>]*>|<(\/?)([a-z][\w-]*)(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+  for (let m, from = 0; (m = tag.exec(html)); from = tag.lastIndex) {
+    const text = TEXT.exec(html.slice(from, m.index));
+    if (text) return { at: from + text.index, by: said(text[0]) };
     if (!m[2]) continue;
     const t = m[2].toLowerCase();
     if (m[1] ? t === "head" : !HEAD_OK.test(t)) return { at: m.index, by: m[0].replace(/\s+/g, " ") };

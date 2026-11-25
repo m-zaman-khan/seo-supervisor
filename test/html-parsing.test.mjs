@@ -230,18 +230,50 @@ test("lateHead: the head ends at the first element the head can't hold, and cano
   );
 });
 
+// The HTML parser closes the head at any character token other than tab, LF, FF, CR and space.
+// https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inhead
+test("lateHead: stray text in or before the head ends it too (a PHP notice, a stray character, a byte order mark)", () => {
+  const tags = '<link rel="canonical" href="/x/"><meta name="robots" content="noindex">';
+  const notice = "Notice: Undefined index: page in /var/www/inc/header.php on line 12";
+  for (const [html, at] of [
+    [`${notice}\n<!doctype html><html><head><title>T</title>${tags}</head><body></body></html>`, `"${notice}"`],
+    [`<html><head><meta charset="utf-8">\uFEFF<title>T</title>${tags}</head><body></body></html>`, '"U+FEFF"'],
+    [`<html><head><title>T</title>&nbsp;${tags}</head><body></body></html>`, '"&nbsp;"'],
+    [`<html>x<head>${tags}</head><body></body></html>`, '"x"'],
+  ]) {
+    assert.ok(lateHead(html).includes("canonical"), html);
+    assert.equal(read(html).pageChecks.lateAt, at, html);
+  }
+  assert.equal(
+    read(`<html><head>${"Warning: ".repeat(20)}${tags}</head><body></body></html>`).pageChecks.lateAt,
+    `"${"Warning: ".repeat(9).slice(0, 77)}…"`,
+    "long text is cut",
+  );
+  assert.deepEqual(
+    lateHead(
+      `<!DOCTYPE html>\n<?xml version="1.0"?>\n<html>\n\t<head>\r\n <meta name="description" content="Fast -> cheap, 'quoted' > fine"> <!-- note --> <![if !IE]><![endif]>\n<script>var a = 1 < 2;</script><title>A & B</title>${tags}</head><body></body></html>`,
+    ),
+    [],
+    "spaces, comments, a doctype and a > inside a quoted value don't end it",
+  );
+});
+
 test("a crawl: head-tags-late names the element that ended Google's head", async () => {
   const dir = tmp(),
     out = join(tmp(), "crawl.json");
   const words = "Our engineers fix leaks, radiators and hot water faults across the city every day. ".repeat(6);
-  mkdirSync(join(dir, "px"), { recursive: true });
+  for (const p of ["px", "bom"]) mkdirSync(join(dir, p), { recursive: true });
   writeFileSync(
     join(dir, "index.html"),
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Boiler repairs in Leeds</title></head><body><main><h1>Boiler repairs</h1><p>${words}</p><a href="/px/">Pixel</a></main></body></html>`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Boiler repairs in Leeds</title></head><body><main><h1>Boiler repairs</h1><p>${words}</p><a href="/px/">Pixel</a> <a href="/bom/">BOM</a></main></body></html>`,
   );
   writeFileSync(
     join(dir, "px", "index.html"),
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Boiler servicing in Leeds</title><img src="/pixel.gif" alt=""><link rel="canonical" href="https://site.example/px/"></head><body><main><h1>Boiler servicing</h1><p>${words}</p></main></body></html>`,
+  );
+  writeFileSync(
+    join(dir, "bom", "index.html"),
+    `<!doctype html><html lang="en"><head><meta charset="utf-8">\uFEFF<title>Radiator repairs in Leeds</title><link rel="canonical" href="https://site.example/bom/"></head><body><main><h1>Radiator repairs</h1><p>${words}</p></main></body></html>`,
   );
   writeFileSync(join(dir, "robots.txt"), "User-agent: *\nAllow: /\n");
   const site = await serve(dir);
@@ -259,10 +291,13 @@ test("a crawl: head-tags-late names the element that ended Google's head", async
     await site.close();
   }
   const f = JSON.parse(readFileSync(out, "utf8")).findings.find(f => f.check === "head-tags-late");
-  assert.deepEqual(
-    f?.evidence.map(e => [new URL(e.url).pathname, e.detail]),
-    [["/px/", 'in the body: canonical (Google\'s head ends at <img src="/pixel.gif" alt="">)']],
-  );
+  assert.deepEqual(f?.evidence.map(e => [new URL(e.url).pathname, e.detail]).sort(), [
+    [
+      "/bom/",
+      'in the body: title, canonical (the HTML parser ends the head at the text "U+FEFF"; inferred, as Google names only elements)',
+    ],
+    ["/px/", 'in the body: canonical (Google\'s head ends at <img src="/pixel.gif" alt="">)'],
+  ]);
 });
 
 test("hreflang is read from the head as Google reads it: one after an <img> in the head is late, and not counted", () => {
