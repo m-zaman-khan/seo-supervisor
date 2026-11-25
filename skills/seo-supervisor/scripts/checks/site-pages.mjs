@@ -369,11 +369,20 @@ export function checkPages(site) {
     const card = p.twitterCard?.trim().toLowerCase();
     if (card && !["summary", "summary_large_image", "app", "player"].includes(card))
       add("twitter-card-invalid", u, `“${p.twitterCard}”`);
+    // Open Graph's URL type is an absolute http:// or https:// URL. https://ogp.me
+    const notAbsolute = [
+      ["og:image", p.ogImage],
+      ["og:url", p.ogUrl],
+    ].filter(([, v]) => v && !/^https?:\/\//i.test(v.trim()));
+    if (notAbsolute.length) add("og-not-absolute", u, notAbsolute.map(([k, v]) => `${k} ${v}`).join(" · "));
     if (p.ogImage) {
       if (!card) add("twitter-card-missing", u);
       if (!p.ogImageSized) add("og-image-no-size", u);
       const src = urlOr(p.ogImage, p.base),
         c = src && clean(toCrawl(src.href));
+      // Files read from the site are also judged by their bytes (checks/assets.mjs).
+      const ext = src?.pathname.match(/\.(svg|avif)$/i)?.[1];
+      if (ext) add("og-image-format", u, `${src.href} · ${ext.toUpperCase()}`);
       if (c && new URL(c).origin === START_ORIGIN && !shareImages.has(c))
         shareImages.set(c, { src: src.href, page: u });
     }

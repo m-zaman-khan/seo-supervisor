@@ -555,6 +555,14 @@ export const CHECKS = {
     "Shares then point at a different URL from the one search engines rank, splitting share counts and signals.",
     "Build og:url from the same value as the canonical in the metadata helper.",
   ],
+  // https://ogp.me
+  "og-not-absolute": [
+    "META-04",
+    "low",
+    n => `${n} page(s) give og:image or og:url without the site's address`,
+    "The Open Graph protocol defines its URLs as full addresses starting with http:// or https://. A relative one (`/images/share.png`, or `//cdn.example.com/share.png` with no scheme) leaves each platform to guess the rest, so a shared link can show no picture or point at the wrong page.",
+    "Write og:image and og:url as full https:// URLs on the public site, built from one setting such as Next.js `metadataBase`.",
+  ],
   "robots-conflict": [
     "META-06",
     "high",
@@ -675,6 +683,16 @@ export const CHECKS = {
     n => `${n} share image(s) don't load`,
     "The og:image URL doesn't return an image, so shared links show no picture and Google can't use it as the page's thumbnail.",
     "Point og:image at an absolute URL on the public site that returns the image with status 200. A moved file or the wrong host in the metadata helper is the usual cause.",
+  ],
+  // X's cards take JPG, PNG, WEBP and GIF only; Facebook's sharing images page names no formats.
+  // https://developer.x.com/cards/markup
+  // https://developers.facebook.com/docs/sharing/webmasters/images/
+  "og-image-format": [
+    "META-04",
+    "low",
+    n => `${n} share image(s) are SVG or AVIF, which X doesn't show`,
+    "X's card guide supports JPG, PNG, WEBP and GIF share images and says SVG isn't supported, so on X a link to these pages gets a card with no picture. Facebook and LinkedIn don't say which formats they take, so a JPG or PNG is the safe choice everywhere.",
+    "Point og:image (and twitter:image, if set) at a JPG or PNG of at least 1200 × 630 px. Keep SVG or AVIF for images on the page itself.",
   ],
   "og-image-no-size": [
     "META-04",

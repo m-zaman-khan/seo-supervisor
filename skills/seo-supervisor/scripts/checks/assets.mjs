@@ -127,7 +127,17 @@ export async function checkAssets(site, { images, shareImages }) {
     }
     const size = imageSize(r.bytes);
     if (!size) {
+      const head = r.bytes.toString("latin1", 0, 100),
+        format =
+          /svg/i.test(r.type) || /^\s*(<\?xml|<svg)/i.test(head)
+            ? "SVG"
+            : /avif/i.test(r.type) || /^ftypavi[fs]/.test(head.slice(4))
+              ? "AVIF"
+              : null;
       if (/html/.test(r.type)) add("og-image-broken", page, `${src} → an HTML page, not an image`);
+      // A file name ending .svg or .avif was flagged by checkPages already.
+      else if (format && !/\.(svg|avif)$/i.test(new URL(src).pathname))
+        add("og-image-format", page, `${src} · ${format}`);
       continue;
     } // SVG, AVIF: size unknown
     shareRead++;
