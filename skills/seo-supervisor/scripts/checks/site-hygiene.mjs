@@ -1,14 +1,15 @@
 // @ts-check
-// Duplicate analytics, exposed keys, hidden links, review and event schema, app link files, PDFs and Markdown copies.
-import { HIDDEN_MIN, PDF_PAGES, JS_CAPS, APP_FILES, secretsIn, appFile } from "./hygiene.mjs";
+// Duplicate analytics, exposed keys, hidden links and AI instructions, local addresses, review and event schema, app link
+// files, PDFs and Markdown copies.
+import { HIDDEN_MIN, PDF_PAGES, JS_CAPS, APP_FILES, secretsIn, appFile, devLeftovers } from "./hygiene.mjs";
 import { pathKey, upTo, urlOr } from "../crawl/fetch.mjs";
 import { pool } from "../crawl/queue.mjs";
 import { NOSPACE_RUN } from "../lib/html.mjs";
 import { quote } from "../lib/findings.mjs";
 import { mainWords as pickMainWords } from "../keyword-ideas.mjs";
 
-// Analytics and secret keys are checked on every page read, since both matter on pages search engines skip too; the
-// rest only on indexable pages. UA is the crawler's user agent, sent for the app link files.
+// Analytics, secret keys and local addresses are checked on every page read, since they matter on pages search engines
+// skip too; the rest only on indexable pages. UA is the crawler's user agent, sent for the app link files.
 export async function hygieneChecks(site, UA) {
   const {
     htmlPages,
@@ -16,7 +17,9 @@ export async function hygieneChecks(site, UA) {
     add,
     notes,
     extra,
+    start: START,
     startOrigin: START_ORIGIN,
+    expectOrigin: EXPECT_ORIGIN,
     conc: CONC,
     get,
     indexable,
@@ -31,10 +34,16 @@ export async function hygieneChecks(site, UA) {
     own = home?.hygieneSignals?.schema.orgs || [];
   const ownId = new Set(own.map(o => o.id).filter(Boolean)),
     ownName = new Set(own.map(o => key(o.name)).filter(Boolean));
+  let devPages = 0,
+    devExample = "";
   for (const p of read) {
     const h = p.hygieneSignals,
       u = p.finalUrl;
     if (h.analytics.length) add("analytics-tag-twice", u, h.analytics.join("; "));
+    const dev = devLeftovers(h.dev, START, EXPECT_ORIGIN);
+    if (dev.found.length)
+      add("dev-address", u, `${dev.found.length} address(es), e.g. ${dev.found[0].url} (${dev.found[0].kind})`);
+    if (dev.devOnly.length && !devPages++) devExample = dev.devOnly[0].url;
     if (h.keys.length) add("secret-key-exposed", u, h.keys.join("; "));
     // Keeps the key's words out of the words file.
     if (h.scrub.length && typeof p.mainWordsText === "string") {
@@ -67,6 +76,10 @@ export async function hygieneChecks(site, UA) {
         self.map(x => `${x.kind} “${x.name || x.id}”${x.type ? ` (${x.type})` : ""}`).join("; "),
       );
   }
+  if (devPages)
+    notes.push(
+      `${devPages} page(s) link to or load other local addresses, e.g. ${quote(devExample)}. That's normal on a local build when they come from development settings, such as an API or image server on another port; check that the production build fills them from production settings, or crawl staging or the live site, where they count as findings (dev-address, CRAWL-07).`,
+    );
   // Builds often bake a server setting into the scripts browsers get. Each on-site script is read once, most-loaded
   // first, without following redirects, so no other host is asked; an HTML answer (an app shell served for every path)
   // is skipped, and source maps aren't read. JS_CAPS are local limits. A script that redirects isn't read; follow

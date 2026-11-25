@@ -1,9 +1,10 @@
 // @ts-check
-// Duplicate analytics tags, exposed secret keys, CSS-hidden links and AI instructions, and app link files. Every cut-off
-// is a local choice. HTML is read with regexes, as in the crawler; swap in a real parser if a site breaks them.
-import { attrs, decode } from "../lib/html.mjs";
+// Duplicate analytics tags, exposed secret keys, CSS-hidden links and AI instructions, local addresses, and app link
+// files. Every cut-off is a local choice. HTML is read with regexes, as in the crawler; swap in a real parser if a site
+// breaks them.
+import { attrs, decode, tagsOf } from "../lib/html.mjs";
 import { quote } from "../lib/findings.mjs";
-import { isPublic } from "../lib/net.mjs";
+import { isPublic, loopback } from "../lib/net.mjs";
 import { ANTHROPIC_KEY, OPENAI_KEY } from "../lib/redact.mjs";
 
 export const HIDDEN_MIN = 3; // links to other sites hidden on one page before it's flagged
@@ -271,6 +272,66 @@ export function aiInstructions(html) {
   for (const [tag] of tags.matchAll(/<[a-z][\w-]*\s[^>]*\bdata-[^>]*>/gi))
     for (const [k, v] of Object.entries(attrs(tag))) if (k.startsWith("data-")) look(`a ${k} attribute`, flat(v));
   return out;
+}
+
+// ---------- local and private addresses (CRAWL-07) ----------
+// [tag, attribute, what it is]. Canonicals and hreflang links are canonical-origin's and the hreflang checks'.
+const POINTS = [
+  ["a", "href", "link"],
+  ["img", "src", "image"],
+  ["img", "srcset", "image"],
+  ["source", "src", "media file"],
+  ["source", "srcset", "image"],
+  ["script", "src", "script"],
+  ["link", "href", "file"],
+  ["form", "action", "form"],
+  ["iframe", "src", "frame"],
+  ["video", "src", "video"],
+  ["video", "poster", "image"],
+  ["audio", "src", "audio"],
+];
+const SHARE_IMAGE = /^(?:og:image(?::url|:secure_url)?|twitter:image)$/i;
+/** What a page points at that only a local machine or network can reach, as [{ kind, url }]: file:// URLs, Windows
+ * drive paths (C:\…, read as a c: scheme), and web addresses isPublic refuses. resolve(s) gives a URL or null. */
+export function localAddresses(html, resolve) {
+  const h = noComments(html).replace(/<(script|style)\b([^>]*)>[\s\S]*?<\/\1\s*>/gi, "<$1$2>");
+  const out = new Map();
+  const look = (kind, s) => {
+    const x = s?.trim() ? resolve(s.trim()) : null;
+    if (
+      x &&
+      !out.has(x.href) &&
+      (x.protocol === "file:" || /^[a-z]:$/.test(x.protocol) || (/^https?:$/.test(x.protocol) && !isPublic(x.href)))
+    )
+      out.set(x.href, { kind, url: x.href });
+  };
+  for (const [tag, at, kind] of POINTS)
+    for (const a of tagsOf(h, tag)) {
+      if (tag === "link" && /\b(?:canonical|alternate)\b/i.test(a.rel || "")) continue;
+      if (at === "srcset") for (const c of (a.srcset || "").split(",")) look(kind, c.trim().split(/\s+/)[0]);
+      else look(kind, a[at]);
+    }
+  for (const m of tagsOf(h, "meta")) if (SHARE_IMAGE.test(m.property || m.name || "")) look("share image", m.content);
+  return [...out.values()];
+}
+/** A page's local addresses, less the site's own: the crawled host (which a framework fills in from the request), its
+ * loopback names on the same port, and the public origin. On a crawl of a local or private address, other local web
+ * addresses are likely development settings, so only files on disk are found; the rest are devOnly. */
+export function devLeftovers(addrs, start, expectOrigin) {
+  const localCrawl = !isPublic(start.href),
+    found = [],
+    devOnly = [];
+  for (const d of addrs) {
+    const x = new URL(d.url);
+    if (
+      x.origin === expectOrigin ||
+      x.host === start.host ||
+      (loopback(x.hostname) && loopback(start.hostname) && x.port === start.port)
+    )
+      continue;
+    (localCrawl && /^https?:$/.test(x.protocol) ? devOnly : found).push(d);
+  }
+  return { found, devOnly };
 }
 
 // ---------- app link files ----------

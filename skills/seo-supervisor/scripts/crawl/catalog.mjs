@@ -1195,6 +1195,13 @@ Object.assign(CHECKS, {
     "A link or image address that isn't a valid URL, such as `https://` with no host or a host with a space in it, leads nowhere: browsers and crawlers can't follow the link or load the image. It's usually a template that built the address from an empty or wrong setting.",
     "Fix the template or content that builds these addresses so each is a full URL (`https://www.example.com/page/`) or a path (`/page/`).",
   ],
+  "dev-address": [
+    "CRAWL-07",
+    "medium",
+    n => `${n} page(s) link to or load files from a local or private address`,
+    "These pages link to, load or send a form to an address that only the machine or network that built them can reach: localhost or 127.0.0.1, a private network address (10.x, 172.16–31.x, 192.168.x), a name with no dot or one ending in .local, .internal, .lan, .test, .localhost or .home.arpa, a file:// address or a Windows drive path (C:\\…). For visitors and search engines these links are broken, the images, scripts and styles don't load, and the forms go nowhere. It's usually a development setting that went live, such as a base URL or API address, or a file linked from a folder on someone's computer. The crawled site's own host and its public address don't count, since frameworks fill those in from the address they were asked for. It's fine in a tutorial that tells readers to open a server on their own machine.",
+    "Build these addresses from production settings (one site URL and API URL setting per environment), or write them as paths on the site (`/images/van.jpg`). Upload files that are linked from a computer's folders, and link to their address on the site.",
+  ],
 });
 Object.assign(CHECKS, {
   "schema-placeholder": [

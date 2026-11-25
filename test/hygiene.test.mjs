@@ -11,6 +11,8 @@ import {
   secretsIn,
   hiddenLinks,
   aiInstructions,
+  localAddresses,
+  devLeftovers,
   appPromo,
   appFile,
 } from "../skills/seo-supervisor/scripts/checks/hygiene.mjs";
@@ -239,6 +241,83 @@ test("aiInstructions: text addressed to AI tools in comments, hidden elements an
     ["a data attribute naming AI", '<div data-feature="AI assistants for plumbers">x</div>'],
   ])
     assert.deepEqual(aiInstructions(html), [], why);
+});
+
+// ---------- local and private addresses ----------
+const at = base => s => {
+  try {
+    return new URL(s, base);
+  } catch {
+    return null;
+  }
+};
+test("localAddresses: links, images, scripts, forms and share images pointing at local or private hosts, or files on disk", () => {
+  const html = `<head><link rel="stylesheet" href="http://localhost:8080/app.css"><link rel="canonical" href="http://localhost:3000/"><meta property="og:image" content="http://127.0.0.1:3000/og.png"><script src="http://192.168.1.20:5173/main.js"></script></head><body><a href="http://intranet/wiki">Wiki</a><a href="https://www.northwind.example/">Home</a><img src="file:///Users/jo/site/van.jpg" alt="Van"><img srcset="/a.jpg 1x, http://api.local/b.jpg 2x" alt=""><form action="http://10.0.0.5/contact"></form><iframe src="http://cms.test/embed"></iframe><a href="C:\\site\\price-list.pdf">Prices</a><a href="mailto:jo@localhost">Mail</a><!-- <a href="http://localhost:9999/">old</a> --></body>`;
+  assert.deepEqual(
+    localAddresses(html, at("https://www.northwind.example/")).map(d => `${d.kind} ${d.url}`),
+    [
+      "link http://intranet/wiki",
+      "link c:\\site\\price-list.pdf",
+      "image file:///Users/jo/site/van.jpg",
+      "image http://api.local/b.jpg",
+      "script http://192.168.1.20:5173/main.js",
+      "file http://localhost:8080/app.css",
+      "form http://10.0.0.5/contact",
+      "frame http://cms.test/embed",
+      "share image http://127.0.0.1:3000/og.png",
+    ],
+    "the canonical is canonical-origin's, and comments and mailto: don't count",
+  );
+});
+
+test("devLeftovers: the crawled host and the public origin are the site's own; on a local crawl only files on disk are findings", () => {
+  const addrs = [
+    { kind: "link", url: "http://localhost:3000/about/" },
+    { kind: "image", url: "http://127.0.0.1:3000/og.png" },
+    { kind: "script", url: "http://localhost:8000/api.js" },
+    { kind: "image", url: "file:///Users/jo/van.jpg" },
+    { kind: "link", url: "https://www.northwind.example/" },
+  ];
+  const local = devLeftovers(addrs, new URL("http://localhost:3000/"), "https://www.northwind.example");
+  assert.deepEqual(
+    [local.found.map(d => d.url), local.devOnly.map(d => d.url)],
+    [["file:///Users/jo/van.jpg"], ["http://localhost:8000/api.js"]],
+    "localhost and 127.0.0.1 on the crawled port are the crawled server",
+  );
+  const live = devLeftovers(addrs, new URL("https://staging.northwind.example/"), "https://www.northwind.example");
+  assert.deepEqual(
+    [live.found.map(d => d.url), live.devOnly],
+    [
+      [
+        "http://localhost:3000/about/",
+        "http://127.0.0.1:3000/og.png",
+        "http://localhost:8000/api.js",
+        "file:///Users/jo/van.jpg",
+      ],
+      [],
+    ],
+  );
+});
+
+test("the crawl flags a file on disk as a dev leftover, notes other local servers, and leaves the crawled server alone", async () => {
+  const { r } = await crawlSite(url => ({
+    "/": page("Boiler repairs in Leeds", {
+      body: `<a href="${url}/about/">About</a><img src="${url.replace("127.0.0.1", "localhost")}/img/van.jpg" alt="Van"><img src="http://localhost:1337/uploads/boiler.jpg" alt="Boiler">`,
+    }),
+    "/about/": page("About our engineers", { body: '<a href="file:///C:/site/prices.pdf">Prices</a>' }),
+  }));
+  assert.deepEqual(byPath(r, "dev-address"), {
+    "/about/": "1 address(es), e.g. file:///C:/site/prices.pdf (link)",
+  });
+  assert.deepEqual([findingOf(r, "dev-address").rule, findingOf(r, "dev-address").severity], ["CRAWL-07", "medium"]);
+  assert.ok(
+    r.notes.some(n =>
+      /1 page\(s\) link to or load other local addresses, e\.g\. "http:\/\/localhost:1337\/uploads\/boiler\.jpg"/.test(
+        n,
+      ),
+    ),
+    r.notes.join("\n"),
+  );
 });
 
 // ---------- app link files ----------
@@ -496,15 +575,16 @@ test("schema-check reports a rating outside its scale as an error under SCHEMA-0
 });
 
 // ---------- the crawl ----------
+// pages may be a function of the server's URL, for pages that name the crawled address itself.
 async function crawlSite(pages, files = {}) {
   const dir = tmp(),
     out = join(tmp(), "crawl.json");
-  for (const [p, html] of Object.entries(pages)) {
+  writeFileSync(join(dir, "robots.txt"), "User-agent: *\nAllow: /\n");
+  const site = await serve(dir, { files });
+  for (const [p, html] of Object.entries(typeof pages === "function" ? pages(site.url) : pages)) {
     mkdirSync(join(dir, p), { recursive: true });
     writeFileSync(join(dir, p, "index.html"), html);
   }
-  writeFileSync(join(dir, "robots.txt"), "User-agent: *\nAllow: /\n");
-  const site = await serve(dir, { files });
   let run;
   try {
     run = await node([join(SCRIPTS, "seo-crawl.mjs"), "--url", site.url, "--site-origin", ORIGIN, "--out", out]);
