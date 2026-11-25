@@ -212,6 +212,8 @@ export function robotsLint(txt) {
       const v = line.slice(c + 1).trim();
       if (v && !/^https?:\/\//i.test(v)) out.push(["robots-sitemap-relative", at]);
     } else if (key === "noindex") out.push(["robots-noindex", at]);
+    else if (key === "content-signals")
+      skipped(`is spelt ${line.slice(0, c).trim()}, but the field is Content-Signal, singular`);
     else if (!OTHER_FIELDS.has(key)) skipped("has an unknown field");
   });
   const bytes = Buffer.byteLength(txt);

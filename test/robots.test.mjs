@@ -333,3 +333,13 @@ test("robots.txt paths and URLs are compared percent-encoded, so Disallow: /übe
   ])
     assert.equal(allowedBy(g, path), allowed, path);
 });
+
+test("a Content-Signals: line is told the field is Content-Signal, singular", async () => {
+  const { robotsLint } = await import("../skills/seo-supervisor/scripts/checks/robots.mjs");
+  assert.deepEqual(robotsLint("User-agent: *\nContent-Signals: search=yes, ai-train=no\nAllow: /\n"), [
+    [
+      "robots-line-ignored",
+      'line 2: "Content-Signals: search=yes, ai-train=no" is spelt Content-Signals, but the field is Content-Signal, singular, so crawlers skip it',
+    ],
+  ]);
+});
