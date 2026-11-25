@@ -4,10 +4,12 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "./serve.mjs";
+import { renderFindings } from "../skills/seo-supervisor/scripts/checks/render.mjs";
 import { SCRIPTS, node, tmp } from "./helpers.mjs";
 import {
   affiliateLinks,
   backTrap,
+  hashRoutes,
   identityDrift,
   identityNoId,
   lateHead,
@@ -432,6 +434,48 @@ test("undefinedIds: a reference with a #part on this site that no crawled page d
 });
 
 // ---------- the crawl ----------
+test("hashRoutes: views behind #/ or #!, the retired fragment meta tag, and page numbers after a #", () => {
+  assert.equal(
+    hashRoutes('<a href="#/about">About</a> <a href="/app/#!/contact">Contact</a> <a href="#/">Home</a>'),
+    "links to views after a # (#/about, #!/contact)",
+  );
+  assert.equal(
+    hashRoutes('<head><meta name="fragment" content="!"></head>'),
+    '<meta name="fragment"> (the AJAX crawling scheme Google retired)',
+  );
+  assert.equal(
+    hashRoutes('<a href="#page=2">2</a> <a href="#page=3">3</a>'),
+    "page numbers after a # (#page=2, #page=3)",
+  );
+  assert.equal(
+    hashRoutes('<a href="#/about">About</a> <a href="#top">Top</a> <a href="#!">Menu</a>'),
+    null,
+    "one view link",
+  );
+  assert.equal(
+    hashRoutes('<a href="#section-2">Two</a> <script>x = "<a href=\\"#/a\\"></a><a href=\\"#/b\\"></a>"</script>'),
+    null,
+    "jump links, and links in scripts",
+  );
+});
+
+test("a page that routes or pages with # addresses is flagged; renders flag it only when the server HTML doesn't show it", async () => {
+  const r = await crawlSite({
+    "/": page("Boiler repairs and servicing in Leeds", { body: '<a href="/app/">App</a> <a href="#main">Skip</a>' }),
+    "/app/": page("Book a boiler service", { body: '<a href="#/book">Book</a> <a href="#/prices">Prices</a>' }),
+  });
+  const f = findingOf(r, "hash-routing");
+  assert.deepEqual([f?.rule, f?.severity], ["REND-06", "medium"]);
+  assert.deepEqual(byPath(r, "hash-routing"), { "/app/": "links to views after a # (#/book, #/prices)" });
+  const found = [],
+    routed = '<html><body><a href="#/book">Book</a> <a href="#/prices">Prices</a></body></html>';
+  renderFindings("https://a.example/", "<html><body><div id=root></div></body></html>", routed, {
+    add: (k, u, d) => found.push([k, d]),
+  });
+  renderFindings("https://a.example/b/", routed, routed, { add: (k, u, d) => found.push([k, d]) });
+  assert.deepEqual(found, [["hash-routing", "after JavaScript runs: links to views after a # (#/book, #/prices)"]]);
+});
+
 test("the crawl flags each check on its own page, at low severity under the owning rule, and the clean pages stay clean", async () => {
   const late = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${ld(ORG, SITE)}</head><body><main><h1>Boiler servicing prices</h1><p>${COPY}</p></main><title>Boiler servicing prices in Leeds</title><meta name="description" content="What a boiler service costs in Leeds."><link rel="canonical" href="https://site.example/late/"></body></html>`;
   const links = [

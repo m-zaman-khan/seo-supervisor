@@ -44,6 +44,13 @@ export const CHECKS = {
     `The page's structured data marks a section as paid (\`isAccessibleForFree: false\`, with \`hasPart\` naming its CSS class), but the HTML this crawler got without logging in already holds ${PAID_WORDS} or more words in that section (our own cut-off). Google says sending the full text and hiding it with JavaScript "isn't a reliable way to limit access": anyone can read it in the page source or with scripts turned off. Google adds that it makes it hard for Google to tell which content is paid and which isn't. This is fine if the page is free to this visitor on purpose, such as a metered site's free articles. Separately, Apple's Applebot doesn't use pages marked \`isAccessibleForFree: false\` as context for AI answers in Apple products; that follows the page-level markup, whatever the HTML holds.`,
     'Send the paid section only once the server has confirmed the visitor may read it; Google says the paywall should provide the full content only "once the subscription status is confirmed". Keep the paywall structured data as it is.',
   ],
+  "hash-routing": [
+    "REND-06",
+    "medium",
+    n => `${n} page(s) use # addresses for their views or page numbers`,
+    "Google ignores the part of an address after a `#`, so views a script shows at `#/prices` or `#!/prices`, and page numbers written as `#page=2`, aren't pages of their own to Google. Its JavaScript SEO basics page says not to use fragments to load different content, as Googlebot can't reliably resolve those URLs, and its pagination guide says not to put page numbers after a `#`. `#!` addresses and `<meta name=\"fragment\">` belong to the AJAX crawling scheme, which Google stopped using in 2018. Two or more view links count (our own line), since a single `#/` link is often a placeholder.",
+    "Route with the History API, so each view has its own path (`/prices/`) that the server answers too. Most client routers have a mode for it (React Router's `createBrowserRouter`, Vue Router's `createWebHistory`, Angular without `useHash`). Put page numbers in the path or the query (`/blog/page/2/`, `?page=2`), linked with `<a href>`, and remove `<meta name=\"fragment\">`.",
+  ],
   // Google reads only the first 2 MB, accepts a canonical only in the head, ends the head at the first element it
   // can't hold, and reads robots meta anywhere. Next.js 15.2+ streams metadata into the body for all but its bot list.
   // https://developers.google.com/search/blog/2026/03/crawler-blog-post
@@ -177,6 +184,34 @@ export function backTrap(html) {
     if (push && pop && !USER.test(js) && AWAY.test(js.slice(pop.index, pop.index + 400)))
       return `an inline script calls history.${push[1]} with no click, and sends the visitor to another page on Back (popstate)`;
   }
+  return null;
+}
+
+// ---------- # addresses (REND-06) ----------
+// Google ignores fragments and can't reliably resolve views routed after a #. <meta name="fragment"> is the retired
+// AJAX crawling scheme's. Views count from two links, a local line.
+// https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics
+// https://developers.google.com/search/docs/specialty/ecommerce/pagination-and-incremental-page-loading
+// https://developers.google.com/search/blog/2017/12/rendering-ajax-crawling-pages
+const PAGE_HASH = /^#!?\/?(?:page|p|pg|paged)[=\/:_-]?\d+\/?$/i,
+  VIEW_HASH = /^#(?:!\/?|\/)[^\s/]/;
+export function hashRoutes(html) {
+  const h = strip(html),
+    frags = [
+      ...new Set(
+        [...h.matchAll(/<a\b[^>]*>/gi)]
+          .map(m => (attr(m[0], "href") || "").trim())
+          .filter(x => x.includes("#"))
+          .map(x => x.slice(x.indexOf("#"))),
+      ),
+    ];
+  const pages = frags.filter(f => PAGE_HASH.test(f)),
+    views = frags.filter(f => VIEW_HASH.test(f)),
+    eg = list => `(${list.slice(0, 2).join(", ")})`;
+  if (pages.length) return `page numbers after a # ${eg(pages)}`;
+  if (views.length >= 2) return `links to views after a # ${eg(views)}`;
+  if ([...h.matchAll(/<meta\b[^>]*>/gi)].some(m => (attr(m[0], "name") || "").toLowerCase() === "fragment"))
+    return '<meta name="fragment"> (the AJAX crawling scheme Google retired)';
   return null;
 }
 

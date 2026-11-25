@@ -31,6 +31,7 @@ import {
   ugcLinks,
   affiliateLinks,
   backTrap,
+  hashRoutes,
   paywallLeak,
   lateHead,
   schemaIds,
@@ -723,6 +724,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
       ),
     ],
     backTrap: backTrap(html),
+    hashRoutes: hashRoutes(html),
     paywall: paywallLeak(body, nodes),
     late,
     // The element that ended Google's head early (an <img>, an <iframe>), when tags came after it.

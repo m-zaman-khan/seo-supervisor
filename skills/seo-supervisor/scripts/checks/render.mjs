@@ -14,6 +14,7 @@ import { redact } from "../lib/redact.mjs";
 import { installedBrowser } from "../lib/settings-dir.mjs";
 import { jsonLdNodes, norm, stripNonContent, typesOf } from "../lib/html.mjs";
 import { privateIp } from "./outbound.mjs";
+import { hashRoutes } from "./page.mjs";
 
 export const CHECKS = {
   // Google asks sites not to change the canonical with JavaScript, and not all bots run it.
@@ -542,6 +543,9 @@ export function renderFindings(url, rawHtml, renderedHtml, { add, clientRendered
   if (head.length) add("render-changes-head", url, head.map(say).join("; "));
   if (text.length) add("render-changes-text", url, text.map(say).join("; "));
   if (gone) add("render-removes-text", url, `${gone.raw} words in the HTML, ${gone.rendered} after JavaScript runs`);
+  // The crawler flags what the server HTML shows, on pages it doesn't call client-rendered.
+  const routed = hashRoutes(renderedHtml);
+  if (routed && (clientRendered || !hashRoutes(rawHtml))) add("hash-routing", url, `after JavaScript runs: ${routed}`);
   if (body.length && !clientRendered) add("render-adds-content", url, body.map(say).join("; "));
 }
 
