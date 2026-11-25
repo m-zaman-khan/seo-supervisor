@@ -172,7 +172,7 @@ export async function fetchGoogle({
   const { startDate: prevStart, endDate: prevEnd } = periodBefore(days);
   const trafficChange = await readTrafficChange(c, days, traffic, pagesRead, prevStart, prevEnd);
   const dropStart = await readDropStart(c, days, prevStart, updates, crawlDates);
-  const { newQueries, lostQueries } = await readQueryChanges(c, days, queries, queriesRead, prevStart, prevEnd);
+  const { newQueries, lostQueries, before } = await readQueryChanges(c, days, queries, queriesRead, prevStart, prevEnd);
   const searchTypes = await readSearchTypes(c);
   const searchAppearance = await readAppearances(c);
   const { byDevice, byCountry } = await readDeviceAndCountry(c);
@@ -184,6 +184,7 @@ export async function fetchGoogle({
     queries,
     queriesRead,
     withSiteName(brand ?? crawl?.options?.brand, h),
+    before,
   );
   const inspection = await inspectPages(c, crawl, inspect, traffic, urls, trafficChange?.drops);
   const sitemaps = await readSitemaps(c);
@@ -456,11 +457,12 @@ async function readDropStart({ attempt, notes, sa, startDate, endDate }, days, p
 // listed may have had a few impressions there. https://developers.google.com/webmaster-tools/v1/searchanalytics/query
 async function readQueryChanges({ attempt, notes, prop, rowsFor }, days, queries, queriesRead, prevStart, prevEnd) {
   let newQueries = null,
-    lostQueries = null;
+    lostQueries = null,
+    before = null;
   if (2 * days + 2 <= 482 && queriesRead)
     await attempt(`the searches for ${prop} in Search Console for the period before`, SC_API, async () => {
-      const before = await rowsFor(["query"], { startDate: prevStart, endDate: prevEnd }),
-        had = new Set(before.map(r => r.keys[0])),
+      before = await rowsFor(["query"], { startDate: prevStart, endDate: prevEnd });
+      const had = new Set(before.map(r => r.keys[0])),
         has = new Set(queries.map(q => q.query));
       newQueries = queries
         .filter(q => q.impressions > 0 && !had.has(q.query))
@@ -480,7 +482,7 @@ async function readQueryChanges({ attempt, notes, prop, rowsFor }, days, queries
           "Only this period's top 25,000 searches could be read, so some of the searches that stopped may still show the site now and then.",
         );
     });
-  return { newQueries, lostQueries };
+  return { newQueries, lostQueries, before };
 }
 
 // Only the page dimension, which every type allows: Discover and Google News have no queries. Totals are the
@@ -554,9 +556,18 @@ async function readDeviceAndCountry({ attempt, sa }) {
 // https://developers.google.com/search/blog/2026/11/search-analytics-api-update
 // The period before is compared only when fully labelled, so a non-brand fall hidden by brand growth is noted.
 // Without the label, the query rows are split by the brand names (names, with the site's own name added), which leaves
-// out the anonymized queries.
+// out the anonymized queries. before: the period before's query rows, when readQueryChanges has them.
 const BRAND_FROM = "2026-02-21";
-async function readBrandSplit({ attempt, notes, sa, rowsFor }, days, prevStart, prevEnd, queries, queriesRead, names) {
+async function readBrandSplit(
+  { attempt, notes, sa, rowsFor },
+  days,
+  prevStart,
+  prevEnd,
+  queries,
+  queriesRead,
+  names,
+  before,
+) {
   let brandSplit = null;
   await attempt("the brand and non-brand split in Search Console", SC_API, async () => {
     const split = async (dates = {}) => {
@@ -597,7 +608,7 @@ async function readBrandSplit({ attempt, notes, sa, rowsFor }, days, prevStart, 
       );
       if (2 * days + 2 > 482) return;
       was = byNames(
-        (await rowsFor(["query"], { startDate: prevStart, endDate: prevEnd })).map(r => ({
+        (before ?? (await rowsFor(["query"], { startDate: prevStart, endDate: prevEnd }))).map(r => ({
           query: r.keys[0],
           ...ci(r),
         })),
