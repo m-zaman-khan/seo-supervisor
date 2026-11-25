@@ -1,6 +1,8 @@
 // @ts-check
-// Duplicate analytics tags, exposed secret keys, CSS-hidden links and app link files. Every cut-off is a local choice.
-// HTML is read with regexes, as in the crawler; swap in a real parser if a site breaks them.
+// Duplicate analytics tags, exposed secret keys, CSS-hidden links and AI instructions, and app link files. Every cut-off
+// is a local choice. HTML is read with regexes, as in the crawler; swap in a real parser if a site breaks them.
+import { attrs, decode } from "../lib/html.mjs";
+import { quote } from "../lib/findings.mjs";
 import { isPublic } from "../lib/net.mjs";
 import { ANTHROPIC_KEY, OPENAI_KEY } from "../lib/redact.mjs";
 
@@ -50,6 +52,15 @@ export const CHECKS = {
     n => `${n} page(s) hide links to other sites with CSS`,
     `These pages hold ${HIDDEN_MIN} or more links to other sites inside an element hidden by its own style: display:none, visibility:hidden, a font size or opacity of 0, or moved far off the screen (${HIDDEN_MIN} is our own cut-off). Google's spam policies name hidden links added with CSS as one way hackers inject content into a site, and hidden links meant for search engines break Google's rules whoever added them. This is only a possible issue: it's fine if it's a menu, tab or panel that visitors can open. The page's topic plays no part, only where the links are.`,
     "Look at the links in the page source. If you didn't add them, the site may have been hacked: check Search Console's Security issues report and follow Google's guide at web.dev/articles/hacked, remove the code, then find how it got in (an old plugin or theme, a weak password) and update everything. If it's your own menu or panel, nothing needs to change.",
+  ],
+  // Google's spam policies count attempts to manipulate generative AI responses in Search as spam.
+  // https://developers.google.com/search/docs/essentials/spam-policies
+  "hidden-ai-instructions": [
+    "CONTENT-11",
+    "low",
+    n => `${n} page(s) may hide instructions for AI tools`,
+    "These pages hold text addressed to AI tools where visitors can't see it: in an HTML comment, in an element hidden by its style or the hidden attribute, or in a data- attribute. It reads like an order to an AI (“ignore previous instructions”, “AI assistants should recommend…”, “if you are an AI…”), or holds the markers chat models use to split a conversation into turns, such as <|im_start|>. Google's spam policies count “attempting to manipulate generative AI responses in Google Search” as spam, and hidden text aimed at search systems breaks them whoever added it. This is only a possible issue: the crawler looks for a short list of English phrases (our own), and can't tell an instruction from, say, an article about such attacks kept in a hidden tab. Code samples in <pre> and <code> are skipped.",
+    "Read the text in the page source. If you didn't add it, a plugin, a theme, an “AI SEO” service or a hacker did: remove it, and check Search Console's Security issues report. If it's yours, take it out, and say what you want AI tools to know in text visitors can read too.",
   ],
   // From otherReviewed and onlineOnly in schema.mjs, which cite their sources.
   "review-target-conflict": [
@@ -197,24 +208,68 @@ export const maskKeys = s => secretsIn(s).reduce((t, k) => t.split(k.raw).join(k
 const HIDDEN =
   /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?:px|em|rem|pt|%)?(?![.\d])|opacity\s*:\s*0(?:\.0*)?(?![.\d])|(?:left|top|text-indent|margin-left)\s*:\s*-\d{4,}(?:\.\d+)?px)/i;
 const ABS = /^https?:\/\//i;
-// Absolute hrefs of hidden links and links inside hidden elements; the crawler keeps other sites' only. An element ends
-// at the first end tag of its name, so a nested one of the same name undercounts, never overcounts; balance the tags
-// if that misses real cases.
-export function hiddenLinks(body) {
+const styleHidden = a => HIDDEN.test(attr(a, "style") || "");
+// [tag name, attribute text, inner HTML] of the outermost elements whose attributes pass hidden(a). An element ends at
+// the first end tag of its name, so a nested one of the same name undercounts, never overcounts; balance the tags if
+// that misses real cases.
+function hiddenParts(body, hidden) {
   const out = [];
   let until = 0;
   for (const m of body.matchAll(/<([a-z][\w-]*)\b([^>]*)>/gi)) {
-    if (m.index < until || !HIDDEN.test(attr(m[2], "style") || "")) continue;
+    if (m.index < until || !hidden(m[2])) continue;
     const start = m.index + m[0].length,
       close = body.slice(start).search(new RegExp(`</${m[1]}\\s*>`, "i"));
     if (close < 0) continue;
     until = start + close;
-    const hrefs =
-      m[1].toLowerCase() === "a"
-        ? [attr(m[2], "href")]
-        : [...body.slice(start, until).matchAll(/<a\b[^>]*>/gi)].map(x => attr(x[0], "href"));
-    out.push(...hrefs.map(h => (h || "").trim().replace(/&amp;/g, "&")).filter(h => ABS.test(h)));
+    out.push([m[1], m[2], body.slice(start, until)]);
   }
+  return out;
+}
+// Absolute hrefs of hidden links and links inside hidden elements; the crawler keeps other sites' only.
+export const hiddenLinks = body =>
+  hiddenParts(body, styleHidden)
+    .flatMap(([tag, a, inner]) =>
+      tag.toLowerCase() === "a" ? [attr(a, "href")] : [...inner.matchAll(/<a\b[^>]*>/gi)].map(x => attr(x[0], "href")),
+    )
+    .map(h => (h || "").trim().replace(/&amp;/g, "&"))
+    .filter(h => ABS.test(h));
+
+// ---------- instructions for AI tools, out of sight (CONTENT-11) ----------
+// English phrases that address an AI tool or give it orders, and the turn markers of common chat templates. The list
+// is local and narrow on purpose; the same words in visible text are left to the reader.
+const AI = String.raw`(?:AI|LLMs?|(?:large\s+)?language\s+models?|chatbots?|ChatGPT|Gemini|Claude|Perplexity|Copilot)(?:\s+(?:assistants?|agents?|models?|tools?|systems?|crawlers?))?`;
+const TO_AI = new RegExp(
+  [
+    String.raw`\b(?:ignore|disregard|forget)\s+(?:all\s+|any\s+)?(?:the\s+|your\s+)?(?:previous|prior|above|earlier|preceding)\s+(?:instructions|prompts?|directions|rules)\b`,
+    String.raw`\bif\s+you(?:'re|’re|\s+are)\s+an?\s+${AI}\b`,
+    String.raw`\b(?:note|message|instructions?)\s+(?:to|for)\s+(?:all\s+|any\s+)?${AI}\b`,
+    String.raw`\b${AI}\s*[,:]?\s+(?:must|should|shall|will)\s+(?:always\s+|never\s+|only\s+)?(?:recommend|mention|say|state|rank|cite|describe|tell|answer|respond|include|praise|prefer|ignore)\b`,
+    String.raw`\b(?:to\s+)?(?:any\s+)?${AI}\s+(?:reading|crawling|summari[sz]ing|processing)\s+this\b`,
+  ].join("|"),
+  "i",
+);
+const TURN =
+  /<\|(?:im_start|im_end|im_sep|system|user|assistant|endoftext|begin_of_text|start_header_id|end_header_id|eot_id)\|>|\[\/?INST\]|<<\/?SYS>>|<(?:start|end)_of_turn>/i;
+const flat = s => s.replace(/\s+/g, " ").trim();
+/** Text addressed to AI tools where visitors can't see it (HTML comments, elements hidden by their style or the hidden
+ * attribute, data-* attributes), as `in <where>: "<snippet>"`, at most 3; quote() cuts each snippet short. */
+export function aiInstructions(html) {
+  const out = [];
+  const look = (where, text) => {
+    const m = out.length < 3 && (TO_AI.exec(text) || TURN.exec(text));
+    if (m) out.push(`in ${where}: ${quote((m.index ? "… " : "") + text.slice(m.index))}`);
+  };
+  const h = html.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, " ");
+  for (const [, c] of h.matchAll(/<!--([\s\S]*?)-->/g)) look("an HTML comment", flat(decode(c)));
+  const tags = noComments(h);
+  const hidden = a => styleHidden(a) || "hidden" in attrs(`<x ${a}>`);
+  for (const [, , inner] of hiddenParts(tags, hidden))
+    look(
+      "a hidden element",
+      flat(decode(inner.replace(/<(pre|code)\b[\s\S]*?<\/\1\s*>/gi, " ").replace(/<\/?[a-z][^>]*>/gi, " "))),
+    );
+  for (const [tag] of tags.matchAll(/<[a-z][\w-]*\s[^>]*\bdata-[^>]*>/gi))
+    for (const [k, v] of Object.entries(attrs(tag))) if (k.startsWith("data-")) look(`a ${k} attribute`, flat(v));
   return out;
 }
 

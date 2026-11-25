@@ -51,6 +51,7 @@ export async function hygieneChecks(site, UA) {
     });
     if (away.length >= HIDDEN_MIN)
       add("hidden-links", u, `${away.length} hidden link(s) to other sites, e.g. ${away[0]}`);
+    if (h.ai.length) add("hidden-ai-instructions", u, h.ai.join("; "));
     if (h.schema.events.length) add("event-online", u, h.schema.events.map(e => `“${e}”`).join(", "));
     if (h.schema.reviews.length) add("review-target-conflict", u, h.schema.reviews.join("; "));
     if (h.schema.ratings.length) add("rating-out-of-range", u, h.schema.ratings.join("; "));

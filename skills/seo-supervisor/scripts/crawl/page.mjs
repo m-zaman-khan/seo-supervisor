@@ -27,7 +27,7 @@ import { linkHreflang, mergeHreflang, languageFeatures } from "../checks/hreflan
 import { insecureResources } from "../checks/technical.mjs";
 import { ugcLinks, backTrap, paywallLeak, lateHead, schemaIds, snippetBlocks } from "../checks/page.mjs";
 import { fragmentLinks } from "../checks/crawl.mjs";
-import { analyticsTwice, secretsIn, hiddenLinks, appPromo } from "../checks/hygiene.mjs";
+import { analyticsTwice, secretsIn, hiddenLinks, aiInstructions, appPromo } from "../checks/hygiene.mjs";
 import { SUPERSEDED, placeholderIn, merchantProblems, sellsWithOffer, reviewEventProblems } from "../checks/schema.mjs";
 import { isBusinessType, isLocalBusinessType } from "../lib/business.mjs";
 import { mainWords as pickMainWords } from "../keyword-ideas.mjs";
@@ -650,6 +650,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
       keys: keys.map(k => `${k.label} (${k.shown})`),
       scrub: keys.flatMap(k => pickMainWords(k.raw)),
       hidden: hiddenLinks(body),
+      ai: aiInstructions(html),
       app: appPromo(html),
       schema: reviewEventProblems(nodes),
       pdfs: [...new Set(anchors.map(a => pdfOf(a.href)).filter(Boolean))],
