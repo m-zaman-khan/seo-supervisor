@@ -823,8 +823,12 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     ? keywordUse({ title: rec.title, headings, description: rec.description || "", text: mainText })
     : null;
 
-  // Local business schema, plus "we come to you" wording in the text.
-  rec.local = localFeatures(nodes, text);
+  // Local business schema, "we come to you" wording in the text, and tel: links.
+  rec.local = localFeatures(
+    nodes,
+    text,
+    anchors.map(a => a.href).filter(h => /^tel:/i.test(h || "")),
+  );
 
   return rec;
 }

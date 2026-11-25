@@ -1,5 +1,6 @@
 // @ts-check
-// Whether a local business is a storefront, a service-area business or a hybrid, from its schema and visible text.
+// Whether a local business is a storefront, a service-area business or a hybrid, from its schema and visible text, and
+// whether its phone and address agree between pages.
 // The kind is never a finding or scored; it keeps nap-not-shown quiet for a service-area business hiding its street.
 // Google: a service-area business hides an address it doesn't serve customers at, and a hybrid gives both.
 // https://support.google.com/business/answer/3038177
@@ -22,8 +23,8 @@ const pathOf = u => {
 };
 const coord = v => (typeof v === "number" || (typeof v === "string" && v.trim()) ? Number(v) : NaN);
 
-// One page's local business nodes and come-to-you phrase, or null when it has neither.
-export function localFeatures(nodes, text) {
+// One page's local business nodes, come-to-you phrase and tel: links, or null when it has none of them.
+export function localFeatures(nodes, text, tels = []) {
   const biz = nodes
     .filter(n => typesOf(n).some(isLocal))
     .map(n => {
@@ -46,10 +47,72 @@ export function localFeatures(nodes, text) {
             : null,
         geo: g && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null,
         areas,
+        phones: [].concat(n.telephone || []).filter(t => typeof t === "string" && t.replace(/\D/g, "").length >= 7),
       };
     });
   const come = String(text || "").match(COME);
-  return biz.length || come ? { biz, comeToYou: come?.[0] || null } : null;
+  return biz.length || come || tels.length ? { biz, comeToYou: come?.[0] || null, tels } : null;
+}
+
+// ---------- NAP drift between pages (LOCAL-05) ----------
+// A number matches on its last 9 digits, so one written with or without its country code is the same.
+const phoneKey = s => s.replace(/\D/g, "").slice(-9);
+// The most common key and its count of pages, or [] on a tie.
+const top = counts => {
+  const [[k, n] = [], [, next] = []] = [...counts].sort((a, b) => b[1] - a[1]);
+  return n > (next ?? 0) ? [k, n] : [];
+};
+/** [url, detail] for each page whose business phone, phone links or street address differ from what most pages give.
+ * Several locations are skipped: two places in the schema (an address without its unit is a place), two businesses
+ * with different numbers on one page, or three or more numbers. streetForm(s) is the address check's normal form. */
+export function napDrift(pages, streetForm) {
+  const at = pages.filter(p => p.local),
+    place = s =>
+      streetForm(s)
+        .replace(/\b(?:ste|apt|unit|flat|floor|fl)\s+\w+\b/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+  const streetsOf = p => p.local.biz.map(b => b.street).filter(Boolean),
+    phonesOf = p => p.local.biz.flatMap(b => b.phones);
+  if (new Set(at.flatMap(streetsOf).map(place)).size > 1) return [];
+  if (
+    at.some(
+      p => new Set(p.local.biz.filter(b => b.phones.length).map(b => b.phones.map(phoneKey).sort().join())).size > 1,
+    )
+  )
+    return [];
+  // key -> [first value as written, pages giving it]
+  const tally = (list, key) => {
+    const seen = new Map();
+    for (const vs of list)
+      for (const [k, v] of new Map(vs.map(v => [key(v), v])))
+        seen.set(k, [seen.get(k)?.[0] ?? v, (seen.get(k)?.[1] ?? 0) + 1]);
+    return seen;
+  };
+  const out = new Map(),
+    note = (u, s) => out.set(u, out.has(u) ? `${out.get(u)}; ${s}` : s);
+  const phones = tally(at.map(phonesOf), phoneKey),
+    [main, n] = phones.size < 3 ? top([...phones].map(([k, [, c]]) => [k, c])) : [];
+  if (main)
+    for (const p of at) {
+      const own = phonesOf(p),
+        tels = p.local.tels
+          .map(t => t.replace(/^tel:/i, "").replace(/%20/g, " "))
+          .filter(t => t.replace(/\D/g, "").length >= 7);
+      if (own.length && !own.some(t => phoneKey(t) === main))
+        note(p.finalUrl, `schema telephone “${own[0]}”, where ${n} other pages give “${phones.get(main)[0]}”`);
+      else if (tels.length && !tels.some(t => phoneKey(t) === main))
+        note(p.finalUrl, `phone links call “${tels[0]}”, where the business schema gives “${phones.get(main)[0]}”`);
+    }
+  const streets = tally(at.map(streetsOf), streetForm),
+    [street, m] = top([...streets].map(([k, [, c]]) => [k, c]));
+  if (street)
+    for (const p of at) {
+      const own = streetsOf(p);
+      if (own.length && !own.some(s => streetForm(s) === street))
+        note(p.finalUrl, `street address “${own[0]}”, where ${m} other pages give “${streets.get(street)[0]}”`);
+    }
+  return [...out];
 }
 
 // shows(page, { kind, value }) is the address check's visible-text test. Returns null when no page has local business

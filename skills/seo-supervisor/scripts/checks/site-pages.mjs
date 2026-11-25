@@ -3,7 +3,7 @@
 import { allowedBy, groupOf } from "./robots.mjs";
 import { checkHreflang } from "./hreflang.mjs";
 import { titleWidth, widthText } from "./content.mjs";
-import { judgeLocal } from "./local.mjs";
+import { judgeLocal, napDrift } from "./local.mjs";
 import { isHtmlSitemap } from "./links.mjs";
 import { KEPT, RULES } from "../crawl/catalog.mjs";
 import { clean, devServer, pathKey, urlOr } from "../crawl/fetch.mjs";
@@ -459,6 +459,11 @@ export function checkPages(site) {
       if (t && t.status !== 200) add("breadcrumb-dead-level", u, `${b} → ${t.status}`);
     }
   }
+  for (const [u, d] of napDrift(
+    htmlPages.filter(p => indexable(p) && !p.clientOnly),
+    streetForm,
+  ))
+    add("nap-differs", u, d);
   // A retired type worth keeping gets one note for the site, not a finding.
   for (const r of KEPT) {
     const at = htmlPages.filter(p => p.kept.includes(r.type));

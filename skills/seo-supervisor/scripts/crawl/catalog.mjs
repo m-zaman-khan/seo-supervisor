@@ -766,6 +766,15 @@ export const CHECKS = {
     "Google checks structured data against the visible page, and local rankings lean on the name, address and phone reading the same in the schema, on the site and on the Google Business Profile. A number or address that is only in the schema, or differs from the one shown, weakens that match.",
     "Show the same phone number and street address as the schema, on the page or in the site-wide footer, from one business-details setting that feeds both. With call tracking, keep the real number in the HTML and swap the tracking number in on the client.",
   ],
+  // Google's local guide asks for a primary phone number and the business's location, one LocalBusiness per location.
+  // https://developers.google.com/search/docs/appearance/structured-data/local-business
+  "nap-differs": [
+    "LOCAL-05",
+    "medium",
+    n => `${n} page(s) give a different phone number or street address from the rest of the site`,
+    "Most pages give one phone number and street address in their business schema, but these pages give another: a different telephone in the schema, phone links (tel:) that call a number the schema doesn't give, or the same street written another way. Local rankings lean on the business's name, address and phone reading the same on the site, in the schema and on its Google Business Profile, and Google's local business guide asks for one primary number customers can call. A number left over on one page sends callers to the wrong place, and two versions of one address weaken the match. Numbers are compared by their digits, with or without the country code, and addresses with common abbreviations read as the full word. Sites with several locations are left out: two addresses in the schema, two businesses with different numbers on one page, or three or more numbers.",
+    "Give every page the same phone number and street address, from one business-details setting that feeds the schema, the footer and the contact page. If the other number is a second line on purpose (sales, out of hours), keep the main number in the schema and show the other one as well, not instead.",
+  ],
   "faq-not-visible": [
     "SCHEMA-04",
     "high",

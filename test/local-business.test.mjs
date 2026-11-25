@@ -7,6 +7,7 @@ import { serve } from "./serve.mjs";
 import { SCRIPTS, SKILL, node, tmp } from "./helpers.mjs";
 import { OSM_TAGS } from "../skills/seo-supervisor/scripts/osm.mjs";
 import { BUSINESS_TYPES } from "../skills/seo-supervisor/scripts/checks/business-type.mjs";
+import { napDrift } from "../skills/seo-supervisor/scripts/checks/local.mjs";
 
 const ORIGIN = "https://site.example";
 const XSS = "<img src=x onerror=alert(1)>";
@@ -170,6 +171,86 @@ test("a storefront that also travels is hybrid; a storefront that hides its stre
   assert.equal(hidden.localBusiness.kind, "storefront");
   assert.match(findingOf(hidden, "nap-not-shown")?.evidence[0].detail || "", /12 Park Row/);
   assert.deepEqual(localNotes(hidden), []);
+});
+
+// ---------- NAP drift between pages ----------
+const street = s =>
+  s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/\bstreet\b/g, "st");
+const at = (url, biz, tels = []) => ({ finalUrl: `https://site.example${url}`, local: { biz, tels } });
+const biz = (phones, street = null) => ({ phones, street });
+const MAIN = "+44 113 496 0000";
+test("napDrift: a page whose schema phone, phone links or street differ from the rest of the site", () => {
+  const same = ["/", "/about/", "/prices/"].map(u => at(u, [biz([MAIN], "12 High Street")], ["tel:+441134960000"]));
+  assert.deepEqual(
+    napDrift(
+      [
+        ...same,
+        at("/old/", [biz(["0113 496 0001"], "12 High Street")]),
+        at("/contact/", [biz(["0113 496 0000"], "12 High St")], ["tel:01134960009"]),
+        at("/team/", [], ["tel:0113-496-0000", "tel:07700900123"]),
+        at("/unit/", [biz([MAIN], "Unit 4, 12 High Street")]),
+      ],
+      street,
+    ),
+    [
+      ["https://site.example/old/", "schema telephone “0113 496 0001”, where 5 other pages give “+44 113 496 0000”"],
+      [
+        "https://site.example/contact/",
+        "phone links call “01134960009”, where the business schema gives “+44 113 496 0000”",
+      ],
+      [
+        "https://site.example/unit/",
+        "street address “Unit 4, 12 High Street”, where 5 other pages give “12 High Street”",
+      ],
+    ],
+    "one number in two formats, and St for Street, are the same; a page that also links the main number is fine",
+  );
+  for (const [why, pages] of [
+    ["the same everywhere", same],
+    [
+      "several locations",
+      [
+        ...same,
+        at("/york/", [biz(["01904 496 000"], "3 Kirkgate")]),
+        at("/hull/", [biz(["01482 496 000"], "8 Land Row")]),
+      ],
+    ],
+    ["two businesses on one page", [...same, at("/partners/", [biz([MAIN]), biz(["0113 496 0777"])])]],
+    [
+      "several numbers, each on a page",
+      [at("/", [biz([MAIN])]), at("/a/", [biz(["0113 496 0001"])]), at("/b/", [biz(["0113 496 0002"])])],
+    ],
+    ["a tie", [at("/", [biz([MAIN])]), at("/a/", [biz(["0113 496 0001"])])]],
+    ["no schema number to compare with", [at("/", [], ["tel:01134960000"]), at("/a/", [], ["tel:01134960001"])]],
+  ])
+    assert.deepEqual(napDrift(pages, street), [], why);
+});
+
+test("the crawl flags a page whose business details differ from the rest of the site (LOCAL-05, medium)", async () => {
+  const r = await crawlSite({
+    "/": page(
+      "Boiler repairs in Leeds",
+      `${CALL}<p>Visit us at 12 Park Row, Leeds.</p><a href="tel:+441134960000">Call</a><a href="/about/">About</a><a href="/old-offer/">Offer</a><a href="/contact/">Contact</a>`,
+      plumber({ address: PARK_ROW }),
+    ),
+    "/about/": page("About Northwind Plumbing", `${CALL}<p>12 Park Row</p>`, plumber({ address: PARK_ROW })),
+    "/old-offer/": page(
+      "Winter boiler offer",
+      "<p>Call us on 0113 496 0123. Visit us at 12 Park Row.</p>",
+      plumber({ telephone: "0113 496 0123", address: PARK_ROW }),
+    ),
+    "/contact/": page("Contact Northwind Plumbing", '<p>Ring <a href="tel:01134960999">0113 496 0999</a>.</p>'),
+  });
+  const f = findingOf(r, "nap-differs");
+  assert.deepEqual([f.rule, f.severity], ["LOCAL-05", "medium"]);
+  assert.deepEqual(Object.fromEntries(f.evidence.map(e => [new URL(e.url).pathname, e.detail])), {
+    "/old-offer/": "schema telephone “0113 496 0123”, where 2 other pages give “+44 113 496 0000”",
+    "/contact/": "phone links call “01134960999”, where the business schema gives “+44 113 496 0000”",
+  });
 });
 
 // ---------- osm.mjs ----------
