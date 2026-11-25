@@ -26,7 +26,16 @@ export function logsPanel({ raw }) {
   const g = obj(l.googleReferrals),
     google = g && isCount(g.visits) && g.visits > 0 ? g : null;
   const lost = arr(l.repeated404s).filter(r => isText(r.path) && isCount(r.requests));
-  if (!bots.length && !ai.length && !google && !lost.length) return null;
+  const w = obj(l.crawlWaste),
+    waste = w && isCount(w.requests) && w.requests > 0 && isCount(w.wasted) ? w : null,
+    never = obj(waste?.neverAsked);
+  if (!bots.length && !ai.length && !google && !lost.length && !waste) return null;
+  const SPENT = {
+    parameters: "Parameter URLs",
+    redirects: "Redirects",
+    notFound: "404 or 410",
+    soft404: "Soft 404 pages",
+  };
   const tops = list =>
     arr(list)
       .filter(p => isText(p.path) && isCount(p.visits))
@@ -89,6 +98,35 @@ export function logsPanel({ raw }) {
               ". Browsers and apps often drop the referrer, so Search Console's clicks are the real number.",
             ],
           },
+        ],
+      },
+      waste && {
+        sub: "Googlebot's crawl",
+        heading: "Googlebot's crawl",
+        blocks: [
+          {
+            p: `${num(waste.wasted)} of Googlebot's ${num(waste.requests)} requests (${Math.round((1000 * waste.wasted) / waste.requests) / 10}%) went to parameter URLs, redirects and missing pages. That only matters on a large site: Google says crawl budget starts to count from roughly 10,000 pages that change daily. log-scan makes it a finding from 10,000 URLs asked and a quarter of the requests (our own lines).`,
+          },
+          {
+            head: ["Spent on", "Requests", "Top patterns"],
+            align: ["---", "---:", "---"],
+            rows: Object.entries(SPENT)
+              .map(([k, label]) => [label, obj(waste[k])])
+              .filter(([, x]) => x && isCount(x.requests))
+              .map(([label, x]) => [
+                label,
+                num(x.requests),
+                arr(x.top)
+                  .filter(t => isText(t.pattern) && isCount(t.requests))
+                  .slice(0, 3)
+                  .flatMap((t, i) => [i ? ", " : "", { code: t.pattern }, ` ${num(t.requests)}`]),
+              ]),
+          },
+          never &&
+            isCount(never.count) &&
+            never.count > 0 && {
+              p: `${num(never.count)} of the crawl's indexable pages got no request from Googlebot in these logs: new, or linked too weakly for Google to find soon.`,
+            },
         ],
       },
       lost.length && {

@@ -242,6 +242,34 @@ test("Google vs Bing: pages strong on one engine that the other lists nothing fo
   assert.equal(connectionPanels({ raw: { traffic: raw.traffic } }).engineGaps(), null, "needs both engines");
 });
 
+test("the Server logs panel shows Googlebot's crawl waste by kind, with the top patterns and pages it never asked for", () => {
+  const top = (pattern, requests) => [{ pattern, requests, example: pattern }];
+  const vm = logsPanel({
+    raw: {
+      logScan: {
+        bots: {},
+        crawlWaste: {
+          requests: 68,
+          wasted: 29,
+          parameters: { requests: 10, top: top("?color=", 4) },
+          redirects: { requests: 9, top: top("/blog/*/*/", 3) },
+          notFound: { requests: 7, top: [] },
+          soft404: { requests: 3, top: top("/no-results/", 3) },
+          neverAsked: { count: 1, paths: ["/contact/"] },
+        },
+      },
+    },
+  });
+  const { md } = draw(vm);
+  assert.match(md, /### Googlebot's crawl/);
+  assert.match(md, /29 of Googlebot's 68 requests \(42\.6%\)/);
+  assert.match(md, /our own/);
+  assert.match(md, /\| Parameter URLs \| 10 \| `\?color=` 4 \|/);
+  assert.match(md, /\| 404 or 410 \| 7 \|/);
+  assert.match(md, /1 of the crawl's indexable pages got no request from Googlebot/);
+  assert.equal(logsPanel({ raw: { logScan: { bots: {}, crawlWaste: null } } }), null);
+});
+
 test("each data panel is null when its data is missing or empty", () => {
   const empty = {
     logScan: { bots: {}, aiReferrals: {}, googleReferrals: null, repeated404s: [] },
@@ -267,6 +295,7 @@ test("text from logs, Search Console and the crawl is escaped on the page and in
       aiReferrals: { [x]: { visits: 3, topPages: [{ path: "/" + x, visits: 3 }] } },
       googleReferrals: { visits: 4, topPages: [{ path: "/" + x, visits: 4 }] },
       repeated404s: [{ path: "/" + x, requests: 7, bots: [x] }],
+      crawlWaste: { requests: 9, wasted: 3, parameters: { requests: 3, top: [{ pattern: "?" + x, requests: 3 }] } },
     },
     brandSplit: {
       branded: { clicks: 1, impressions: 2 },

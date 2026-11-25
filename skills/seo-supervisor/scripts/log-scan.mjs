@@ -11,7 +11,7 @@ import { promises as dns } from "node:dns";
 import { isMain } from "./lib/is-main.mjs";
 import { parseArgs } from "./lib/args.mjs";
 import { Fail, runMain } from "./lib/cli.mjs";
-import { findingOf, numbered } from "./lib/findings.mjs";
+import { findingOf, numbered, urlPattern } from "./lib/findings.mjs";
 import { BOTS as BOT_ROWS } from "./checks/agents.mjs";
 
 // ---------- parsing ----------
@@ -231,11 +231,20 @@ async function main(argv) {
     }
   };
   // Paths the crawl reached, which it only does through internal links, the sitemap or the start URL.
-  let CRAWLED = null;
+  let CRAWLED = null,
+    SOFT404 = null,
+    INDEXABLE = null;
   if (args.crawl !== undefined) {
     try {
       const c = JSON.parse(readFileSync(args.crawl, "utf8"));
       CRAWLED = new Set([...c.pages, ...(c.errors || [])].map(p => pathOf(p.url)));
+      SOFT404 = new Set(
+        (c.findings || [])
+          .filter(f => f.check === "soft-404-page")
+          .flatMap(f => f.evidence || [])
+          .map(e => pathOf(e.url)),
+      );
+      INDEXABLE = c.pages.filter(p => p.status === 200 && !p.noindex).map(p => pathOf(p.url));
     } catch {
       fail(`--crawl takes the crawler's seo-audit/seo-crawl.json, and ${args.crawl} isn't one.`);
     }
@@ -316,8 +325,12 @@ async function main(argv) {
       const cls = `${Math.floor(r.status / 100)}xx`;
       if (cls in b.status) b.status[cls]++;
       const p =
-        b.paths.get(path) || b.paths.set(path, { n: 0, s5xx: 0, s404: 0, refused: 0, realRefused: 0 }).get(path);
+        b.paths.get(path) ||
+        b.paths.set(path, { n: 0, ok: 0, moved: 0, gone: 0, s5xx: 0, s404: 0, refused: 0, realRefused: 0 }).get(path);
       p.n++;
+      if (cls === "2xx") p.ok++;
+      if (cls === "3xx" && r.status !== 304) p.moved++;
+      if (r.status === 404 || r.status === 410) p.gone++;
       if (r.status >= 500) p.s5xx++;
       if (r.status === 404) p.s404++;
       if (r.status === 401 || r.status === 403) {
@@ -419,6 +432,47 @@ async function main(argv) {
       )
       .sort((a, b) => b[1].visits - a[1].visits),
   );
+  // Googlebot's requests on URLs that waste crawling, each counted once: parameter URLs (paging ones aside), else
+  // redirects, 404/410 and the crawl's soft 404 pages. A 304 is a cheap answer, not waste.
+  // https://developers.google.com/crawling/docs/crawl-budget
+  // https://developers.google.com/crawling/docs/faceted-navigation
+  const PAGING = /^(page|p|pg|paged|offset|start)$/i,
+    gb = bots.Googlebot;
+  let crawlWaste = null;
+  if (gb) {
+    const kinds = { parameters: new Map(), redirects: new Map(), notFound: new Map(), soft404: new Map() };
+    const tally = (kind, pattern, path, n) => {
+      if (!n) return;
+      const x = kinds[kind].get(pattern) || kinds[kind].set(pattern, { n: 0, most: 0, example: path }).get(pattern);
+      x.n += n;
+      if (n > x.most) [x.most, x.example] = [n, path];
+    };
+    for (const [path, v] of gb.paths) {
+      const names = [...new Set(new URLSearchParams(path.split("?")[1] || "").keys())].filter(k => !PAGING.test(k));
+      if (names.length) tally("parameters", `?${names.sort().join("=&")}=`, path, v.n);
+      else {
+        const pattern = urlPattern(path) ?? path;
+        tally("redirects", pattern, path, v.moved);
+        tally("notFound", pattern, path, v.gone);
+        if (SOFT404?.has(path)) tally("soft404", pattern, path, v.ok);
+      }
+    }
+    const kind = m => ({
+      requests: [...m.values()].reduce((a, x) => a + x.n, 0),
+      top: top(m, x => x.n, 10).map(([pattern, x]) => ({ pattern, requests: x.n, example: x.example })),
+    });
+    const [parameters, redirects, notFound, soft404] = Object.values(kinds).map(kind);
+    const missed = INDEXABLE?.filter(p => !gb.paths.has(p));
+    crawlWaste = {
+      requests: gb.requests,
+      wasted: [parameters, redirects, notFound, soft404].reduce((a, k) => a + k.requests, 0),
+      parameters,
+      redirects,
+      notFound,
+      soft404: SOFT404 ? soft404 : null,
+      neverAsked: missed ? { count: missed.length, paths: missed.slice(0, 20) } : null,
+    };
+  }
 
   // ---------- findings ----------
   const findings = [];
@@ -522,6 +576,44 @@ async function main(argv) {
     "Decide whether these crawlers should reach the site and record it in the profile (MAP-06). To allow them, let the vendor's published IP ranges through the WAF or CDN bot rules (openai.com/searchbot.json, perplexity.ai/perplexitybot.json); to keep them out, a robots.txt rule says so openly.",
     refused,
   );
+
+  // Local cut-offs, after Google's "10,000+ pages changing daily" as where crawl budget starts to matter.
+  const WASTE_URLS = 10000,
+    WASTE_SHARE = 0.25;
+  if (crawlWaste?.wasted) {
+    const share = crawlWaste.wasted / crawlWaste.requests,
+      LABEL = {
+        parameters: "parameter URLs",
+        redirects: "redirects",
+        notFound: "404 or 410",
+        soft404: "soft 404 pages",
+      };
+    finding(
+      "crawl-waste",
+      "CRAWL-12",
+      "low",
+      "Crawling & indexing",
+      () => `Googlebot spent ${pct(share)} of its requests on parameter URLs, redirects and missing pages`,
+      "Google crawls a large site only so fast, so requests spent on filter and sort copies, redirects and missing pages leave fewer for new and changed pages, which then show up in Search later. Google says faceted navigation can make endless URL combinations, soft 404 pages keep being crawled, and long redirect chains hurt crawling. A finding needs 10,000 or more different URLs asked by Googlebot and a quarter or more of its requests spent this way (our own lines).",
+      "Block filter and sort parameters that shouldn't be in Search in robots.txt (for example `Disallow: /*?*color=`), or put filters after a # in the URL. Point internal links and the sitemap at final URLs, so Googlebot stops following redirects. Return 404 or 410 for pages removed for good, and a real 404 instead of a page that only says \"not found\". noindex doesn't save crawling: Google still fetches the page to see it.",
+      gb.paths.size >= WASTE_URLS && share >= WASTE_SHARE
+        ? Object.entries(LABEL).flatMap(([k, label]) =>
+            (crawlWaste[k]?.top || []).slice(0, 3).map(x => ({
+              url: url(x.example),
+              detail: `${label} ${x.pattern}: ${x.requests.toLocaleString("en-US")} requests`,
+            })),
+          )
+        : [],
+    );
+    if (!findings.some(f => f.check === "crawl-waste"))
+      notes.push(
+        `Googlebot spent ${crawlWaste.wasted} of its ${crawlWaste.requests} requests (${pct(share)}) on parameter URLs, redirects${SOFT404 ? ", 404/410 answers and soft 404 pages" : " and 404/410 answers"} (crawlWaste lists the top patterns). Google says crawl budget matters only on large sites (roughly 10,000+ pages that change daily, or 1 million+), so this is a finding only when Googlebot asked for 10,000 or more different URLs and a quarter or more of its requests went this way (our own lines).`,
+      );
+  }
+  if (crawlWaste?.neverAsked?.count)
+    notes.push(
+      `${crawlWaste.neverAsked.count} of the crawl's ${INDEXABLE.length} indexable pages got no request from Googlebot in these logs (crawlWaste.neverAsked). A page may be new, or linked too weakly for Google to find it soon: check it's linked from other pages and listed in the sitemap.`,
+    );
   numbered(findings, "L");
 
   notes.unshift(
@@ -599,6 +691,7 @@ async function main(argv) {
         aiReferrals,
         googleReferrals,
         repeated404s,
+        crawlWaste,
         notes,
         findings,
       },

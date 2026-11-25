@@ -364,3 +364,93 @@ test("bad input fails with a clear message and exit code 2", async () => {
   await assert.rejects(scan([]), e => e.code === 2 && /usage/.test(e.stderr));
   await assert.rejects(scan(FIXTURES, ["--since", "last week"]), e => e.code === 2 && /YYYY-MM-DD/.test(e.stderr));
 });
+
+// ---------- crawl waste ----------
+const gb = (path, status, n) => Array.from({ length: n }, (_, i) => line(UA.google, path, status, i));
+const WASTE_LOG = [
+  ...gb("/shoes/?color=red", 200, 4),
+  ...gb("/shoes/?size=9&color=blue", 200, 3),
+  ...gb("/shoes/?sort=price", 200, 2),
+  ...gb("/a/?utm_source=x", 200, 1),
+  ...gb("/blog/?page=2", 200, 5),
+  ...gb("/old/", 301, 6),
+  ...gb("/blog/2019/post-a/", 301, 2),
+  ...gb("/blog/2019/post-b/", 308, 1),
+  ...gb("/x/", 304, 4),
+  ...gb("/gone/", 404, 5),
+  ...gb("/removed/", 410, 2),
+  ...gb("/no-results/", 200, 3),
+  ...gb("/", 200, 20),
+  ...gb("/about/", 200, 10),
+  ...Array.from({ length: 5 }, (_, i) => line(UA.bing, "/shoes/?color=red", 200, i)),
+];
+const topOf = (...rows) => rows.map(([pattern, requests, example = pattern]) => ({ pattern, requests, example }));
+
+test("crawlWaste: Googlebot's requests on parameter URLs, redirects and 404/410 answers, by pattern", async () => {
+  const r = await scanLines(WASTE_LOG);
+  assert.deepEqual(r.crawlWaste, {
+    requests: 68,
+    wasted: 26,
+    parameters: {
+      requests: 10,
+      top: topOf(
+        ["?color=", 4, "/shoes/?color=red"],
+        ["?color=&size=", 3, "/shoes/?size=9&color=blue"],
+        ["?sort=", 2, "/shoes/?sort=price"],
+        ["?utm_source=", 1, "/a/?utm_source=x"],
+      ),
+    },
+    redirects: { requests: 9, top: topOf(["/old/", 6], ["/blog/*/*/", 3, "/blog/2019/post-a/"]) },
+    notFound: { requests: 7, top: topOf(["/gone/", 5], ["/removed/", 2]) },
+    soft404: null,
+    neverAsked: null,
+  });
+  assert.equal(byCheck(r, "crawl-waste"), undefined, "a small site's crawl budget isn't a finding");
+  assert.ok(r.notes.some(n => /Googlebot spent 26 of its 68 requests \(38\.2%\)/.test(n) && /our own lines/.test(n)));
+  assert.equal((await scanLines(hits(UA.bing, 10, 0))).crawlWaste, null, "no Googlebot, nothing to measure");
+});
+
+test("crawlWaste with --crawl: the crawl's soft 404 pages count, and its pages Googlebot never asked for are listed", async () => {
+  const crawl = join(tmp(), "seo-crawl.json"),
+    page = (p, more = {}) => ({ url: `http://localhost:3000${p}`, status: 200, noindex: false, ...more });
+  writeFileSync(
+    crawl,
+    JSON.stringify({
+      pages: [
+        page("/"),
+        page("/about/"),
+        page("/contact/"),
+        page("/private/", { noindex: true }),
+        page("/no-results/"),
+      ],
+      errors: [],
+      findings: [{ check: "soft-404-page", evidence: [{ url: "http://localhost:3000/no-results/" }] }],
+    }),
+  );
+  const r = await scanLines(WASTE_LOG, ["--crawl", crawl]);
+  assert.equal(r.crawlWaste.wasted, 29);
+  assert.deepEqual(r.crawlWaste.soft404, { requests: 3, top: topOf(["/no-results/", 3]) });
+  assert.deepEqual(r.crawlWaste.neverAsked, { count: 1, paths: ["/contact/"] }, "noindex pages aren't expected");
+  assert.ok(r.notes.some(n => /1 of the crawl's 4 indexable pages got no request from Googlebot/.test(n)));
+});
+
+test("crawl-waste is a finding only from 10,000 URLs asked and a quarter of Googlebot's requests wasted", async () => {
+  const many = (n, path) => Array.from({ length: n }, (_, i) => line(UA.google, path(i), 200, i));
+  const big = await scanLines(
+    [...many(10000, i => `/s/?q=${i}`), ...many(100, i => `/p${i}/`)],
+    ["--site-origin", "https://www.example.com"],
+  );
+  const f = byCheck(big, "crawl-waste");
+  assert.equal(f.rule, "CRAWL-12");
+  assert.equal(f.severity, "low");
+  assert.match(f.title, /^Googlebot spent 99% of its requests on parameter URLs, redirects and missing pages/);
+  assert.deepEqual(f.evidence[0], {
+    url: "https://www.example.com/s/?q=0",
+    detail: "parameter URLs ?q=: 10,000 requests",
+  });
+  assert.match(f.why, /our own lines/);
+  assert.match(f.fix, /Disallow: \/\*\?\*color=/);
+  assert.ok(!big.notes.some(n => /^Googlebot spent/.test(n)), "the finding says it, not a note too");
+  const low = await scanLines([...many(10000, i => `/p${i}/`), ...many(3000, i => `/s/?q=${i}`)]);
+  assert.equal(byCheck(low, "crawl-waste"), undefined, "23% is under a quarter");
+});
