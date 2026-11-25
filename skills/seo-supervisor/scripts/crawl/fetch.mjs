@@ -220,12 +220,26 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
           ct = res.headers.get("content-type") || "";
         const want = text === true ? /html|xml|text\/plain/ : text;
         let body = "",
-          over = false;
+          over = false,
+          peek;
         if (want && res.status < 300 && want.test(ct)) {
           const b = await bodyUpTo(res, max);
           if (!(over = !b)) body = hideSent(new TextDecoder().decode(b));
+        } else if (res.status >= 400 && /html/.test(ct)) {
+          // A bot challenge can come with an error status, so checks/bots.mjs looks at the error page too.
+          const b = await bodyUpTo(res, 65536).catch(() => null);
+          if (b) peek = hideSent(new TextDecoder().decode(b));
         } else await bodyUpTo(res, PAGE_MAX).catch(() => {});
-        return { status: res.status, headers: res.headers, ct, body, location: res.headers.get("location"), ms, over };
+        return {
+          status: res.status,
+          headers: res.headers,
+          ct,
+          body,
+          location: res.headers.get("location"),
+          ms,
+          over,
+          ...(peek ? { peek } : {}),
+        };
       } catch (e) {
         // The guard refused the resolved address at connect time, so a retry would fail the same way.
         if (e.code === "ENOTPUBLIC")

@@ -4,7 +4,7 @@ import { FILE_EXT, tagsOf } from "../lib/html.mjs";
 import { quote } from "../lib/findings.mjs";
 import { PAGE_MAX, clean, urlOr } from "./fetch.mjs";
 import { agentRule, analyze, productImages } from "./page.mjs";
-import { challengeHeaders } from "../checks/bots.mjs";
+import { challengeOf } from "../checks/bots.mjs";
 
 /** Runs fn over items, at most conc at once, so the checks' own requests keep to --concurrency. Results come back in
  * item order, so findings don't depend on which answer came first.
@@ -47,7 +47,7 @@ export function createCrawler({
   const pages = new Map(); // requested crawl URL -> record
   const queue = [];
   const seen = new Set(),
-    challenges = []; // challenges: the URLs a bot challenge answered
+    challenges = []; // { url, by }: the URLs a bot challenge answered, and who sent it
   let fetched = 0,
     capped = false;
   function enqueue(u, from) {
@@ -83,8 +83,9 @@ export function createCrawler({
     const r = await follow(u);
     // A bot challenge isn't the page, so it stays out of the records and is never reported as broken; seo-crawl.mjs
     // notes it as not checked.
-    if (challengeHeaders(r)) {
-      challenges.push(r.finalUrl);
+    const by = challengeOf(r);
+    if (by) {
+      challenges.push({ url: r.finalUrl, by });
       return;
     }
     const rec = {

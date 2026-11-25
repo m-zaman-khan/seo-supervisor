@@ -1,6 +1,7 @@
 // @ts-check
 // Sample pages asked again as Googlebot and as AI search crawlers, each compared with a phone visitor.
 import { readLight } from "../crawl/page.mjs";
+import { stripNonContent, textOf, wordsOf } from "../lib/html.mjs";
 import { isLocal } from "../crawl/fetch.mjs";
 import { sleep } from "./crawl.mjs";
 import { BOTS } from "./agents.mjs";
@@ -21,15 +22,32 @@ export const readPage = (r, page) => {
 };
 const noindex = p => p.robots.includes("noindex"),
   canonOf = p => p.canonical ?? "none";
-// A bot challenge by its headers alone, for the main crawl (crawl/queue.mjs): Cloudflare sets cf-mitigated on every
-// challenge page, AWS WAF sets x-amzn-waf-action. The challenge-platform script isn't proof on its own there, since
-// Cloudflare's JavaScript detections load it on ordinary pages too.
+// Who sent a bot challenge instead of the page, or null, for the main crawl (crawl/queue.mjs) and the comparisons below.
+// Cloudflare sets cf-mitigated on every challenge page, AWS WAF sets x-amzn-waf-action.
 // https://developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/detect-response/
 // https://docs.aws.amazon.com/waf/latest/developerguide/waf-captcha-and-challenge-actions.html
-export const challengeHeaders = r =>
-  /^challenge$/i.test(r.headers.get("cf-mitigated") || "") ||
-  /^(challenge|captcha)$/i.test(r.headers.get("x-amzn-waf-action") || "");
-const challenged = r => challengeHeaders(r) || /\/cdn-cgi\/challenge-platform\//.test(r.body || "");
+// Without them only markers no real page carries count, the in-page ones only on a near-empty page, so an article
+// quoting them can't match. SiteGround doesn't document its sgcaptcha redirect or SG-Captcha header. The
+// challenge-platform script alone isn't proof: Cloudflare's JavaScript detections load it on real pages.
+// https://cloudlinux.zendesk.com/hc/en-us/articles/18915715479580-Splash-Screen-loops-until-an-IP-is-whitelisted
+export function challengeOf(r) {
+  const h = r.headers,
+    body = r.body || r.peek || "";
+  if (/^challenge$/i.test(h.get("cf-mitigated") || "")) return "Cloudflare";
+  if (/^(challenge|captcha)$/i.test(h.get("x-amzn-waf-action") || "")) return "AWS WAF";
+  if (/^challenge$/i.test(h.get("sg-captcha") || "") || /^https?:\/\/[^/]+\/\.well-known\/sgcaptcha\//.test(r.finalUrl))
+    return "SiteGround";
+  const by =
+    /<title>\s*Just a moment\.\.\.\s*<\/title>/i.test(body) && /\b_cf_chl_opt\b/.test(body)
+      ? "Cloudflare"
+      : /Please wait while your request is being verified/i.test(body)
+        ? "Imunify360"
+        : /\/\.well-known\/sgcaptcha\//.test(body)
+          ? "SiteGround"
+          : null;
+  return by && wordsOf(textOf(stripNonContent(body))).length < 50 ? by : null;
+}
+const challenged = r => !!challengeOf(r) || /\/cdn-cgi\/challenge-platform\//.test(r.body || "");
 // A 429 or 5xx is asked once more a second later, so a rate limit or flaky backend hitting one side isn't judged.
 const busy = r => r.status === 429 || r.status >= 500;
 

@@ -11,6 +11,7 @@ import { SCRIPTS, node, tmp } from "./helpers.mjs";
 import { createFetcher, isLocal, isPublic as fetchIsPublic } from "../skills/seo-supervisor/scripts/crawl/fetch.mjs";
 import { isPublic as netIsPublic } from "../skills/seo-supervisor/scripts/lib/net.mjs";
 import { probeSite } from "../skills/seo-supervisor/scripts/checks/probes.mjs";
+import { challengeOf } from "../skills/seo-supervisor/scripts/checks/bots.mjs";
 
 const ORIGIN = "https://site.example";
 // Over 50 distinct main words, so the Markdown comparison takes the page.
@@ -454,6 +455,81 @@ test("pages that answer with a bot challenge (Cloudflare, AWS WAF) aren't read a
   );
   const note = r.notes.find(n => /bot challenge/.test(n)) ?? "";
   assert.match(note, /^3 page\(s\) answered with a bot challenge/, r.notes.join("\n"));
+});
+
+// Each vendor's challenge as it reaches the crawler, and pages that only mention one.
+const answer = (status, body, headers = {}, finalUrl = "https://site.example/a/") => ({
+  status,
+  body,
+  finalUrl,
+  headers: new Headers({ "content-type": "text/html", ...headers }),
+});
+const CF_PAGE = `<!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title></head><body><noscript><span id="challenge-error-text">Enable JavaScript and cookies to continue</span></noscript><script>(function(){window._cf_chl_opt = {cType: 'managed'};var a = document.createElement('script');a.src = '/cdn-cgi/challenge-platform/h/g/orchestrate/chl_page/v1?ray=1';document.head.appendChild(a);}());</script></body></html>`;
+const IMUNIFY_PAGE = `<!doctype html><html><head><title>One moment, please...</title></head><body><h1>Please wait while your request is being verified...</h1><script src="/z0f76a1d14fd21a8fb5fd0d03e0fdc3d3cedae52f"></script></body></html>`;
+const SG_PAGE = `<html><head><meta http-equiv="refresh" content="0;/.well-known/sgcaptcha/?r=%2Fa%2F&y=ipc:192.0.2.1:1721362140"></meta></head></html>`;
+const ARTICLE = (title, quoted) =>
+  page(
+    title,
+    `<p>${COPY}</p><pre>${quoted}</pre>`,
+    `<script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script>`,
+  );
+
+test("a bot challenge is told by its header, or by markers no real page carries: Cloudflare's script and title, Imunify360's splash text on a near-empty page, SiteGround's sgcaptcha", () => {
+  const vendor = [
+    answer(403, CF_PAGE, { "cf-mitigated": "challenge" }),
+    answer(202, "", { "x-amzn-waf-action": "captcha" }),
+    answer(403, CF_PAGE),
+    answer(200, IMUNIFY_PAGE),
+    answer(202, SG_PAGE),
+    answer(202, "", { "sg-captcha": "challenge" }),
+    answer(200, "<title>Robot Challenge Screen</title>", {}, "https://site.example/.well-known/sgcaptcha/?r=%2F"),
+  ].map(challengeOf);
+  assert.deepEqual(vendor, [
+    "Cloudflare",
+    "AWS WAF",
+    "Cloudflare",
+    "Imunify360",
+    "SiteGround",
+    "SiteGround",
+    "SiteGround",
+  ]);
+  const pages = [
+    answer(
+      200,
+      page("Boiler repairs in Leeds", "", `<script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script>`),
+    ),
+    answer(200, ARTICLE("Just a moment...", "window._cf_chl_opt = {}")),
+    answer(200, ARTICLE("Why Imunify360 shows a splash", "Please wait while your request is being verified...")),
+    answer(200, ARTICLE("SiteGround's captcha", '<meta http-equiv="refresh" content="0;/.well-known/sgcaptcha/">')),
+    answer(404, "<title>Not found</title><h1>Not found</h1>"),
+  ].map(challengeOf);
+  assert.deepEqual(
+    pages,
+    [null, null, null, null, null],
+    "pages that load Cloudflare's detections or write about challenges",
+  );
+});
+
+test("a bot challenge with no telltale header isn't read as a page either, and the note names who sent it", async () => {
+  const before = (req, res) => {
+    const p = pathOf(req.url);
+    if (p === "/a/") return !!res.writeHead(403, { "Content-Type": "text/html" }).end(CF_PAGE);
+    if (p === "/b/") return !!res.writeHead(200, { "Content-Type": "text/html" }).end(IMUNIFY_PAGE);
+    if (p === "/c/")
+      return !!res.writeHead(202, { "Content-Type": "text/html", "X-Robots-Tag": "noindex" }).end(SG_PAGE);
+    return false;
+  };
+  const r = await crawlSite(
+    { "/": page("Boiler repairs in Leeds", links("/a/", "/b/", "/c/", "/d/")), "/d/": page("Leak detection") },
+    { before },
+  );
+  assert.deepEqual(r.pages.map(p => pathOf(p.url)).sort(), ["/", "/d/"], "a challenge isn't a page");
+  assert.ok(
+    !r.findings.some(f => f.evidence.some(e => /\/(a|b|c)\/$/.test(e.url) || /\/(a|b|c)\//.test(e.detail || ""))),
+    JSON.stringify(r.findings.map(f => [f.check, f.evidence])),
+  );
+  const note = r.notes.find(n => /bot challenge/.test(n)) ?? "";
+  assert.match(note, /^3 page\(s\) answered with a bot challenge \(from Cloudflare, Imunify360 and SiteGround\)/, note);
 });
 
 test("the site's own images, scripts and stylesheets that answer 4xx or 5xx are reported once each, on the page that uses them", async () => {
