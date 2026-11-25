@@ -532,3 +532,23 @@ test("the report shows one information-only line for changeCheck, escaped, and n
   });
   assert.doesNotMatch(odd.html, /Change check/, "a verdict without its numbers shows nothing");
 });
+
+test("--query keeps a changed page that the all-searches read cut off", async () => {
+  const pages = { ...changed(1, 1, 1), ...controls(20) };
+  const forQuery = { "/c1/": [10, 30], "/c2/": [5, 15], "/c3/": [8, 24], "/c4/": [3, 9] };
+  const g = await fakeGoogle(pages, forQuery),
+    home = signedIn();
+  try {
+    const r = await changeCheck({
+      site: SITE,
+      date: DATE,
+      pages: ["/c1/", "/c2/", "/c3/", "/c4/"],
+      query: "boiler repair",
+      home,
+      endpoints: g.endpoints,
+    });
+    assert.deepEqual(r.groups.changed.clicks, { before: 26, after: 78 });
+  } finally {
+    await g.close();
+  }
+});

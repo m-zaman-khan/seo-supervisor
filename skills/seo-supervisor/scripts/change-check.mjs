@@ -171,8 +171,10 @@ export async function changeCheck({
   // pages over the same dates cancel it out. https://developers.google.com/search/docs/appearance/core-updates
   // Control group (a local rule): unlisted pages with half the changed pages' fewest to twice their most clicks before
   // (all searches), from the changed pages' own sections when there are enough of them there.
-  const lo = Math.ceil(Math.min(...c.map(x => b[x.path].clicks)) / 2),
-    hi = Math.max(...c.map(x => b[x.path].clicks)) * 2;
+  // A changed page past the all-searches read's row limit counts with its clicks on the search.
+  const allClicks = x => (b[x.path] ?? qb[x.path]).clicks,
+    lo = Math.ceil(Math.min(...c.map(allClicks)) / 2),
+    hi = Math.max(...c.map(allClicks)) * 2;
   const similar = c.length
       ? Object.keys(b)
           .filter(p => !changed.has(p) && b[p].clicks >= lo && b[p].clicks <= hi)
