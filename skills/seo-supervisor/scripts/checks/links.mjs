@@ -24,25 +24,36 @@ export const isHtmlSitemap = p =>
   SITEMAP.test((p.headings || []).find(h => h.level === 1)?.text?.trim() || "") ||
   SITEMAP.test((p.title || "").split(/\s[|–—·-]\s/)[0].trim());
 
-// Returns inbound (final URL -> links to it, the pages list's linksIn) and sets each page's depth. A bad link's
-// evidence, here and for other sites below, is the page holding it, the one to fix; the detail names the target. Each
-// target is reported once, from the first page found linking to it.
+// Google generally doesn't follow nofollow, ugc or sponsored links; a page-wide nofollow covers all of a page's links.
+// https://developers.google.com/search/docs/crawling-indexing/qualify-outbound-links
+const unfollowed = (p, l) => p.nofollow || /\b(nofollow|ugc|sponsored)\b/i.test(l.rel || "");
+
+// Returns inbound (final URL -> followed links to it, the pages list's linksIn) and sets each page's depth. A bad
+// link's evidence, here and for other sites below, is the page holding it, the one to fix; the detail names the target.
+// Each target is reported once, from the first page found linking to it.
 export function checkLinks(site) {
   const { pages, htmlPages, byFinal, home, smSet, add, finalOf, isHome, indexable } = site;
   const inbound = new Map(),
     bodyInbound = new Map(),
+    nofollowIn = new Map(),
     brokenSeen = new Set(),
     redirSeen = new Set();
   for (const p of htmlPages)
     for (const l of p.mainLinks || []) {
       const fin = finalOf(l);
-      if (fin !== p.finalUrl) bodyInbound.set(fin, (bodyInbound.get(fin) || 0) + 1);
+      if (fin !== p.finalUrl && !p.nofollow) bodyInbound.set(fin, (bodyInbound.get(fin) || 0) + 1);
     }
-  for (const p of htmlPages)
+  for (const p of htmlPages) {
+    // Google accepts nofollow on links to filtered results, so links with a query string are left out.
+    // https://developers.google.com/crawling/docs/faceted-navigation
+    const own = p.nofollow ? [] : p.links.filter(l => unfollowed(p, l) && !new URL(l.url).search);
+    if (own.length)
+      add("internal-nofollow", p.finalUrl, `${own.length} link(s), e.g. ${own[0].url} (rel="${own[0].rel}")`);
     for (const l of p.links) {
       const t = pages.get(l.url);
       const fin = finalOf(l.url);
-      if (fin !== p.finalUrl) inbound.set(fin, (inbound.get(fin) || 0) + 1);
+      const counts = unfollowed(p, l) ? nofollowIn : inbound;
+      if (fin !== p.finalUrl) counts.set(fin, (counts.get(fin) || 0) + 1);
       if (!t) continue;
       if ((t.status >= 400 || t.status === 0) && !brokenSeen.has(l.url)) {
         brokenSeen.add(l.url);
@@ -52,6 +63,12 @@ export function checkLinks(site) {
         add("link-to-redirect", p.finalUrl, `links to ${l.url}, which redirects to ${t.finalUrl}`);
       }
     }
+  }
+  for (const p of htmlPages) {
+    const n = nofollowIn.get(p.finalUrl);
+    if (n && !inbound.get(p.finalUrl) && !isHome(p) && indexable(p) && !new URL(p.finalUrl).search)
+      add("nofollow-only-links", p.finalUrl, `linked only by ${n} nofollow link(s)`);
+  }
   for (const [u, e] of smSet) {
     const p = pages.get(u);
     if (!p || !p.html || isHome(p)) continue;
@@ -59,7 +76,7 @@ export function checkLinks(site) {
     const n = inbound.get(p.finalUrl);
     if (n && isHtmlSitemap(p)) continue;
     if (n) add("nav-only-links", e.loc, `only menu, footer or sidebar links (${n})`);
-    else add("orphan", e.loc, "no links at all");
+    else if (!nofollowIn.get(p.finalUrl)) add("orphan", e.loc, "no links at all");
   }
   if (home && home.html) {
     const depth = new Map([[home.finalUrl, 0]]);
@@ -70,7 +87,7 @@ export function checkLinks(site) {
       if (!p || !p.links) continue;
       for (const l of p.links) {
         const f = finalOf(l.url);
-        if (!depth.has(f)) {
+        if (!depth.has(f) && !unfollowed(p, l)) {
           depth.set(f, depth.get(cur) + 1);
           q.push(f);
         }

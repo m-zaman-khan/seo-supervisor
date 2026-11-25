@@ -236,10 +236,10 @@ export function analyze(url, html, headers, xRobotsLines, site) {
       level: +m[1],
       text: textOf(m[2]),
     }));
-  const anchors = [...body.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)].map(m => ({
-    href: attrs("<a " + m[1] + ">").href,
-    text: textOf(m[2]),
-  }));
+  const anchors = [...body.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)].map(m => {
+    const a = attrs("<a " + m[1] + ">");
+    return { href: a.href, text: textOf(m[2]), rel: a.rel };
+  });
   const imgs = tagsOf(body, "img");
   const { nodes, errors } = jsonLdNodes(html);
   const types = [...new Set(nodes.flatMap(typesOf))];
@@ -293,7 +293,12 @@ export function analyze(url, html, headers, xRobotsLines, site) {
   const mainHtml = mainOf(body);
   const mainText = textOf(mainHtml),
     mw = wordsOf(mainText.toLowerCase());
-  const mainHrefs = [...mainHtml.matchAll(/<a\b([^>]*)>/gi)].map(m => attrs("<a " + m[1] + ">").href).filter(Boolean);
+  // Followed links only: Google generally doesn't follow nofollow, ugc or sponsored ones.
+  const mainHrefs = [...mainHtml.matchAll(/<a\b([^>]*)>/gi)]
+    .map(m => attrs("<a " + m[1] + ">"))
+    .filter(a => !/\b(nofollow|ugc|sponsored)\b/i.test(a.rel || ""))
+    .map(a => a.href)
+    .filter(Boolean);
   let shingles = null;
   if (mw.length >= 50) {
     shingles = new Set();

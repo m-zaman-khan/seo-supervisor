@@ -1,4 +1,5 @@
-// Single-link pages, missing #name targets, JavaScript text changes, and backing off on 503s and dropped connections.
+// Single-link pages, internal nofollow links, missing #name targets, JavaScript text changes, and backing off on 503s
+// and dropped connections.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -81,6 +82,62 @@ test("indexable pages exactly one other page links to are listed (distinct pages
     "/d/ is linked twice, but from one page",
   );
   assert.ok(!r.findings.some(f => /once|single/i.test(f.check)), "never a finding");
+});
+
+test("internal nofollow links are flagged, and orphans and depth don't count them; filter and sort links are left out", async () => {
+  const nofollow = (h, rel = "nofollow") => `<a href="${h}" rel="${rel}">More</a>`;
+  const r = await crawlSite(
+    {
+      "/": page(
+        "Boiler repairs in Leeds",
+        links("/a/", "/d1/", "/meta/") +
+          nofollow("/b/") +
+          nofollow("/d4/") +
+          nofollow("/s/") +
+          nofollow("/b/?sort=price"),
+      ),
+      "/a/": page("Boiler servicing", nofollow("/b/", "ugc nofollow")),
+      "/b/": page("Radiator repairs"),
+      "/d1/": page("Leak detection", links("/d2/")),
+      "/d2/": page("Leak detection at home", links("/d3/")),
+      "/d3/": page("Leak detection in flats", links("/d4/")),
+      "/d4/": page("Leak detection in basements"),
+      // A page-wide nofollow: its links count as nofollow too, but they're page-nofollow's finding.
+      "/meta/": page("Hot water faults", links("/m/"), '<meta name="robots" content="nofollow">'),
+      "/m/": page("Hot water cylinders"),
+      "/s/": page("Old offers"),
+      "/o/": page("Older offers"),
+    },
+    {
+      robots: `User-agent: *\nAllow: /\nSitemap: ${ORIGIN}/sitemap.xml\n`,
+      files: {
+        "/sitemap.xml": {
+          type: "application/xml",
+          body: Buffer.from(
+            `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${ORIGIN}/s/</loc></url><url><loc>${ORIGIN}/o/</loc></url></urlset>`,
+          ),
+        },
+      },
+    },
+  );
+  const paths = check => (findingOf(r, check)?.evidence || []).map(e => path(e.url)).sort();
+  assert.deepEqual(paths("internal-nofollow"), ["/", "/a/"]);
+  assert.match(
+    findingOf(r, "internal-nofollow").evidence.find(e => path(e.url) === "/").detail,
+    /^3 link\(s\), e\.g\. /,
+  );
+  assert.deepEqual(
+    [findingOf(r, "internal-nofollow").severity, findingOf(r, "internal-nofollow").rule],
+    ["low", "LINK-02"],
+  );
+  assert.deepEqual(paths("nofollow-only-links"), ["/b/", "/m/", "/s/"]);
+  assert.deepEqual(paths("orphan"), ["/o/"]);
+  assert.deepEqual(
+    paths("deep-page"),
+    ["/d4/"],
+    "the nofollow link from the home page doesn't make /d4/ one click deep",
+  );
+  assert.equal(r.pages.find(p => path(p.url) === "/b/").linksIn, 0);
 });
 
 test("a link to page#name where the crawled page has no such id or <a name> is a low CRAWL-07 finding", async () => {

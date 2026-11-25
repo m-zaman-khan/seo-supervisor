@@ -1097,6 +1097,20 @@ export const CHECKS = {
     "Only the sitemap lists these pages: no page on the site links to them, so visitors can't reach them by browsing. Google asks that every page you care about has a link from at least one other page on the site.",
     "Link each one from its hub and from related pages, or take it out of the sitemap if it isn't meant to be found.",
   ],
+  "nofollow-only-links": [
+    "LINK-02",
+    "medium",
+    n => `${n} page(s) are linked from the site only by nofollow links`,
+    'Every link to these pages from the crawled pages is marked `rel="nofollow"` (or `ugc` or `sponsored`), or sits on a page whose robots rules say nofollow. Google says links marked this way "will generally not be followed", so it may not find these pages through the site, and they get no credit from its links. Google asks that every page you care about has a link from at least one other page on the site.',
+    "Drop the nofollow from the links to pages you want found, at least from their hub and one related page. A page that shouldn't be crawled belongs in a robots.txt disallow rule instead.",
+  ],
+  "internal-nofollow": [
+    "LINK-02",
+    "low",
+    n => `${n} page(s) mark links to the site's own pages nofollow`,
+    'These links go to pages on this site and carry `rel="nofollow"` (or `ugc` or `sponsored`). Google says links marked this way "will generally not be followed", and that for links within your own site you should use a robots.txt disallow rule instead. A nofollow link doesn\'t keep its target out of search either. Links with a query string (filters, sort orders, search results) are left out: Google accepts nofollow on links to filtered results.',
+    "Drop the nofollow from links to pages you want found. For pages that shouldn't be crawled (a cart, a login, an internal search), disallow them in robots.txt; for pages that shouldn't show in search, use noindex.",
+  ],
   "generic-anchor": [
     "LINK-05",
     "low",

@@ -139,7 +139,7 @@ export function createCrawler({
           c = raw && toCrawl(raw);
         if (!c) continue;
         if (new URL(c).origin !== START_ORIGIN) continue;
-        rec.links.push({ url: c, text: l.text });
+        rec.links.push({ url: c, text: l.text, rel: l.rel });
         enqueue(c, r.finalUrl);
       }
       for (const b of a.crumbs) enqueue(toCrawl(b), r.finalUrl);
