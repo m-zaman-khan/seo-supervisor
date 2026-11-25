@@ -19,7 +19,16 @@ const SOURCES = /** @type {[string, string, string[][]][]} */ ([
     [
       ["speed", "labSpeed", "lighthouse", "media", "images"],
       ["trustSignals"],
-      ["agents", "aiBots", "trainingOptOut", "contentUsage", "botPreferenceSync", "aiBotPaid", "landmarks"],
+      [
+        "agents",
+        "aiBots",
+        "trainingOptOut",
+        "googleExtendedGroup",
+        "contentUsage",
+        "botPreferenceSync",
+        "aiBotPaid",
+        "landmarks",
+      ],
       ["writingNotes"],
       ["hstsPreload"],
       ["sections", "siteSize", "indexing"],

@@ -281,6 +281,9 @@ export function aiBotAccess({ robots, robotsRes, star }, { add, extra, startOrig
         : shared.rules.some(x => !x.allow && x.path)
           ? "partly"
           : "allowed";
+    // Google plans to read the shared opt-out as a Google-Extended disallow when Google-Extended isn't named.
+    // https://developers.google.com/search/blog/2026/10/ai-training-control
+    if (extra.trainingOptOut === "blocked" && !groupFor(robots, "Google-Extended")) extra.googleExtendedGroup = false;
     for (const d of signalPlacement(robotsRes.body, g => !allowedBy(g, "/")))
       add("content-signal-placement", START_ORIGIN + "/robots.txt", d);
   }

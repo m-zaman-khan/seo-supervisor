@@ -278,7 +278,7 @@ export const CHECKS = {
     "needs-decision",
     n => `${n} page(s) turn away requests that claim to be Googlebot`,
     "Asked with Googlebot's user agent, these pages answered 403, 429 or 503 or showed a bot challenge, while the same request as a visitor got the page. A firewall that verifies Google by IP does exactly this, and it's right to: a request that claims to be Googlebot from an address that isn't Google's is a fake, and Cloudflare's fake-Googlebot rule, Wordfence and Sucuri block them. A firewall that goes by the user agent alone blocks the real Googlebot too, and pages then drop out of search. This test runs from this machine, not Google's addresses, so it can't tell the two apart.",
-    "Run the live test in Search Console's URL Inspection on one of these pages; it uses the real Googlebot. If it gets the page, the firewall is verifying Google by IP and nothing needs to change. If it doesn't, let verified Googlebot through in the CDN, firewall or bot-protection settings (by Google's IP ranges or the CDN's verified-bots list, not by user agent).",
+    "Run the live test in Search Console's URL Inspection on one of these pages; it uses the real Googlebot. If it gets the page, the firewall is verifying Google by IP and nothing needs to change. If it doesn't, let verified Googlebot through in the CDN, firewall or bot-protection settings (by Google's IP ranges or the CDN's verified-bots list, not by user agent). On Cloudflare, check AI Crawl Control: since 15 Sep 2026, Block for Training also stops Googlebot, Bingbot and Applebot, search included, while Disallow AI Training lets them in for search.",
   ],
   "link-http": [
     "CRAWL-08",
@@ -1142,12 +1142,16 @@ export const CHECKS = {
     "Crawlers read only the fields they know (`User-agent`, `Allow`, `Disallow` and `Sitemap`), each followed by a colon, and an `Allow` or `Disallow` rule only inside a group that starts with a `User-agent:` line. They skip any other line without a word, so a misspelt `Disallow` quietly lets them crawl what it was meant to block. Google's own parser forgives a missing colon and a few common misspellings, such as `Disalow`, and this audit reads Googlebot's rules the same way, but other crawlers that follow the robots.txt standard (RFC 9309) don't. Lines other crawlers use on purpose, such as `Crawl-delay`, `Host`, `Clean-param` and `Content-Signal`, aren't counted.",
     "Fix each line listed: spell the field `User-agent`, `Allow`, `Disallow` or `Sitemap`, put a colon after it, and move each rule under the `User-agent:` line it's for. Search Console's robots.txt report shows how Google read the file.",
   ],
+  // OpenAI: a site blocking OAI-SearchBot can still show as a navigational link, and ChatGPT search takes ~24 hours to
+  // follow a robots.txt change; Perplexity up to 24 hours.
+  // https://developers.openai.com/api/docs/bots
+  // https://docs.perplexity.ai/guides/bots
   "ai-bots-blocked": [
     "MAP-06",
     "needs-decision",
     n => `robots.txt blocks ${n} AI crawler(s)`,
-    "Blocking an AI search crawler, or a fetcher for pages a person asks about, can keep the site out of that assistant's answers, such as ChatGPT, Claude or Perplexity. Blocking a training crawler keeps the content out of that vendor's AI training only: Google-Extended, for one, doesn't remove a site from AI Overviews or AI Mode.",
-    "Confirm this is deliberate. A common middle ground blocks training crawlers and allows search crawlers.",
+    "Blocking an AI search crawler, or a fetcher for pages a person asks about, can keep the site out of that assistant's answers, such as ChatGPT, Claude or Perplexity. OpenAI says a site that blocks OAI-SearchBot isn't shown in ChatGPT's search answers, though it can still show as a navigational link. Blocking a training crawler keeps the content out of that vendor's AI training only: Google-Extended, for one, doesn't remove a site from AI Overviews or AI Mode.",
+    "Confirm this is deliberate. A common middle ground blocks training crawlers and allows search crawlers. After a change to robots.txt, give it a day: OpenAI says ChatGPT search takes about 24 hours to adjust, and Perplexity up to 24 hours.",
   ],
   "content-signal-invalid": [
     "MAP-06",

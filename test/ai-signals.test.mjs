@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { serve } from "./serve.mjs";
 import { SCRIPTS, SKILL, node, tmp } from "./helpers.mjs";
 import { AI_BOTS, bingAiRules } from "../skills/seo-supervisor/scripts/checks/agents.mjs";
+import { CHECKS } from "../skills/seo-supervisor/scripts/crawl/catalog.mjs";
 
 const COPY =
   "Our engineers fix leaks, radiators and hot water faults across the city every day of the week, with a clear written estimate before any work starts and a tidy finish afterwards. ".repeat(
@@ -183,12 +184,29 @@ test("the robots table knows Apple, Amazon, DuckDuckGo, Mistral, Meta and Yandex
   assert.equal(bot("MistralAI-Index").robots, "allowed");
   assert.deepEqual([bot("Amzn-User").mayIgnore, bot("Meta-ExternalFetcher").mayIgnore], [true, true]);
   assert.equal(r.trainingOptOut, "blocked");
+  assert.equal(r.googleExtendedGroup, false, "the shared opt-out with no Google-Extended group");
+  const named = await crawlSite(
+    { "/": page("Boiler repairs and servicing in Leeds") },
+    { robots: "User-agent: __usage_ai-training\nDisallow: /\n\nUser-agent: Google-Extended\nAllow: /\n" },
+  );
+  assert.equal(named.trainingOptOut, "blocked");
+  assert.equal(named.googleExtendedGroup, undefined);
   const plain = await crawlSite(
     { "/": page("Boiler repairs and servicing in Leeds") },
     { robots: "User-agent: *\nDisallow: /private/\n" },
   );
   assert.equal(plain.trainingOptOut, "not-set", "a * group doesn't cover the shared token");
   assert.equal(plain.aiBots.find(b => b.bot === "Applebot").robots, "allowed");
+});
+
+test("AI crawler findings say what the vendors and Cloudflare say about blocking", () => {
+  const [, , , blockedWhy, blockedFix] = CHECKS["ai-bots-blocked"];
+  assert.match(blockedWhy, /OAI-SearchBot[^.]*still show as a navigational link/);
+  assert.match(blockedFix, /OpenAI[^.]*about 24 hours[^.]*Perplexity[^.]*up to 24 hours/);
+  for (const id of ["googlebot-firewall", "ai-bot-refused"])
+    assert.match(CHECKS[id][4], /AI Crawl Control[^.]*Block for Training[^.]*Googlebot, Bingbot and Applebot/, id);
+  assert.match(CHECKS["hidden-ai-instructions"][3], /Bing's Webmaster Guidelines[^.]*prompt injection/);
+  assert.match(CHECKS["ai-legacy-noarchive"][3], /nocache limits Copilot to the page's address, title and snippet/);
 });
 
 const render = async extra => {
@@ -211,6 +229,13 @@ test("the report shows the Googlebot fallback and the shared training opt-out, a
   }
   const set = await render({ aiBots, trainingOptOut: "blocked" });
   assert.match(set.html, /refuses AI training for the whole site/);
+  assert.doesNotMatch(set.html, /Gemini Apps/);
+  const unnamed = await render({ aiBots, trainingOptOut: "blocked", googleExtendedGroup: false });
+  for (const s of [unnamed.html, unnamed.md])
+    assert.match(
+      s,
+      /no (`|<code>)User-agent: Google-Extended(`|<\/code>) group[^.]*Google-Extended disallow\. Google says only sites that allow Google-Extended can be cited in Gemini Apps/,
+    );
   const odd = await render({ aiBots, trainingOptOut: "<b>x</b>" });
   assert.doesNotMatch(odd.html + odd.md, /__usage_ai-training|<b>x/, "an unknown value shows nothing");
 });

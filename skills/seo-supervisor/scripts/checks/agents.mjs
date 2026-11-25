@@ -6,6 +6,8 @@ import { bodyUpTo } from "../lib/http.mjs";
 import { parseRobots } from "../lib/robots.mjs";
 
 export const CHECKS = {
+  // Agent-friendly sites use native buttons and links, or a role and tabindex, and labelled fields.
+  // https://web.dev/articles/ai-agent-site-ux
   "click-only-elements": [
     "AI-05",
     "low",
@@ -21,15 +23,17 @@ export const CHECKS = {
     "Put a Content-Signal line in each group that lets crawlers in, right under its `User-agent:` lines, for example `User-agent: *` then `Content-Signal: search=yes, ai-train=no` then `Allow: /`. A group that blocks its crawlers with `Disallow: /` needs none.",
   ],
   // WAF custom rules can't skip Bot Fight Mode, but an IP Access rule matches before it, and Super Bot Fight Mode
-  // allows Skip rules. Perplexity warns it can still challenge their bots.
+  // allows Skip rules. Perplexity warns it can still challenge their bots. AI Crawl Control's Block for Training also
+  // stops Googlebot, Bingbot and Applebot.
   // https://developers.cloudflare.com/bots/get-started/bot-fight-mode/
   // https://docs.perplexity.ai/guides/bots
+  // https://blog.cloudflare.com/accountable-mixed-use-ai-crawlers/
   "ai-bot-refused": [
     "MAP-06",
     "needs-decision",
     n => `${n} page(s) turn away requests that claim to be an AI search crawler`,
     "Asked with the user agent of OAI-SearchBot, Claude-SearchBot or PerplexityBot, these pages answered with an error, a bot challenge, or a block page sent as a normal answer (another title and under half the visitor's words, our own cut-off), while the same request as a visitor got the page. A firewall, CDN bot setting or security plugin usually does this, and robots.txt doesn't show it, so the site can be left out of ChatGPT, Claude or Perplexity answers without anyone deciding that. A firewall that checks the vendor's IP addresses is right to refuse this test, which doesn't come from them, so the test can't tell the two apart.",
-    "Decide whether these crawlers should reach the site, and record it in the profile (MAP-06). To let them in, allow the vendors' published IP ranges (openai.com/searchbot.json, claude.com/crawling/bots.json, perplexity.ai/perplexitybot.json) or the CDN's verified-bots list in the firewall rules, not the user agent alone. Then run log-scan.mjs with --verify-ips on the server logs to see what the real crawlers get. When the evidence names Cloudflare's Bot Fight Mode: custom firewall rules can't skip it, so let the vendors' IP ranges in with an IP Access rule, which Cloudflare checks first, or use Super Bot Fight Mode, which allows Skip rules.",
+    "Decide whether these crawlers should reach the site, and record it in the profile (MAP-06). To let them in, allow the vendors' published IP ranges (openai.com/searchbot.json, claude.com/crawling/bots.json, perplexity.ai/perplexitybot.json) or the CDN's verified-bots list in the firewall rules, not the user agent alone. Then run log-scan.mjs with --verify-ips on the server logs to see what the real crawlers get. When the evidence names Cloudflare's Bot Fight Mode: custom firewall rules can't skip it, so let the vendors' IP ranges in with an IP Access rule, which Cloudflare checks first, or use Super Bot Fight Mode, which allows Skip rules. Also check Cloudflare's AI Crawl Control, which refuses each crawler category set to Block: since 15 Sep 2026, Block for Training also stops Googlebot, Bingbot and Applebot, search included, while Disallow AI Training lets them in for search.",
   ],
   // needs-decision, not low: either line may be a deliberate exception (one vendor licensed to train), which the
   // crawl can't tell.
@@ -40,14 +44,16 @@ export const CHECKS = {
     "Some robots.txt lines for AI crawlers say opposite things: a vendor's AI search crawler let in while its fetcher for pages a person asks about is kept out (or the reverse), a Content-Signal line that says the opposite of its group's Allow and Disallow lines, or the shared AI-training opt-out set while a training crawler's own group lets it in. Each crawler follows the group that names it, so the site may not get the policy the owner meant. Blocking training crawlers while letting AI search in is a valid policy and isn't flagged.",
     "Decide what each AI crawler should do, record it in the profile (MAP-06) and make the lines agree: give a vendor's search crawler and its fetcher the same rule unless they should differ, keep each Content-Signal line in step with its group's Allow and Disallow lines, and with the shared training opt-out set, remove the Allow lines for training crawlers that shouldn't train on the site.",
   ],
-  // Bing's new AI directives and its noarchive cut-over dates; Amazon reads noarchive as a training opt-out.
+  // Bing's new AI directives and its noarchive cut-over dates; Amazon reads noarchive as a training opt-out. What
+  // nocache does to Copilot is from Bing's guidelines as reported, since Bing's page needs JavaScript.
   // https://blogs.bing.com/search/2026/10/your-content-your-choice-clearer-preferences-for-training-and-grounding/
   // https://developer.amazon.com/amazonbot
+  // https://www.searchenginejournal.com/bing-adds-geo-to-official-guidelines-expands-ai-abuse-definitions/568442/
   "ai-legacy-noarchive": [
     "AI-03",
     "needs-decision",
     n => `${n} page(s) still use noarchive or nocache, which Bing stops reading as AI controls on 1 Mar 2027`,
-    "Bing reads noarchive and nocache as AI controls today: noarchive keeps a page out of Copilot's answers and out of training. That ends soon. Bing honours its new `ai-grounding` and `ai-training` directives from 1 Feb 2027, and from 1 Mar 2027 noarchive and nocache no longer control training or grounding, so a page kept out of Copilot today goes back in unless it gets the new directive. Bing search itself isn't affected either way. Amazon reads noarchive as \"don't use this page to train AI models\".",
+    "Bing reads noarchive and nocache as AI controls today: noarchive keeps a page out of Copilot's answers and out of training, and, as reported of Bing's guidelines, nocache limits Copilot to the page's address, title and snippet. That ends soon. Bing honours its new `ai-grounding` and `ai-training` directives from 1 Feb 2027, and from 1 Mar 2027 noarchive and nocache no longer control training or grounding, so a page kept out of Copilot today goes back in unless it gets the new directive. Bing search itself isn't affected either way. Amazon reads noarchive as \"don't use this page to train AI models\".",
     'Decide what these pages should allow. To keep a page out of AI answers and training, add `<meta name="bingbot" content="ai-grounding:disallow, ai-training:disallow">` (or the same in an `X-Robots-Tag: bingbot:` header); `ai-grounding:disallowextended` keeps it in Microsoft\'s own Copilot but out of grounding services Microsoft sells to other companies. If noarchive was never meant to keep the page out of AI answers, remove it. From 15 Dec 2026, sites that use noarchive or nocache can set a temporary preference in Bing Webmaster Tools, which expires on 30 Sep 2027.',
   ],
   "ai-preference-invalid": [

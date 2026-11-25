@@ -459,6 +459,8 @@ test("the AI panel shows Brave's fallback, Content-Usage lines, the sync block a
     assert.match(s, /noindex/);
     assert.match(s, /Bot Preference Sync/);
     assert.match(s, /can differ from the one in the code/);
+    assert.match(s, /Block for Training also stops Googlebot, Bingbot and Applebot, search included/);
+    assert.match(s, /search\.brave\.com\/submit-url/);
     assert.match(s, /Content-Usage: train-ai=n/);
     assert.match(s, /aren(?:'|&#39;)t final/);
     assert.match(s, /402 Payment Required/);

@@ -46,9 +46,13 @@ export function aiPanels({ raw, lighthouse }) {
     partly: "set for some paths only",
     allowed: "set, and it allows AI training",
   };
+  // Only sites that allow Google-Extended can be cited through grounding in Gemini Apps.
+  // https://developers.google.com/search/blog/2026/10/ai-training-control
+  const GEMINI_LINE =
+    " robots.txt has no `User-agent: Google-Extended` group, so once Google reads the shared opt-out it counts as a Google-Extended disallow. Google says only sites that allow Google-Extended can be cited in Gemini Apps' answers, so the site would drop out of them. To stay in, add a `User-agent: Google-Extended` group with `Allow: /`.";
   const trainingLine = () =>
     Object.hasOwn(TRAINING, raw.trainingOptOut)
-      ? `Shared AI-training opt-out (\`User-agent: __usage_ai-training\`, an IETF draft): ${TRAINING[raw.trainingOptOut]}. Anthropic honours it since 30 Oct 2026, and Bing from 1 Feb 2027; Google plans to in 2027.`
+      ? `Shared AI-training opt-out (\`User-agent: __usage_ai-training\`, an IETF draft): ${TRAINING[raw.trainingOptOut]}. Anthropic honours it since 30 Oct 2026, and Bing from 1 Feb 2027; Google plans to in 2027.${raw.trainingOptOut === "blocked" && raw.googleExtendedGroup === false ? GEMINI_LINE : ""}`
       : "";
   const aiBots = (Array.isArray(raw.aiBots) ? raw.aiBots : []).filter(
     b => obj(b) && typeof b.bot === "string" && Object.hasOwn(AI_STATUS, b.robots),
@@ -127,12 +131,13 @@ export function aiPanels({ raw, lighthouse }) {
     .slice(0, 20);
   const botSync = raw.botPreferenceSync === true;
   const BRAVE_LINE =
-    "Brave Search's crawler has no user agent of its own, so robots.txt can't name it, and it won't crawl a page Googlebot can't. Brave says robots.txt doesn't keep a page out of its results: a `noindex` robots meta tag does.";
+    "Brave Search's crawler has no user agent of its own, so robots.txt can't name it, and it won't crawl a page Googlebot can't. Brave says robots.txt doesn't keep a page out of its results: a `noindex` robots meta tag does, once Brave fetches the page again, which search.brave.com/submit-url asks it to do.";
   // Cloudflare marks its block either way.
   // https://developers.cloudflare.com/bots/additional-configurations/managed-robots-txt/
   // https://blog.cloudflare.com/bot-preference-sync/
+  // https://blog.cloudflare.com/accountable-mixed-use-ai-crawlers/
   const SYNC_LINE =
-    "This robots.txt has a block that Cloudflare adds, marked `# BEGIN Cloudflare Managed content` or `# BEGIN Cloudflare Bot Preference Sync`. Cloudflare's managed robots.txt and its Bot Preference Sync (announced 21 Aug 2026) write the AI crawler choices made in Cloudflare's dashboard into the live robots.txt, in front of the site's own lines. So the robots.txt the site serves can differ from the one in the code: change those crawlers in Cloudflare's dashboard, as editing the file in the code won't change that block.";
+    "This robots.txt has a block that Cloudflare adds, marked `# BEGIN Cloudflare Managed content` or `# BEGIN Cloudflare Bot Preference Sync`. Cloudflare's managed robots.txt and its Bot Preference Sync (announced 21 Aug 2026) write the AI crawler choices made in Cloudflare's dashboard into the live robots.txt, in front of the site's own lines. So the robots.txt the site serves can differ from the one in the code: change those crawlers in Cloudflare's dashboard, as editing the file in the code won't change that block. In Cloudflare's AI Crawl Control, choosing Block for Training also stops Googlebot, Bingbot and Applebot, search included (since 15 Sep 2026); Disallow AI Training lets them in for search and states a no-training preference in robots.txt instead.";
   const USAGE_INTRO =
     "Content-Usage lines in robots.txt, shown as written. They come from the IETF's AI preferences drafts (August and September 2026), which aren't final, so the crawl doesn't judge them.";
   const PAID_INTRO =
