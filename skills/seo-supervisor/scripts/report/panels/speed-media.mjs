@@ -152,6 +152,11 @@ export function speedPanels({ raw, mdFile, lighthouse }) {
       L.push(
         `Largest paint in the lab (the LCP element): ${mediaList(heroes, h => `${notePath(h.url)} → ${str(h.src) ? `${h.src} (${h.element})` : h.element}${str(h.source) ? `, ${h.source}` : ""}`)}.`,
       );
+    const shifts = arr(raw.labSpeed).filter(x => str(x.url) && Array.isArray(x.shifted) && x.shifted.some(str));
+    if (shifts.length)
+      L.push(
+        `Layout shifts in the lab (the elements that moved most in the worst burst): ${mediaList(shifts, x => `${notePath(x.url)} → ${x.shifted.filter(str).join(", ")}`)}.`,
+      );
     const med = obj(m.lighthouseMedians),
       medParts = [
         ["Performance", "performance"],

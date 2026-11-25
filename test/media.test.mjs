@@ -848,6 +848,10 @@ test("the report's media panel shows this information, escaped, and nothing with
       wide: [{ url: "https://example.com/y/", tag: "ul.menu", children: 70 }],
     },
   };
+  data.labSpeed = [
+    { url: "https://example.com/", lcp: 2400, cls: 0.21, tbt: 150, shifted: ["div.promo", "main > p<i>"] },
+    { url: "https://example.com/blog/", lcp: 2000, cls: 0, tbt: 0 },
+  ];
   const { html, md } = await render(data);
   for (const text of [html, md]) {
     assert.match(text, /Speed and image details/);
@@ -868,7 +872,13 @@ test("the report's media panel shows this information, escaped, and nothing with
     assert.match(text, /median 120 ms/);
     assert.match(text, /Cloudflare/);
     assert.match(text, /ul\.menu/);
+    assert.match(
+      text,
+      /Layout shifts in the lab \(the elements that moved most in the worst burst\): \/ → div\.promo, main/,
+    );
+    assert.doesNotMatch(text, /\/blog\/ →/, "a page with no shift isn't listed");
   }
+  assert.match(html, /main &gt; p&lt;i&gt;/, "element names are escaped");
   assert.match(html, /Hero &lt;img&gt;/, "crawled text is escaped");
   assert.doesNotMatch(html, /Hero <img>/);
   assert.match(md, /Hero \\<img\\>/);

@@ -174,30 +174,57 @@ const FIELDS = `(() => {
   return { count: small.length, examples: small.slice(0, 3).map(x => \`“\${name(x.e)}” \${Math.round(x.size * 10) / 10} px\`) };
 })()`;
 // Installed before the page's scripts. Blocking time is each long task's part over 50 ms, as in Lighthouse's TBT.
-// Layout shifts without recent input are kept as [time, score] for clsOf.
+// Layout shifts without recent input are kept as [time, score, the elements that moved] for clsOf and shiftersOf. A
+// shift's sources name up to five elements, and are named at once, since an element may be gone by the end of the load.
+// https://web.dev/articles/debug-layout-shifts#layoutshiftattribution
 const OBSERVE = `window.__seoLab = { lcp: 0, shifts: [], tbt: 0 }; try {
+  const own = e => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + [...e.classList].slice(0, 2).map(c => "." + c).join("");
+  const label = n => { const e = n && (n.nodeType === 1 ? n : n.parentElement); return e ? ((e.id || e.classList.length || !e.parentElement ? "" : own(e.parentElement) + " > ") + own(e)).slice(0, 100) : null; };
   new PerformanceObserver(l => { for (const e of l.getEntries()) __seoLab.lcp = e.startTime; }).observe({ type: "largest-contentful-paint", buffered: true });
-  new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) __seoLab.shifts.push([e.startTime, e.value]); }).observe({ type: "layout-shift", buffered: true });
+  new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) __seoLab.shifts.push([e.startTime, e.value, (e.sources || []).map(s => label(s.node)).filter(Boolean)]); }).observe({ type: "layout-shift", buffered: true });
   new PerformanceObserver(l => { for (const e of l.getEntries()) __seoLab.tbt += Math.max(0, e.duration - 50); }).observe({ type: "longtask", buffered: true });
 } catch {}`;
-/** The largest session window (shifts under 1 s apart, 5 s at most), not the sum of every shift. Runs in the page too.
+/** The shifts of the largest session window: shifts under 1 s apart, 5 s at most.
  * https://web.dev/articles/cls
- * @param {[number, number][]} shifts [time in ms, score], in time order */
-export function clsOf(shifts) {
-  let best = 0,
+ * @param {[number, number, string[]?][]} shifts [time in ms, score, the elements that moved], in time order */
+function worstWindow(shifts) {
+  let best = [],
+    top = 0,
+    win = [],
     sum = 0,
     first = 0,
     last = -Infinity;
-  for (const [t, v] of shifts) {
-    if (t - last < 1000 && t - first < 5000) sum += v;
-    else {
+  for (const s of shifts) {
+    const [t, v] = s;
+    if (t - last < 1000 && t - first < 5000) {
+      win.push(s);
+      sum += v;
+    } else {
+      win = [s];
       sum = v;
       first = t;
     }
     last = t;
-    best = Math.max(best, sum);
+    if (sum > top) {
+      top = sum;
+      best = win;
+    }
   }
   return best;
+}
+/** Lab CLS: the largest session window's score, not the sum of every shift.
+ * @param {[number, number, string[]?][]} shifts */
+export const clsOf = shifts => worstWindow(shifts).reduce((n, [, v]) => n + v, 0);
+/** The elements that moved in the largest session window, 3 at most, each scored by the shifts it moved in.
+ * @param {[number, number, string[]?][]} shifts */
+export function shiftersOf(shifts) {
+  const score = new Map();
+  for (const [, v, names = []] of worstWindow(shifts))
+    for (const n of new Set(names)) score.set(n, (score.get(n) || 0) + v);
+  return [...score]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([n]) => n);
 }
 
 // The mobile-first indexing guide asks for the same robots meta tags, an equivalent title and description, the same
@@ -1105,13 +1132,15 @@ export async function checkPages(
       if (!visual) continue;
       try {
         const v = await visit(chrome, url, { device: PHONE, userAgent: ua.phone, lab: true, settleMs: 500, ...at }, p =>
-          evaluate(p, `({ ...__seoLab, cls: (${clsOf})(__seoLab.shifts), shifts: null })`),
+          evaluate(p, "__seoLab"),
         );
+        const shifted = shiftersOf(v.shifts);
         V.lab.push({
           url,
           lcp: v.lcp ? Math.round(v.lcp) : null,
-          cls: Math.round(v.cls * 1000) / 1000,
+          cls: Math.round(clsOf(v.shifts) * 1000) / 1000,
           tbt: Math.round(v.tbt),
+          ...(shifted.length ? { shifted } : {}),
         });
       } catch (e) {
         V.notes.push(`Couldn't measure lab speed for ${url} (${why(e)}).`);

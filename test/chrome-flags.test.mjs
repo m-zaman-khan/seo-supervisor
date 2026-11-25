@@ -10,7 +10,7 @@ import { CHROME_FLAGS, ownProxyArgs } from "../skills/seo-supervisor/scripts/lib
 import { findBrowser, renderArgs } from "../skills/seo-supervisor/scripts/checks/render.mjs";
 import { runLighthouse } from "../skills/seo-supervisor/scripts/checks/lighthouse.mjs";
 import { shotArgs } from "../skills/seo-supervisor/scripts/og-card.mjs";
-import { clsOf } from "../skills/seo-supervisor/scripts/checks/visual.mjs";
+import { clsOf, shiftersOf } from "../skills/seo-supervisor/scripts/checks/visual.mjs";
 import { checkSpeed, speedTrend } from "../skills/seo-supervisor/scripts/checks/speed.mjs";
 import { ROOT, SCRIPTS, tmp } from "./helpers.mjs";
 
@@ -112,6 +112,22 @@ test("lab CLS is the largest session window (shifts under 1 s apart, 5 s at most
     0.4,
     "the largest window wins, wherever it is",
   );
+});
+
+test("the elements that shift are named from the largest session window, the most-moved first", () => {
+  assert.deepEqual(shiftersOf([]), []);
+  assert.deepEqual(
+    shiftersOf([
+      [0, 0.01, ["img.logo"]],
+      [3000, 0.1, ["div.promo", "main > p"]],
+      [3400, 0.2, ["main > p", "footer"]],
+      [3800, 0.05, ["div.promo", "div.promo"]],
+      [3900, 0.01, ["aside", "nav"]],
+    ]),
+    ["main > p", "footer", "div.promo"],
+    "the logo's shift is in another window; each element scores the shifts it moved in; three at most",
+  );
+  assert.deepEqual(shiftersOf([[0, 0.1]]), [], "a shift Chrome named no element for");
 });
 
 test("the PageSpeed and CrUX keys go in the X-Goog-Api-Key header, never in the address", async () => {

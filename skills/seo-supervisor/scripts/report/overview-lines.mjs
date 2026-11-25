@@ -12,7 +12,7 @@ export const LCP_PART = {
   ],
   loadDuration: ["downloading the main image", "Make it smaller and serve it in a modern format (WebP or AVIF)."],
   renderDelay: [
-    "drawing it on screen",
+    "drawing the main image or text on screen",
     "Cut render-blocking CSS and JavaScript, and build the page on the server rather than in the browser.",
   ],
 };
@@ -75,12 +75,29 @@ export function overviewLines({ raw, lighthouse }) {
       ? `Lab speed, slow mobile (indicative): ${fmtCwv(x)} · TBT ${Math.round(x.tbt || 0)} ms on ${pageName(x.url, "the home page")}`
       : "";
   }
+  // web.dev's optimal subpart times keep each delay part under 10% of LCP, so every delay part over that is named first,
+  // then the biggest part if it isn't one of them.
+  // https://web.dev/articles/optimize-lcp#optimal_sub-part_times
   function lcpText() {
     const b = obj(raw.speed?.lcpBreakdown);
     if (!b) return "";
-    const [k] = Object.keys(LCP_PART).sort((x, y) => (b[y] || 0) - (b[x] || 0)),
+    const ms = k => (Number.isFinite(b[k]) ? b[k] : 0),
+      s = k => (ms(k) / 1000).toFixed(1),
+      parts = Object.keys(LCP_PART).sort((x, y) => ms(y) - ms(x)),
+      [big] = parts,
+      total = parts.reduce((n, k) => n + ms(k), 0),
+      late = parts.filter(k => /Delay$/.test(k) && ms(k) > total * 0.1),
       path = notePath(b.url);
-    return `LCP breakdown (${b.source === "lab" ? `lab test${path ? `, ${pageName(b.url)}` : ""}` : "real visitors"}): most of the time goes on ${LCP_PART[k][0]} (${(b[k] / 1000).toFixed(1)} s). ${LCP_PART[k][1]}`;
+    const said = [
+      ...late.map(
+        k =>
+          `${LCP_PART[k][0]} takes ${s(k)} s, ${Math.round((ms(k) / total) * 100)}% of LCP, where web.dev's target is under 10%. ${LCP_PART[k][1]}`,
+      ),
+      ...(late.includes(big)
+        ? []
+        : [`most of the time goes on ${LCP_PART[big][0]} (${s(big)} s). ${LCP_PART[big][1]}`]),
+    ].map((t, i) => (i ? t[0].toUpperCase() + t.slice(1) : t));
+    return `LCP breakdown (${b.source === "lab" ? `lab test${path ? `, ${pageName(b.url)}` : ""}` : "real visitors"}): ${said.join(" ")}`;
   }
   // More than the default 5 pages (--lighthouse all) adds the three lowest performance scores.
   function lighthouseText() {

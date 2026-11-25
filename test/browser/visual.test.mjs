@@ -51,6 +51,10 @@ const SITE = {
     `<main><h1 class="big">Desktop heading</h1><p>${words(200)}</p></main>`,
     "@media (max-width: 600px){.big{display:none}}",
   ),
+  // A block pushed in above the text after load moves the heading and the text.
+  shift: doc(
+    `<main><h1>Shift</h1><p class="lead">${words(200)}</p></main><script>addEventListener("load", () => setTimeout(() => document.querySelector("main").prepend(Object.assign(document.createElement("div"), { style: "height:300px" })), 100))</script>`,
+  ),
   // Phones get another title, a noindex and no breadcrumb schema.
   parity: doc(
     `<main><h1>Parity</h1><p>${words(200)}</p></main><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[]}</script><script>if (innerWidth < 600) { document.title = "Phone page"; document.head.insertAdjacentHTML("beforeend", '<meta name="robots" content="noindex">'); document.querySelector('script[type="application/ld+json"]').remove(); }</script>`,
@@ -162,6 +166,8 @@ test(
     );
     assert.equal(r.lab.length, n);
     for (const l of r.lab) assert.ok(l.lcp > 0 && l.cls >= 0 && l.tbt >= 0, JSON.stringify(l));
+    const shift = r.lab.find(l => l.url.endsWith("/shift/"));
+    assert.ok(shift.cls > 0 && /p\.lead|main > h1/.test((shift.shifted || []).join(" ")), JSON.stringify(shift));
     assert.equal(imageSize(readFileSync(join(shots, "clean-desktop.png"))).width, 1366);
     assert.deepEqual(
       imageSize(readFileSync(join(shots, "clean-mobile.png"))),

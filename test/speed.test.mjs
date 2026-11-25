@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "./serve.mjs";
 import { labLcpBreakdown, labLcpParts } from "../skills/seo-supervisor/scripts/checks/speed.mjs";
+import { LCP_PART, overviewLines } from "../skills/seo-supervisor/scripts/report/overview-lines.mjs";
 import { ROOT, SKILL, SCRIPTS, node, tmp } from "./helpers.mjs";
 
 const fixture = name => readFileSync(join(ROOT, "test", "fixtures", name), "utf8");
@@ -305,7 +306,7 @@ const overview = async lcpBreakdown => {
   return { html: readFileSync(join(dir, "r.html"), "utf8"), md: readFileSync(join(dir, "r.md"), "utf8") };
 };
 
-test("the overview names the biggest part of LCP, with what to do about it", async () => {
+test("the overview names each LCP delay part over a tenth of LCP, then the biggest part, with what to do", async () => {
   const { html, md } = await overview({
     source: "real visitors",
     url: "https://example.com",
@@ -317,7 +318,8 @@ test("the overview names the biggest part of LCP, with what to do about it", asy
   for (const text of [html, md])
     assert.match(
       text,
-      /LCP breakdown \(real visitors\): most of the time goes on the wait before the main image starts loading \(1\.2 s\)\. Preload the hero image, give it fetchpriority=(&quot;|")high(&quot;|") and don(&#39;|')t lazy-load it\./,
+      /LCP breakdown \(real visitors\): the wait before the main image starts loading takes 1\.2 s, 59% of LCP, where web\.dev(&#39;|')s target is under 10%\. Preload the hero image, give it fetchpriority=(&quot;|")high(&quot;|") and don(&#39;|')t lazy-load it\.(<|\n)/,
+      "the biggest part is that delay, so it's named once",
     );
   const lab = await overview({
     source: "lab",
@@ -329,35 +331,30 @@ test("the overview names the biggest part of LCP, with what to do about it", asy
   });
   assert.match(
     lab.md,
-    /LCP breakdown \(lab test, \/pricing\/\): most of the time goes on the server's response \(1\.5 s\)\. Cache pages, serve them from a CDN or use a faster server\./,
-  );
-  assert.match(
-    (
-      await overview({
-        source: "lab",
-        url: "https://example.com/",
-        ttfb: 100,
-        loadDelay: 0,
-        loadDuration: 2000,
-        renderDelay: 300,
-      })
-    ).md,
-    /lab test, home page\): most of the time goes on downloading the main image \(2\.0 s\)\. Make it smaller and serve it in a modern format \(WebP or AVIF\)\./,
-  );
-  assert.match(
-    (
-      await overview({
-        source: "lab",
-        url: "https://example.com/",
-        ttfb: 100,
-        loadDelay: 0,
-        loadDuration: 0,
-        renderDelay: 900,
-      })
-    ).md,
-    /drawing it on screen \(0\.9 s\)\. Cut render-blocking CSS and JavaScript, and build the page on the server rather than in the browser\./,
+    /LCP breakdown \(lab test, \/pricing\/\): drawing the main image or text on screen takes 0\.3 s, 17% of LCP, where web\.dev's target is under 10%\. Cut render-blocking CSS and JavaScript, and build the page on the server rather than in the browser\. Most of the time goes on the server's response \(1\.5 s\)\. Cache pages, serve them from a CDN or use a faster server\./,
   );
   assert.doesNotMatch((await overview(undefined)).html, /LCP breakdown/);
+});
+
+test("lcpText: both delay parts when both are over a tenth, and only the biggest part on a healthy page", () => {
+  const text = lcpBreakdown =>
+    overviewLines({
+      raw: { speed: { lcpBreakdown: { source: "lab", url: "https://e.com/", ...lcpBreakdown } } },
+      lighthouse: [],
+    }).lcpText();
+  assert.equal(
+    text({ ttfb: 500, loadDelay: 800, loadDuration: 200, renderDelay: 500 }),
+    `LCP breakdown (lab test, home page): the wait before the main image starts loading takes 0.8 s, 40% of LCP, where web.dev's target is under 10%. ${LCP_PART.loadDelay[1]} Drawing the main image or text on screen takes 0.5 s, 25% of LCP, where web.dev's target is under 10%. ${LCP_PART.renderDelay[1]}`,
+  );
+  assert.equal(
+    text({ ttfb: 100, loadDelay: 0, loadDuration: 2000, renderDelay: 300 }),
+    `LCP breakdown (lab test, home page): drawing the main image or text on screen takes 0.3 s, 13% of LCP, where web.dev's target is under 10%. ${LCP_PART.renderDelay[1]} Most of the time goes on downloading the main image (2.0 s). ${LCP_PART.loadDuration[1]}`,
+  );
+  assert.equal(
+    text({ ttfb: 800, loadDelay: 50, loadDuration: 900, renderDelay: 100 }),
+    `LCP breakdown (lab test, home page): most of the time goes on downloading the main image (0.9 s). ${LCP_PART.loadDuration[1]}`,
+    "delays of 3% and 5% are fine",
+  );
 });
 
 test("the overview adds the trend to the speed line", async () => {
