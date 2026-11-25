@@ -315,6 +315,39 @@ test("a noindex page that robots.txt blocks for Googlebot is noindex-blocked, ju
   assert.deepEqual([f.rule, f.severity], ["CRAWL-02", "medium"]);
 });
 
+test("a canonical to a page that redirects, fails, is noindex or is blocked for Googlebot is canonical-bad-target", async () => {
+  const to = p => `<link rel="canonical" href="${O}${p}">`;
+  const r = await crawlSite(
+    {
+      "/": page(
+        "Boiler repairs in Leeds",
+        ["a", "b", "c", "d", "e", "private"].map(p => `<a href="/${p}/">${p}</a>`).join(" "),
+      ),
+      // The server sends /moved to /moved/ with a 301.
+      "/a/": page("Boiler servicing", "", to("/moved")),
+      "/moved/": page("Moved page"),
+      "/b/": page("Radiator repairs", "", to("/missing/")),
+      "/c/": page("Gas safety checks", "", to("/hidden/")),
+      "/hidden/": page("Hidden page", "", '<meta name="robots" content="noindex">'),
+      "/d/": page("Hot water repairs", "", to("/blocked/")),
+      "/blocked/": page("Blocked page"),
+      "/e/": page("Boiler installs", "", to("/fine/")),
+      "/fine/": page("Boiler installs in Leeds"),
+      // Blocked like its own canonical target, so Google can't read either.
+      "/private/": page("Private page", "", to("/private/")),
+    },
+    { robots: "User-agent: *\nDisallow: /\n\nUser-agent: Googlebot\nDisallow: /blocked/\nDisallow: /private/\n" },
+  );
+  const f = findingOf(r, "canonical-bad-target");
+  assert.deepEqual(f.evidence.map(e => [new URL(e.url).pathname, e.detail]).sort(), [
+    ["/a/", `${O}/moved → redirect`],
+    ["/b/", `${O}/missing/ → 404`],
+    ["/c/", `${O}/hidden/ → noindex`],
+    ["/d/", `${O}/blocked/ → blocked by robots.txt`],
+  ]);
+  assert.deepEqual([f.rule, f.severity], ["URL-04", "high"]);
+});
+
 test("a made-up URL is probed in each top section; a 200 with noindex is the low soft-404-noindex", async () => {
   // The fetcher's follow and get, answered from memory: /blog/ answers 200 for any slug, /shop/ 200 with a noindex, the
   // rest 404. (An in-process fetch here trips a libuv assertion on Windows under --test-force-exit.)

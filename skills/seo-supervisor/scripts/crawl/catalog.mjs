@@ -308,12 +308,13 @@ export const CHECKS = {
     "Canonicals on staging, localhost or the wrong www/https variant send signals to the wrong site.",
     "Set the base URL (e.g. `metadataBase`) from one production origin setting.",
   ],
+  // https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls
   "canonical-bad-target": [
     "URL-04",
     "high",
-    n => `${n} canonical target(s) don't return 200`,
-    "A canonical pointing at a redirect or error is ignored.",
-    "Point canonicals at the final, working URL.",
+    n => `${n} canonical(s) point at a page Google can't use as the canonical`,
+    "The canonical names the page Google should show in place of this one, but that page redirects, gives an error, is set to noindex or is blocked by the robots.txt group Googlebot obeys. A canonical pointing at a redirect or error is ignored. Google says a noindex “will completely block the page from Search”, and not to use robots.txt for canonicals: it can't crawl a blocked page to see that it's the same as this one.",
+    "Point canonicals at the final, working URL that's meant to rank: one that answers 200, isn't noindex and that robots.txt lets Googlebot crawl.",
   ],
   "breadcrumb-dead-level": [
     "URL-05",

@@ -240,6 +240,10 @@ export function checkPages(site) {
         const t = pages.get(clean(toCrawl(c.href)));
         if (t && (t.status !== 200 || (t.chain && t.chain.length > 1)))
           add("canonical-bad-target", u, `${c.href} → ${t.chain && t.chain.length > 1 ? "redirect" : t.status}`);
+        else if (t && t.noindex && !IGNORE_NOINDEX) add("canonical-bad-target", u, `${c.href} → noindex`);
+        // A page blocked like its target can't show Google its canonical anyway.
+        else if (t && google && !allowedBy(google, pathKey(c.href)) && allowedBy(google, pathKey(u)))
+          add("canonical-bad-target", u, `${c.href} → blocked by robots.txt`);
       }
     }
     if (!indexable(p)) continue;
