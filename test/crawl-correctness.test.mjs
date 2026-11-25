@@ -7,6 +7,13 @@ import { serve } from "./serve.mjs";
 import { SCRIPTS, node, tmp } from "./helpers.mjs";
 import { actionLink } from "../skills/seo-supervisor/scripts/crawl/queue.mjs";
 import { sameSite } from "../skills/seo-supervisor/scripts/crawl/fetch.mjs";
+import { CHECKS, RULES } from "../skills/seo-supervisor/scripts/crawl/catalog.mjs";
+import { createFindings } from "../skills/seo-supervisor/scripts/lib/findings.mjs";
+import {
+  checkSitemapEntries,
+  checkSitemapFiles,
+  findSitemaps,
+} from "../skills/seo-supervisor/scripts/checks/sitemap.mjs";
 
 const ORIGIN = "https://site.example";
 const COPY =
@@ -338,4 +345,76 @@ test("an HTML page that answers 200 with nothing in it is a soft 404", async () 
   assert.deepEqual(f.evidence.map(e => pathOf(e.url)).sort(), ["/blank/", "/empty/"]);
   assert.deepEqual([f.rule, f.severity], ["CRAWL-05", "high"]);
   assert.ok(!r.pages.some(p => pathOf(p.url) === "/blank/"), "a body of only spaces isn't read as a page");
+});
+
+// The sitemap reading and checks as the crawler runs them. files: URL -> body, or a status number.
+async function sitemapRun(files, urls = [ORIGIN + "/sitemap.xml"]) {
+  const store = createFindings(CHECKS, s => s, RULES),
+    notes = [],
+    queue = [];
+  store.evalRules("MAP-01"); // as checks/robots.mjs does when robots.txt answers
+  const fetchSitemap = async u =>
+    typeof files[u] === "string" ? { status: 200, body: files[u] } : { status: files[u] ?? 404 };
+  const sm = await findSitemaps(urls, true, { startOrigin: ORIGIN, notes, fetchSitemap, toCrawl: u => u });
+  checkSitemapFiles(sm, urls, store);
+  checkSitemapEntries(sm, urls[0], {
+    ...store,
+    notes,
+    expectOrigin: ORIGIN,
+    startOrigin: ORIGIN,
+    toCrawl: u => u,
+    inSection: () => true,
+    crawler: { seen: new Set(), queue },
+  });
+  return { ...store, sm, queue };
+}
+
+test("a sitemap whose root has a namespace prefix (<ns0:urlset>) is read like any other", async () => {
+  const NS = 'xmlns:ns0="http://www.sitemaps.org/schemas/sitemap/0.9"';
+  const r = await sitemapRun({
+    [ORIGIN + "/sitemap.xml"]:
+      `<?xml version="1.0"?><ns0:sitemapindex ${NS}><ns0:sitemap><ns0:loc>${ORIGIN}/pages.xml</ns0:loc></ns0:sitemap></ns0:sitemapindex>`,
+    [ORIGIN + "/pages.xml"]:
+      `<?xml version="1.0"?><ns0:urlset ${NS}><ns0:url><ns0:loc>${ORIGIN}/a/</ns0:loc><ns0:lastmod>2026-11-01</ns0:lastmod></ns0:url><ns0:url><ns0:loc>${ORIGIN}/b/</ns0:loc></ns0:url></ns0:urlset>`,
+  });
+  assert.deepEqual(
+    r.sm.entries.map(e => [e.loc, e.lastmod]),
+    [
+      [ORIGIN + "/a/", "2026-11-01"],
+      [ORIGIN + "/b/", null],
+    ],
+  );
+  assert.deepEqual([...r.findings.keys()], []);
+  assert.deepEqual(r.queue, [ORIGIN + "/a/", ORIGIN + "/b/"]);
+});
+
+test("sitemap-lastmod-same leaves out news entries and dates that give no day", async () => {
+  const urls = (n, lastmod, news = "") =>
+    Array.from(
+      { length: n },
+      (_, i) => `<url><loc>${ORIGIN}/p${i}/</loc><lastmod>${lastmod}</lastmod>${news}</url>`,
+    ).join("");
+  const set = body =>
+    `<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">${body}</urlset>`;
+  const news =
+    "<news:news><news:publication><news:name>The Leeds Post</news:name><news:language>en</news:language></news:publication><news:publication_date>2026-11-25</news:publication_date><news:title>A story</news:title></news:news>";
+  const same = async body =>
+    (await sitemapRun({ [ORIGIN + "/sitemap.xml"]: set(body) })).findings.get("sitemap-lastmod-same");
+  assert.ok(await same(urls(10, "2026-11-25")), "one build date on every page still counts");
+  assert.equal(await same(urls(10, "2026-11-25", news)), undefined, "a day's news shares its date");
+  assert.equal(await same(urls(10, "2026")), undefined, "a year isn't a day");
+  assert.equal(await same(urls(10, "2026-11")), undefined, "nor is a month");
+});
+
+test("a sitemap that answers 403 wasn't checked; one that answers 404 is missing", async () => {
+  const refused = await sitemapRun({ [ORIGIN + "/sitemap.xml"]: 403 });
+  assert.ok(!refused.findings.has("sitemap-missing"));
+  assert.ok(!refused.evaluated.has("MAP-01"));
+  assert.match(
+    refused.notChecked.find(n => n.rule === "MAP-01")?.reason || "",
+    /answered 403[^]*\/sitemap\.xml|\/sitemap\.xml[^]*403/,
+  );
+  const missing = await sitemapRun({});
+  assert.ok(missing.findings.has("sitemap-missing"));
+  assert.deepEqual(missing.notChecked, []);
 });

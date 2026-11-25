@@ -113,8 +113,8 @@ async function readSitemaps(urls, listed = true, { fetchSitemap, toCrawl, conc }
       read.push(...(await pool(wave, conc, async q => [q, await fetchSitemap(toCrawl(q[0]))])));
       continue;
     }
-    const [[u, named, parent], r] = read.shift(),
-      body = r.body || "";
+    const [[u, named, parent], r] = read.shift();
+    let body = r.body || "";
     // urls: 0 marks a file that answered but lists nothing (sitemap-empty).
     if (r.status !== 200 || !(body.trim() || r.broken)) {
       files.push(r.status === 200 ? { url: u, status: 200, urls: 0 } : { url: u, status: r.status });
@@ -129,6 +129,12 @@ async function readSitemaps(urls, listed = true, { fetchSitemap, toCrawl, conc }
     const bad = r.broken || (body.includes("<") && !r.tooBig && xmlError(body));
     if (bad) file.invalid = bad;
     if (r.tooBig) file.tooBig = true;
+    // A prefixed root (<ns0:urlset>, as Python's ElementTree writes it) is the same namespace, so the prefix goes.
+    // https://www.w3.org/TR/xml-names/#ns-qualnames
+    const ns = /\sxmlns:([\w-]+)\s*=\s*["']https?:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9\/?["']/.exec(
+      body,
+    )?.[1];
+    if (ns) body = body.replace(new RegExp(`<(/?)${ns}:`, "g"), "<$1");
     // A text sitemap: one URL per line.
     if (!body.includes("<")) {
       const lines = body.split(/\s*\n\s*/).filter(l => /^https?:\/\/\S+$/.test(l));
@@ -290,7 +296,7 @@ export async function findSitemaps(
 }
 
 // Findings on the sitemap files themselves, and a missing sitemap.
-export function checkSitemapFiles(sm, smUrls, { add, findings }) {
+export function checkSitemapFiles(sm, smUrls, { add, findings, evaluated, skip }) {
   for (const f of sm.files) {
     if (f.invalid) add("sitemap-invalid", f.url, f.invalid);
     if (f.tooBig || f.urls > 50000)
@@ -301,7 +307,16 @@ export function checkSitemapFiles(sm, smUrls, { add, findings }) {
     if (f.status !== 200 && sm.entries.length)
       add("sitemap-unreachable", f.url, f.status ? `status ${f.status}` : "no answer");
   }
-  if (!sm.entries.length && !findings.has("sitemap-invalid") && !findings.has("sitemap-empty"))
+  // A refusal says nothing about whether the file exists: it may be this crawler that's turned away, not Googlebot.
+  // With robots.txt down, MAP-01 isn't evaluated and seo-crawl.mjs says why.
+  const refused = sm.files.find(f => f.status === 401 || f.status === 403);
+  if (!sm.entries.length && refused) {
+    if (evaluated.delete("MAP-01"))
+      skip(
+        "MAP-01",
+        `${refused.url} answered ${refused.status} (${refused.status === 401 ? "a login" : "forbidden"}) to the crawler, so whether the site has a sitemap wasn't checked. Let the crawler through (or crawl with --header-file), or check that Search Console's Sitemaps report reads it.`,
+      );
+  } else if (!sm.entries.length && !findings.has("sitemap-invalid") && !findings.has("sitemap-empty"))
     add(
       "sitemap-missing",
       smUrls.join(", "),
@@ -360,8 +375,12 @@ export function checkSitemapEntries(
       queue.push(c);
     }
   }
-  // 90% or more of the dates on one day (a local threshold) reads as a build date, not real edits.
-  const lm = sm.entries.map(e => (e.lastmod || "").slice(0, 10)).filter(Boolean),
+  // 90% or more of the dates on one day (a local threshold) reads as a build date, not real edits. News entries are all
+  // from the last two days, and a year or month alone names no day.
+  const lm = sm.entries
+      .filter(e => !e.news)
+      .map(e => (e.lastmod || "").slice(0, 10))
+      .filter(d => /^\d{4}-\d\d-\d\d$/.test(d)),
     byDay = new Map();
   for (const d of lm) byDay.set(d, (byDay.get(d) || 0) + 1);
   const [day, same] = [...byDay].sort((a, b) => b[1] - a[1])[0] || [];

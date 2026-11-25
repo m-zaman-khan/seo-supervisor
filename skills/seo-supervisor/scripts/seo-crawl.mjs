@@ -394,7 +394,7 @@ if (!SITE_ORIGIN && sm.entries.length) {
     if (o !== START_ORIGIN && !isLocal(o)) SITE_ORIGIN = o;
   } catch {}
 }
-checkSitemapFiles(sm, smUrls, { add, findings });
+checkSitemapFiles(sm, smUrls, { add, findings, evaluated, skip });
 // The home page goes first: its canonical may give the public origin.
 enqueue(START.href);
 await crawler.run();
