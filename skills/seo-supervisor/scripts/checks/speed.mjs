@@ -2,6 +2,7 @@
 // Core Web Vitals from PageSpeed Insights (CrUX field data plus a lab run) and the CrUX History API. The crawler
 // calls it only with --outside, for public URLs.
 import { sleep } from "./crawl.mjs";
+import { urlPattern } from "../lib/findings.mjs";
 
 export const CHECKS = {
   "cwv-fail": [
@@ -199,17 +200,29 @@ export const fmtCwv = v =>
     .filter(Boolean)
     .join(" · ");
 
-// The home page plus one URL per first path segment, up to 10.
-export function sampleUrls(urls, max = 10) {
-  const seen = new Set(),
-    out = [];
+// The home page, then one URL per URL template (urlPattern; a top-level page is its own), up to max: templates holding
+// a page prefer() picks first, then those with the most pages, as Search Console groups pages by a similar experience.
+// https://support.google.com/webmasters/answer/9205520
+/** @param {string[]} urls @param {number} [max] @param {(url: string) => boolean} [prefer] */
+export function sampleUrls(urls, max = 10, prefer = () => false) {
+  const groups = new Map();
   for (const u of urls) {
-    const seg = new URL(u).pathname.split("/")[1] || "";
-    if (seen.has(seg)) continue;
-    seen.add(seg);
-    out.push(u);
+    const path = new URL(u).pathname,
+      key = urlPattern(u) ?? path,
+      g = groups.get(key) || groups.set(key, { url: u, path, pages: 0, picked: false }).get(key);
+    g.pages++;
+    if (!g.picked && prefer(u)) Object.assign(g, { url: u, path, picked: true });
   }
-  return out.sort((a, b) => new URL(a).pathname.length - new URL(b).pathname.length).slice(0, max);
+  return [...groups.values()]
+    .sort(
+      (a, b) =>
+        +(b.path === "/") - +(a.path === "/") ||
+        +b.picked - +a.picked ||
+        b.pages - a.pages ||
+        a.path.length - b.path.length,
+    )
+    .slice(0, max)
+    .map(g => g.url);
 }
 
 // For --desktop the crawler passes a no-op add, since PERF-01 judges phones.

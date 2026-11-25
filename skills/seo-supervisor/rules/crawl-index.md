@@ -77,7 +77,7 @@ Can search engines reach the pages, and are they allowed to index the right ones
 
 ### CRAWL-09 · Bot protection doesn't block real search crawlers · high
 - **Check:** code and CDN config: WAF, bot-fight modes, captchas, rate limits.
-- **Crawler:** after every other request to the site, the home page and up to 9 sample pages are asked again as Google's smartphone Googlebot and compared with the same phone without the Googlebot token. A 429 or 5xx is asked again once before it counts.
+- **Crawler:** after every other request to the site, the home page and up to 9 sample pages are asked again as Google's smartphone Googlebot and compared with the same phone without the Googlebot token. A 429 or 5xx is asked again once before it counts. The sample takes one page per URL template (PERF-01's sample), and in each template prefers a page that is new since the last audit or missing from a sitemap the site has, where a hacked or cloaked page tends to show first (our own choice); those templates go first.
   - `googlebot-blocked` (high): an error or noindex that only Googlebot gets.
   - `googlebot-firewall` (needs-decision): on a staging or live server, a 403, 429 or 503 or a bot challenge that only Googlebot gets. A firewall that verifies Google by IP does this to a fake Googlebot, which is right; on a local build it's `googlebot-blocked`.
   - `googlebot-differs` (medium): a different redirect, canonical or title, or under half the text (possible cloaking or a broken prerender).

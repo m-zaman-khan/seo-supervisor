@@ -1069,7 +1069,15 @@ landmarks(site);
 // ---------- the bot probes, the last requests to the site: a firewall may ban the address that sent them ----------
 // The home page and up to 9 sample pages as Googlebot, then a few as AI search crawlers with --ai-bot-probe. Every
 // other request to the site, schema images and browser loads included, has already gone.
-const botSample = sampleUrls(htmlPages.map(p => p.url));
+// Pages new since the last audit or missing from the sitemap go first: a hacked or cloaked page shows up there.
+const pathOf = u => (x => x && x.pathname + x.search)(urlOr(u)),
+  lastPaths = new Set((earlier()[0]?.pages || []).map(p => pathOf(p.url))),
+  unlisted = u => (lastPaths.size > 0 && !lastPaths.has(pathOf(u))) || (sm.entries.length > 0 && !smSet.has(u));
+const botSample = sampleUrls(
+  htmlPages.map(p => p.url),
+  10,
+  unlisted,
+);
 const botCompared = await compareGooglebot(site, { page, botSample });
 await aiBotProbe(site, { page, botSample, aiProbe: AI_PROBE, outside: OUTSIDE });
 // After every request this crawl makes: what the private-address guard stopped, and whether the crawler slowed down.

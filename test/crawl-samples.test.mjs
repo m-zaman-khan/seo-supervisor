@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "./serve.mjs";
 import { SCRIPTS, node, tmp } from "./helpers.mjs";
+import { sampleUrls } from "../skills/seo-supervisor/scripts/checks/speed.mjs";
 
 const ORIGIN = "https://site.example";
 // 50+ distinct words of main text, so a page is long enough to compare (as in data-checks.test.mjs).
@@ -197,4 +198,84 @@ test("our own caps: 50 script files, and none over 5 MB; a note says how many we
   const note = r.notes.find(n => /script files weren't read/.test(n));
   assert.match(note ?? "", /^3 of the site's 52 script files weren't read/);
   assert.match(note, /our own/);
+});
+
+// ---------- which pages are sampled ----------
+test("the sample takes one page per URL template, the templates with the most pages first, and prefers pages asked for", () => {
+  const urls = [
+    "/",
+    "/about/",
+    "/blog/",
+    "/blog/a-post/",
+    "/blog/b-post/",
+    "/blog/c-post/",
+    "/shop/chairs/oak/",
+    "/shop/chairs/pine/",
+    "/shop/item-1/",
+    "/contact/",
+  ].map(p => ORIGIN + p);
+  const paths = list => list.map(u => new URL(u).pathname);
+  assert.deepEqual(paths(sampleUrls(urls)), [
+    "/",
+    "/blog/a-post/",
+    "/shop/chairs/oak/",
+    "/blog/",
+    "/about/",
+    "/contact/",
+    "/shop/item-1/",
+  ]);
+  assert.deepEqual(paths(sampleUrls(urls, 3)), ["/", "/blog/a-post/", "/shop/chairs/oak/"]);
+  assert.deepEqual(paths(sampleUrls(urls, 3, u => u.endsWith("/c-post/"))), [
+    "/",
+    "/blog/c-post/",
+    "/shop/chairs/oak/",
+  ]);
+  assert.deepEqual(paths(sampleUrls(urls, 3, u => u.endsWith("/contact/"))), ["/", "/contact/", "/blog/a-post/"]);
+});
+
+test("the Googlebot comparison asks first for a page missing from the sitemap, then one new since the last audit", async () => {
+  const dir = tmp(),
+    out = join(tmp(), "crawl.json"),
+    posts = n => Array.from({ length: n }, (_, i) => `/blog/p${i + 1}/`);
+  const write = (list, listed) => {
+    for (const p of ["/", ...list]) {
+      mkdirSync(join(dir, p), { recursive: true });
+      writeFileSync(
+        join(dir, p, "index.html"),
+        p === "/"
+          ? page("Boiler repairs in Leeds").replace(
+              "</main>",
+              `${list.map(q => `<a href="${q}">${q}</a>`).join(" ")}</main>`,
+            )
+          : page(`Boiler guide ${p}`),
+      );
+    }
+    writeFileSync(
+      join(dir, "sitemap.xml"),
+      `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", ...listed].map(p => `<url><loc>${ORIGIN}${p}</loc></url>`).join("")}</urlset>`,
+    );
+  };
+  writeFileSync(join(dir, "robots.txt"), "User-agent: *\nAllow: /\n");
+  const asked = async () => {
+    const log = [],
+      site = await serve(dir, {
+        before: req => {
+          if (/Googlebot/.test(req.headers["user-agent"] || "")) log.push(new URL(req.url, "http://x").pathname);
+          return false;
+        },
+      });
+    try {
+      await node([join(SCRIPTS, "seo-crawl.mjs"), "--url", site.url, "--site-origin", ORIGIN, "--out", out]);
+    } finally {
+      await site.close();
+    }
+    return log.filter(p => p.startsWith("/blog/"));
+  };
+  write(
+    posts(12),
+    posts(12).filter(p => p !== "/blog/p9/"),
+  );
+  assert.deepEqual(await asked(), ["/blog/p9/"]);
+  write(posts(13), posts(13));
+  assert.deepEqual(await asked(), ["/blog/p13/"]);
 });
