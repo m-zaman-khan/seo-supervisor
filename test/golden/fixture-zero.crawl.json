@@ -209,31 +209,6 @@
       "id": "C-005"
     },
     {
-      "check": "breadcrumb-missing",
-      "rule": "SCHEMA-07",
-      "severity": "medium",
-      "category": "Structured data",
-      "title": "3 page(s) below the home page have no BreadcrumbList",
-      "what": "3 cases, for example `http://127.0.0.1:<port>/pricing/`.",
-      "why": "Breadcrumb rich results still show in Google and clarify site structure.",
-      "fix": "Render BreadcrumbList from the same array as the visible breadcrumb.",
-      "count": 3,
-      "evidence": [
-        {
-          "url": "http://127.0.0.1:<port>/pricing/"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/about/"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/docs/"
-        }
-      ],
-      "source": "crawler",
-      "status": "open",
-      "id": "C-006"
-    },
-    {
       "check": "org-missing",
       "rule": "SCHEMA-02",
       "severity": "medium",
@@ -250,7 +225,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-007"
+      "id": "C-006"
     },
     {
       "check": "favicon-missing",
@@ -270,7 +245,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-008"
+      "id": "C-007"
     },
     {
       "check": "sec-headers",
@@ -306,7 +281,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-009"
+      "id": "C-008"
     },
     {
       "check": "desc-length",
@@ -315,8 +290,8 @@
       "category": "Metadata",
       "title": "4 description(s) are outside 120–160 characters",
       "what": "4 cases, for example `http://127.0.0.1:<port>/` (28 chars).",
-      "why": "Short descriptions undersell the page; long ones get cut off.",
-      "fix": "Aim for 120–160 characters.",
+      "why": "Google sets no length limit on descriptions, but it cuts the snippet in results to fit the screen, so the end of a long one may not show, and a short one says little about the page. 120–160 characters is our own rough range.",
+      "fix": "Aim for about 120–160 characters, with what the visitor gets first, so a cut description still makes sense.",
       "count": 4,
       "evidence": [
         {
@@ -344,7 +319,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-010"
+      "id": "C-009"
     },
     {
       "check": "og-missing",
@@ -382,7 +357,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-011"
+      "id": "C-010"
     },
     {
       "check": "thin-page",
@@ -414,7 +389,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-012"
+      "id": "C-011"
     },
     {
       "check": "no-large-preview",
@@ -442,7 +417,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-013"
+      "id": "C-012"
     },
     {
       "check": "jsonld-none",
@@ -458,6 +433,31 @@
         {
           "url": "http://127.0.0.1:<port>/"
         },
+        {
+          "url": "http://127.0.0.1:<port>/pricing/"
+        },
+        {
+          "url": "http://127.0.0.1:<port>/about/"
+        },
+        {
+          "url": "http://127.0.0.1:<port>/docs/"
+        }
+      ],
+      "source": "crawler",
+      "status": "open",
+      "id": "C-013"
+    },
+    {
+      "check": "breadcrumb-missing",
+      "rule": "SCHEMA-07",
+      "severity": "low",
+      "category": "Structured data",
+      "title": "3 page(s) below the home page have no BreadcrumbList",
+      "what": "3 cases, for example `http://127.0.0.1:<port>/pricing/`.",
+      "why": "Google can show a breadcrumb trail beside the result in desktop results, from BreadcrumbList markup; since January 2025 results on phones show only the site's domain there. The markup also tells search engines where the page sits in the site.",
+      "fix": "Render BreadcrumbList from the same array as the visible breadcrumb.",
+      "count": 3,
+      "evidence": [
         {
           "url": "http://127.0.0.1:<port>/pricing/"
         },
@@ -862,7 +862,7 @@
     {
       "rule": "URL-07",
       "area": "URL-07 Old-URL redirects",
-      "reason": "No redirect list given. Pass --urls (old site URLs) or --next-manifest .next/routes-manifest.json."
+      "reason": "No redirect list given. Pass --urls (old site URLs), --redirect-rules (vercel.json, netlify.toml or _redirects) or --next-manifest .next/routes-manifest.json."
     },
     {
       "rule": "CONTENT-10",
@@ -981,6 +981,12 @@
     {
       "bot": "Meta-WebIndexer",
       "vendor": "Meta",
+      "kind": "search",
+      "robots": "allowed"
+    },
+    {
+      "bot": "YouBot",
+      "vendor": "You.com",
       "kind": "search",
       "robots": "allowed"
     },
@@ -1189,6 +1195,7 @@
     },
     "domains": {}
   },
+  "files": [],
   "trustSignals": [
     {
       "id": "about",
@@ -1315,7 +1322,8 @@
       "h3s": [],
       "ogDescription": null,
       "ogUrl": null,
-      "hreflang": []
+      "hreflang": [],
+      "googleTags": []
     },
     {
       "url": "http://127.0.0.1:<port>/pricing/",
@@ -1340,7 +1348,8 @@
       "h3s": [],
       "ogDescription": null,
       "ogUrl": null,
-      "hreflang": []
+      "hreflang": [],
+      "googleTags": []
     },
     {
       "url": "http://127.0.0.1:<port>/about/",
@@ -1365,7 +1374,8 @@
       "h3s": [],
       "ogDescription": null,
       "ogUrl": null,
-      "hreflang": []
+      "hreflang": [],
+      "googleTags": []
     },
     {
       "url": "http://127.0.0.1:<port>/docs/",
@@ -1390,7 +1400,8 @@
       "h3s": [],
       "ogDescription": null,
       "ogUrl": null,
-      "hreflang": []
+      "hreflang": [],
+      "googleTags": []
     }
   ]
 }

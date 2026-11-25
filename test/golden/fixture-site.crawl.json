@@ -36,6 +36,7 @@
     "Public origin https://example-security.com was mapped onto http://127.0.0.1:<port> for crawling.",
     "\"https://example-security.com/sitemap.xml\": 1 of 8 entries use <priority> or <changefreq>. Google and Bing ignore both, so they can go when the sitemap code is next touched; an accurate lastmod is the signal that counts.",
     "Security headers were read from a local server; production headers set by a CDN or proxy may differ.",
+    "1 crawled page(s) that robots.txt blocks for Googlebot were left out of the content checks, since Google can't read them, e.g. http://127.0.0.1:<port>/private/page/.",
     "No share image (og:image) could be read, so share image sizes weren't checked.",
     "No Product schema image on the crawled site could be read (they're on another host, missing, or SVG or AVIF), so product image sizes weren't checked."
   ],
@@ -65,11 +66,11 @@
       "rule": "CONTENT-04",
       "severity": "high",
       "category": "Headings & content",
-      "title": "10 pair(s) of indexable pages share most of their main content",
-      "what": "10 cases, for example `http://127.0.0.1:<port>/` (60% shared with `http://127.0.0.1:<port>/tools/`).",
+      "title": "6 pair(s) of indexable pages share most of their main content",
+      "what": "6 cases, for example `http://127.0.0.1:<port>/` (60% shared with `http://127.0.0.1:<port>/tools/`).",
       "why": "Pages that differ only by a swapped name (a city, product or tool) look like doorway or scaled content. Google can filter them out or hold down the whole site.",
       "fix": "Give each page its own substance: specific details, local proof, its own intro and FAQs. Merge or noindex pages that can't be made unique.",
-      "count": 10,
+      "count": 6,
       "evidence": [
         {
           "url": "http://127.0.0.1:<port>/",
@@ -84,16 +85,8 @@
           "detail": "73% shared with http://127.0.0.1:<port>/snippetless/"
         },
         {
-          "url": "http://127.0.0.1:<port>/tools/",
-          "detail": "71% shared with http://127.0.0.1:<port>/private/page/"
-        },
-        {
           "url": "http://127.0.0.1:<port>/snippetless/",
           "detail": "64% shared with http://127.0.0.1:<port>/orphan/"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/snippetless/",
-          "detail": "78% shared with http://127.0.0.1:<port>/private/page/"
         },
         {
           "url": "http://127.0.0.1:<port>/tools/ssl-checker/",
@@ -102,14 +95,6 @@
         {
           "url": "http://127.0.0.1:<port>/legacy/",
           "detail": "89% shared with http://127.0.0.1:<port>/conflict/"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/en/",
-          "detail": "92% shared with http://127.0.0.1:<port>/es/"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/orphan/",
-          "detail": "62% shared with http://127.0.0.1:<port>/private/page/"
         }
       ],
       "source": "crawler",
@@ -231,7 +216,7 @@
       "title": "1 sitemap URL(s) are blocked by robots.txt",
       "what": "Found on `https://example-security.com/private/page/`.",
       "why": "The sitemap asks Google to index these URLs while robots.txt forbids crawling them. Google gets contradictory signals and may index them without content.",
-      "fix": "Either remove the Disallow rule for these paths or remove the URLs from the sitemap.",
+      "fix": "Either remove the Disallow rule for these paths or remove the URLs from the sitemap. After a robots.txt change, use Request a recrawl in Search Console's robots.txt report, so Google reads the new file sooner.",
       "count": 1,
       "evidence": [
         {
@@ -327,8 +312,8 @@
       "category": "Headings & content",
       "title": "1 page(s) show placeholder, test or broken-encoding text",
       "what": "Found on `http://127.0.0.1:<port>/tools/ssl-checker/` (“Lorem ipsum”).",
-      "why": "Lorem ipsum, TODO, template tokens or mangled characters on a live page look unfinished to visitors and quality reviewers.",
-      "fix": "Replace the text with real content and add a build check that fails on these strings.",
+      "why": "Lorem ipsum, TODO or FIXME notes, template code that never ran ({{ name }}, {% if %}, <%= title %>, ${price}), a script's [object Object], undefined, null or NaN where a value should be, a theme's stock name (“Your Company Name”), and mangled characters (“donâ€™t” for “don’t”, “cafÃ©” for “café”, or a visible &nbsp;) on a live page look unfinished to visitors and quality reviewers. The title, the description and the H1 are read too: Google lists a title with a part missing as a common problem, and then takes the title link from other text on the page. The patterns are our own, and code samples in <pre> and <code> aren't read.",
+      "fix": "Replace the text with real content. For template code or undefined, fix the template or the data it reads, so the value is filled in when the page is built. Mangled characters come from text saved in one encoding and read as another, or encoded twice: save and serve everything as UTF-8, and escape text once, when the page is built. Add these strings to a build check that fails.",
       "count": 1,
       "evidence": [
         {
@@ -427,8 +412,8 @@
       "category": "Sitemaps & robots",
       "title": "robots.txt blocks 1 AI crawler(s)",
       "what": "Found on `http://127.0.0.1:<port>/robots.txt` (GPTBot).",
-      "why": "Blocking an AI search crawler, or a fetcher for pages a person asks about, can keep the site out of that assistant's answers, such as ChatGPT, Claude or Perplexity. Blocking a training crawler keeps the content out of that vendor's AI training only: Google-Extended, for one, doesn't remove a site from AI Overviews or AI Mode.",
-      "fix": "Confirm this is deliberate. A common middle ground blocks training crawlers and allows search crawlers.",
+      "why": "Blocking an AI search crawler, or a fetcher for pages a person asks about, can keep the site out of that assistant's answers, such as ChatGPT, Claude or Perplexity. OpenAI says a site that blocks OAI-SearchBot isn't shown in ChatGPT's search answers, though it can still show as a navigational link. Blocking a training crawler keeps the content out of that vendor's AI training only: Google-Extended, for one, doesn't remove a site from AI Overviews or AI Mode.",
+      "fix": "Confirm this is deliberate. A common middle ground blocks training crawlers and allows search crawlers. After a change to robots.txt, give it a day: OpenAI says ChatGPT search takes about 24 hours to adjust, and Perplexity up to 24 hours.",
       "count": 1,
       "evidence": [
         {
@@ -464,11 +449,11 @@
       "rule": "REND-09",
       "severity": "medium",
       "category": "Rendering",
-      "title": "8 page(s) lack a doctype, a charset or a mobile viewport",
-      "what": "8 cases, for example `http://127.0.0.1:<port>/tools/` (no mobile viewport).",
+      "title": "7 page(s) lack a doctype, a charset or a mobile viewport",
+      "what": "7 cases, for example `http://127.0.0.1:<port>/tools/` (no mobile viewport).",
       "why": "Without a doctype browsers fall back to quirks mode; without a viewport the page renders as a zoomed-out desktop page on phones, and Google indexes the mobile version.",
       "fix": "Start every page with `<!doctype html>`, `<meta charset=\"utf-8\">` and `<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">` in the shared layout.",
-      "count": 8,
+      "count": 7,
       "evidence": [
         {
           "url": "http://127.0.0.1:<port>/tools/",
@@ -497,61 +482,17 @@
         {
           "url": "http://127.0.0.1:<port>/orphan/",
           "detail": "no mobile viewport"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/private/page/",
-          "detail": "no mobile viewport"
         }
       ],
       "groups": [
         {
           "detail": "no mobile viewport",
-          "pages": 7
+          "pages": 6
         }
       ],
       "source": "crawler",
       "status": "open",
       "id": "C-020"
-    },
-    {
-      "check": "breadcrumb-missing",
-      "rule": "SCHEMA-07",
-      "severity": "medium",
-      "category": "Structured data",
-      "title": "8 page(s) below the home page have no BreadcrumbList",
-      "what": "8 cases, for example `http://127.0.0.1:<port>/about/`.",
-      "why": "Breadcrumb rich results still show in Google and clarify site structure.",
-      "fix": "Render BreadcrumbList from the same array as the visible breadcrumb.",
-      "count": 8,
-      "evidence": [
-        {
-          "url": "http://127.0.0.1:<port>/about/"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/snippetless/"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/legacy/"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/conflict/"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/en/"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/shop/widget/"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/es/"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/private/page/"
-        }
-      ],
-      "source": "crawler",
-      "status": "open",
-      "id": "C-021"
     },
     {
       "check": "missing-from-sitemap",
@@ -588,18 +529,18 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-022"
+      "id": "C-021"
     },
     {
       "check": "desc-dup",
       "rule": "META-02",
       "severity": "medium",
       "category": "Metadata",
-      "title": "7 description(s) are shared by more than one page",
-      "what": "7 cases, for example `http://127.0.0.1:<port>/` (A perfectly reasonable description for this test page that runs to about one hun).",
+      "title": "6 description(s) are shared by more than one page",
+      "what": "6 cases, for example `http://127.0.0.1:<port>/` (A perfectly reasonable description for this test page that runs to about one hun).",
       "why": "Duplicate descriptions signal templated pages.",
       "fix": "Write a specific description for each page.",
-      "count": 7,
+      "count": 6,
       "evidence": [
         {
           "url": "http://127.0.0.1:<port>/",
@@ -624,21 +565,17 @@
         {
           "url": "http://127.0.0.1:<port>/orphan/",
           "detail": "A perfectly reasonable description for this test page that runs to about one hun"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/private/page/",
-          "detail": "A perfectly reasonable description for this test page that runs to about one hun"
         }
       ],
       "groups": [
         {
           "detail": "A perfectly reasonable description for this test page that runs to about one hun",
-          "pages": 7
+          "pages": 6
         }
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-023"
+      "id": "C-022"
     },
     {
       "check": "own-file-broken",
@@ -670,7 +607,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-024"
+      "id": "C-023"
     },
     {
       "check": "og-image-broken",
@@ -698,7 +635,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-025"
+      "id": "C-024"
     },
     {
       "check": "orphan",
@@ -722,7 +659,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-026"
+      "id": "C-025"
     },
     {
       "check": "desc-missing",
@@ -741,7 +678,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-027"
+      "id": "C-026"
     },
     {
       "check": "meta-refresh",
@@ -750,8 +687,8 @@
       "category": "Crawling & indexing",
       "title": "1 page(s) redirect with a meta refresh",
       "what": "Found on `http://127.0.0.1:<port>/legacy/` (→ /about/).",
-      "why": "A meta refresh is a slow, client-side redirect. Search engines may treat it as a redirect or may index the empty page; visitors see a flash first.",
-      "fix": "Replace it with a server-side 301/308 redirect to the final URL.",
+      "why": "A meta refresh is a redirect made by the page after it loads. Google treats an instant one (a delay of 0) as a permanent redirect, and a delayed one as a temporary redirect: a weaker sign that the new page should replace the old one in search. Google prefers a redirect from the server, and suggests a meta refresh only where the host can't send one. Visitors may see the page flash first.",
+      "fix": "Replace it with a server-side 301 or 308 redirect to the final URL. If the host can't redirect, make the meta refresh instant: `content=\"0; url=…\"`.",
       "count": 1,
       "evidence": [
         {
@@ -761,7 +698,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-028"
+      "id": "C-027"
     },
     {
       "check": "product-aggregate-offer",
@@ -781,7 +718,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-029"
+      "id": "C-028"
     },
     {
       "check": "hreflang-invalid-code",
@@ -801,7 +738,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-030"
+      "id": "C-029"
     },
     {
       "check": "favicon-missing",
@@ -821,7 +758,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-031"
+      "id": "C-030"
     },
     {
       "check": "untranslated-copy",
@@ -841,7 +778,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-032"
+      "id": "C-031"
     },
     {
       "check": "schema-image-broken",
@@ -861,18 +798,18 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-033"
+      "id": "C-032"
     },
     {
       "check": "no-large-preview",
       "rule": "MEDIA-03",
       "severity": "low",
       "category": "Media",
-      "title": "13 indexable page(s) don't allow large image previews",
-      "what": "13 cases, for example `http://127.0.0.1:<port>/`.",
+      "title": "12 indexable page(s) don't allow large image previews",
+      "what": "12 cases, for example `http://127.0.0.1:<port>/`.",
       "why": "Without `max-image-preview:large`, Google shows small thumbnails at most, and pages are less likely to appear with large images in Discover.",
       "fix": "Add `max-image-preview:large` to the robots meta of indexable pages through the metadata helper.",
-      "count": 13,
+      "count": 12,
       "evidence": [
         {
           "url": "http://127.0.0.1:<port>/"
@@ -909,25 +846,22 @@
         },
         {
           "url": "http://127.0.0.1:<port>/orphan/"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/private/page/"
         }
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-034"
+      "id": "C-033"
     },
     {
       "check": "twitter-card-missing",
       "rule": "META-04",
       "severity": "low",
       "category": "Metadata",
-      "title": "9 page(s) have a share image but no twitter:card",
-      "what": "9 cases, for example `http://127.0.0.1:<port>/`.",
+      "title": "8 page(s) have a share image but no twitter:card",
+      "what": "8 cases, for example `http://127.0.0.1:<port>/`.",
       "why": "X shows a large image card only when the page asks for one with twitter:card. Without it, X shows at most a small card with a thumbnail, and only when og:type, og:title and og:description are all set.",
       "fix": "Add `<meta name=\"twitter:card\" content=\"summary_large_image\">` next to og:image in the metadata helper. X takes the title, description and image from the Open Graph tags.",
-      "count": 9,
+      "count": 8,
       "evidence": [
         {
           "url": "http://127.0.0.1:<port>/"
@@ -952,25 +886,22 @@
         },
         {
           "url": "http://127.0.0.1:<port>/orphan/"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/private/page/"
         }
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-035"
+      "id": "C-034"
     },
     {
       "check": "desc-mismatch",
       "rule": "META-02",
       "severity": "low",
       "category": "Metadata",
-      "title": "9 description(s) barely match their page",
-      "what": "9 cases, for example `http://127.0.0.1:<port>/` (“A perfectly reasonable description for this test page that runs to about one hun”: 0 of 9 main words are on the page).",
+      "title": "8 description(s) barely match their page",
+      "what": "8 cases, for example `http://127.0.0.1:<port>/` (“A perfectly reasonable description for this test page that runs to about one hun”: 0 of 9 main words are on the page).",
       "why": "Fewer than a quarter of the description's main words are on the page. Google uses a description only when it may describe the page better than the page's own text, so this one is likely replaced in results, and visitors who click expect something else. It's usually a copied template or a description left over from an older page.",
       "fix": "Rewrite the description from what the page actually says and offers.",
-      "count": 9,
+      "count": 8,
       "evidence": [
         {
           "url": "http://127.0.0.1:<port>/",
@@ -1003,32 +934,28 @@
         {
           "url": "http://127.0.0.1:<port>/orphan/",
           "detail": "“A perfectly reasonable description for this test page that runs to about one hun”: 0 of 9 main words are on the page"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/private/page/",
-          "detail": "“A perfectly reasonable description for this test page that runs to about one hun”: 0 of 9 main words are on the page"
         }
       ],
       "groups": [
         {
           "detail": "“A perfectly reasonable description for this test page that runs to about one hun”: 0 of 9 main words are on the page",
-          "pages": 7
+          "pages": 6
         }
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-036"
+      "id": "C-035"
     },
     {
       "check": "og-image-no-size",
       "rule": "META-04",
       "severity": "low",
       "category": "Metadata",
-      "title": "8 page(s) don't declare their share image's size",
-      "what": "8 cases, for example `http://127.0.0.1:<port>/tools/`.",
+      "title": "7 page(s) don't declare their share image's size",
+      "what": "7 cases, for example `http://127.0.0.1:<port>/tools/`.",
       "why": "Without og:image:width and og:image:height, Facebook and LinkedIn have to download the image before they can lay out the card, so the first share of a page often shows no image.",
       "fix": "Emit `og:image:width` and `og:image:height` next to og:image in the metadata helper.",
-      "count": 8,
+      "count": 7,
       "evidence": [
         {
           "url": "http://127.0.0.1:<port>/tools/"
@@ -1050,9 +977,43 @@
         },
         {
           "url": "http://127.0.0.1:<port>/orphan/"
+        }
+      ],
+      "source": "crawler",
+      "status": "open",
+      "id": "C-036"
+    },
+    {
+      "check": "breadcrumb-missing",
+      "rule": "SCHEMA-07",
+      "severity": "low",
+      "category": "Structured data",
+      "title": "7 page(s) below the home page have no BreadcrumbList",
+      "what": "7 cases, for example `http://127.0.0.1:<port>/about/`.",
+      "why": "Google can show a breadcrumb trail beside the result in desktop results, from BreadcrumbList markup; since January 2025 results on phones show only the site's domain there. The markup also tells search engines where the page sits in the site.",
+      "fix": "Render BreadcrumbList from the same array as the visible breadcrumb.",
+      "count": 7,
+      "evidence": [
+        {
+          "url": "http://127.0.0.1:<port>/about/"
         },
         {
-          "url": "http://127.0.0.1:<port>/private/page/"
+          "url": "http://127.0.0.1:<port>/snippetless/"
+        },
+        {
+          "url": "http://127.0.0.1:<port>/legacy/"
+        },
+        {
+          "url": "http://127.0.0.1:<port>/conflict/"
+        },
+        {
+          "url": "http://127.0.0.1:<port>/en/"
+        },
+        {
+          "url": "http://127.0.0.1:<port>/shop/widget/"
+        },
+        {
+          "url": "http://127.0.0.1:<port>/es/"
         }
       ],
       "source": "crawler",
@@ -1064,11 +1025,11 @@
       "rule": "META-02",
       "severity": "low",
       "category": "Metadata",
-      "title": "7 description(s) are outside 120–160 characters",
-      "what": "7 cases, for example `http://127.0.0.1:<port>/` (112 chars).",
-      "why": "Short descriptions undersell the page; long ones get cut off.",
-      "fix": "Aim for 120–160 characters.",
-      "count": 7,
+      "title": "6 description(s) are outside 120–160 characters",
+      "what": "6 cases, for example `http://127.0.0.1:<port>/` (112 chars).",
+      "why": "Google sets no length limit on descriptions, but it cuts the snippet in results to fit the screen, so the end of a long one may not show, and a short one says little about the page. 120–160 characters is our own rough range.",
+      "fix": "Aim for about 120–160 characters, with what the visitor gets first, so a cut description still makes sense.",
+      "count": 6,
       "evidence": [
         {
           "url": "http://127.0.0.1:<port>/",
@@ -1093,58 +1054,17 @@
         {
           "url": "http://127.0.0.1:<port>/orphan/",
           "detail": "112 chars"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/private/page/",
-          "detail": "112 chars"
         }
       ],
       "groups": [
         {
           "detail": "112 chars",
-          "pages": 7
+          "pages": 6
         }
       ],
       "source": "crawler",
       "status": "open",
       "id": "C-038"
-    },
-    {
-      "check": "jsonld-none",
-      "rule": "SCHEMA-03",
-      "severity": "low",
-      "category": "Structured data",
-      "title": "7 indexable page(s) have no structured data",
-      "what": "7 cases, for example `http://127.0.0.1:<port>/about/`.",
-      "why": "Schema tells search and AI engines what each page is.",
-      "fix": "Add the schema type the profile assigns to each page type.",
-      "count": 7,
-      "evidence": [
-        {
-          "url": "http://127.0.0.1:<port>/about/"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/snippetless/"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/legacy/"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/conflict/"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/en/"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/es/"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/private/page/"
-        }
-      ],
-      "source": "crawler",
-      "status": "open",
-      "id": "C-039"
     },
     {
       "check": "thin-page",
@@ -1180,6 +1100,40 @@
         {
           "url": "http://127.0.0.1:<port>/es/",
           "detail": "60 words"
+        }
+      ],
+      "source": "crawler",
+      "status": "open",
+      "id": "C-039"
+    },
+    {
+      "check": "jsonld-none",
+      "rule": "SCHEMA-03",
+      "severity": "low",
+      "category": "Structured data",
+      "title": "6 indexable page(s) have no structured data",
+      "what": "6 cases, for example `http://127.0.0.1:<port>/about/`.",
+      "why": "Schema tells search and AI engines what each page is.",
+      "fix": "Add the schema type the profile assigns to each page type.",
+      "count": 6,
+      "evidence": [
+        {
+          "url": "http://127.0.0.1:<port>/about/"
+        },
+        {
+          "url": "http://127.0.0.1:<port>/snippetless/"
+        },
+        {
+          "url": "http://127.0.0.1:<port>/legacy/"
+        },
+        {
+          "url": "http://127.0.0.1:<port>/conflict/"
+        },
+        {
+          "url": "http://127.0.0.1:<port>/en/"
+        },
+        {
+          "url": "http://127.0.0.1:<port>/es/"
         }
       ],
       "source": "crawler",
@@ -1261,6 +1215,34 @@
       "id": "C-042"
     },
     {
+      "check": "breadcrumb-not-shown",
+      "rule": "URL-05",
+      "severity": "low",
+      "category": "URLs & canonicals",
+      "title": "3 page(s) name breadcrumb levels in their schema that the page doesn't show",
+      "what": "3 cases, for example `http://127.0.0.1:<port>/tools/` (“Resources”).",
+      "why": "The BreadcrumbList on these pages names levels that appear nowhere in the page's text, so the visible trail and the markup say different things, or there's no visible trail at all. Google's structured data guidelines say not to mark up content that isn't visible to readers of the page. The home level is skipped, as it's often an icon.",
+      "fix": "Render the visible breadcrumb and the BreadcrumbList from one array, so every name in the markup is a link or label in the trail. If the page has no visible trail, add one, or remove the markup.",
+      "count": 3,
+      "evidence": [
+        {
+          "url": "http://127.0.0.1:<port>/tools/",
+          "detail": "“Resources”"
+        },
+        {
+          "url": "http://127.0.0.1:<port>/tools/ssl-checker/",
+          "detail": "“Tools”"
+        },
+        {
+          "url": "http://127.0.0.1:<port>/tools/dmarc-checker/",
+          "detail": "“Tools”"
+        }
+      ],
+      "source": "crawler",
+      "status": "open",
+      "id": "C-043"
+    },
+    {
       "check": "title-long",
       "rule": "META-01",
       "severity": "low",
@@ -1282,7 +1264,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-043"
+      "id": "C-044"
     },
     {
       "check": "content-signal-invalid",
@@ -1302,7 +1284,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-044"
+      "id": "C-045"
     },
     {
       "check": "sitemap-lastmod-future",
@@ -1322,7 +1304,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-045"
+      "id": "C-046"
     },
     {
       "check": "sitemap-lastmod-invalid",
@@ -1342,7 +1324,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-046"
+      "id": "C-047"
     },
     {
       "check": "llms-structure",
@@ -1362,7 +1344,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-047"
+      "id": "C-048"
     },
     {
       "check": "security-txt",
@@ -1382,7 +1364,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-048"
+      "id": "C-049"
     },
     {
       "check": "href-hash",
@@ -1402,7 +1384,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-049"
+      "id": "C-050"
     },
     {
       "check": "generic-anchor",
@@ -1422,7 +1404,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-050"
+      "id": "C-051"
     },
     {
       "check": "title-short",
@@ -1442,7 +1424,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-051"
+      "id": "C-052"
     },
     {
       "check": "h1-multiple",
@@ -1462,7 +1444,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-052"
+      "id": "C-053"
     },
     {
       "check": "heading-skip",
@@ -1482,7 +1464,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-053"
+      "id": "C-054"
     },
     {
       "check": "img-alt",
@@ -1502,7 +1484,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-054"
+      "id": "C-055"
     },
     {
       "check": "img-dimensions",
@@ -1511,8 +1493,8 @@
       "category": "Performance",
       "title": "1 page(s) have images without width and height",
       "what": "Found on `http://127.0.0.1:<port>/tools/ssl-checker/` (1 image(s)).",
-      "why": "Images without dimensions shift the layout as they load (CLS).",
-      "fix": "Set width and height (or an aspect-ratio box) on every image.",
+      "why": "Images without dimensions shift the layout as they load (CLS). web.dev asks for `width` and `height` on every image, or the space reserved with CSS `aspect-ratio`. An image with an inline `aspect-ratio` style counts as reserved, and so does one whose class looks like an aspect-ratio utility (Tailwind's `aspect-video`, `aspect-square` or `aspect-[4/3]`; our own guess, as stylesheets in files aren't read).",
+      "fix": "Set `width` and `height` on every image, at its real size (CSS can still scale it), or reserve its space with `aspect-ratio`.",
       "count": 1,
       "evidence": [
         {
@@ -1522,7 +1504,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-055"
+      "id": "C-056"
     },
     {
       "check": "lazy-lcp",
@@ -1531,7 +1513,7 @@
       "category": "Performance",
       "title": "1 page(s) lazy-load their main image",
       "what": "Found on `http://127.0.0.1:<port>/tools/ssl-checker/` (/a.png).",
-      "why": "If the first image is the largest element, lazy-loading it delays LCP. A lazy-loading script (an image whose real file is in `data-src` behind a placeholder) delays it even more, as the script has to run first. On pages a PageSpeed or Lighthouse lab run loaded, Chrome's own LCP check decides instead: the image it found as the largest element, not the first one.",
+      "why": "If the first image is the largest element, lazy-loading it delays LCP. A lazy-loading script (an image whose real file is in `data-src` behind a placeholder) delays it even more, as the script has to run first. On pages a lab load measured (PageSpeed, Lighthouse, or the crawler's own Chrome load), Chrome's own LCP check decides instead: the image it found as the largest element, not the first one.",
       "fix": "Load the hero image eagerly with high priority (`priority` / `fetchpriority=\"high\"`). In a lazy-loading plugin (Perfmatters, EWWW, WP Rocket, LiteSpeed), exclude the first images or the hero.",
       "count": 1,
       "evidence": [
@@ -1542,7 +1524,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-056"
+      "id": "C-057"
     },
     {
       "check": "og-url-mismatch",
@@ -1562,7 +1544,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-057"
+      "id": "C-058"
     },
     {
       "check": "deprecated-schema",
@@ -1582,7 +1564,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-058"
+      "id": "C-059"
     },
     {
       "check": "product-no-shipping",
@@ -1602,7 +1584,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-059"
+      "id": "C-060"
     },
     {
       "check": "product-no-returns",
@@ -1622,7 +1604,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-060"
+      "id": "C-061"
     },
     {
       "check": "hreflang-no-xdefault",
@@ -1641,7 +1623,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-061"
+      "id": "C-062"
     },
     {
       "check": "no-speculation-rules",
@@ -1661,7 +1643,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-062"
+      "id": "C-063"
     },
     {
       "check": "link-to-redirect",
@@ -1681,7 +1663,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-063"
+      "id": "C-064"
     },
     {
       "check": "img-no-srcset",
@@ -1701,7 +1683,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-064"
+      "id": "C-065"
     },
     {
       "check": "hreflang-missing-version",
@@ -1721,7 +1703,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-065"
+      "id": "C-066"
     },
     {
       "check": "head-tags-late",
@@ -1730,8 +1712,8 @@
       "category": "Rendering",
       "title": "1 page(s) send their title, description, canonical, robots or hreflang tag after the <head> ends",
       "what": "Found on `http://127.0.0.1:<port>/snippetless/` (in the body: robots).",
-      "why": "These tags came after the page's `<head>` had ended. For Google the head also ends early, at the first element a head can't hold, such as an `<img>`, an `<iframe>` or a tracking pixel: Google then stops reading the head, so the tags after it count as being in the body. Google asks for the title, meta tags and canonical early in the HTML, because it reads only the first 2 MB of a page, and it accepts a canonical only inside the `<head>`, so one sent in the body works only if the page's JavaScript moves it there. Google does read a robots tag anywhere in the page. Next.js 15.2 and later send metadata late on purpose when it loads slowly (\"streamed metadata\"): browsers and Googlebot, which runs JavaScript, get it in the body, while the bots on Next.js's own list, such as Bingbot, Applebot and the link previews of X, Slack and Facebook, get it in the head. This crawler (user agent seo-supervisor-crawler) isn't on that list, so it saw what a browser gets.",
-      "fix": "Put these tags in the `<head>`, before any element that doesn't belong there (move an `<img>`, `<iframe>` or tracking pixel into the body). In Next.js, make `generateMetadata` fast (cache the data it reads), or list the bots that should get the head version in `htmlLimitedBots` in next.config; `/.*/` turns streaming off. Elsewhere, check the template, component or plugin that writes the tags into the body.",
+      "why": "These tags came after the page's `<head>` had ended. For Google the head also ends early, at the first element a head can't hold, such as an `<img>`, an `<iframe>` or a tracking pixel: Google then stops reading the head, so the tags after it count as being in the body. Text outside any tag ends it too, such as a PHP notice, a stray character or an invisible byte order mark (U+FEFF) from an included file: browsers' HTML parser closes the head there and puts the tags after it in the body. Google names only elements, so the text case is inferred from the HTML standard. Google asks for the title, meta tags and canonical early in the HTML, because it reads only the first 2 MB of a page, and it accepts a canonical only inside the `<head>`, so one sent in the body works only if the page's JavaScript moves it there. Google does read a robots tag anywhere in the page. Next.js 15.2 and later send metadata late on purpose when it loads slowly (\"streamed metadata\"): browsers and Googlebot, which runs JavaScript, get it in the body, while the bots on Next.js's own list, such as Bingbot, Applebot and the link previews of X, Slack and Facebook, get it in the head. This crawler (user agent seo-supervisor-crawler) isn't on that list, so it saw what a browser gets.",
+      "fix": "Put these tags in the `<head>`, before any element that doesn't belong there (move an `<img>`, `<iframe>` or tracking pixel into the body). For stray text, fix the notice or remove the character, and save included files as UTF-8 without a byte order mark. In Next.js, make `generateMetadata` fast (cache the data it reads), or list the bots that should get the head version in `htmlLimitedBots` in next.config; `/.*/` turns streaming off. Elsewhere, check the template, component or plugin that writes the tags into the body.",
       "count": 1,
       "evidence": [
         {
@@ -1741,7 +1723,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-066"
+      "id": "C-067"
     }
   ],
   "passed": [
@@ -1900,7 +1882,7 @@
     {
       "rule": "URL-07",
       "area": "URL-07 Old-URL redirects",
-      "reason": "No redirect list given. Pass --urls (old site URLs) or --next-manifest .next/routes-manifest.json."
+      "reason": "No redirect list given. Pass --urls (old site URLs), --redirect-rules (vercel.json, netlify.toml or _redirects) or --next-manifest .next/routes-manifest.json."
     },
     {
       "rule": "CONTENT-10",
@@ -1958,15 +1940,6 @@
     },
     {
       "url": "http://127.0.0.1:<port>/orphan/",
-      "longSentences": 0,
-      "longestSentence": null,
-      "longParagraphs": 1,
-      "stockPhrases": [],
-      "readingEase": 49,
-      "examples": []
-    },
-    {
-      "url": "http://127.0.0.1:<port>/private/page/",
       "longSentences": 0,
       "longestSentence": null,
       "longParagraphs": 1,
@@ -2092,6 +2065,12 @@
     {
       "bot": "Meta-WebIndexer",
       "vendor": "Meta",
+      "kind": "search",
+      "robots": "allowed"
+    },
+    {
+      "bot": "YouBot",
+      "vendor": "You.com",
       "kind": "search",
       "robots": "allowed"
     },
@@ -2286,19 +2265,18 @@
       "/legacy/": 19,
       "/conflict/": 12,
       "/shop/widget/": 12,
-      "/orphan/": 0,
-      "/private/page/": 0
+      "/orphan/": 0
     },
     "median": 19
   },
   "pageWords": {
     "file": "seo-crawl.words.json",
     "stamp": 1795176000000,
-    "pages": 13
+    "pages": 12
   },
   "landmarks": {
-    "checked": 13,
-    "count": 13,
+    "checked": 12,
+    "count": 12,
     "pages": [
       {
         "url": "http://127.0.0.1:<port>/",
@@ -2394,14 +2372,6 @@
           "header",
           "footer"
         ]
-      },
-      {
-        "url": "http://127.0.0.1:<port>/private/page/",
-        "missing": [
-          "nav",
-          "header",
-          "footer"
-        ]
       }
     ]
   },
@@ -2426,7 +2396,7 @@
   "keywordUse": {
     "counts": {
       "natural": 1,
-      "missing": 6,
+      "missing": 5,
       "repetitive": 0,
       "forced": 0
     },
@@ -2475,15 +2445,6 @@
         "spots": [
           "title"
         ]
-      },
-      {
-        "url": "http://127.0.0.1:<port>/private/page/",
-        "phrase": "private page blocked",
-        "verdict": "missing",
-        "density": 0,
-        "spots": [
-          "title"
-        ]
       }
     ]
   },
@@ -2507,6 +2468,24 @@
     },
     "domains": {}
   },
+  "files": [
+    {
+      "url": "http://127.0.0.1:<port>/a.png",
+      "kind": "image"
+    },
+    {
+      "url": "http://127.0.0.1:<port>/b.png",
+      "kind": "image"
+    },
+    {
+      "url": "http://127.0.0.1:<port>/big.png",
+      "kind": "image"
+    },
+    {
+      "url": "http://127.0.0.1:<port>/bundle.js",
+      "kind": "js"
+    }
+  ],
   "trustSignals": [
     {
       "id": "about",
@@ -2658,7 +2637,8 @@
       "h3s": [],
       "ogDescription": null,
       "ogUrl": null,
-      "hreflang": []
+      "hreflang": [],
+      "googleTags": []
     },
     {
       "url": "http://127.0.0.1:<port>/tools/",
@@ -2689,7 +2669,8 @@
       "h3s": [],
       "ogDescription": null,
       "ogUrl": null,
-      "hreflang": []
+      "hreflang": [],
+      "googleTags": []
     },
     {
       "url": "http://127.0.0.1:<port>/about/",
@@ -2714,7 +2695,8 @@
       "h3s": [],
       "ogDescription": null,
       "ogUrl": null,
-      "hreflang": []
+      "hreflang": [],
+      "googleTags": []
     },
     {
       "url": "http://127.0.0.1:<port>/spa/",
@@ -2739,7 +2721,8 @@
       "h3s": [],
       "ogDescription": null,
       "ogUrl": null,
-      "hreflang": []
+      "hreflang": [],
+      "googleTags": []
     },
     {
       "url": "http://127.0.0.1:<port>/noindexed/",
@@ -2772,7 +2755,8 @@
       "h3s": [],
       "ogDescription": null,
       "ogUrl": null,
-      "hreflang": []
+      "hreflang": [],
+      "googleTags": []
     },
     {
       "url": "http://127.0.0.1:<port>/snippetless/",
@@ -2797,7 +2781,8 @@
       "h3s": [],
       "ogDescription": null,
       "ogUrl": null,
-      "hreflang": []
+      "hreflang": [],
+      "googleTags": []
     },
     {
       "url": "http://127.0.0.1:<port>/tools/ssl-checker/",
@@ -2834,7 +2819,8 @@
       "h3s": [],
       "ogDescription": null,
       "ogUrl": null,
-      "hreflang": []
+      "hreflang": [],
+      "googleTags": []
     },
     {
       "url": "http://127.0.0.1:<port>/legacy/",
@@ -2859,7 +2845,8 @@
       "h3s": [],
       "ogDescription": null,
       "ogUrl": "https://example-security.com/old-legacy-page/",
-      "hreflang": []
+      "hreflang": [],
+      "googleTags": []
     },
     {
       "url": "http://127.0.0.1:<port>/tools/dmarc-checker/",
@@ -2900,7 +2887,8 @@
       "h3s": [],
       "ogDescription": null,
       "ogUrl": null,
-      "hreflang": []
+      "hreflang": [],
+      "googleTags": []
     },
     {
       "url": "http://127.0.0.1:<port>/conflict/",
@@ -2925,7 +2913,8 @@
       "h3s": [],
       "ogDescription": null,
       "ogUrl": null,
-      "hreflang": []
+      "hreflang": [],
+      "googleTags": []
     },
     {
       "url": "http://127.0.0.1:<port>/en/",
@@ -2963,7 +2952,8 @@
           "lang": "x-default",
           "href": "https://example-security.com/en/"
         }
-      ]
+      ],
+      "googleTags": []
     },
     {
       "url": "http://127.0.0.1:<port>/shop/widget/",
@@ -2996,7 +2986,8 @@
       "h3s": [],
       "ogDescription": null,
       "ogUrl": null,
-      "hreflang": []
+      "hreflang": [],
+      "googleTags": []
     },
     {
       "url": "http://127.0.0.1:<port>/es/",
@@ -3030,7 +3021,8 @@
           "lang": "en-uk",
           "href": "https://example-security.com/about/"
         }
-      ]
+      ],
+      "googleTags": []
     },
     {
       "url": "http://127.0.0.1:<port>/orphan/",
@@ -3067,7 +3059,8 @@
       "h3s": [],
       "ogDescription": null,
       "ogUrl": null,
-      "hreflang": []
+      "hreflang": [],
+      "googleTags": []
     },
     {
       "url": "http://127.0.0.1:<port>/private/page/",
@@ -3092,7 +3085,8 @@
       "h3s": [],
       "ogDescription": null,
       "ogUrl": null,
-      "hreflang": []
+      "hreflang": [],
+      "googleTags": []
     }
   ]
 }
