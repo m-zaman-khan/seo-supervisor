@@ -578,7 +578,10 @@ test("without --yes it's a dry run: it shows each question, where it goes and ho
     assert.match(r.stdout, /6 requests in all/);
     assert.ok(r.stdout.includes(`1. ${Q1}`) && r.stdout.includes(`2. ${Q2}`), "every question, exactly as sent");
     assert.doesNotMatch(r.stdout, /# a comment/);
-    assert.match(r.stdout, /Nothing about your site goes: not its address, its pages or the rivals' names/);
+    assert.match(
+      r.stdout,
+      /Nothing about your site goes: not its address, its pages, the rivals' names, the brand names or the claims\. The answers are matched to them on this computer/,
+    );
     assert.match(r.stdout, /--yes/);
     assert.doesNotMatch(r.stdout + r.stderr, /pplx-key-0001/);
     const both = await ask(home, srv, BOTH, ["--repeat", "2"]);

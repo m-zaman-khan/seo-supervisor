@@ -25,7 +25,7 @@ Use the **seo-supervisor** skill in **audit** mode for this project. Follow its 
 Finish with the score and band (and, while blockers are open, the score fixing them unlocks and who has to do it), the verdict, counts by severity, the top three problems, both report paths, and an offer to fix (`/seo-fix`). Then offer, once each and only where it fits:
 - the data connections not set up yet (`/seo-connect`; record the answers in `seo-audit/settings.json`)
 - GitHub issues for the open findings (`issues.mjs`: a dry run first, `--yes` only after the owner's yes)
-- the AI answer check, for any site: whether ChatGPT or Perplexity cite it (the owner's own key, at their cost)
+- the AI answer check, for any site: whether ChatGPT or Perplexity cite or name it, who they cite instead, and possible wrong facts about it (the owner's own key, at their cost)
 - the geo-grid, for a local business: where it shows up around town (the owner's own Google key)
 - setup (`/seo-setup`) if the site has almost no SEO in place
 

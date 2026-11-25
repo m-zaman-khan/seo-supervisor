@@ -499,7 +499,7 @@ function main(argv) {
       [
         `ai-answers: dry run, nothing sent. With --yes it would ask ${plural(questions.length, "question")}, ${times(repeat)} each, with your own keys:`,
         ...lines,
-        `  ${questions.length * repeat * engines.length} requests in all. Each one sends one question and your key, with the model and web search settings above. Nothing about your site goes: not its address, its pages or the rivals' names. The answers are matched to them on this computer.`,
+        `  ${questions.length * repeat * engines.length} requests in all. Each one sends one question and your key, with the model and web search settings above. Nothing about your site goes: not its address, its pages, the rivals' names, the brand names or the claims. The answers are matched to them on this computer.`,
         "The questions, exactly as they would be sent:",
         ...questions.map((q, i) => `  ${i + 1}. ${q}`),
         ...notes,
