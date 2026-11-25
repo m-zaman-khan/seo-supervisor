@@ -6,6 +6,7 @@ import { serve } from "./serve.mjs";
 import { SCRIPTS, node, tmp } from "./helpers.mjs";
 import { CHECKS } from "../skills/seo-supervisor/scripts/crawl/catalog.mjs";
 import { oldUrls } from "../skills/seo-supervisor/scripts/checks/links.mjs";
+import { readRedirectRules } from "../skills/seo-supervisor/scripts/checks/redirect-rules.mjs";
 import { deployCheck } from "../skills/seo-supervisor/scripts/deploy-check.mjs";
 
 const O = "https://site.example";
@@ -158,6 +159,197 @@ test("old,new pairs from JSON: from/to, source/destination and an object of old 
   }
 });
 
+test("redirect rules from vercel.json, netlify.toml, _redirects and Next's manifest: fixed paths only", () => {
+  const dir = tmp(),
+    put = (name, text) => (writeFileSync(join(dir, name), text), join(dir, name));
+  const vercel = put(
+    "vercel.json",
+    JSON.stringify({
+      redirects: [
+        { source: "/me", destination: "/profile", permanent: false },
+        { source: "/user", destination: "https://site.example/account", statusCode: 301 },
+        { source: "/blog/:path*", destination: "/news/:path*" },
+        { source: "/uk", destination: "/en-gb", has: [{ type: "header", key: "x-vercel-ip-country", value: "GB" }] },
+      ],
+    }),
+  );
+  assert.deepEqual(readRedirectRules(vercel), {
+    rules: [
+      { from: "/me", to: "/profile" },
+      { from: "/user", to: "https://site.example/account" },
+    ],
+    skipped: 2,
+  });
+  const toml = put(
+    "netlify.toml",
+    [
+      '[build]\n  command = "npm run build"',
+      '[[redirects]]\n  from = "/old"  # moved in 2025\n  to = "/new"',
+      "[[redirects]]\n  from = '/kept'\n  to = '/kept-new'\n  status = 302\n  force = true",
+      '[[redirects]]\n  from = "/app/*"\n  to = "/index.html"\n  status = 200',
+      '[[redirects]]\n  from = "/store"\n  to = "/shop"\n  query = {id = ":id"}',
+      '[[redirects]]\n  from = "/fr"\n  to = "/fr/"\n  [redirects.conditions]\n  Language = ["fr"]',
+      '[[headers]]\n  for = "/*"\n  [headers.values]\n  from = "/not-a-rule"',
+    ].join("\n"),
+  );
+  assert.deepEqual(readRedirectRules(toml), {
+    rules: [
+      { from: "/old", to: "/new" },
+      { from: "/kept", to: "/kept-new" },
+    ],
+    skipped: 2,
+  });
+  const lines = put(
+    "_redirects",
+    [
+      "# moved pages",
+      "/home              /",
+      "/blog/my-post      /news/my-post   302",
+      "/forced            /target         301!",
+      "/news/*            /blog/:splat",
+      "/store id=:id      /blog/:id       301",
+      "/                  /anz            302  Country=au,nz",
+      "/spa/app           /index.html     200",
+      "https://old.example/x  /x  301",
+      "",
+    ].join("\n"),
+  );
+  assert.deepEqual(readRedirectRules(lines), {
+    rules: [
+      { from: "/home", to: "/" },
+      { from: "/blog/my-post", to: "/news/my-post" },
+      { from: "/forced", to: "/target" },
+    ],
+    skipped: 4,
+  });
+  const manifest = put(
+    "routes-manifest.json",
+    JSON.stringify({
+      redirects: [
+        { source: "/:path+/", destination: "/:path+", internal: true, statusCode: 308 },
+        { source: "/old-blog", destination: "/blog", statusCode: 308 },
+      ],
+    }),
+  );
+  assert.deepEqual(readRedirectRules(manifest), { rules: [{ from: "/old-blog", to: "/blog" }], skipped: 0 });
+  assert.throws(() => readRedirectRules(put("package.json", '{"name":"x"}')), /no redirects list/);
+});
+
+// routes: path -> [status, location]; a 3xx is followed, anything else answers, and any other path answers 200.
+const walk = routes => async u => {
+  const chain = [];
+  for (let cur = u; chain.length <= 10;) {
+    const [status, to] = routes[new URL(cur).pathname] ?? [200];
+    chain.push({ url: cur, status });
+    if (status < 300 || status >= 400) return { status, finalUrl: cur, chain };
+    cur = new URL(to, cur).href;
+  }
+  return { status: 0, error: "too many redirects", finalUrl: chain.at(-1).url, chain };
+};
+async function runRules(rules, routes, { origin = O, follow = walk(routes) } = {}) {
+  const file = join(tmp(), "_redirects");
+  writeFileSync(file, rules.join("\n"));
+  const st = store(),
+    evaluated = [];
+  await oldUrls(
+    {
+      pages: new Map(),
+      all: [],
+      byPage: new Map(),
+      ...st,
+      evalRules: (...ids) => evaluated.push(...ids),
+      startOrigin: origin,
+      expectOrigin: origin,
+      toCrawl: u => u,
+      follow,
+    },
+    { urlList: null, nextManifest: null, redirectRules: file },
+  );
+  const at = k => (st.findings.get(k)?.evidence || []).map(e => [e.url.replace(origin, ""), e.detail]);
+  return { ...st, evaluated, at };
+}
+
+test("each redirect rule must be one permanent hop to its own target, with no chain inside the rules", async () => {
+  const r = await runRules(
+    ["/a /new-a", "/b /new-b", "/c /new-c 302", "/d /e", "/e /f", "/f /g", "/x /y", "/y /x", "/gone /missing"],
+    {
+      "/a": [301, "/new-a"],
+      "/a/": [301, "/new-a"],
+      "/b": [301, "/elsewhere"],
+      "/b/": [301, "/elsewhere"],
+      "/c": [302, "/new-c"],
+      "/c/": [302, "/new-c"],
+      "/gone": [301, "/missing"],
+      "/gone/": [301, "/missing"],
+      "/missing": [404],
+    },
+  );
+  assert.deepEqual(r.at("redirect-wrong-target"), [
+    ["/b", "301 → 200 → https://site.example/elsewhere, not https://site.example/new-b"],
+  ]);
+  assert.deepEqual(
+    r.at("old-url-temporary").map(([u]) => u),
+    ["/c", "/c/"],
+  );
+  assert.deepEqual(r.at("redirect-chain"), [
+    ["/d", "in _redirects: /d → /e → /f → /g"],
+    ["/e", "in _redirects: /e → /f → /g"],
+  ]);
+  assert.deepEqual(
+    r.at("redirect-broken").map(([u, d]) => [u, d.replace(/ \(.*/, "")]),
+    [
+      ["/x", "in _redirects: /x → /y → /x, a loop"],
+      ["/y", "in _redirects: /y → /x → /y, a loop"],
+      ["/gone", "301 → 404 → https://site.example/missing"],
+      ["/gone/", "301 → 404 → https://site.example/missing"],
+    ],
+  );
+});
+
+test("on this computer, a rules file the server doesn't apply is a note, and its chains are still checked", async () => {
+  const local = "http://127.0.0.1:4000",
+    notFound = async u => ({ status: 404, finalUrl: u, chain: [{ url: u, status: 404 }] });
+  const r = await runRules(["/a /new-a", "/b /c", "/c /d"], {}, { origin: local, follow: notFound });
+  assert.deepEqual([...r.findings.keys()], ["redirect-chain"], "no 404 for rules this server never ran");
+  assert.deepEqual(r.evaluated, [], "and URL-07 doesn't pass untested");
+  assert.ok(
+    r.notes.some(n => /None of the redirects in _redirects redirected/.test(n) && /netlify dev/.test(n)),
+    r.notes.join("\n"),
+  );
+  const applied = await runRules(
+    ["/a /new-a", "/b /new-b"],
+    { "/a": [301, "/new-a"], "/a/": [301, "/new-a"] },
+    { origin: local },
+  );
+  assert.deepEqual(
+    applied.at("old-url-not-redirected").map(([u]) => u),
+    ["/b"],
+    "once one rule redirects, the server applies the file",
+  );
+  assert.deepEqual(applied.evaluated, ["URL-07"]);
+});
+
+test("--next-manifest keeps each redirect's destination, so a wrong target is flagged", async () => {
+  const file = join(tmp(), "routes-manifest.json");
+  writeFileSync(file, JSON.stringify({ redirects: [{ source: "/old-blog", destination: "/blog", statusCode: 308 }] }));
+  const st = store();
+  await oldUrls(
+    {
+      pages: new Map(),
+      all: [],
+      byPage: new Map(),
+      ...st,
+      startOrigin: O,
+      expectOrigin: O,
+      toCrawl: u => u,
+      follow: stubFollow({ "/old-blog": [308, "/"], "/old-blog/": [308, "/"] }),
+    },
+    { urlList: null, nextManifest: file },
+  );
+  assert.ok(!st.findings.has("old-url-to-home"), "the rule names its target");
+  assert.equal(st.findings.get("redirect-wrong-target")?.count, 1);
+});
+
 const newPage = (path, over = {}) => [
   O + path,
   { finalUrl: O + path, html: true, title: "", headings: [], h1Count: 0, types: [], noindex: false, ...over },
@@ -228,6 +420,22 @@ async function crawl(pages, redirects, args, out = join(tmp(), "seo-crawl.json")
   }
   return JSON.parse(readFileSync(out, "utf8"));
 }
+
+test("--redirect-rules tests the site's own _redirects file against the running server", async () => {
+  const rules = join(tmp(), "_redirects");
+  writeFileSync(rules, "/old-a  /a/\n/old-b  /b/  301\n/blog/*  /news/:splat\n");
+  const r = await crawl(
+    { "/": html("Boiler repairs in Leeds", undefined, '<a href="/a/">A</a><a href="/b/">B</a>'), "/a/": html("A") },
+    { "/old-a": [301, "/a/"], "/old-a/": [301, "/a/"], "/old-b": [301, "/a/"], "/old-b/": [301, "/a/"] },
+    ["--redirect-rules", rules],
+  );
+  const f = r.findings.find(x => x.check === "redirect-wrong-target");
+  assert.deepEqual(
+    f?.evidence.map(e => new URL(e.url).pathname),
+    ["/old-b"],
+  );
+  assert.match(r.notes.join("\n"), /_redirects has 1 redirect\(s\) with a pattern/);
+});
 
 test("the crawl compares a moved page with the old page in the crawl it replaces, then files that crawl", async () => {
   const out = join(tmp(), "seo-crawl.json"),

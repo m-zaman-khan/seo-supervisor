@@ -116,6 +116,7 @@ test("--dir needs a folder and stands in for --url and the live checks", async (
     [["--dir", join(dir, "index.html")], /--dir needs a folder/],
     [["--dir", dir, "--check-live"], /--check-live checks the live site/],
     [["--dir", dir, "--urls", "old.txt"], /--urls tests redirects/],
+    [["--dir", dir, "--redirect-rules", "_redirects"], /--redirect-rules tests redirects/],
   ]) {
     const e = await node([join(SCRIPTS, "seo-crawl.mjs"), ...args, "--out", join(tmp(), "c.json")]).catch(x => x);
     assert.equal(e.code, 2, args.join(" "));

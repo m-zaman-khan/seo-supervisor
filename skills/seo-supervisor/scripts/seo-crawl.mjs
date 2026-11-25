@@ -134,8 +134,11 @@ Data inputs
   --old-origin <address>     after a domain move, the old domain, like https://old.example.com:
                              each --urls path is asked there, and must 301 to its new address or
                              the same path here
+  --redirect-rules <file>    the site's own redirect rules to test: vercel.json, netlify.toml or a
+                             _redirects file (Netlify, Cloudflare Pages). Each fixed path must
+                             301 or 308 in one hop to its target. Crawl a server that applies them
   --next-manifest <file>     test every fixed-path redirect in a Next.js build's
-                             .next/routes-manifest.json
+                             .next/routes-manifest.json, each against its destination
   --gsc-indexing <file>      Search Console's Page indexing export (its Chart.csv): Google's
                              indexed count beside the crawl's, information only
   --header-file <file>       request headers, one "Name: value" a line (a staging login, Shopify's
@@ -156,6 +159,7 @@ const FLAGS = [
   "verify",
   "urls",
   "old-origin",
+  "redirect-rules",
   "next-manifest",
   "psi-endpoint",
   "crux-endpoint",
@@ -202,13 +206,13 @@ await runMain(() => {
     if (!folder) no("dir", `needs a folder, like out/ or dist/ (got “${a.dir}”).`);
     if (a["check-live"])
       no("check-live", "checks the live site, which a build folder isn't. Crawl the deployed site with it instead.");
-    for (const k of ["urls", "next-manifest"])
+    for (const k of ["urls", "redirect-rules", "next-manifest"])
       if (k in a) no(k, "tests redirects, which a build folder doesn't have. Crawl the running site with it instead.");
   }
   for (const k of ["url", "site-origin", "old-origin"])
     if (k in a && !(URL.canParse(a[k]) && /^https?:$/.test(new URL(a[k]).protocol)))
       no(k, `needs a full web address, like http://localhost:3000 (got “${a[k]}”).`);
-  if ("old-origin" in a && typeof a.urls !== "string" && typeof a["next-manifest"] !== "string")
+  if ("old-origin" in a && !["urls", "redirect-rules", "next-manifest"].some(k => typeof a[k] === "string"))
     no("old-origin", "needs --urls: the old addresses to ask the old domain for.");
   if (
     "old-origin" in a &&
@@ -263,6 +267,7 @@ const BANNED = typeof args.banned === "string" ? new RegExp(args.banned, "i") : 
 const VERIFY = typeof args.verify === "string" ? new RegExp(args.verify, "i") : null;
 const URL_LIST = typeof args.urls === "string" ? args.urls : null;
 const NEXT_MANIFEST = typeof args["next-manifest"] === "string" ? args["next-manifest"] : null;
+const REDIRECT_RULES = typeof args["redirect-rules"] === "string" ? args["redirect-rules"] : null;
 const OLD_ORIGIN = typeof args["old-origin"] === "string" ? new URL(args["old-origin"]).origin : null;
 // Locally the server's own speed is the limit, so 8 at once; 4 against any other server.
 const CONC = Number(args.concurrency || (loopback(START.hostname) ? 8 : 4));
@@ -547,6 +552,7 @@ const earlier = () => {
 const redirectSources = await oldUrls(site, {
   urlList: URL_LIST,
   nextManifest: NEXT_MANIFEST,
+  redirectRules: REDIRECT_RULES,
   oldOrigin: OLD_ORIGIN,
   earlier,
 });
@@ -1135,7 +1141,7 @@ if (!redirectSources.length)
     "URL-07",
     DIR
       ? "A build folder has no redirects. Pass --urls (old site URLs) when you crawl the running site."
-      : "No redirect list given. Pass --urls (old site URLs) or --next-manifest .next/routes-manifest.json.",
+      : "No redirect list given. Pass --urls (old site URLs), --redirect-rules (vercel.json, netlify.toml or _redirects) or --next-manifest .next/routes-manifest.json.",
     "URL-07 Old-URL redirects",
   );
 if (!BANNED && !VERIFY)

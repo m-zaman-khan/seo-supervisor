@@ -14,6 +14,7 @@ import { parseCsv } from "../lib/csv.mjs";
 import { RETIRED } from "../seo-diff.mjs";
 import { redact } from "../lib/redact.mjs";
 import { maskKeys } from "./hygiene.mjs";
+import { readRedirectRules, ruleChains } from "./redirect-rules.mjs";
 
 // An HTML sitemap page, by its path, H1 or title. It's a page of links reached from the footer, so the menu-only and
 // too-many-links checks leave it alone.
@@ -119,16 +120,23 @@ export async function slashStyle(site, SLASH) {
   return style;
 }
 
-// Old URLs and redirect sources (URL-07), from --urls and --next-manifest, each tried with and without a trailing
-// slash; their records join site.all. With oldOrigin (a domain move) each path is asked on the old domain and must land
-// on its new URL or the same path here; those answers stay out of site.all, which is matched by path.
+// Old URLs and redirect sources (URL-07), from --urls, --redirect-rules and --next-manifest, each tried with and
+// without a trailing slash; their records join site.all. With oldOrigin (a domain move) each path is asked on the old
+// domain and must land on its new URL or the same path here; those answers stay out of site.all, matched by path.
 export async function oldUrls(
   site,
-  { urlList: URL_LIST, nextManifest: NEXT_MANIFEST, oldOrigin: OLD = null, earlier = () => [] },
+  {
+    urlList: URL_LIST,
+    nextManifest: NEXT_MANIFEST,
+    redirectRules: RULES = null,
+    oldOrigin: OLD = null,
+    earlier = () => [],
+  },
 ) {
   const { pages, all, byPage, home, start, add, evalRules, notes, follow, toCrawl, ignoreNoindex } = site;
   const { startOrigin: START_ORIGIN, conc: CONC } = site;
-  const sources = []; // [old URL, its new URL or null]
+  const sources = [], // [old URL, its new URL or null, the rules file it's from]
+    ruleSet = [];
   // Only an address counts as the new URL, so a CSV of old URLs and their clicks reads as old URLs alone.
   const newUrl = v => (typeof v === "string" && /^(https?:\/\/|\/)/i.test(v.trim()) ? v.trim() : null);
   if (URL_LIST) {
@@ -158,22 +166,29 @@ export async function oldUrls(
       notes.push("Could not read --urls: " + e.message);
     }
   }
-  if (NEXT_MANIFEST) {
-    try {
-      const m = JSON.parse(readFileSync(NEXT_MANIFEST, "utf8"));
-      for (const r of m.redirects || [])
-        if (!r.internal && r.source && !/[:(*]/.test(r.source)) sources.push([r.source, null]);
-    } catch (e) {
-      notes.push("Could not read --next-manifest: " + e.message);
-    }
-  }
+  for (const [file, flag] of [
+    [RULES, "--redirect-rules"],
+    [NEXT_MANIFEST, "--next-manifest"],
+  ])
+    if (file)
+      try {
+        const { rules, skipped } = readRedirectRules(file),
+          name = basename(file);
+        for (const r of rules) sources.push([r.from, r.to, name]);
+        ruleSet.push(...rules.map(r => ({ ...r, file: name })));
+        if (skipped)
+          notes.push(
+            `${name} has ${skipped} redirect(s) with a pattern, a condition or another host's address, which weren't tested. Check those by hand.`,
+          );
+      } catch (e) {
+        notes.push(`Could not read ${flag}: ${e.message}`);
+      }
   const valid = sources.filter(([o]) => typeof o === "string" && o),
     redirectSources = valid.map(([o]) => o);
   if (redirectSources.length) {
-    evalRules("URL-07");
     const seenR = new Set(),
-      list = []; // { url, key: the old path with no trailing slash, target }
-    for (const [src, to] of valid) {
+      list = []; // { url, key: the old path with no trailing slash, target, file }
+    for (const [src, to, file] of valid) {
       let x;
       try {
         x = new URL(src, START_ORIGIN);
@@ -186,14 +201,14 @@ export async function oldUrls(
         alt = p0 === "/" ? p0 : p0.endsWith("/") ? p0.slice(0, -1) : p0 + "/",
         key = p0.replace(/(.)\/$/, "$1") + x.search;
       if (OLD) {
-        list.push({ url: OLD + p0 + x.search, key, target });
+        list.push({ url: OLD + p0 + x.search, key, target, file });
         continue;
       }
       for (const path of [p0, alt]) {
         const full = START_ORIGIN + path + x.search;
         if (!seenR.has(full)) {
           seenR.add(full);
-          list.push({ url: full, key, target });
+          list.push({ url: full, key, target, file });
         }
       }
     }
@@ -211,9 +226,36 @@ export async function oldUrls(
     const landed = new Map(), // final URL -> old paths
       moved = [],
       refused = [];
+    const ruleKey = u => {
+      const x = urlOr(u, START_ORIGIN),
+        y = x && urlOr(toCrawl(x.href));
+      return y?.origin === START_ORIGIN ? y.pathname.replace(/(.)\/$/, "$1") + y.search : null;
+    };
+    for (const c of ruleChains(ruleSet, ruleKey)) {
+      const check = c.loop ? "redirect-broken" : "redirect-chain";
+      if (first(check, ruleKey(c.rule.from)))
+        add(check, START_ORIGIN + c.rule.from, `in ${c.rule.file}: ${c.hops.join(" → ")}${c.loop ? ", a loop" : ""}`);
+    }
+    // A framework's dev server doesn't run the host's rules, so on this computer a rules file none of whose sources
+    // redirected is a note, not one finding per rule.
+    const unapplied = new Set();
+    if (isLocal(START_ORIGIN) && !OLD)
+      for (const name of new Set(ruleSet.map(r => r.file)))
+        if (
+          !tested.some(
+            (e, i) => e.file === name && answers[i].chain.length > 1 && !slashOnly(e.url, answers[i].chain[1].url),
+          )
+        ) {
+          unapplied.add(name);
+          notes.push(
+            `None of the redirects in ${name} redirected on ${START_ORIGIN}, so this server doesn't apply them: a framework's dev server doesn't run the host's rules. Chains inside the file were still checked. To test each rule, crawl a deploy preview, or run the host's own dev server (vercel dev, netlify dev or wrangler pages dev).`,
+          );
+        }
+    if (tested.some(e => !unapplied.has(e.file))) evalRules("URL-07");
     for (const [i, e] of tested.entries()) {
       const r = answers[i],
         u = e.url;
+      if (unapplied.has(e.file)) continue;
       // The private-address guard refused it before any request.
       if (!r.chain.length && r.error) {
         refused.push(`${u} (${r.error})`);
@@ -224,10 +266,10 @@ export async function oldUrls(
         all.push({ url: u, status: r.status, finalUrl: r.finalUrl, chain: r.chain, error: r.error || null });
       const trail = r.chain.map(c => c.status).join(" → ") + ` → ${r.finalUrl}`;
       if (r.status >= 400 || r.status === 0) {
-        add("redirect-broken", u, trail + (r.error ? ` (${r.error})` : ""));
+        if (!once.has(`redirect-broken ${e.key}`)) add("redirect-broken", u, trail + (r.error ? ` (${r.error})` : ""));
         continue;
       }
-      if (r.chain.length > 2) add("redirect-chain", u, trail);
+      if (r.chain.length > 2 && !once.has(`redirect-chain ${e.key}`)) add("redirect-chain", u, trail);
       if (r.chain.some((c, i) => TEMPORARY.has(c.status) && !slashOnly(c.url, r.chain[i + 1]?.url ?? r.finalUrl)))
         add("old-url-temporary", u, trail);
       const fin = toCrawl(r.finalUrl);
