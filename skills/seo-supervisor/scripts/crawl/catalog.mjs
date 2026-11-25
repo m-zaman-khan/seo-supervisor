@@ -666,6 +666,13 @@ export const CHECKS = {
     "Google sets no length limit on titles, but it cuts the title link in results to fit the screen, so the end of a long title (often the brand or the key phrase) may not show. 60 characters is our own rough line.",
     "Put the main keyword first and the brand last, so a cut title still makes sense. Shorten it to about 60 characters if the end matters.",
   ],
+  "title-cut": [
+    "META-01",
+    "low",
+    n => `${n} title(s) are cut off mid-word`,
+    "The title ends in “…” straight after part of a word that the page's own text finishes, so the site cut it at a fixed length before Google ever saw it. Results show it cut, and Google may write its own title instead. Only titles whose cut the page proves are counted (our own check).",
+    "Stop the theme or CMS from cutting titles. Write each title short enough to stand whole, main keyword first, and let Google shorten it to fit the screen if it needs to.",
+  ],
   "title-short": [
     "META-01",
     "low",
@@ -708,6 +715,13 @@ export const CHECKS = {
     n => `${n} description(s) are outside 120–160 characters`,
     "Google sets no length limit on descriptions, but it cuts the snippet in results to fit the screen, so the end of a long one may not show, and a short one says little about the page. 120–160 characters is our own rough range.",
     "Aim for about 120–160 characters, with what the visitor gets first, so a cut description still makes sense.",
+  ],
+  "desc-cut": [
+    "META-02",
+    "low",
+    n => `${n} description(s) are cut off mid-word`,
+    "The description ends in “…” straight after part of a word that the page's own text finishes: the site cut an excerpt at a fixed length. Searchers see a broken word in the snippet, or Google replaces it with text of its own. Only descriptions whose cut the page proves are counted (our own check).",
+    "Write the description as its own sentence or two, instead of an excerpt cut from the page, or cut the excerpt at the end of a sentence.",
   ],
   "desc-dup": [
     "META-02",

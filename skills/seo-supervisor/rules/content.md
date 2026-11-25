@@ -77,6 +77,8 @@
   - `date-mismatch`: on a page with one Article, NewsArticle or BlogPosting, the first date shown after "Updated" or "Modified" (or "Published" or "Posted") in the first 3,000 characters of the article or main content is more than a day from the schema's `dateModified` (or `datePublished`). A date shown without its day ("March 2026") is compared by month. A page listing several articles isn't compared.
   - `date-future`: an article's or page's `datePublished` or `dateModified`, or a labelled date shown, more than two days after today.
   - `date-schema-only`: the one article's schema has a date, but the page shows none: no `<time>` element, no written date ("12 March 2026", "2026-03-12", "12/03/2026") and no "3 days ago".
+  - `date-order`: the one article's `dateModified` is more than a day before its `datePublished`.
+  - `title-year-ahead`: the title or H1 names a year (up to next year) and the page's newest date (schema, `<time>` or a visible "updated" date) is before 1 October of the year before. Google's helpful-content questions ask "Are you changing the date of pages to make them seem fresh when the content has not substantially changed?" (https://developers.google.com/search/docs/fundamentals/creating-helpful-content); the check and its three months' margin are our own. A page with no date isn't judged.
   - The one-day and two-day margins are our own, for time zones. `sitemap-lastmod-behind` (MAP-04) compares the schema with the sitemap.
 
 ### CONTENT-10 · Every claim is true and sourced · blocker

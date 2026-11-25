@@ -1,6 +1,6 @@
 // @ts-check
 // Content checks shared by the crawler and content-scan.mjs. Thresholds are local unless a source is named.
-import { decode } from "../lib/html.mjs";
+import { decode, norm as normText } from "../lib/html.mjs";
 
 const norm = s =>
   String(s ?? "")
@@ -63,6 +63,21 @@ export const CHECKS = {
     "The article's structured data gives datePublished or dateModified, but no date shows on the page. Google asks for a date visitors can see, shown prominently and labelled “Published” or “Last updated”, as well as the structured one. Without it readers can't tell how current the article is, and nothing on the page backs up the date Google reads.",
     "Show the date near the title or byline, labelled, from the same field that fills the structured data.",
   ],
+  "date-order": [
+    "CONTENT-12",
+    "low",
+    n => `${n} article(s) say they were modified before they were published`,
+    "The article's structured data gives a dateModified more than a day before its datePublished (the day is our own margin, for time zones). An article can't change before it first goes live, so one of the two is wrong, and Google may show the wrong date or none. It's usually a republished post that kept its old dateModified, or the two fields swapped in the template.",
+    "Set datePublished from when the article first went live and dateModified from its last real edit, from the content record's own fields.",
+  ],
+  // https://developers.google.com/search/docs/fundamentals/creating-helpful-content
+  "title-year-ahead": [
+    "CONTENT-12",
+    "low",
+    n => `${n} page(s) name a year in the title or H1 that their dates don't reach`,
+    "The title or H1 names a year, but the page's newest date (in its structured data, a <time> tag or a visible “updated” date) is more than three months before that year starts (the three months are our own margin, for a page written ahead of the year). Google asks whether pages change their date “to make them seem fresh when the content has not substantially changed”. A year in the title that the page doesn't live up to reads that way to visitors, and often comes from a template that adds the current year.",
+    "Update the page for that year and its date with it, or take the year out of the title and H1. Never move a date without a real review.",
+  ],
 };
 
 // ---------- titles ----------
@@ -75,6 +90,19 @@ export const widthText = t => {
     w = titleWidth(t);
   return w === n ? `${n} chars` : `${n} characters, about as wide as ${w} Latin ones`;
 };
+
+// A title or description cut mid-word ends in "…" straight after a letter, where the page's own text carries on with
+// more letters. Only those provable cuts count.
+export function cutMidWord(value, pageText) {
+  const head = String(value ?? "")
+    .trim()
+    .match(/^(.*[\p{L}\p{N}])(?:…|\.\.\.)$/su)?.[1];
+  if (!head) return false;
+  const words = normText(head),
+    text = ` ${pageText} `,
+    at = text.indexOf(` ${words}`);
+  return words.split(" ").length >= 3 && at >= 0 && /[\p{L}\p{N}]/u.test(text[at + words.length + 1]);
+}
 
 // ---------- obsolete tags ----------
 // Obsolete elements beyond the six the crawler already finds (frameset, frame, marquee, blink, font, center).
@@ -272,6 +300,20 @@ export function newestDate(html, nodes = [], now = Date.now()) {
   return { time: best.time, date: new Date(best.time).toISOString().slice(0, 10), from: best.from };
 }
 
+// The detail for the latest year (2000 to next year) a title or H1 names, when the page's newest date (newestDate) is
+// before 1 October of the year before, else null. A price ("£2025") isn't a year.
+export function yearAhead(texts, newest, now = Date.now()) {
+  if (!newest) return null;
+  const last = new Date(now).getUTCFullYear() + 1;
+  const named = texts
+    .flatMap(t => [...String(t ?? "").matchAll(/(?<![\d£$€])\b(20\d\d)\b/g)].map(m => ({ year: +m[1], text: t })))
+    .filter(x => x.year <= last)
+    .reduce((a, b) => (a && a.year >= b.year ? a : b), null);
+  return named && newest.time < Date.UTC(named.year - 1, 9, 1)
+    ? `“${named.text}” names ${named.year}; the page's newest date is ${newest.date}, from ${newest.from}`
+    : null;
+}
+
 // ---------- dates that disagree (CONTENT-12) ----------
 // Google asks for a visible, labelled date that matches the structured one, and no future dates. Only a page with one
 // article is judged (an index lists many). Local margins: a day for time zones, a month for a date without its day.
@@ -319,7 +361,7 @@ export function pageDates(body, nodes = []) {
     anyShown: /<time\b/i.test(body) || SHOWS_DATE.test(flatText(body)),
   };
 }
-/** [{ check, detail }] for date-mismatch, date-future and date-schema-only, from pageDates. */
+/** [{ check, detail }] for date-mismatch, date-future, date-order and date-schema-only, from pageDates. */
 export function dateProblems(d, now = Date.now()) {
   const out = [],
     a = d.article;
@@ -348,6 +390,11 @@ export function dateProblems(d, now = Date.now()) {
   if (future.length) out.push({ check: "date-future", detail: future.join("; ") });
   const given =
     a && (a.datePublished ? ["datePublished", a.datePublished] : a.dateModified && ["dateModified", a.dateModified]);
+  if (a?.datePublished && a.dateModified && Date.parse(a.datePublished) - Date.parse(a.dateModified) > 864e5)
+    out.push({
+      check: "date-order",
+      detail: `the schema's dateModified is ${a.dateModified}, before its datePublished ${a.datePublished}`,
+    });
   if (given && !d.anyShown)
     out.push({
       check: "date-schema-only",

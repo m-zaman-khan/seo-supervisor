@@ -3,7 +3,7 @@ import { SHOP_FIELDS } from "../crawl/catalog.mjs";
 import { norm } from "../lib/html.mjs";
 import { clean } from "../crawl/fetch.mjs";
 import { identityDrift, identityNoId, undefinedIds } from "./page.mjs";
-import { brandTail, dateProblems, sectionOf, templatedDescs, templatedShare } from "./content.mjs";
+import { brandTail, cutMidWord, dateProblems, sectionOf, templatedDescs, templatedShare } from "./content.mjs";
 import { quote, urlPattern } from "../lib/findings.mjs";
 import { isSchemaA } from "../lib/business.mjs";
 
@@ -159,6 +159,9 @@ export function contentChecks(site, { titleWords, brandWords, acronyms }) {
       const tail = p.title && brandTail(p.title, p.description);
       if (tail) add("desc-brand-tail", u, `ends with “${tail}”, as the title does`);
     }
+    if (p.title && cutMidWord(p.title, p.normText)) add("title-cut", u, `“${p.title}”`);
+    if (p.description && cutMidWord(p.description, p.normText)) add("desc-cut", u, `“${p.description}”`);
+    if (p.yearAhead) add("title-year-ahead", u, p.yearAhead);
     if (p.guideDate && Date.now() - p.guideDate.time > 365 * 864e5)
       add("stale-guide", u, `newest date ${p.guideDate.date}, from ${p.guideDate.from}`);
     for (const x of dateProblems(p.dates)) add(x.check, u, x.detail);
