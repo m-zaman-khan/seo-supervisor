@@ -1,12 +1,22 @@
 #!/usr/bin/env node
 // @ts-check
-// Google ranking updates, and optionally Search Central blog posts, that overlap a period. Dates only: it never says an
-// update caused a traffic change.
+// Google ranking updates, and optionally Search Central blog posts, that overlap a period, and with --site the site's
+// clicks around each. Timing only: it never says an update caused a traffic change.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { isMain } from "./lib/is-main.mjs";
 import { parseArgs } from "./lib/args.mjs";
 import { Fail, runMain, warnProxy } from "./lib/cli.mjs";
+import {
+  anomaliesIn,
+  anomalyNote,
+  daysAgo,
+  lastFinal,
+  pagePath,
+  readRows,
+  refused,
+  searchConsole,
+} from "./google/search-console.mjs";
 
 // The Search Status Dashboard's history, in Google Cloud's status format.
 export const FEED = "https://status.search.google.com/incidents.json";
@@ -61,16 +71,182 @@ const feedPosts = xml =>
 export const blogPosts = (xml, { from, to }) =>
   feedPosts(xml).filter(p => p.date >= from && p.date <= to && !EVENT.test(p.title));
 
+// --site: Google says to wait at least a full week after an update ends, then compare with the weeks before it began.
+// https://developers.google.com/search/docs/appearance/core-updates
+// Local rules: up to 4 whole weeks a side; the site's normal movement is the change between the same-length blocks of
+// weeks before the update, over up to 8 such comparisons (at least 4 for a range).
+const MAX_WEEKS = 4,
+  COMPARISONS = 8,
+  MIN_COMPARISONS = 4,
+  TOP = 5;
+const shift = (d, n) => ymd(Date.parse(d) + n * 864e5);
+const folderOf = p => p.match(/^\/[^/?#]+\//)?.[0] ?? "/";
+// The keys that lost or gained the most clicks between two { key: clicks } maps.
+const moved = (b, a) => {
+  const all = [...new Set([...Object.keys(b), ...Object.keys(a)])].map(key => ({
+    key,
+    before: b[key] || 0,
+    after: a[key] || 0,
+  }));
+  const by = sign =>
+    all
+      .filter(x => Math.sign(x.after - x.before) === sign)
+      .sort((x, y) => sign * (y.after - y.before - (x.after - x.before)) || x.key.localeCompare(y.key))
+      .slice(0, TOP);
+  return { lost: by(-1), gained: by(1) };
+};
+
+/**
+ * Each update with `impact`: the site's Google web search clicks in whole weeks after it ended against as many weeks
+ * before it began, the site's normal movement, and the folders, pages and searches that lost or gained the most.
+ * notes collects Search Console's row-limit and data-anomaly notes.
+ * @param {any[]} updates from rankingUpdates
+ * @param {{ site?: string, home?: string, endpoints?: any, pageSize?: number, notes?: string[] }} opts
+ */
+export async function updateImpact(updates, { site, home, endpoints, pageSize = 25000, notes = [] }) {
+  const sc = await searchConsole({ site, home, endpoints }),
+    host = sc.origin.hostname,
+    last = lastFinal(),
+    oldest = daysAgo(482);
+  const sa = async body => {
+    try {
+      return await sc.query({ type: "web", ...body });
+    } catch (e) {
+      throw refused(e, sc.explain(e));
+    }
+  };
+  const one = async u => {
+    if (!u.end) return { verdict: "too early", reason: "it's still rolling out" };
+    if (last < shift(u.end, 7))
+      return {
+        verdict: "too early",
+        reason: `Google says to wait at least a full week after it ends, and Search Console's numbers for that week are final from ${shift(u.end, 10)}`,
+      };
+    const weeks = Math.min(MAX_WEEKS, Math.floor((Date.parse(last) - Date.parse(u.end)) / (7 * 864e5))),
+      span = 7 * weeks;
+    const before = { from: shift(u.start, -span), to: shift(u.start, -1) },
+      after = { from: shift(u.end, 1), to: shift(u.end, span) };
+    const k = Math.max(
+      0,
+      Math.min(COMPARISONS, Math.floor((Date.parse(before.from) - Date.parse(oldest)) / (span * 864e5))),
+    );
+    const daily = new Map(
+      (
+        (
+          await sa({
+            startDate: shift(before.from, -span * k),
+            endDate: after.to,
+            dimensions: ["date"],
+            rowLimit: 25000,
+          })
+        ).rows || []
+      ).map(r => [r.keys?.[0], Number(r.clicks) || 0]),
+    );
+    const clicks = (from, to) => {
+      let t = 0;
+      for (let d = from; d <= to; d = shift(d, 1)) t += daily.get(d) || 0;
+      return t;
+    };
+    const b = clicks(before.from, before.to),
+      a = clicks(after.from, after.to),
+      pct = (x, y) => Math.round((y / x - 1) * 100);
+    // Block j holds the span days ending the day before block j - 1 starts; block 0 is the window before.
+    const blockClicks = j => clicks(shift(before.from, -span * j), shift(before.from, -span * (j - 1) - 1));
+    const moves = [];
+    for (let j = 1; j <= k; j++) {
+      const older = blockClicks(j),
+        newer = j === 1 ? b : blockClicks(j - 1);
+      if (older > 0) moves.push(pct(older, newer));
+    }
+    const normal =
+      moves.length >= MIN_COMPARISONS
+        ? { low: Math.min(...moves), high: Math.max(...moves), comparisons: moves.length }
+        : null;
+    const change = b > 0 ? pct(b, a) : null;
+    const byKey = async (dims, w, keyOf) => {
+      const out = {};
+      for (const r of await readRows(
+        sa,
+        dims,
+        { startDate: w.from, endDate: w.to },
+        pageSize,
+        notes,
+        `${w.from} to ${w.to}`,
+      )) {
+        const key = keyOf(r.keys?.[0]);
+        if (key != null) out[key] = (out[key] || 0) + (Number(r.clicks) || 0);
+      }
+      return out;
+    };
+    const pathOf = u => pagePath(u, host);
+    const [pb, pa, qb, qa] = [
+      await byKey(["page"], before, pathOf),
+      await byKey(["page"], after, pathOf),
+      await byKey(["query"], before, q => q),
+      await byKey(["query"], after, q => q),
+    ];
+    const folders = m => {
+      const out = {};
+      for (const [p, c] of Object.entries(m)) out[folderOf(p)] = (out[folderOf(p)] || 0) + c;
+      return out;
+    };
+    const f = moved(folders(pb), folders(pa)),
+      p = moved(pb, pa),
+      q = moved(qb, qa);
+    for (const x of anomaliesIn(before.from, after.to)) notes.push(anomalyNote(x, `the weeks compared for ${u.name}`));
+    return {
+      verdict:
+        change == null || !normal
+          ? "not enough data"
+          : change < normal.low || change > normal.high
+            ? "outside normal"
+            : "within normal",
+      ...(change == null
+        ? { reason: "the site had no Google Search clicks in the weeks before it" }
+        : !normal
+          ? { reason: "too few earlier weeks with clicks to tell the site's normal movement" }
+          : {}),
+      weeks,
+      before: { ...before, clicks: b },
+      after: { ...after, clicks: a },
+      change,
+      normal,
+      lost: { folders: f.lost, pages: p.lost, queries: q.lost },
+      gained: { folders: f.gained, pages: p.gained, queries: q.gained },
+    };
+  };
+  const out = [];
+  for (const u of updates) out.push({ ...u, impact: await one(u) });
+  return out;
+}
+
+const signed = p => `${p > 0 ? "+" : ""}${p}%`;
+const listed = l => l.map(x => `${x.key} (${x.after - x.before > 0 ? "+" : ""}${x.after - x.before})`).join(", ");
+const impactLines = i => {
+  if (i.verdict === "too early") return [`    too early to tell: ${i.reason}.`];
+  if (i.change == null || !i.normal) return [`    can't tell: ${i.reason}.`];
+  const w = `${i.weeks} week${i.weeks === 1 ? "" : "s"}`,
+    side = s =>
+      ["folders", "pages", "queries"]
+        .filter(k => i[s][k].length)
+        .map(k => `${k === "queries" ? "searches" : k} ${listed(i[s][k])}`);
+  return [
+    `    clicks ${i.before.clicks} → ${i.after.clicks} (${signed(i.change)}) in the ${w} after it against the ${w} before it, ${i.verdict === "outside normal" ? "outside" : "within"} the site's normal movement (${signed(i.normal.low)} to ${signed(i.normal.high)} over ${i.normal.comparisons} earlier comparisons, our own range).`,
+    side("lost").length && `    lost most: ${side("lost").join("; ")}`,
+    side("gained").length && `    gained most: ${side("gained").join("; ")}`,
+  ].filter(Boolean);
+};
+
 /** @type {(msg: string, code?: number) => never} */
 const fail = (msg, code = 2) => {
   throw new Fail("google-updates: " + msg, code);
 };
 
 const USAGE =
-  "usage: node google-updates.mjs [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--since YYYY-MM-DD] [--out seo-audit/google-updates.json] [--endpoint url] [--blog [url]] [--yes]";
+  "usage: node google-updates.mjs [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--since YYYY-MM-DD] [--site https://www.example.com] [--out seo-audit/google-updates.json] [--endpoint url] [--blog [url]] [--yes]";
 async function main(argv) {
   const args = parseArgs(argv, {
-    flags: ["from", "to", "since", "out", "endpoint", "blog"],
+    flags: ["from", "to", "since", "out", "endpoint", "blog", "site"],
     booleans: ["yes"],
     positionals: 0,
     usage: USAGE,
@@ -92,10 +268,12 @@ async function main(argv) {
   const feed = typeof args.endpoint === "string" ? args.endpoint : process.env.GOOGLE_STATUS_ENDPOINT || FEED;
   const OUT = resolve(typeof args.out === "string" ? args.out : "seo-audit/google-updates.json");
   const blog = args.blog ? (typeof args.blog === "string" ? args.blog : BLOG) : null;
+  if (args.site === true) fail("--site needs the site's address, like --site https://www.example.com.");
+  const site = typeof args.site === "string" ? args.site : null;
 
   if (!args.yes) {
     console.log(
-      `google-updates: dry run, nothing fetched. With --yes it reads ${feed} (Google's public status feed: one plain GET, nothing about your site is sent)${blog ? ` and ${blog} (the Google Search Central blog's feed, the same way)` : ""} and lists Google's ranking updates${blog ? " and blog posts" : ""} from ${from} to ${to} in ${OUT}.`,
+      `google-updates: dry run, nothing fetched. With --yes it reads ${feed} (Google's public status feed: one plain GET, nothing about your site is sent)${blog ? ` and ${blog} (the Google Search Central blog's feed, the same way)` : ""} and lists Google's ranking updates${blog ? " and blog posts" : ""} from ${from} to ${to} in ${OUT}.${site ? ` With --site, it also reads ${site}'s Google Search clicks from Search Console with your Google sign-in (read-only), to compare the weeks before and after each update.` : ""}`,
     );
     return 0;
   }
@@ -121,11 +299,12 @@ async function main(argv) {
       1,
     );
 
-  const updates = rankingUpdates(list, { from, to, feed });
+  let updates = rankingUpdates(list, { from, to, feed });
   const notes =
     from < back(FEED_DAYS)
       ? [`Google's feed covers the last 12 months, so updates before ${back(FEED_DAYS)} aren't listed.`]
       : [];
+  if (site) updates = await updateImpact(updates, { site, notes });
   // The blog is extra: when its feed fails, the ranking updates are still written, with a note instead of posts.
   let posts = null;
   if (blog) {
@@ -172,7 +351,14 @@ async function main(argv) {
   console.log(
     `google-updates: ${updates.length} Google ranking update${updates.length === 1 ? "" : "s"} from ${from} to ${to}${updates.length ? ":" : "."}`,
   );
-  for (const u of updates) console.log(`  ${u.name}: ${u.start}${u.end ? ` to ${u.end}` : ", still rolling out"}`);
+  for (const u of updates) {
+    console.log(`  ${u.name}: ${u.start}${u.end ? ` to ${u.end}` : ", still rolling out"}`);
+    if (u.impact) console.log(impactLines(u.impact).join("\n"));
+  }
+  if (site && updates.length)
+    console.log(
+      "These are dates and numbers, not causes: a change can come from the site, the season or the searches.",
+    );
   if (posts)
     console.log(
       `google-updates: ${posts.length} Search Central blog post${posts.length === 1 ? "" : "s"} in the period${posts.length ? ":" : "."}`,

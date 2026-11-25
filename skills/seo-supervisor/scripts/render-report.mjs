@@ -33,6 +33,7 @@ import {
   indexVerdictPanel,
   appearancePanel,
   neverShownPanel,
+  updateImpactPanel,
 } from "./report/panels/data-search.mjs";
 import { schemaInventoryPanel } from "./report/panels/data-site.mjs";
 import { overviewHtml } from "./report/overview.mjs";
@@ -157,6 +158,7 @@ export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
   const SPEED = m.lighthouse.length ? "Speed and Lighthouse" : "Speed"; // the card names Lighthouse only when it ran
   const tabs = byTab([
     [S, "Search traffic", searchGlance],
+    [S, "Search traffic", () => updateImpactPanel(m)],
     [S, "Search traffic", () => topSearchesPanel(m)],
     [S, "Search traffic", () => brandTrendPanel(m)],
     [S, "Search traffic", () => indexVerdictPanel(m)],

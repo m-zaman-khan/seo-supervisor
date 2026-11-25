@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { FEED, rankingUpdates } from "../skills/seo-supervisor/scripts/google-updates.mjs";
+import { FEED, rankingUpdates, updateImpact } from "../skills/seo-supervisor/scripts/google-updates.mjs";
 import { SKILL, SCRIPTS, node, tmp } from "./helpers.mjs";
 
 const SCRIPT = join(SCRIPTS, "google-updates.mjs");
@@ -234,6 +234,176 @@ test("a bad date stops with usage, a failing feed writes nothing", async () => {
   }
 });
 
+// ---------- --site: the site's clicks around each update ----------
+const SC_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly";
+const shift = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+// A fake Search Console. clicksOn(date) gives the daily clicks; rows(dims, body) the page or query rows.
+async function fakeSearchConsole(clicksOn, rows = () => []) {
+  const hits = [];
+  const server = createServer((req, res) => {
+    let raw = "";
+    req.on("data", c => {
+      raw += c;
+    });
+    req.on("end", () => {
+      const path = decodeURIComponent(new URL(req.url, "http://x").pathname),
+        body = raw && /json/.test(req.headers["content-type"] || "") ? JSON.parse(raw) : {};
+      hits.push({ method: req.method, path, body });
+      let json = { error: { code: 404, message: "no such fake route" } },
+        status = 404;
+      if (path === "/token") [status, json] = [200, { access_token: "fresh", expires_in: 3599 }];
+      else if (path === "/webmasters/v3/sites")
+        [status, json] = [200, { siteEntry: [{ siteUrl: "sc-domain:example.com", permissionLevel: "siteOwner" }] }];
+      else if (path.endsWith("/searchAnalytics/query")) {
+        const d = body.dimensions.join();
+        let all = [];
+        if (d !== "date") all = rows(d, body);
+        else
+          for (let day = body.startDate; day <= body.endDate; day = shift(day, 1))
+            all.push({ keys: [day], clicks: clicksOn(day), impressions: clicksOn(day) * 20 });
+        [status, json] = [200, { rows: all.slice(body.startRow || 0, (body.startRow || 0) + (body.rowLimit || 1000)) }];
+      }
+      res.writeHead(status, { "content-type": "application/json", connection: "close" }).end(JSON.stringify(json));
+    });
+  });
+  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const home = tmp();
+  mkdirSync(join(home, ".seo-supervisor"), { recursive: true });
+  writeFileSync(
+    join(home, ".seo-supervisor", "google.json"),
+    JSON.stringify({
+      method: "own-client",
+      client: { id: "id", secret: "s" },
+      access_token: "fresh",
+      refresh_token: "r",
+      expires_at: Date.now() + 3600e3,
+      scope: SC_SCOPE,
+    }),
+  );
+  return {
+    hits,
+    home,
+    endpoints: { token: base + "/token", searchConsole: base + "/webmasters/v3" },
+    env: {
+      HOME: home,
+      USERPROFILE: home,
+      SEO_GOOGLE_TOKEN_URL: base + "/token",
+      SEO_GOOGLE_SEARCH_CONSOLE_URL: base + "/webmasters/v3",
+    },
+    close: () =>
+      new Promise(c => {
+        server.closeAllConnections();
+        server.close(c);
+      }),
+  };
+}
+// An update that started 80 days ago and ended 66 days ago: 4 whole weeks after it are final.
+const UPDATE = { name: "Test core update", start: daysAgo(80), end: daysAgo(66), url: "https://example.org/u" };
+// 100 clicks a day, a little up or down block by block before it, 60 a day after it.
+const clicksOn = d =>
+  d > UPDATE.end ? 60 : d >= UPDATE.start ? 80 : 100 + ((Math.floor(Date.parse(d) / 864e5 / 28) % 3) - 1) * 4;
+const R = (key, clicks) => ({ keys: [key], clicks, impressions: clicks * 20, ctr: 0.05, position: 4 });
+const SITE = "https://www.example.com";
+const beforeRows = (d, body) =>
+  body.endDate < UPDATE.start
+    ? d === "page"
+      ? [R(SITE + "/blog/a/", 900), R(SITE + "/blog/b/", 600), R(SITE + "/shop/x/", 300), R(SITE + "/about", 50)]
+      : [R("boiler repair", 500), R("old offer", 120)]
+    : d === "page"
+      ? [R(SITE + "/blog/a/", 300), R(SITE + "/blog/b/", 500), R(SITE + "/shop/x/", 420), R(SITE + "/about", 50)]
+      : [R("boiler repair", 200), R("new boiler cost", 90)];
+
+test("--site: whole weeks after the update ended against as many before it began, beside the site's normal movement", async () => {
+  const g = await fakeSearchConsole(clicksOn, beforeRows);
+  try {
+    const [u] = await updateImpact([UPDATE], { site: SITE, home: g.home, endpoints: g.endpoints, pageSize: 2 });
+    const i = u.impact;
+    assert.equal(i.weeks, 4);
+    assert.deepEqual(i.before, {
+      from: shift(UPDATE.start, -28),
+      to: shift(UPDATE.start, -1),
+      clicks: i.before.clicks,
+    });
+    assert.deepEqual(i.after, { from: shift(UPDATE.end, 1), to: shift(UPDATE.end, 28), clicks: 60 * 28 });
+    assert.equal(i.change, Math.round(((60 * 28) / i.before.clicks - 1) * 100));
+    assert.equal(i.normal.comparisons, 8, "8 earlier comparisons of 4-week blocks");
+    assert.ok(i.normal.low < 0 && i.normal.high > 0 && i.normal.high < 15, JSON.stringify(i.normal));
+    assert.equal(i.verdict, "outside normal");
+    assert.deepEqual(i.lost.folders, [{ key: "/blog/", before: 1500, after: 800 }]);
+    assert.deepEqual(i.gained.folders, [{ key: "/shop/", before: 300, after: 420 }]);
+    assert.deepEqual(
+      i.lost.pages.map(p => p.key),
+      ["/blog/a/", "/blog/b/"],
+    );
+    assert.deepEqual(i.lost.queries, [
+      { key: "boiler repair", before: 500, after: 200 },
+      { key: "old offer", before: 120, after: 0 },
+    ]);
+    assert.deepEqual(i.gained.queries, [{ key: "new boiler cost", before: 0, after: 90 }]);
+    const daily = g.hits.find(h => h.body.dimensions?.join() === "date").body;
+    assert.equal(daily.type, "web");
+    assert.equal(daily.startDate, shift(UPDATE.start, -28 * 9), "the before window and 8 blocks before it");
+    assert.equal(daily.endDate, i.after.to);
+    assert.ok(
+      g.hits.filter(h => h.body.dimensions?.join() === "page").some(h => h.body.startRow === 2),
+      "paged",
+    );
+  } finally {
+    await g.close();
+  }
+});
+
+test("--site: too early while an update rolls out, and until a full week after it ends is final", async () => {
+  const g = await fakeSearchConsole(() => 100);
+  try {
+    const list = await updateImpact(
+      [
+        { name: "Rolling", start: daysAgo(6), end: null, url: null },
+        { name: "Just ended", start: daysAgo(20), end: daysAgo(5), url: null },
+        { name: "One week", start: daysAgo(30), end: daysAgo(12), url: null },
+      ],
+      { site: SITE, home: g.home, endpoints: g.endpoints },
+    );
+    assert.deepEqual(list[0].impact, { verdict: "too early", reason: "it's still rolling out" });
+    assert.equal(list[1].impact.verdict, "too early");
+    assert.match(list[1].impact.reason, new RegExp(`full week after it ends.*${shift(daysAgo(5), 10)}`));
+    assert.equal(list[2].impact.weeks, 1, "one whole week is final");
+    assert.equal(list[2].impact.verdict, "within normal");
+    assert.equal(
+      g.hits.filter(h => h.body.dimensions?.join() === "date").length,
+      1,
+      "only the update that can be judged is read",
+    );
+  } finally {
+    await g.close();
+  }
+});
+
+test("--site from the CLI: the dry run says Search Console is read too, and --yes writes each update's impact", async () => {
+  const feed = await fakeFeed([
+      incident("core", UPDATE.name, UPDATE.start + "T09:00:00+00:00", UPDATE.end + "T13:00:00+00:00"),
+    ]),
+    g = await fakeSearchConsole(clicksOn, beforeRows),
+    out = join(tmp(), "google-updates.json");
+  try {
+    const args = ["--site", SITE, "--endpoint", feed.endpoint, "--out", out];
+    const dry = await run(args, g.env);
+    assert.match(dry.stdout, /dry run/);
+    assert.match(dry.stdout, /Search Console/);
+    assert.equal(g.hits.length + feed.hits.length, 0, "nothing read without --yes");
+    const { stdout } = await run([...args, "--yes"], g.env);
+    const [u] = JSON.parse(readFileSync(out, "utf8")).googleUpdates.updates;
+    assert.equal(u.impact.verdict, "outside normal");
+    assert.match(stdout, /Test core update/);
+    assert.match(stdout, /outside the site's normal movement/);
+    assert.match(stdout, /not causes/);
+  } finally {
+    await feed.close();
+    await g.close();
+  }
+});
+
 // The sample audit has a diff, so the Since-last-audit tab is there to carry the line too.
 async function render(googleUpdates) {
   const dir = tmp(),
@@ -291,6 +461,53 @@ test("the report names Google's ranking updates in the period on the Search & AI
   );
   assert.doesNotMatch(r.html, /href="javascript:/, "only http(s) links");
   assert.doesNotMatch(line, /caus|because|due to/i);
+});
+
+test("the report shows the site's clicks around each update as timing, with what moved most, escaped", async () => {
+  const impact = {
+    verdict: "outside normal",
+    weeks: 4,
+    before: { from: "2026-02-05", to: "2026-03-04", clicks: 2800 },
+    after: { from: "2026-03-20", to: "2026-04-16", clicks: 1680 },
+    change: -40,
+    normal: { low: -6, high: 8, comparisons: 8 },
+    lost: {
+      folders: [{ key: "/blog/", before: 1500, after: 800 }],
+      pages: [],
+      queries: [{ key: "boiler <b>repair</b>", before: 500, after: 200 }],
+    },
+    gained: { folders: [{ key: "/shop/", before: 300, after: 420 }], pages: [], queries: [] },
+  };
+  const r = await render({
+    from: "2026-03-01",
+    to: "2026-11-19",
+    updates: [
+      { name: "March 2026 core update", start: "2026-03-05", end: "2026-03-19", url: null, impact },
+      {
+        name: "November 2026 core update",
+        start: "2026-11-10",
+        end: null,
+        url: null,
+        impact: { verdict: "too early", reason: "it's still rolling out" },
+      },
+      { name: "Odd", start: "2026-06-01", end: "2026-06-02", url: null, impact: { verdict: "within normal" } },
+    ],
+  });
+  assert.ok(r.md.includes("## Google updates and your clicks"), r.md);
+  for (const want of [
+    "**March 2026 core update**: clicks 2,800 → 1,680 (−40%) in the 4 weeks after it ended against the 4 weeks before it began, outside the site's normal movement (−6% to +8% over 8 earlier comparisons).",
+    "**November 2026 core update**: too early to tell: it's still rolling out.",
+    "**Odd**: can't tell.",
+    "**Lost most**: folders: /blog/ −700; searches: boiler \\<b\\>repair\\</b\\> −300",
+    "**Gained most**: folders: /shop/ +120",
+    "timing, not cause",
+  ])
+    assert.ok(r.md.includes(want), want);
+  assert.ok(r.html.includes("boiler &lt;b&gt;repair&lt;/b&gt;") && !r.html.includes("<b>repair</b>"), "escaped");
+  const plain = await render({ from: "2026-03-01", to: "2026-11-19", updates: [] }),
+    score = h => h.match(/<span class="n">(\d+)<\/span>/)[1];
+  assert.equal(score(r.html), score(plain.html), "the score doesn't change");
+  assert.doesNotMatch(plain.md, /Google updates and your clicks/);
 });
 
 test("with no updates in the period the line says none were announced", async () => {

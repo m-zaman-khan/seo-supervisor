@@ -394,6 +394,63 @@ export function indexVerdictPanel({ raw }) {
   };
 }
 
+// googleUpdates.updates[].impact, from google-updates.mjs --site: timing beside each update, never a cause.
+const signedPct = p => `${p > 0 ? "+" : p < 0 ? "−" : ""}${num(Math.abs(p))}%`;
+export function updateImpactPanel({ raw }) {
+  const list = arr(obj(raw.googleUpdates)?.updates).filter(u => isText(u.name) && isText(obj(u.impact)?.verdict));
+  if (!list.length) return null;
+  const moves = l =>
+    arr(l)
+      .filter(x => isText(x.key) && fin(x.before) && fin(x.after) && x.after !== x.before)
+      .map(x => `${x.key} ${x.after > x.before ? "+" : "−"}${num(Math.abs(x.after - x.before))}`)
+      .join(" · ");
+  const side = s =>
+    ["folders", "pages", "queries"]
+      .map(k => [k === "queries" ? "searches" : k, moves(obj(s)?.[k])])
+      .filter(([, t]) => t)
+      .map(([k, t]) => `${k}: ${t}`)
+      .join("; ");
+  const summary = i => {
+    const why = isText(i.reason) ? `: ${i.reason}` : "";
+    if (i.verdict === "too early") return `too early to tell${why}.`;
+    const b = obj(i.before),
+      a = obj(i.after),
+      n = obj(i.normal);
+    if (
+      !["outside normal", "within normal"].includes(i.verdict) ||
+      ![i.change, i.weeks, b?.clicks, a?.clicks, n?.low, n?.high, n?.comparisons].every(fin)
+    )
+      return `can't tell${why}.`;
+    const w = plural(i.weeks, "week");
+    return `clicks ${num(b.clicks)} → ${num(a.clicks)} (${signedPct(i.change)}) in the ${w} after it ended against the ${w} before it began, ${i.verdict === "outside normal" ? "outside" : "within"} the site's normal movement (${signedPct(n.low)} to ${signedPct(n.high)} over ${n.comparisons} earlier comparisons).`;
+  };
+  return {
+    tab: "search-ai",
+    cls: "updateimpact",
+    title: "Google updates and your clicks",
+    blocks: [
+      {
+        p: "The site's Google Search clicks around each Google ranking update: whole weeks after it ended against as many weeks before it began, since Google says to wait at least a full week after an update ends. The normal movement is how much the clicks changed between such blocks of weeks before the update (our own range). This is timing, not cause: a change can also come from the site, the season or what people search for. Information only.",
+      },
+      { rows: list.map(u => [u.name, summary(u.impact), ": "]), bold: true },
+      ...list
+        .filter(u => side(u.impact.lost) || side(u.impact.gained))
+        .map(u => ({
+          sub: `What moved most around the ${u.name}`,
+          blocks: [
+            {
+              rows: [
+                side(u.impact.lost) && ["Lost most", side(u.impact.lost), ": "],
+                side(u.impact.gained) && ["Gained most", side(u.impact.gained), ": "],
+              ].filter(Boolean),
+              bold: true,
+            },
+          ],
+        })),
+    ],
+  };
+}
+
 // neverShown: indexable sitemap pages with no Search Console row in the period, fewest links in first.
 export function neverShownPanel({ raw }) {
   const n = obj(raw.neverShown),
