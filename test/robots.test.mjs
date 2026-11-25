@@ -60,9 +60,54 @@ test("pages robots.txt blocks for Googlebot are judged as blocked, not as conten
   assert.deepEqual(pathsOf(r, "desc-missing"), ["/"], "the pages Google can crawl are still checked");
   assert.deepEqual(pathsOf(r, "noindex-blocked"), ["/hidden/"]);
   assert.deepEqual(pathsOf(r, "sitemap-url-disallowed"), ["/cart/"]);
-  assert.match(r.notes.find(n => /robots\.txt blocks for Googlebot/.test(n)) || "", /^4 crawled page/);
+  const note = r.notes.find(n => /robots\.txt blocks for Googlebot/.test(n)) || "";
+  assert.match(note, /^4 crawled page/);
+  assert.match(note, /The site links to 3 of them that have no noindex, e\.g\. \S+\/cart\//);
   // A staging copy that blocks everything is still checked page by page.
   const staging = await crawlSite(pages, { robots: "User-agent: *\nDisallow: /\n" });
   assert.ok(findingOf(staging, "robots-blocks-all"));
   assert.deepEqual(pathsOf(staging, "title-dup"), ["/account/", "/cart/"]);
+});
+
+test("pages Search Console shows that robots.txt blocks for Googlebot are search-page-blocked", async () => {
+  const { gscFindings } = await import("../skills/seo-supervisor/scripts/gsc-import.mjs");
+  const L = "http://localhost:3000",
+    T = (clicks, impressions) => ({ clicks, impressions, ctr: 0, position: 5 });
+  const traffic = {
+    "/live/": T(90, 900),
+    "/cart/": T(3, 65),
+    "/account/": T(8, 30),
+    "/shoes?sort=price": T(0, 40),
+    "/quiet/": T(0, 0),
+  };
+  const urls = Object.fromEntries(Object.keys(traffic).map(p => [p, "https://example.com" + p]));
+  const crawlOf = robots => ({
+    stats: { capped: false },
+    options: { includeQuery: false },
+    pages: [L + "/live/", L + "/cart/"].map(url => ({ url, status: 200 })),
+    robotsTxt: { status: 200, text: robots },
+  });
+  const of = robots => Object.fromEntries(gscFindings(traffic, {}, urls, crawlOf(robots), []).map(f => [f.check, f]));
+  // Googlebot has its own group, so the `*` group's Disallow: / isn't Google's.
+  const f = of(
+    "User-agent: *\nDisallow: /\n\nUser-agent: Googlebot\nDisallow: /cart/\nDisallow: /account/\nDisallow: /*?sort=\nDisallow: /quiet/\n",
+  );
+  assert.deepEqual(
+    f["search-page-blocked"].evidence.map(e => [new URL(e.url).pathname + new URL(e.url).search, e.detail]),
+    [
+      ["/account/", "8 clicks and 30 impressions in Search Console"],
+      ["/cart/", "3 clicks and 65 impressions in Search Console"],
+      ["/shoes?sort=price", "0 clicks and 40 impressions in Search Console"],
+    ],
+  );
+  assert.deepEqual(
+    [f["search-page-blocked"].rule, f["search-page-blocked"].severity, f["search-page-blocked"].category],
+    ["CRAWL-01", "high", "Crawling & indexing"],
+  );
+  assert.ok(!f["search-page-unreached"], "a blocked page the crawl never met is blocked, not unreached");
+  assert.ok(
+    !of("User-agent: Googlebot\nDisallow: /\n")["search-page-blocked"],
+    "a site blocked whole is robots-blocks-all's",
+  );
+  assert.ok(!of(null)["search-page-blocked"]);
 });

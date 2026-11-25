@@ -120,6 +120,9 @@ const GONE = JSON.parse(readFileSync(new URL("../data/google-rich-results.json",
 export const RETIRED = GONE.filter(r => !r.keep),
   KEPT = GONE.filter(r => r.keep && r.note);
 
+// https://support.google.com/webmasters/answer/6062598
+const RECRAWL =
+  "Then use Request a recrawl in Search Console's robots.txt report, so Google reads the new file sooner.";
 // key -> [rule, severity, title(n), why, fix]
 export const CHECKS = {
   "robots-blocks-all": [
@@ -127,21 +130,21 @@ export const CHECKS = {
     "blocker",
     () => "robots.txt blocks the whole site",
     "The group Googlebot obeys says `Disallow: /`: its own `User-agent: Googlebot` group, or `User-agent: *` when it has none (Google reads only the most specific group that names it, and never combines the two). Google can't crawl any page, so nothing new gets indexed and existing pages decay.",
-    "Allow crawling in production (`Allow: /`). Keep staging out of Google with a noindex header and a password instead.",
+    `Allow crawling in production (\`Allow: /\`). Keep staging out of Google with a noindex header and a password instead. ${RECRAWL}`,
   ],
   "robots-server-error": [
     "CRAWL-01",
     "high",
     () => "robots.txt answers with a server error, so Google stops crawling",
     "When robots.txt fails with a 5xx or 429 status, or doesn't answer, Google stops crawling the whole site for the first 12 hours while it retries. After that it uses the last copy it read, for up to 30 days, so rule changes go unseen; if the rest of the site is unreachable too, crawling stops altogether. Only a 404 means “no rules”.",
-    "Make `/robots.txt` return 200 with its rules, or 404 if there are none. Check that the server, CDN or framework route that builds it isn't failing, timing out or rate-limiting crawlers.",
+    `Make \`/robots.txt\` return 200 with its rules, or 404 if there are none. Check that the server, CDN or framework route that builds it isn't failing, timing out or rate-limiting crawlers. ${RECRAWL}`,
   ],
   "sitemap-url-disallowed": [
     "CRAWL-01",
     "high",
     n => `${n} sitemap URL(s) are blocked by robots.txt`,
     "The sitemap asks Google to index these URLs while robots.txt forbids crawling them. Google gets contradictory signals and may index them without content.",
-    "Either remove the Disallow rule for these paths or remove the URLs from the sitemap.",
+    "Either remove the Disallow rule for these paths or remove the URLs from the sitemap. After a robots.txt change, use Request a recrawl in Search Console's robots.txt report, so Google reads the new file sooner.",
   ],
   "home-noindex": [
     "CRAWL-02",
@@ -170,7 +173,7 @@ export const CHECKS = {
     "medium",
     n => `${n} noindex page(s) are blocked by robots.txt, so Google never sees the noindex`,
     "These pages say noindex, but the robots.txt group Googlebot obeys doesn't let it crawl them, so Google never reads the noindex. Google can still index such a URL when other pages link to it, and show it in results without its content.",
-    "If a page should stay out of search, remove the Disallow rule that covers it, so Googlebot can crawl it and see the noindex. If it mustn't be crawled at all, put it behind a login instead.",
+    `If a page should stay out of search, remove the Disallow rule that covers it, so Googlebot can crawl it and see the noindex. If it mustn't be crawled at all, put it behind a login instead. ${RECRAWL}`,
   ],
   // https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag
   "unavailable-after-past": [
@@ -1112,7 +1115,7 @@ export const CHECKS = {
     "medium",
     n => `robots.txt blocks ${n} asset path(s) needed to render pages`,
     "Google renders pages with their CSS and JavaScript. Blocking them can make pages look broken to Google.",
-    "Remove Disallow rules for script, style and framework asset paths.",
+    `Remove Disallow rules for script, style and framework asset paths. ${RECRAWL}`,
   ],
   // Google skips lines it can't read but forgives a missing colon and a few misspellings; RFC 9309 crawlers don't.
   // https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt

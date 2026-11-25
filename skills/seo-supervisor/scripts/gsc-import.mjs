@@ -10,6 +10,7 @@ import { parseArgs } from "./lib/args.mjs";
 import { Fail, runMain } from "./lib/cli.mjs";
 import { foundOn } from "./lib/findings.mjs";
 import { FILE_EXT } from "./lib/html.mjs";
+import { allowedBy, groupOf, parseRobots } from "./lib/robots.mjs";
 import { slashKey } from "./google/search-console.mjs";
 import { hasBrand, withSiteName } from "./links-import.mjs";
 
@@ -194,21 +195,39 @@ export function gscFindings(traffic, pageQueries, urls, crawl = null, notes = []
 
 // Search Console's pages matched to the crawl by path, trailing slash loose. One with clicks answering 404, 410 or 5xx
 // is dead; one the crawl never met has no link or sitemap entry. A partial crawl (--max, one section, 500 redirects
-// kept) can't tell, so that's a note. Files and ?query pages, which the crawl doesn't fetch, are left out.
+// kept) can't tell, so that's a note. Files and ?query pages, which the crawl doesn't fetch, are left out. A page with
+// clicks or impressions that the crawl's robots.txt blocks for Googlebot is blocked, unless the whole site is.
 // https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes
+// https://developers.google.com/search/docs/crawling-indexing/robots/intro
 function crawlStatus(traffic, urls, crawl, notes, finding, fmtN) {
   const met = new Map([
     ...(crawl.redirects || []).map(r => [keyOf(r.from), r.status]),
     ...crawl.pages.map(p => [keyOf(p.url), p.status ?? 200]),
     ...(crawl.errors || []).map(e => [keyOf(e.url), e.busy ? null : e.status]), // busy: rate-limited, so not judged
   ]);
+  // The crawl file keeps the first 50 KB of robots.txt, so a line cut there is dropped.
+  const txt = crawl.robotsTxt?.text,
+    google = txt
+      ? groupOf(parseRobots(txt.length >= 50 * 1024 ? txt.slice(0, txt.lastIndexOf("\n")) : txt).google, "googlebot")
+      : null,
+    blockedAt = path => !!google && allowedBy(google, "/") && !allowedBy(google, path);
   const crawled = new Map(crawl.pages.map(p => [keyOf(p.url), p]));
   const dead = [],
     unreached = [],
     ignored = [],
-    noindexed = [];
+    noindexed = [],
+    blocked = [];
+  const n = (x, word) => `${fmtN(x)} ${word}${x === 1 ? "" : "s"}`;
   for (const [path, t] of Object.entries(traffic)) {
-    const p = crawled.get(keyOf(path));
+    const p = crawled.get(keyOf(path)),
+      isBlocked = blockedAt(path);
+    if (isBlocked && (t.clicks > 0 || t.impressions > 0))
+      blocked.push({
+        url: urls[path] || path,
+        clicks: t.clicks,
+        impressions: t.impressions,
+        detail: `${n(t.clicks, "click")} and ${n(t.impressions, "impression")} in Search Console`,
+      });
     // Search Console files a page's data under the canonical Google picked.
     // https://support.google.com/webmasters/answer/17011259
     if (p && !p.noindex && p.canonical && keyOf(p.canonical) !== keyOf(path) && t.impressions > 0)
@@ -223,6 +242,7 @@ function crawlStatus(traffic, urls, crawl, notes, finding, fmtN) {
     if (
       s === undefined &&
       t.impressions > 0 &&
+      !isBlocked &&
       !FILE_EXT.test(path.split("?")[0]) &&
       (crawl.options?.includeQuery || !path.includes("?"))
     )
@@ -267,6 +287,18 @@ function crawlStatus(traffic, urls, crawl, notes, finding, fmtN) {
     "These pages tell Google not to index them, yet Search Console shows clicks to them in the period. Once Google crawls them again, it drops them from its results, and the visitors they bring stop. Either the noindex is a mistake, or that traffic is meant to go.",
     "Decide for each page. If it should rank, remove the noindex and request indexing in Search Console's URL Inspection. If it should stay hidden, keep the noindex and make sure the page that should rank instead is linked from it and from the rest of the site.",
     top(noindexed),
+    "Crawling & indexing",
+  );
+  finding(
+    "search-page-blocked",
+    "CRAWL-01",
+    "high",
+    `${blocked.length} page(s) that show in Google's results are blocked by robots.txt`,
+    "Search Console shows these pages in Google's results, but the robots.txt group Googlebot obeys doesn't let it crawl them. Google can still list a blocked URL that other pages link to, but without a description, and it can't see a noindex or any change made to the page.",
+    "If the page should rank, remove the Disallow rule that covers it, then use Request a recrawl in Search Console's robots.txt report so Google reads the new rules sooner. If it should stay out of search, let Googlebot crawl it and add noindex, or put it behind a login: robots.txt doesn't keep a URL out of Google.",
+    blocked
+      .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
+      .map(({ url, detail }) => ({ url, detail })),
     "Crawling & indexing",
   );
   const partial = crawl.stats?.capped

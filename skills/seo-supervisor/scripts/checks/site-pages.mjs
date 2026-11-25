@@ -115,11 +115,16 @@ export function checkPages(site) {
       bare = x => x.pathname.replace(/\/$/, "");
     return to && (to.origin !== at.origin || bare(to) !== bare(at)) ? c : null;
   };
+  // A blocked URL that pages link to can still be indexed without its content.
+  // https://developers.google.com/search/docs/crawling-indexing/robots/intro
   const blockedPages = htmlPages.filter(p => robotsBlocked(p.finalUrl));
-  if (blockedPages.length)
+  if (blockedPages.length) {
+    const linked = new Set(htmlPages.filter(p => !robotsBlocked(p.finalUrl)).flatMap(p => p.links.map(l => l.url))),
+      bare = blockedPages.filter(p => !p.noindex && (linked.has(p.url) || linked.has(p.finalUrl)));
     notes.push(
-      `${blockedPages.length} crawled page(s) that robots.txt blocks for Googlebot were left out of the content checks, since Google can't read them, e.g. ${blockedPages[0].finalUrl}.`,
+      `${blockedPages.length} crawled page(s) that robots.txt blocks for Googlebot were left out of the content checks, since Google can't read them, e.g. ${blockedPages[0].finalUrl}.${bare.length ? ` The site links to ${bare.length} of them that have no noindex, e.g. ${bare[0].finalUrl}: Google can still index such a URL from the links alone, without its content. That's fine for a cart or account page. A page that must stay out of search needs Googlebot let in to read a noindex, or a login.` : ""}`,
     );
+  }
   // A basic missing on most pages is a site-wide blocker (the usual no-SEO site), reported once instead of per page.
   const sitewide = (() => {
     const idx = htmlPages.filter(
