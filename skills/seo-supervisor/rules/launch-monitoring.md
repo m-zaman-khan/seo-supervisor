@@ -56,7 +56,7 @@
 
 ### LAUNCH-05 · Watch Search Console every week · medium
 - **Pages report:** "Crawled, currently not indexed" on templated pages usually means thin or duplicate content (CONTENT-04/05).
-- Pages that get search clicks and now answer 404, 410 or 5xx (`search-page-dead`, URL-07), or that nothing on the site links to (`search-page-unreached`, LINK-02), from `google.mjs fetch` beside the crawl.
+- Pages that get search clicks and now answer 404, 410 or 5xx (`search-page-dead`, URL-07), or that show in Google Search with nothing on the site linking to them (`search-page-unreached`, LINK-02; a page you don't recognise may be injected), from `google.mjs fetch` beside the crawl.
 - **Pages Google didn't show:** with Google connected and a crawl, `google.mjs fetch` lists the sitemap pages open to indexing that had no impressions in the period (`neverShown`), with their internal links in. Information only: link to them from related pages and check them in URL Inspection, but never present the list as pages to delete.
 - 404s that have backlinks get redirects. `scripts/links-import.mjs --crawl seo-audit/seo-crawl.json` checks Search Console's Top linked pages and Bing's linked pages against the crawl: one that returns 404 or 410, redirects in a loop, or redirects to the home page is `linked-page-broken` (URL-07).
 - **Since last audit:** besides the pages themselves, `seo-diff.mjs` compares robots.txt (`robots-changed`, with the rules that went and came), sitemap listing (`left-sitemap`, `joined-sitemap`), internal links in (`lost-internal-links`: fell by half and by at least 5) and the redirects the crawl met (`redirect-changed`, `redirect-added`, `redirect-removed`), each only when both crawls recorded it.

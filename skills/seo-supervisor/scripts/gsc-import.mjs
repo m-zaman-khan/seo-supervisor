@@ -157,9 +157,9 @@ export function gscFindings(traffic, pageQueries, urls, crawl = null, notes = []
   return findings;
 }
 
-// Pages with clicks matched to the crawl by path, trailing slash loose. One answering 404, 410 or 5xx is dead; one the
-// crawl never met has no link or sitemap entry. A partial crawl (--max, one section, 500 redirects kept) can't tell,
-// so that's a note. Files and ?query pages, which the crawl doesn't fetch, are left out.
+// Search Console's pages matched to the crawl by path, trailing slash loose. One with clicks answering 404, 410 or 5xx
+// is dead; one the crawl never met has no link or sitemap entry. A partial crawl (--max, one section, 500 redirects
+// kept) can't tell, so that's a note. Files and ?query pages, which the crawl doesn't fetch, are left out.
 // https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes
 function crawlStatus(traffic, urls, crawl, notes, finding, fmtN) {
   const met = new Map([
@@ -182,20 +182,27 @@ function crawlStatus(traffic, urls, crawl, notes, finding, fmtN) {
         impressions: t.impressions,
         detail: `canonical names ${p.canonical} · ${fmtN(t.impressions)} impressions in Search Console under this URL`,
       });
-    if (!(t.clicks > 0)) continue;
     const s = met.get(keyOf(path)),
       clicks = `${fmtN(t.clicks)} click${t.clicks === 1 ? "" : "s"} in Search Console`,
-      row = { url: urls[path] || path, clicks: t.clicks };
-    if (p?.noindex && !crawl.options?.ignoreNoindex) noindexed.push({ ...row, detail: `noindex · ${clicks}` });
-    if (s === 404 || s === 410 || s >= 500) dead.push({ ...row, detail: `answers ${s} · ${clicks}` });
-    else if (
+      row = { url: urls[path] || path, clicks: t.clicks, impressions: t.impressions };
+    if (
       s === undefined &&
+      t.impressions > 0 &&
       !FILE_EXT.test(path.split("?")[0]) &&
       (crawl.options?.includeQuery || !path.includes("?"))
     )
-      unreached.push({ ...row, detail: clicks });
+      unreached.push({
+        ...row,
+        detail: t.clicks > 0 ? clicks : `${fmtN(t.impressions)} impressions, no clicks, in Search Console`,
+      });
+    if (!(t.clicks > 0)) continue;
+    if (p?.noindex && !crawl.options?.ignoreNoindex) noindexed.push({ ...row, detail: `noindex · ${clicks}` });
+    if (s === 404 || s === 410 || s >= 500) dead.push({ ...row, detail: `answers ${s} · ${clicks}` });
   }
-  const top = list => list.sort((a, b) => b.clicks - a.clicks).map(({ url, detail }) => ({ url, detail }));
+  const top = list =>
+    list
+      .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
+      .map(({ url, detail }) => ({ url, detail }));
   finding(
     "search-page-dead",
     "URL-07",
@@ -234,18 +241,21 @@ function crawlStatus(traffic, urls, crawl, notes, finding, fmtN) {
       : crawl.redirects?.length >= 500
         ? "kept only its first 500 redirects"
         : null;
+  // Unknown pages may be injected: Google's hacked-site help names a site: search and URL Inspection, as some hacks
+  // show only to Googlebot.
+  // https://support.google.com/webmasters/answer/9044101
   if (partial && unreached.length)
     notes.push(
-      `${unreached.length} page(s) with search clicks weren't reached by the crawl, which ${partial}, so whether a link leads there wasn't judged, e.g. ${top(unreached)[0].url}.`,
+      `${unreached.length} page(s) that show in Google Search weren't reached by the crawl, which ${partial}, so whether a link leads there wasn't judged, e.g. ${top(unreached)[0].url}.`,
     );
   else
     finding(
       "search-page-unreached",
       "LINK-02",
       "medium",
-      `${unreached.length} page(s) that get search clicks weren't reached by the crawl`,
-      "Search Console shows clicks to these pages, but no link or sitemap entry on the site leads to them, so the crawl never met them. A live one is an orphan that visitors can't browse to; a gone one should redirect.",
-      "Test them: list them for the crawler (old-urls.mjs --google writes the list) and crawl with --urls, then read Search Console again, and the dead ones show as dead. Link each live one from its hub and related pages, and list it in the sitemap.",
+      `${unreached.length} page(s) that show in Google Search weren't reached by the crawl`,
+      "Search Console shows these pages in Google Search, but no link or sitemap entry on the site leads to them, so the crawl never met them. Most are old pages that should redirect, or live pages nothing links to. Some may be pages you never made: a hacked site can carry injected pages that only Google is shown. Finding them this way, from Search Console's pages against the crawl, is our own check, not Google's.",
+      "Test them: list them for the crawler (old-urls.mjs --google writes the list) and crawl with --urls, then read Search Console again, and the dead ones show as dead. Don't link a page you don't recognise. Search Google for site: and your domain to find pages you didn't create, and open them in Search Console's URL Inspection, since some hacks show only to Google; if they're spam, see Search Console's Security issues report. Link each live page of your own from its hub and related pages, and list it in the sitemap; redirect the gone ones.",
       top(unreached),
       "Internal linking",
     );

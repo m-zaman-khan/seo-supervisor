@@ -1564,7 +1564,9 @@ test("fetch: pages with clicks that the crawl found dead are a finding; unreache
     );
     assert.ok(!r.findings.some(f => f.check === "search-page-unreached"));
     assert.ok(
-      r.notes.some(n => /page\(s\) with search clicks weren't reached by the crawl, which stopped at --max/.test(n)),
+      r.notes.some(n =>
+        /page\(s\) that show in Google Search weren't reached by the crawl, which stopped at --max/.test(n),
+      ),
       r.notes.join("\n"),
     );
   } finally {

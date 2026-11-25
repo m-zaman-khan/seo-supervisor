@@ -233,12 +233,13 @@ const traffic = trafficOf([
   ["/quiet/", 0],
   ["/moved/", 30],
   ["/orphan/", 12],
+  ["/cheap-pills/", 0],
   ["/guide.pdf", 40],
   ["/search?q=x", 5],
 ]);
 const urls = Object.fromEntries(Object.keys(traffic).map(p => [p, "https://example.com" + p]));
 
-test("pages with search clicks that now answer 404, 410 or 5xx are dead; ones the crawl never met are unreached", async () => {
+test("pages with search clicks that now answer 404, 410 or 5xx are dead; ones that show in search the crawl never met are unreached", async () => {
   const { gscFindings } = await import("../skills/seo-supervisor/scripts/gsc-import.mjs");
   const notes = [],
     f = Object.fromEntries(gscFindings(traffic, {}, urls, crawlOf(), notes).map(x => [x.check, x]));
@@ -256,15 +257,24 @@ test("pages with search clicks that now answer 404, 410 or 5xx are dead; ones th
     ["URL-07", "high", "URLs & canonicals"],
   );
   assert.deepEqual(
-    f["search-page-unreached"].evidence.map(e => new URL(e.url).pathname),
-    ["/orphan/"],
-    "a redirect the crawl met is reached; files and ?query pages aren't crawled",
+    f["search-page-unreached"].evidence.map(e => [new URL(e.url).pathname, e.detail]),
+    [
+      ["/orphan/", "12 clicks in Search Console"],
+      ["/cheap-pills/", "5 impressions, no clicks, in Search Console"],
+    ],
+    "impressions alone count; a redirect the crawl met is reached; files and ?query pages aren't crawled",
   );
-  assert.deepEqual([f["search-page-unreached"].rule, f["search-page-unreached"].severity], ["LINK-02", "medium"]);
+  const u = f["search-page-unreached"];
+  assert.deepEqual([u.rule, u.severity], ["LINK-02", "medium"]);
+  assert.match(u.why, /injected/);
+  assert.match(u.why, /our own check/);
+  assert.match(u.fix, /site:/);
+  assert.match(u.fix, /URL Inspection/);
+  assert.match(u.fix, /Don't link a page you don't recognise/);
   assert.deepEqual(notes, []);
 });
 
-test("under a crawl capped at --max or kept to one section, unreached pages with clicks are a note, not a finding", async () => {
+test("under a crawl capped at --max or kept to one section, unreached pages are a note, not a finding", async () => {
   const { gscFindings } = await import("../skills/seo-supervisor/scripts/gsc-import.mjs");
   for (const [crawl, why] of [
     [crawlOf({ stats: { capped: true } }), /stopped at --max/],
@@ -275,7 +285,7 @@ test("under a crawl capped at --max or kept to one section, unreached pages with
     assert.ok(checks.includes("search-page-dead"));
     assert.ok(!checks.includes("search-page-unreached"));
     assert.ok(
-      notes.some(n => /1 page\(s\) with search clicks/.test(n) && why.test(n)),
+      notes.some(n => /2 page\(s\) that show in Google Search/.test(n) && why.test(n)),
       notes.join("\n"),
     );
   }
