@@ -150,6 +150,41 @@ export function gscFindings(traffic, pageQueries, urls, crawl = null, notes = []
     "Pick one page per query and make it the clear answer. Link the others to it, and merge or refocus pages that cover the same thing.",
     competing,
   );
+  // Site search, sort and filter pages, by their parameters' names.
+  // https://developers.google.com/search/docs/crawling-indexing/crawling-managing-faceted-navigation
+  /** @type {[string, RegExp][]} */
+  const KINDS = [
+    ["site search", /^(q|s|search|query|keywords?|term|search_query|searchterm)$/i],
+    ["sort order", /^(sort|sortby|sort_by|order|orderby|order_by|dir)$/i],
+    [
+      "filter",
+      /^(filters?|filter_\w+|facets?|pa_\w+|colou?r|size|price|min_price|max_price|price_min|price_max|brand|rating|material)$/i,
+    ],
+  ];
+  const generated = [];
+  for (const [path, t] of Object.entries(traffic)) {
+    const keys = [...new URLSearchParams(path.split("?")[1] || "").keys()];
+    for (const [kind, re] of KINDS) {
+      const hit = [...new Set(keys.filter(k => re.test(k)))];
+      if (!hit.length || !(t.impressions > 0)) continue;
+      generated.push({
+        url: urls[path] || path,
+        impressions: t.impressions,
+        detail: `${kind}: ${hit.join(", ")} · ${fmtN(t.impressions)} impressions, ${fmtN(t.clicks)} click${t.clicks === 1 ? "" : "s"}`,
+      });
+      break;
+    }
+  }
+  finding(
+    "filter-url-in-search",
+    "CRAWL-10",
+    "low",
+    `${generated.length} site search, sort or filter URL(s) show in Google Search`,
+    "Search Console shows these addresses in Google Search: the site's own search results, or list pages sorted or filtered by a URL parameter. Google says filter and sort URLs can make endless variations of a list, which crawlers spend their time on instead of new and useful pages. Site search results are the same kind of page (inferred). Which parameters count as a search, a sort or a filter is our own list.",
+    "To take them out of Google Search, give sort and filter versions a canonical to the plain list page, and site search results noindex, built from the page type. Keep them crawlable until they drop out, as a robots.txt block would hide those tags. On a large site, then block the parameters in robots.txt, as Google's faceted navigation guide suggests. If a filtered page is one people search for (red running shoes, say), give it a clean address and content of its own instead.",
+    generated.sort((a, b) => b.impressions - a.impressions).map(({ url, detail }) => ({ url, detail })),
+    "Crawling & indexing",
+  );
   if (crawl?.pages?.length) crawlStatus(traffic, urls, crawl, notes, finding, fmtN);
   findings.forEach((f, i) => {
     f.id = "G-" + String(i + 1).padStart(3, "0");

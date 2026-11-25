@@ -88,6 +88,7 @@ Can search engines reach the pages, and are they allowed to index the right ones
   - Internal search and shareable results send `noindex, follow` and no canonical to another page.
   
   Noindex together with a canonical elsewhere gives Google mixed signals (crawler `noindex-canonical`). None of these pages is in the sitemap or blocked in robots.txt.
+- **The ones Google shows:** `google.mjs fetch` or `gsc-import.mjs` flags Search Console pages with impressions whose URL holds a site-search, sort or filter parameter (`q`, `s`, `search`, `sort`, `orderby`, `filter_*`, `color`, `price` and the like, our own list): `filter-url-in-search` (low), no crawl needed. Google's faceted navigation guide says filter URLs "can generate infinite URL spaces" that use up crawling (https://developers.google.com/search/docs/crawling-indexing/crawling-managing-faceted-navigation); site search results are inferred to be the same kind of page. Take them out of the index first (canonical or noindex, still crawlable), then block the parameters in robots.txt on a large site (CRAWL-12).
 - **Fix:** add the robots rule per page type in the metadata helper. Expire shareable result links.
 
 ### CRAWL-12 · Crawl budget, only for large sites · low (high on large sites)

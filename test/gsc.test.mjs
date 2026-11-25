@@ -46,7 +46,7 @@ test("low CTR and almost-page-one pages become findings", async () => {
     "0.4% at position 4 against a 3.3% median for similar positions",
   );
   assert.deepEqual(paths(byRule(r, "INTENT-04")).sort(), ["/guide/", "/search?q=a,b"]);
-  for (const f of r.findings)
+  for (const f of r.findings.filter(x => /^INTENT/.test(x.rule)))
     assert.ok(
       f.id && f.title && f.what && f.why && f.fix && f.source === "search-console" && f.category === "Search intent",
       f.rule,
@@ -206,6 +206,34 @@ test("gsc-import --brand leaves the brand's searches out of competing pages", as
     (await run(dir, ["--page-queries", join(dir, "pq"), ...extra])).findings.some(f => f.check === "query-competition");
   assert.equal(await competing([]), true);
   assert.equal(await competing(["--brand", "WidgetCo"]), false);
+});
+
+test("site search, sort and filter URLs that show in Google Search are flagged; paging and other parameters aren't", async () => {
+  const { gscFindings } = await import("../skills/seo-supervisor/scripts/gsc-import.mjs");
+  const M = (clicks, impressions) => ({ clicks, impressions, ctr: 0, position: 9 });
+  const t = {
+    "/search?q=shoes": M(1, 60),
+    "/shop/?orderby=price": M(0, 300),
+    "/shop/?filter_color=red&utm_source=news": M(2, 120),
+    "/?s=widgets": M(0, 40),
+    "/shop/?page=2": M(5, 500),
+    "/product?id=7": M(9, 900),
+    "/shop/": M(30, 3000),
+  };
+  const u = Object.fromEntries(Object.keys(t).map(p => [p, "https://example.com" + p]));
+  const f = gscFindings(t, {}, u).find(x => x.check === "filter-url-in-search");
+  assert.deepEqual(f.evidence, [
+    { url: "https://example.com/shop/?orderby=price", detail: "sort order: orderby · 300 impressions, 0 clicks" },
+    {
+      url: "https://example.com/shop/?filter_color=red&utm_source=news",
+      detail: "filter: filter_color · 120 impressions, 2 clicks",
+    },
+    { url: "https://example.com/search?q=shoes", detail: "site search: q · 60 impressions, 1 click" },
+    { url: "https://example.com/?s=widgets", detail: "site search: s · 40 impressions, 0 clicks" },
+  ]);
+  assert.deepEqual([f.rule, f.severity, f.category], ["CRAWL-10", "low", "Crawling & indexing"]);
+  assert.match(f.why, /our own list/);
+  assert.match(f.why, /inferred/);
 });
 
 // ---------- pages with clicks against the crawl ----------
