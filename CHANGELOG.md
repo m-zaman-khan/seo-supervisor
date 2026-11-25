@@ -1,5 +1,213 @@
 # Changelog
 
+## 3.0.0 (unreleased)
+
+Site moves checked end to end, robots.txt read as Google and Bing read it, the data from Search Console, Google Analytics and Bing put to work, and the AI answer check showing what the engines searched and read. Everything still works with no keys, and nothing leaves the machine by default.
+
+### Site moves
+
+- **Old URLs sent to the home page.** `--urls` flags each old URL that redirects to the home page (`old-url-to-home`, URL-07), and a page taking the redirects of 5 or more old URLs (`old-urls-same-target`, our own line).
+- **Redirect maps.** `--urls` reads old,new pairs and flags an old URL that still answers itself (`old-url-not-redirected`) or lands on the wrong page (`redirect-wrong-target`). A new page that lost its old page's title, H1, structured data or indexing, compared with an earlier crawl, is `moved-page-lost` (URL-07).
+- **Domain moves.** `seo-crawl.mjs --old-origin <old domain>` asks the old domain itself: each old path must 301 to its new URL or the same path on the new domain.
+- **The old site's URL list.** `old-urls.mjs` builds the `--urls` list from Search Console's pages for 16 months, sorted by clicks, from the old sitemaps (it exits 1 and names any sitemap file that didn't load), or from a Pages export.
+- **Staging after launch.** `deploy-check.mjs --staging <url>` warns while the staging copy can still be indexed, including when only robots.txt blocks it (CRAWL-04).
+- **Search traffic to dead pages.** `google.mjs fetch` and `gsc-import.mjs --crawl` flag pages with search clicks that now answer 404, 410 or 5xx (`search-page-dead`, URL-07), or that the crawl never reached (`search-page-unreached`, LINK-02; a note when the crawl was capped).
+- **Old domain still named after a move.** With `--old-origin`, pages that still link to the old domain, or name it in hreflang, og:url or structured data, are `old-domain-named` (URL-07, medium).
+- **Every form of the old domain.** `--old-origin` also asks each old path on the old domain's http:// and www or bare host, and notes a form that doesn't answer instead of calling it broken.
+- **Suggested redirect targets.** Dead or unmapped old URLs (`redirect-broken`, `old-url-not-redirected`, `search-page-dead`, `linked-page-broken`) name a suggested new URL by the words in its address and title, our own guess. `old-urls.mjs --suggest` pre-fills the list's new column with `suggested: <URL>` for the owner to confirm.
+- **Embedded files in moves.** The crawl lists the site's own images, PDFs, videos, stylesheets and scripts; `seo-diff.mjs` reports the ones gone, and `old-urls.mjs --crawl` adds an old crawl's pages and files to the old-URL list.
+- **More old-URL sources.** `old-urls.mjs --ga4 <property id>` adds GA4's landing pages from every channel with their sessions; `--common-crawl` reads Common Crawl's index as a last resort, only when nothing else found old URLs, and only on the owner's yes.
+- **Analytics after a move (information only).** Notes for pages with no Google tag among tagged ones, pages set up with other GA4 or Tag Manager IDs, and moved pages that lost their old page's tag.
+- **Redirect rules tested.** `seo-crawl.mjs --redirect-rules` reads `vercel.json`, `netlify.toml` or a `_redirects` file (Netlify, Cloudflare Pages), and `--next-manifest` now keeps each destination. Each fixed-path rule must 301 or 308 in one hop to its own target, and a rule pointing at another rule's source is a chain. On a local dev server that doesn't run the host's rules, it's a note.
+- **The old site's own redirects in the old-URL list.** `old-urls.mjs --crawl <old seo-crawl.json>` adds the addresses that redirected on the old site and WordPress's `/?p=N` shortlinks, each with where the old site sent it in the new column.
+- **Meta refresh read as Google reads it.** An old URL that answers with an instant meta refresh counts as a permanent redirect to its target, and a delayed one as a temporary redirect. The `meta-refresh` finding names the delay.
+
+### Crawling and indexing
+
+- **hreflang from the real head.** hreflang tags after the point where Google ends the head (a tracking pixel, a stray `<img>`) no longer count in the hreflang checks; they're still flagged as late.
+- **HSTS preload panel.** It's information only and says hstspreload.org doesn't recommend preloading, instead of listing what the header "still needs".
+- **noindex hidden by robots.txt.** `noindex-blocked` flags a noindex page that the robots.txt group Googlebot obeys won't let it crawl, so Google never sees the noindex (CRAWL-02).
+- **Canonical targets.** `canonical-bad-target` also flags a canonical that points at a noindex page or one Googlebot's robots.txt group blocks (URL-04).
+- **robots.txt lint.** Line by line: fields crawlers skip (misspelt, unknown, no colon), rules before any `User-agent`, a file over Google's 500 KiB limit, a `Sitemap:` without a full URL, and `Noindex:` lines Google stopped reading in 2019 (MAP-05, MAP-01, CRAWL-02).
+- **Passed unavailable_after.** `unavailable-after-past` flags a page whose `unavailable_after` date, in RFC 822, RFC 850 or ISO 8601 form, has passed (CRAWL-02).
+- **Snippet limits.** A `max-snippet` under 50 characters (which also limits AI Overviews and AI Mode), `data-nosnippet` over most of the main text, and `data-nosnippet` on elements Google ignores it on (AI-01).
+- **Googlebot's robots.txt rules, as Google reads them.** Everything judged for Googlebot reads robots.txt the way Google's own parser does: a few common misspellings (`Disalow`), a missing colon and field names read by their first letters. So `Disalow: /` now counts as blocking Googlebot. Other crawlers are still read by the RFC 9309 standard, and `robots-line-ignored` still lists those lines (MAP-05, CRAWL-01).
+- **Sitemap URLs blocked by robots.txt.** `sitemap-url-disallowed` matches a URL's path and query, as Google does, so `Disallow: /*?print` covers `/list/?print=1` (CRAWL-01).
+- **Pages robots.txt blocks for Googlebot are judged as blocked.** They're left out of the content checks (titles, text, canonicals, duplicates), and a note counts them. A staging copy that blocks everything is still checked page by page.
+- **Blocked pages still in Google.** With Search Console and `--crawl`, pages with clicks or impressions that robots.txt blocks for Googlebot are `search-page-blocked` (CRAWL-01, high). The crawl notes blocked pages the site links to without a noindex, and every robots.txt fix now ends with Search Console's Request a recrawl.
+- **`robots-blocks-assets` tests the real files.** The stylesheets, scripts and images the pages load are tested against robots.txt: CSS and JS for Googlebot, images for Googlebot-Image's own group or `*`, never Googlebot's.
+- **The CDN's robots.txt too.** With `--outside`, files on the site's other hosts (a CDN, an `images.` subdomain) are tested against those hosts' own robots.txt, for up to 10 hosts.
+- **hreflang to a blocked page.** `hreflang-target-blocked` (META-08, low, inferred) flags an hreflang link to a language version robots.txt blocks for Googlebot.
+- **Bing parity.** Bingbot's own group, else `*`, decides Bing's access. `robots-blocks-bing` (CRAWL-01, high) fires when it keeps Bing out of the whole site, `bing-noindex` (CRAWL-02, medium) flags a noindex only Bing gets, and `noindex-blocked` now checks Bingbot's group too.
+- **Crawl-delay for Bing.** `bing-crawl-delay` (CRAWL-12, medium) flags a Crawl-delay that lets Bingbot fetch fewer URLs a day than the site has (10 s is about 8,640). A smaller site gets a note.
+- **Non-English robots.txt paths.** Rules and URLs are compared percent-encoded, so `Disallow: /über/` covers `/%C3%BCber/` in every robots.txt check.
+- **Content-Signal docs.** A `Content-Signals:` line is told the field is singular, and MAP-06 lists every Content-Signal check.
+- **One canonical for the whole site.** `canonical-one-url-sitewide` (URL-04, blocker) flags a site where 3 or more pages, and at least 80% of the others (our own line), name one other URL as their canonical, often the home page. It replaces a `canonical-not-self` on each page.
+- **Pagination (URL-08).** The crawler follows page-number links (`?page=`, `?pg=`, `?paged=`, `/page/N/`) without `--include-query`. It flags page 2 or later that names page 1 as its canonical (medium) or is noindex (low, in place of `noindex-review`). Later pages are no longer title or description copies, and a page number in a canonical isn't a `canonical-query`.
+- **Paging that needs a click.** `pagination-no-link` (URL-08, medium) flags a list page with no `<a href>` to its next page: the one its `rel="next"` names, or the next page the crawl found, or with neither a "Load more" control.
+- **Canonical chains.** `canonical-chain` (URL-04, low) flags a canonical that points at a page whose own canonical names a third URL.
+- **Links to non-canonical pages.** `link-to-noncanonical` (URL-04, low) flags internal links to a page whose canonical names another page. Filter, sort and later list pages are left out.
+- **Fragments in canonicals.** `canonical-fragment` (URL-04, low) flags a canonical with a `#` part, which Google says it generally doesn't support.
+- **Action links.** The crawler never opens links that look like actions (log out, delete or remove, add to cart, one-time tokens), so a crawl with `--header-file` keeps its login; a note counts them.
+- **Rate limits aren't broken pages.** Pages the crawl was still rate-limited on (429, or 503 with Retry-After) are a note, not a server error, broken link, bad sitemap URL, broken old URL or dead Search Console page.
+- **Capped crawls.** A crawl stopped at `--max` lists the orphan check (LINK-02) as not checked instead of flagging pages the unread ones may link to.
+- **A start address that redirects.** A `--url` that redirects to www, https or another address of the same site is crawled from where it lands, with a note; one that redirects to another site gets a note.
+- **Links the crawl doesn't read.** Links to the site's own files, `?query` pages and pages past `--max` are asked for their status (HEAD, then a one-byte Range GET, up to 500), so their broken links are found too.
+- **Empty pages.** New `empty-page` (high): a page that answers 200 with an empty body, which Google treats as a soft 404.
+- **Sitemap edge cases.** Sitemaps with prefixed tags (`<ns0:urlset>`) are read; `sitemap-lastmod-same` skips news entries and year- or month-only dates; a sitemap answering 401 or 403 is "not checked", not missing.
+- **Lapsed domains.** A link to another site whose host name no longer exists counts as `outbound-broken`.
+
+### Fetching, bots and servers
+
+- **Bot challenges without a telltale header.** The crawl also recognises a Cloudflare challenge whose `cf-mitigated` header was dropped, Imunify360's splash page and SiteGround's captcha (its `/.well-known/sgcaptcha/` redirect or `SG-Captcha` header). It leaves them out of the audit instead of reporting false broken links, duplicate titles and thin pages, and the note names who sent the challenge.
+- **AI crawler block pages sent with a 200.** `--ai-bot-probe` also reports, under `ai-bot-refused`, a page that gives an AI search crawler another title and under half a visitor's words (our own cut-off, as for Googlebot).
+- **Redirects by browser language.** On sites with hreflang, up to 3 language versions are asked again in two of their own languages. A page that lands elsewhere or answers in another language is `lang-redirect` (META-08, medium). x-default pages may redirect, as Google allows.
+- **Compression and cache validators.** On a staging or live server, HTML of 10 KB or more sent uncompressed is `html-uncompressed` (PERF-06, low), and HTML with neither ETag nor Last-Modified is `html-no-validators` (CRAWL-12, low). Local builds aren't judged.
+- **Late charset.** A `<meta charset>` that ends after the first 1,024 bytes is `charset-late` (REND-09, medium) when the server's header names no charset, and `charset-late-has-header` (low) when it does.
+- **Redirect loops.** A URL whose redirects loop, or run past the 10 hops Google follows, is `redirect-loop` (high), with its hops listed, instead of a server error and a redirect chain.
+- **head-tags-late names the culprit.** The evidence quotes the element that ended Google's head early, cut to 80 characters.
+- **Stray text ends the head.** A PHP notice, a stray character or a byte order mark in or before `<head>` ends it, as the HTML parser does. This is inferred from the HTML standard and labelled so.
+- **304 check.** On a staging or live server, one conditional request shows whether the server answers 304 (`html-no-304`). `html-no-validators` explains Cloudflare's dropped ETags.
+- **security.txt contents.** `security-txt-invalid` checks Contact, Expires, text/plain and https against RFC 9116. A file only at the legacy /security.txt is named, and a 403 or 5xx answer is not checked rather than missing.
+- **Share image format and absolute URLs.** SVG and AVIF og:images, which X doesn't show (`og-image-format`), and relative og:image or og:url (`og-not-absolute`).
+- **More bot walls.** Cloudflare's Error 1020 and Vercel's firewall deny and Security Checkpoint are noted as not checked, never as broken pages.
+- **Host variants.** The www or bare host answering with an error instead of redirecting (`host-error`), and a deeper http:// page that skips the https redirect.
+
+### Content
+
+- **More secret keys.** `secret-key-exposed` also catches OpenAI, Anthropic, SendGrid, npm, Shopify and Supabase secret and service-role keys, and database addresses with a password. Keys made for browsers (Supabase publishable and anon, Firebase, Stripe publishable) still aren't flagged (TRUST-01).
+- **Hidden instructions for AI tools.** `hidden-ai-instructions` flags text addressed to AI tools in HTML comments, hidden elements and data attributes, such as "ignore previous instructions" or chat turn markers, as a possible spam issue (CONTENT-11).
+- **More placeholders.** `placeholder-contact` (example.com addresses, 555-01xx numbers, "123 Main St"), `placeholder-image` (placeholder image services) and `unrendered-markup` (Markdown or shortcodes shown as text). Code samples and forms are skipped (CONTENT-09).
+- **Dev leftovers.** `dev-address` flags links, images, scripts, forms and share images that point at localhost, private addresses, .local-style names or files on disk. A local crawl lists other local servers in a note instead (CRAWL-07).
+- **Affiliate and tracking links.** `affiliate-link-followed` flags affiliate links without rel="sponsored" or "nofollow" (CONTENT-11), and `internal-link-utm` flags links to the site's own pages that carry utm_ tags (CRAWL-10).
+- **Dates that disagree.** `date-mismatch`, `date-future` and `date-schema-only` (CONTENT-12) compare an article's shown and structured dates, and `sitemap-lastmod-behind` (MAP-04) flags a dateModified newer than the sitemap's lastmod.
+- **NAP drift.** `nap-differs` flags a page whose business phone, tel: links or street address differ from the rest of the site. Sites with several locations are skipped (LOCAL-05).
+- **Script and template leftovers.** `placeholder-text` also flags `[object Object]`, `{{ x | filter }}`, `{% %}`, `<% %>`, `${…}`, FIXME and `$NaN`, plus `undefined`, `null` or `NaN` as a whole title part, description or H1. It reads the title, description and H1, and leaves code samples and forms out.
+- **Broken encoding.** `placeholder-text` flags mojibake (`â€™`, `Ã©`, `Â©`) and entities encoded twice (`&amp;nbsp;` shown as `&nbsp;`).
+- **More unrendered markup.** `unrendered-markup` also flags Markdown `## ` headings, ``` fences and escaped HTML (`<p>…</p>`, `<a href="…">`) shown as text. A tag named in a sentence doesn't count.
+- **Sample contact details.** `placeholder-contact` also flags a theme's sample social links (a network's home page, `facebook.com/yourpage`, `@yourhandle`) and UK drama numbers 07700 900000–900999. `placeholder-text` flags a stock "Your Company Name".
+- **Preview and staging links.** New `preview-address` (CRAWL-07, medium): links or files on vercel.app, netlify.app, pages.dev, ngrok, or the site's own `staging.` or `dev.` subdomain.
+- **WordPress starter content.** New `wordpress-starter-content` (CONTENT-09, medium): the "Hello world!" post, "Sample Page" and the "Just another WordPress site" tagline.
+- **Soft 404 pages.** `soft-404-page` reads every part of the title ("Acme | Page not found") and flags a Next.js error page (`<html id="__next_error__">`) that answers 200.
+- **Empty H1s.** An empty `<h1>` no longer counts as the page's H1: `h1-missing` names it, and it isn't a second H1.
+
+### Structured data
+
+- **Ratings out of range.** Flag a rating whose value is outside its scale (bestRating 5 and worstRating 1 when left out), in the crawl and in schema-check.
+- **Site identity.** Flag the site's Organization or WebSite without an `@id`, an `@id` reference no crawled page describes, and one `@id` with a different phone, logo, sameAs list or type.
+- **Phone and desktop parity.** Compare the phone and desktop renders' robots tag and canonical (high), and their title, description, structured data types, internal links and image alt text (medium).
+- **Layout shifts and LCP delays.** Name the elements that moved most in the lab load's worst burst of layout shifts, and point at every LCP delay part over 10% of LCP, not just the biggest part.
+- **Products without Product markup.** The crawler flags a page whose Open Graph tags say it's a product (`og:type` product, `product:price:amount` or `og:price:amount`) but that has no Product structured data, since Google builds product results from structured data (SHOP-05).
+- **Product markup on list pages.** Three or more separate Product items on one page are flagged as a possible category or list page; ItemList carousels and ProductGroup variants aren't counted (SHOP-05).
+- **Template gaps.** A page missing the main schema type or the author byline that most pages of its URL pattern carry ("40 of 45 pages in /products/*/ carry Product") is flagged, as our own heuristic (SCHEMA-03, CONTENT-07).
+- **Site name markup.** The home page's WebSite schema must give `name` and a `url` that is the domain's or subdomain's home page, as Google's site names need (SCHEMA-02).
+- **Article authors.** An article author given as plain text, a Thing or an untyped item is flagged in the crawl and in `schema-check.mjs`; Google wants a Person or an Organization (SCHEMA-01).
+- **Watch pages.** A page whose main content is one video, with none of VideoObject, a video sitemap entry or `og:video`, is flagged (MEDIA-05).
+- **`<picture>` fallbacks.** A `<picture>` with no `<img>` that has a `src` is flagged, as Google's image guide asks for one (MEDIA-01).
+- **Breadcrumbs.** BreadcrumbList names the page doesn't show are flagged (URL-05), and a missing BreadcrumbList is now low, since Google shows breadcrumbs only in desktop results (SCHEMA-07).
+- **News sitemaps.** A news sitemap that gives `<news:name>` more than one way is flagged, as it must match the name on Google News exactly (MAP-01).
+- **Large PDFs.** The site's own linked PDFs over the 64 MB Googlebot reads are flagged, from a HEAD request, with no download (REND-08).
+- **sameAs profiles.** With `--outbound-links`, the schema's sameAs profiles are checked too: a 404 or 410 is a profile that looks gone, and a refusal is a note (SCHEMA-02).
+
+### Rendering and speed
+
+- **The LCP element from the crawler's own Chrome load.** On sample pages PageSpeed and Lighthouse didn't load, Chrome's lab load names the LCP element and decides `lazy-lcp`, `hero-no-fetchpriority` and `lcp-not-discoverable`; discovery is judged against the server HTML.
+- **Text JavaScript removes.** `render-removes-text` (REND-06) flags a rendered page with under half its server HTML's words.
+- **# addresses.** `hash-routing` (REND-06) flags views routed after `#/` or `#!`, page numbers after a `#`, and the retired `<meta name="fragment">`.
+- **Samples by URL template.** Speed, render and Googlebot samples take one page per URL template, biggest first; the Googlebot test looks first at pages new since the last audit or missing from the sitemap.
+- **Hidden text.** `hidden-text` (CONTENT-11, a possible issue) flags text styled out of sight the ways Google's spam policies name; screen-reader text no longer counts as hidden.
+- **JavaScript redirects.** `js-redirect` (CRAWL-08) flags a page whose script sends the browser elsewhere, and that page isn't compared as the page it left.
+- **Pages hidden for A/B tests.** `anti-flicker-hide` flags snippets that hide the whole page; `anti-flicker-optimize` flags a leftover Google Optimize snippet.
+- **Font preloads.** `font-preload-no-crossorigin` flags a font preload the browser may not use.
+- **Reserved space.** `img-dimensions` accepts an inline `aspect-ratio` (and aspect classes, as a labelled guess); `embed-dimensions` flags iframes, videos and embeds with no space kept.
+
+### Languages, URLs and links
+
+- **hreflang versions aren't duplicates.** Pages joined by hreflang are no longer flagged as near-duplicates or as sharing a title or description. An untranslated version is still `untranslated-copy`.
+- **Full hreflang addresses.** `hreflang-relative` (medium) flags hreflang links written as a path or without `https://`, which Google says must be fully qualified.
+- **Language by URL parameter.** `lang-parameter` (low) flags a site whose own links switch language with `?lang=`, `?hl=`, `?locale=` or `?loc=`, which Google calls "Not recommended".
+- **One code, two URLs.** `hreflang-code-twice` (low, our own rule) flags an hreflang list that gives one language code two different addresses.
+- **Internal nofollow.** `internal-nofollow` (low) and `nofollow-only-links` (medium) flag nofollow links to the site's own pages. Orphan, menu-only and click-depth checks no longer count them. Filter and sort links are left out.
+- **Link address hygiene.** New low checks for internal links that repeat a folder name (`/blog/blog/`), carry a session ID (masked in the report), or use another letter case or an `index.html` form of a page.
+- **Camera file names.** `img-camera-name` (low) flags images still named `IMG_4032.jpg` or `DSC0042.jpg`.
+
+### Search Console, Analytics and Bing
+
+- **Searches that stopped.** `google.mjs fetch` lists the searches that showed the site in the period before and have none now (`lostQueries`), next to the new searches.
+- **Rich results in Google Search.** `google.mjs fetch` reads Search Console's search appearance (review snippets, videos and the like), with each type's top pages.
+- **Pages Google didn't show.** With a crawl, `google.mjs fetch` lists the sitemap pages open to indexing that had no impressions in the period, with their internal links in. Information only, never pages to delete.
+- **Index reasons checked against the live site.** URL Inspection starts with the pages that lost clicks, and each page Google left out is labelled fix, check or expected with one sentence why. Only the pages to fix are findings (CRAWL-02).
+- **Google updates and your clicks.** `google-updates.mjs --site` compares whole weeks after each update with the weeks before it, beside the site's normal movement, and names the folders, pages and searches that lost or gained most. It says "too early" until a full week after the update ends.
+- **When the drop started.** `google.mjs fetch` dates a lasting drop in daily Search clicks and lists Google's updates, data anomalies and crawls within 3 days of it, as timing, not cause.
+- **Change check.** `change-check.mjs` leaves out the 7 days after the change (`--gap`), compares with similar pages in the same section first, lists each changed page's numbers, notes any Google update in the dates compared, and can check one search (`--query`).
+- **Fix first by real outcomes.** `google.mjs fetch` reads GA4 key events per organic landing page. Within each severity, Fix first, Needs you and each finding's pages go by key events, then Search Console clicks, so a site-wide blocker still comes first.
+- **One fix, many pages.** The crawler groups each finding's pages by URL pattern and shared detail, and the finding card says, for example, "`/blog/*/` 412 pages. One fix where these pages are built may fix them all" (SEO Supervisor's own grouping).
+- **Brand split for every site.** When Search Console gives no brand label, the brand split uses your brand names (`--brand`, the crawl's `--brand` and the site's name), labelled as our own split and compared with the period before.
+- **Bing's own view.** Pages in Bing's index over 6 months, the sitemaps Bing knows with its status, and when Bing last crawled the home page and the top Bing pages. A note says when Bing knows no sitemap.
+- **Searched on your site.** Keyword ideas list what visitors typed into the site's own search box, from GA4 site search, with the page already about each.
+- **AI assistants GA4 misses.** Visits from AI assistants that GA4 files under Referral or other channels are counted by source, without counting the AI Assistant channel twice.
+- **Google vs Bing, and how real visits arrive.** A list of pages one engine sends clicks to and the other doesn't show, and CrUX's share of page views served from the back/forward cache or prerendered.
+- **Where clicks changed.** Compare Google Search clicks by device, country and search type with the period before, in a "Where search clicks changed" panel.
+- **Canonicals Google ignores.** Flag a crawled page whose canonical names another URL but that Search Console still shows under its own URL (`canonical-ignored`, URL-04).
+- **noindex pages with clicks.** Ask for a decision on a noindex page that still gets clicks from Google Search, with its clicks (`search-page-noindex`, CRAWL-02).
+- **Competing pages.** Competing pages (INTENT-02) leave out brand searches (`gsc-import.mjs --brand`), hreflang language versions, double listings in the top 2 and pages at position 20 or worse.
+- **Unreached pages.** `search-page-unreached` also counts pages with impressions but no clicks. Its fix no longer says to link every page: an unknown one may be injected, so it points to a `site:` search and URL Inspection.
+- **Filter pages in Google.** Flag site search, sort and filter URLs that show in Google Search (`filter-url-in-search`, CRAWL-10).
+- **Google Analytics data quality.** `google.mjs fetch` notes when Google Analytics applied its privacy thresholds, sampled a report, cut it short or folded rare rows into "(other)", and names the reports affected.
+- **No key events.** When the GA4 property marks no key events, `google.mjs fetch` says so in a note and the report adds a line saying where to mark them. They count only from the day they're marked.
+- **Search clicks with no Analytics visits.** Pages with 10 or more Search Console clicks (our own line) that Google Analytics records no organic sessions landing on are listed in a note and a Search & AI panel, with PDFs and other files left out. The tag may be missing; turned-down cookies and Search Console counting the canonical URL also leave gaps. Information only.
+- **Bing daily clicks and impressions.** Bing's own view shows Bing's clicks and impressions for the period from every Bing vertical, with the last 28 days against the 28 before.
+
+### AI search
+
+- **AI answers that name you without a link.** `ai-answers.mjs --brand` counts the answers that name the brand without citing the site, and lists the other sites the answers cite most. Counts only, no score.
+- **A likely range and a trend for the AI answer check.** Each count comes with a 90% likely range. A later run of the same questions says likely up, likely down or inconclusive, and says "too few questions" under 5 (our own cut-off).
+- **Questions from Search Console.** `ai-answers.mjs --from-ideas` adds Search Console's question searches to the questions file without changing the owner's lines, and always shows them in a dry run first.
+- **The page to answer each missed question.** With `--crawl`, each question whose answers never cite the site gets the crawled page that has its words, or "none".
+- **Possible wrong facts.** `ai-answers.mjs --claims` flags answer sentences that name the brand but give a different price, number or year from the profile's confirmed claims, worded as possible.
+- **AI answer check: what the engines searched and read.** `ai-answers.mjs` keeps the searches each engine ran per question, and for ChatGPT's model the site's pages its searches read, read but didn't cite, and the questions whose answers never read a page of the site. Shown in the CLI and the report.
+- **Bing's data-nosnippet.** The data-nosnippet findings and AI-01 say that Bing honours it on any element and keeps the text out of its AI summaries and Copilot.
+- **AI crawler facts.** The AI panel warns when the shared training opt-out with no Google-Extended group would drop the site from Gemini Apps' answers, and that Cloudflare's Block for Training also stops Googlebot, Bingbot and Applebot. The rules and fixes add OpenAI's navigational links and the ~24 hours robots.txt changes take at OpenAI and Perplexity, Bing's Copilot and prompt-injection guidelines (as reported), web.dev's agent-friendly sites guide, Clarity's Citations dashboard and Brave's submit-URL form.
+- **Bot table.** YouBot is listed; a robots.txt that blocks Meta's link-preview crawler (`share-crawler-blocked`) or names only Anthropic's old bot names (`anthropic-old-names`) is flagged; and `--ai-bot-probe` lists ChatGPT-User and Claude-User refusals as information.
+- **llms.txt.** Links that are broken, redirect or are noindex are flagged (`llms-txt-links`), and a 403, a 406 or a bot challenge at /llms.txt is reported as not checked instead of missing.
+- **Markdown copies.** A Markdown copy of a page with no rel="canonical" Link header and no noindex is flagged as a possible duplicate (`markdown-copy-duplicate`), and one still holding template tags or shortcodes is flagged too (`markdown-template-leftovers`).
+
+### Server logs
+
+- **One log parser.** log-scan.mjs exports its access-log parser as `parseLogLines`, so other scripts read logs the same way.
+- **Crawl waste.** log-scan.mjs shows how much of Googlebot's crawling goes to parameter URLs, redirects, 404/410 answers and (with `--crawl`) soft 404 pages, with the top patterns, and lists crawled pages Googlebot never asked for. On large sites (10,000+ URLs asked and a quarter wasted, our own lines) it is a low `crawl-waste` finding (CRAWL-12).
+- **The audit's own probes.** log-scan.mjs's likely-fakes note says the audit's own Googlebot and AI bot probes come from this computer's address.
+- **Stale IP lists.** `log-scan.mjs --verify-ips <folder>` notes a saved IP list over 30 days older than the logs when requests fell outside it.
+- **More AI referrers.** log-scan.mjs counts referrals from DeepSeek, Grok, Meta AI and Le Chat, from one list (`data/ai-referrers.json`) shared with google.mjs's Analytics AI sources.
+- **AI2Bot.** log-scan.mjs counts AI2Bot (Allen Institute for AI) as an AI training crawler.
+- **Old URLs from logs.** `old-urls.mjs --logs` builds the old-URL list from the old site's access logs, most requested pages first.
+
+### Local businesses, keywords and wording
+
+- **Business Profile check (optional, local businesses).** `business-profile.mjs` reads the owner's own Google Business Profile once through Places Place Details and checks it against the crawl. It flags a website link that's missing, broken, noindex or redirecting (LOCAL-09), a phone or address that differs from the site (LOCAL-05), different opening hours (LOCAL-16), and a business Google lists as closed (LOCAL-12). It's a dry run until the owner says yes, and only the place ID and match or no-match are saved, as Google's terms ask.
+- **Keyword ideas from seed topics.** `keyword-data.mjs --seeds` asks DataForSEO for searches around a few topics, half from its keyword ideas and half from searches that contain each seed, with related keywords as a fallback, never search results. The report lists them under "Ideas from your seed topics".
+- **Local search volumes.** `keyword-data.mjs --location` reads monthly searches for one city, county or region from Google Ads through DataForSEO. A keyword with no figure there says "no data", never the country's number.
+- **Length rules follow Google.** Google sets no length limit on descriptions, so `desc-length` says 120–160 is our own range and measures Chinese, Japanese and Korean text by width. META-02 no longer names a length. content-scan's `title-length` is low, like the crawler's `title-long`.
+- **New low content checks:** a year in the title or H1 that the page's dates don't reach (`title-year-ahead`), titles and descriptions the site cut mid-word (`title-cut`, `desc-cut`), and a dateModified before the datePublished (`date-order`).
+- **Briefs and rewrites.** A brief first checks whether a page already answers the topic. Fix and rewrite mode warn before changing the title or H1 of a page in Google's top 3. Grow mode checks results again after 40 days, the first day the change check can run.
+- **Competitor sitemaps.** `rival-sitemap.mjs` saves a competitor's sitemap addresses and, the next time, lists what was added, removed or updated by section. Information only, and a dry run until the owner says yes.
+
+### CI, crawler options and packaging
+
+- **Host or CDN findings.** Findings that need the server, host or CDN settings (certificates, http→https and other-host redirects, HSTS, old TLS versions, firewall rules) are labelled **Host or CDN** and listed under Needs you. Fix mode never calls one fixed by a code change alone: it stays open until the deployed site passes the re-check.
+- **A CI gate for the full crawl.** `render-report.mjs --fail-on high` exits 1 while a finding at that level or worse is open, and 2 when the audit couldn't run, with every reason on one line. Rule IDs and check ids can be added, and each also fails when it couldn't be checked. Without the flag, nothing changes.
+- **Crawl a site behind a login.** `seo-crawl.mjs --header-file <file>` sends request headers: a staging password, Vercel's or Cloudflare Access's bypass headers, or Shopify's crawler signature. They go only to the crawled origin, only over https or to this computer, and are hidden wherever a page echoes them. An expired Shopify signature stops the crawl with a note.
+- **Crawl a static build folder.** `seo-crawl.mjs --dir out` serves the folder on this computer the way static hosts do and crawls it with no server running. The host's headers, status codes, redirects and HTTPS are listed as not checked.
+- **Canonical header in the deploy check.** deploy-check reads the home page's canonical from the Link header too, and only from the head, as Google does.
+- **Bing in the deploy check.** deploy-check judges Bing by Bingbot's own robots.txt group (else `User-agent: *`), and warns when the home page is noindex for Bing only.
+- **404 probes in the deploy check.** deploy-check asks a made-up URL at the root and in the 3 sections the home page links to most (or `--404-paths`), and warns when one answers 200 without noindex.
+- **robots.txt caching.** deploy-check notes, as information only, a robots.txt sent with a Cache-Control max-age over a day, since Google may then keep its copy past its usual 24 hours.
+- **GitHub annotations.** `--format github` prints GitHub Actions annotations: render-report's `--fail-on` reasons as errors (at the finding's file and line when it has one), and deploy-check's blockers, warnings and information lines.
+- **Internal link ideas say where the link goes.** Each idea names the sentence on the other page that holds the search's words, the heading above it and the words to link. Without Search Console, `keyword-ideas.mjs --crawl` gives link ideas from each page's H1, marked as from the crawl only and weaker.
+- **A shorter skill description.** It's under 500 characters, so agents with many skills installed keep it whole, and it names the questions owners ask, AI search and local results. `evals/` holds the same questions for `claude plugin eval`.
+- **Keeping the rules' sources true.** `npm run sources` lists the cited official pages whose text changed since `test/sources/seen.json` recorded them. A test fails when a doc states FID, FAQ rich results or the sitelinks search box as current.
+- **Cursor plugin and Codex metadata.** `.cursor-plugin/` holds a Cursor plugin manifest with the guard in Cursor's hook format, and the skill carries `agents/openai.yaml` for Codex and the ChatGPT app.
+
 ## 2.0.0 (2026-11-25)
 
 Deeper checks, optional real-world data and search intent. Everything still works with no keys, and nothing leaves the machine by default.
