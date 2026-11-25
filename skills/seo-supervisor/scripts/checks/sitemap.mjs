@@ -214,6 +214,7 @@ async function readSitemaps(urls, listed = true, { fetchSitemap, toCrawl, conc }
         pub = tagText(news, "news:publication");
       if (news)
         e.news = {
+          name: tagText(pub, "news:name"),
           date: tagText(news, "news:publication_date"),
           missing: ["news:publication", "news:name", "news:language", "news:publication_date", "news:title"].filter(
             t => !tagText(t === "news:name" || t === "news:language" ? pub : news, t),
@@ -453,6 +454,20 @@ export function checkSitemapEntries(
         say(old, n => n.date),
       );
     if (news.length > 1000) add("news-sitemap-too-many", file, `${news.length.toLocaleString("en-US")} articles`);
+    // <news:name> must match the publication's name on Google News exactly, so one file holds one name.
+    // https://developers.google.com/search/docs/crawling-indexing/sitemaps/news-sitemap
+    const names = new Map();
+    for (const e of news) if (e.news.name) names.set(e.news.name, (names.get(e.news.name) || 0) + 1);
+    if (names.size > 1)
+      add(
+        "news-sitemap-name-differs",
+        file,
+        `${names.size} names: ${[...names]
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 3)
+          .map(([n, c], i) => `“${n.slice(0, 60)}” (${c}${i ? "" : " articles"})`)
+          .join(", ")}`,
+      );
   }
   // Ignored, not harmful, so one note for all the sitemaps rather than a finding.
   if (hintedFiles.length) {

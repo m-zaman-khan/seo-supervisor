@@ -1011,6 +1011,13 @@ export const CHECKS = {
     "Every `<news:news>` entry needs `<news:publication>` with `<news:name>` and `<news:language>`, a `<news:publication_date>` in W3C format, and `<news:title>`. Google reports entries without them as errors and can't use them for news.",
     "Generate each entry from the article record: the publication's name as Google News shows it, an ISO 639 language code (`en`), the time it was first published (`2026-11-17T10:30:00+00:00`) and the headline as it appears on the page.",
   ],
+  "news-sitemap-name-differs": [
+    "MAP-01",
+    "low",
+    n => `${n} news sitemap(s) give the publication's name more than one way`,
+    "Google says `<news:name>` must exactly match the publication's name as it appears on its articles on news.google.com. These sitemaps give different names in different articles, so at least one of them doesn't match.",
+    "Write `<news:name>` from one publication-name setting, exactly as Google News shows it, and leave out anything in parentheses.",
+  ],
   "news-sitemap-too-many": [
     "MAP-01",
     "medium",

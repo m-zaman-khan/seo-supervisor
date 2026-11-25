@@ -566,6 +566,34 @@ suite("crawler", { concurrency: 4 }, () => {
     assert.ok(!r.findings.some(f => f.check === "sitemap-invalid"));
   });
 
+  test("news sitemaps: a <news:name> that differs between articles is flagged; one name throughout isn't", async () => {
+    const NS = ` xmlns:news="http://www.google.com/schemas/sitemap-news/0.9"`;
+    const article = name =>
+      `<url><loc>https://example.com/</loc><news:news><news:publication><news:name>${name}</news:name><news:language>en</news:language></news:publication><news:publication_date>${new Date().toISOString()}</news:publication_date><news:title>Council approves new park</news:title></news:news></url>`;
+    const r = await crawlOnePage({
+      files: {
+        "/news.xml": {
+          type: "application/xml",
+          body: urlset([article("The Daily Example"), article("The Daily Example")], NS),
+        },
+        "/news-mixed.xml": {
+          type: "application/xml",
+          body: urlset(
+            [article("The Daily Example"), article("The Daily Example"), article("<![CDATA[Daily Example]]>")],
+            NS,
+          ),
+        },
+      },
+    });
+    const f = r.findings.find(f => f.check === "news-sitemap-name-differs");
+    assert.deepEqual([f?.rule, f?.severity], ["MAP-01", "low"]);
+    assert.deepEqual(evidenceOf(r, "news-sitemap-name-differs"), {
+      "/news-mixed.xml": "2 names: “The Daily Example” (2 articles), “Daily Example” (1)",
+    });
+    const md = readFileSync(join(ROOT, "skills", "seo-supervisor", "rules", "sitemaps-robots.md"), "utf8");
+    assert.match(md, /`news-sitemap-name-differs`/);
+  });
+
   test("robots.txt answering 5xx or 429 is a high crawl finding, and its rules count as unread; a 404 is still a missing file", async () => {
     const answer = status => (req, res) => req.url === "/robots.txt" && (res.writeHead(status).end("busy"), true);
     const [down, busy, silent, missing, fine] = await Promise.all([
