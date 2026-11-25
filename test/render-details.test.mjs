@@ -5,11 +5,13 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gateOf } from "../skills/seo-supervisor/scripts/checks/render.mjs";
 import {
+  CHECKS,
   MORE_CHECKS,
   adShare,
   addsText,
   errorOf,
   menuVerdict,
+  parityGaps,
   parseSteps,
 } from "../skills/seo-supervisor/scripts/checks/visual.mjs";
 import { serve } from "./serve.mjs";
@@ -124,6 +126,64 @@ test("the phone menu verdict", () => {
   assert.deepEqual(MORE_CHECKS["mobile-menu-closed"].slice(0, 2), ["REND-11", "low"]);
   assert.deepEqual(MORE_CHECKS["mobile-ad-density"].slice(0, 2), ["REND-11", "medium"]);
   assert.deepEqual(MORE_CHECKS["render-adds-text"].slice(0, 2), ["REND-01", "medium"]);
+});
+
+test("phone and desktop parity: robots and canonical apart from the title, description, schema, links and alt text", () => {
+  const ld = (...types) =>
+    types
+      .map(
+        t =>
+          `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": t })}</script>`,
+      )
+      .join("");
+  const paths = n => Array.from({ length: n }, (_, i) => `/p${i}/`);
+  const desktop = {
+    title: "Boiler repairs in Leeds",
+    description: "Same-day boiler repairs.",
+    robots: "index, follow",
+    canonical: "https://s/boilers/",
+    ld: ld("Service", "BreadcrumbList"),
+    links: paths(30),
+    alts: ["Engineer at work", "Boiler", "Van", "Team"],
+  };
+  assert.deepEqual(
+    parityGaps(desktop, {
+      ...desktop,
+      robots: "",
+      title: " boiler repairs  in Leeds",
+      ld: ld("BreadcrumbList", "Service", "WebPage"),
+      links: paths(28),
+      alts: ["Engineer at work", "Boiler", "Team"],
+    }),
+    { index: [], details: [] },
+    "index, follow is the default; case and spaces don't count, nor schema only phones get; 2 links and 1 alt text are under our line",
+  );
+  assert.deepEqual(
+    parityGaps(desktop, {
+      title: "Boilers",
+      description: null,
+      robots: "noindex",
+      canonical: "https://s/m/boilers/",
+      ld: ld("Service"),
+      links: paths(20),
+      alts: [],
+    }),
+    {
+      index: [
+        "robots: “noindex” on a phone, none on desktop",
+        "canonical: https://s/m/boilers/ on a phone, https://s/boilers/ on desktop",
+      ],
+      details: [
+        "title: “Boilers” on a phone, “Boiler repairs in Leeds” on desktop",
+        "meta description: none on a phone, “Same-day boiler repairs.” on desktop",
+        "structured data missing on a phone: BreadcrumbList",
+        "internal links missing on a phone: 10 of desktop's 30, e.g. /p20/",
+        "image alt text missing on a phone: 4 of desktop's 4, e.g. “Engineer at work”",
+      ],
+    },
+  );
+  assert.deepEqual(CHECKS["mobile-index-tags-differ"].slice(0, 2), ["REND-07", "high"]);
+  assert.deepEqual(CHECKS["mobile-details-differ"].slice(0, 2), ["REND-07", "medium"]);
 });
 
 test("browser errors are read from DevTools events: exceptions, console.error and failed loads", () => {

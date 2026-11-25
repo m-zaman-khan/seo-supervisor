@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { containerArgs } from "../lib/cdp.mjs";
 import { quote } from "../lib/findings.mjs";
+import { jsonLdNodes, typesOf } from "../lib/html.mjs";
 import { redact } from "../lib/redact.mjs";
 import { addressCheck, compareRendered, gateOf, guardTab, openSession } from "./render.mjs";
 
@@ -15,6 +16,21 @@ export const CHECKS = {
     n => `${n} page(s) show less content on a phone than on desktop`,
     "Google indexes the mobile version of every page. Text or a heading that only desktop visitors get doesn't count for ranking.",
     "Serve the same main text and H1 at every screen size. Restyle it for small screens (stack it, or collapse it into sections that stay in the HTML) instead of leaving it out of the phone version.",
+  ],
+  "mobile-index-tags-differ": [
+    "REND-07",
+    "high",
+    n => `${n} page(s) give phones a different robots tag or canonical than desktop`,
+    "Google indexes the mobile version of every page. Its mobile-first indexing guide asks for the same robots meta tags on mobile and desktop: with a different one on mobile, especially noindex or nofollow, Google may fail to crawl and index the page. A canonical that changes on phones points Google at another URL. Chrome loaded these pages at phone and at desktop size, and the two disagree.",
+    "Send every device the same robots meta tag and canonical, written from the page's data in the server template, not from a device check or a script that runs only on phones. With separate mobile URLs (m.example.com), the mobile page's canonical still names the desktop URL.",
+  ],
+  "mobile-details-differ": [
+    "REND-07",
+    "medium",
+    n =>
+      `${n} page(s) change or leave out their title, description, structured data, links or image alt text on a phone`,
+    "Google indexes the mobile version, so only what phones get counts. Its mobile-first indexing guide asks for an equivalent title and meta description, the same structured data and the same image alt text on both versions. Chrome loaded these pages at phone and at desktop size, and the phone version says one of these differently or leaves it out. The guide doesn't name links, but asks for the same content, and links phones don't get may not be followed from this page. Links and alt texts count only from 3 missing and a tenth of desktop's (our own cut-off).",
+    "Serve the same title, description, structured data, links and image alt text at every screen size. Restyle the page for small screens instead of leaving parts out: keep menus and related links in the HTML (a collapsed menu is fine), and output the structured data from the shared layout, not from a desktop-only component.",
   ],
   "mobile-overflow": [
     "REND-09",
@@ -109,6 +125,15 @@ const MEASURE = `(() => {
     clipped: [document.documentElement, document.body].some(e => /^(hidden|clip)$/.test(css(e).overflowX)),
     fontSize: parseFloat(Object.entries(sizes).sort((a, b) => b[1] - a[1])[0]?.[0] || css(main).fontSize),
     popup, consent,
+    seo: {
+      title: document.title,
+      description: document.querySelector('meta[name="description" i]')?.content ?? null,
+      robots: [...document.querySelectorAll('meta[name="robots" i], meta[name="googlebot" i]')].map(m => m.content).join(","),
+      canonical: document.querySelector('link[rel~="canonical" i]')?.href ?? null,
+      ld: [...document.querySelectorAll('script[type="application/ld+json" i]')].map(s => s.outerHTML).join(""),
+      links: [...new Set([...document.querySelectorAll("a[href]")].filter(a => a.origin === location.origin).map(a => a.pathname + a.search))],
+      alts: [...new Set([...document.images].map(i => i.alt.replace(/\\s+/g, " ").trim()).filter(Boolean))],
+    },
   };
 })()`;
 // A target under 24×24 CSS px fails unless a 24 px circle on its centre touches no other target and no other small
@@ -173,6 +198,57 @@ export function clsOf(shifts) {
     best = Math.max(best, sum);
   }
   return best;
+}
+
+// The mobile-first indexing guide asks for the same robots meta tags, an equivalent title and description, the same
+// structured data and the same alt text on both versions. It doesn't name links; missing links and alt texts count from
+// 3 and a tenth of desktop's, local lines.
+// https://developers.google.com/search/docs/crawling-indexing/mobile/mobile-sites-mobile-first-indexing
+/** What the phone render (m) changes or leaves out of the desktop render (d), from MEASURE's seo: the robots tags and
+ *  canonical (index), and the title, description, schema types, internal links and alt text (details). */
+export function parityGaps(d, m) {
+  const flat = s => (typeof s === "string" ? s.replace(/\s+/g, " ").trim() : "");
+  const said = s => (s ? `“${s.length > 80 ? s.slice(0, 79) + "…" : s}”` : "none");
+  const robots = s => {
+    const set = new Set(
+      flat(s)
+        .toLowerCase()
+        .split(/\s*,\s*/),
+    );
+    return [...set]
+      .filter(t => t && !/^(index|follow|all)$/.test(t))
+      .sort()
+      .join(", ");
+  };
+  const types = ld => new Set(jsonLdNodes(String(ld ?? "")).nodes.flatMap(typesOf));
+  const index = [],
+    details = [];
+  if (robots(d.robots) !== robots(m.robots))
+    index.push(`robots: ${said(robots(m.robots))} on a phone, ${said(robots(d.robots))} on desktop`);
+  if ((d.canonical || "") !== (m.canonical || ""))
+    index.push(`canonical: ${m.canonical || "none"} on a phone, ${d.canonical || "none"} on desktop`);
+  for (const [k, label] of [
+    ["title", "title"],
+    ["description", "meta description"],
+  ])
+    if (flat(d[k]).toLowerCase() !== flat(m[k]).toLowerCase())
+      details.push(`${label}: ${said(flat(m[k]))} on a phone, ${said(flat(d[k]))} on desktop`);
+  const phone = types(m.ld),
+    lost = [...types(d.ld)].filter(t => !phone.has(t));
+  if (lost.length) details.push(`structured data missing on a phone: ${lost.join(", ")}`);
+  /** @type {[string, string, (x: string) => string][]} */
+  const lists = [
+    ["links", "internal links", x => x],
+    ["alts", "image alt text", said],
+  ];
+  for (const [k, label, show] of lists) {
+    const have = new Set(m[k] || []),
+      want = d[k] || [],
+      gone = want.filter(x => !have.has(x));
+    if (gone.length >= 3 && gone.length >= want.length / 10)
+      details.push(`${label} missing on a phone: ${gone.length} of desktop's ${want.length}, e.g. ${show(gone[0])}`);
+  }
+  return { index, details };
 }
 
 // A phone H1 with at least half the desktop H1's words is the same heading (a desktop-only word or two is fine).
@@ -944,6 +1020,9 @@ export async function checkPages(
               .filter(Boolean)
               .join("; "),
           );
+        const gaps = parityGaps(dv.seo, mv.seo);
+        if (gaps.index.length) add("mobile-index-tags-differ", url, gaps.index.join("; "));
+        if (gaps.details.length) add("mobile-details-differ", url, gaps.details.join("; "));
         // Without a mobile viewport the page is laid out 980 px wide and zoomed out; the crawler's doc-basics reports that.
         // Overflow that html or body clips can't be scrolled to.
         if (mv.viewport && !mv.clipped && mv.scrollWidth > PHONE.width + 2)

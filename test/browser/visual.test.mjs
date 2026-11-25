@@ -51,6 +51,10 @@ const SITE = {
     `<main><h1 class="big">Desktop heading</h1><p>${words(200)}</p></main>`,
     "@media (max-width: 600px){.big{display:none}}",
   ),
+  // Phones get another title, a noindex and no breadcrumb schema.
+  parity: doc(
+    `<main><h1>Parity</h1><p>${words(200)}</p></main><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[]}</script><script>if (innerWidth < 600) { document.title = "Phone page"; document.head.insertAdjacentHTML("beforeend", '<meta name="robots" content="noindex">'); document.querySelector('script[type="application/ld+json"]').remove(); }</script>`,
+  ),
   wide: doc(
     `<main><h1>Wide table</h1><table style="width:1200px"><tr><td>${words(40)}</td></tr></table><p>${words(100)}</p></main>`,
   ),
@@ -140,6 +144,7 @@ test(
       {
         hidden: ["mobile-content-missing"],
         heading: ["mobile-content-missing"],
+        parity: ["mobile-index-tags-differ", "mobile-details-differ"],
         wide: ["mobile-overflow"],
         overlay: ["mobile-interstitial"],
         newsletter: ["input-zoom", "mobile-interstitial"],
