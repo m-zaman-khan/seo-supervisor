@@ -66,6 +66,14 @@ export const CHECKS = {
     "The site answers on both host names, so every page exists twice. Links and ranking signals split between the two, and Google picks one of them itself.",
     "Redirect every URL on the other host to the same path on the preferred host with a 301, at the DNS host, CDN or server.",
   ],
+  // https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls
+  "host-error": [
+    "URL-03",
+    "medium",
+    () => "The other host (with or without www) answers with an error instead of redirecting",
+    "Visitors who type the other host name, and links that use it, get an error page instead of the site, so those visits and the links' value are lost. Google asks for one preferred address, with permanent redirects from the others.",
+    "Redirect every URL on the other host to the same path on the preferred host with a 301, at the DNS host, CDN or server. If the other host name shouldn't exist at all, remove its DNS record so it doesn't answer.",
+  ],
   "host-redirect-hops": [
     "URL-03",
     "medium",
@@ -238,7 +246,8 @@ export async function checkLive(
     const old = await oldTls(host, port);
     if (old.length) add("tls-old-versions", origin, `accepts ${old.map(v => TLS_NAME[v]).join(" and ")}`);
   }
-  // http:// → https://, with redirects followed by hand to count them.
+  // http:// → https://, with redirects followed by hand to count them. Once the home page redirects, one deeper page
+  // is asked too, since a redirect rule may cover / alone.
   let http = null;
   try {
     http = await walk(`http://${host}/`, fetchFn, u => u.startsWith("https:"));
@@ -247,6 +256,15 @@ export async function checkLive(
     else if (http.hops.length > 1)
       add("http-redirect-hops", `http://${host}/`, `${http.hops.length} hops to ${http.url}`);
     temporary(`http://${host}/`, http);
+    if (http.url.startsWith("https:") && path && path !== "/") {
+      const deep = await walk(`http://${host}${path}`, fetchFn, u => u.startsWith("https:")).catch(() => null);
+      if (deep && !deep.url.startsWith("https:"))
+        add(
+          "http-not-redirected",
+          `http://${host}${path}`,
+          deep.hops.length ? `ends at ${deep.url}` : "answers on plain http",
+        );
+    }
   } catch (e) {
     notes.push(`Live check: http://${host}/ didn't answer (${e.message}).`);
   }
@@ -281,6 +299,9 @@ export async function checkLive(
               from,
               w.hops.length ? `ends at ${w.url} (${w.status})` : `answers ${w.status} itself`,
             );
+          // A 429 is a rate limit, not an answer about the host.
+          else if (new URL(w.url).hostname === other && w.status >= 400 && w.status !== 429)
+            add("host-error", from, w.hops.length ? `ends at ${w.url} (${w.status})` : `answers ${w.status}`);
           continue;
         }
         // hstspreload.org asks http:// to go to https:// on the same host first, so that step doesn't count.

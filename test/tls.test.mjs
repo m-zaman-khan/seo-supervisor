@@ -155,6 +155,43 @@ test("a chain from the other host, or a deeper page landing on the home page, is
     assert.deepEqual(CHECKS[key].slice(0, 2), ["URL-03", "medium"]);
 });
 
+test("the other host answering with an error instead of redirecting is flagged; a rate limit isn't", async () => {
+  const f = await run(
+    cert(),
+    { www: u => new Response("Not found", { status: u.pathname === "/" ? 404 : 503 }) },
+    { path: "/pricing/", all: true },
+  );
+  assert.deepEqual(f, [
+    "host-error http://www.example.com/ answers 404",
+    "host-error http://www.example.com/pricing/ answers 503",
+    "host-error https://www.example.com/ answers 404",
+    "host-error https://www.example.com/pricing/ answers 503",
+  ]);
+  assert.deepEqual(CHECKS["host-error"].slice(0, 2), ["URL-03", "medium"]);
+  assert.deepEqual(await run(cert(), { www: () => new Response("", { status: 429 }) }), []);
+});
+
+test("a deeper http:// page that doesn't redirect to https:// is flagged too, not only the home page", async () => {
+  const found = [];
+  const fetchFn = async url => {
+    const u = new URL(url);
+    if (u.protocol === "https:" || u.hostname === "www.example.com")
+      return u.hostname === "www.example.com"
+        ? redirect(`https://example.com${u.pathname}`)
+        : new Response("", { status: 200, headers: { "strict-transport-security": "max-age=63072000" } });
+    return u.pathname === "/" ? redirect("https://example.com/") : new Response("plain http page", { status: 200 });
+  };
+  await checkLive("https://example.com", {
+    add: (key, url, detail) => found.push(`${key} ${url} ${detail ?? ""}`.trim()),
+    now: NOW,
+    connect: async () => cert(),
+    oldTls: async () => [],
+    fetchFn,
+    path: "/pricing/",
+  });
+  assert.deepEqual(found, ["http-not-redirected http://example.com/pricing/ answers on plain http"]);
+});
+
 const failing =
   (code, message = `connect ${code} 93.184.215.14:443`) =>
   async () => {

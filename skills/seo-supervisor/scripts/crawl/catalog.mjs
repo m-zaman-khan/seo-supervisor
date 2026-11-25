@@ -1604,6 +1604,7 @@ export const HOST_OR_CDN = new Set([
   "host-not-redirected",
   "host-redirect-hops",
   "host-redirect-drops-path",
+  "host-error",
   "redirect-temporary",
   "no-hsts",
   "hsts-invalid",
