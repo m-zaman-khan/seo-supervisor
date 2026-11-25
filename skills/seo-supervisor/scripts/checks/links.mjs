@@ -160,9 +160,13 @@ export async function checkSkipped(site, { inSection, challenged, cookie }) {
       from.set(url, p.finalUrl);
     }
   if (!from.size) return;
+  // A link's first HEAD answer, kept so later checks (the PDF size) don't ask again.
+  site.heads ??= new Map();
   const statusOf = async u => {
+    const link = u;
     for (let hop = 0; hop <= 10; hop++) {
       let r = await get(u, { method: "HEAD", text: false, cookie: false });
+      if (hop === 0) site.heads.set(link, r);
       if (!r.status || r.status >= 400) r = await get(u, { range: "bytes=0-0", text: false, cookie: false });
       const to = r.status >= 300 && r.status < 400 && r.location ? urlOr(r.location, u) : null,
         next = to && clean(toCrawl(to.href));
