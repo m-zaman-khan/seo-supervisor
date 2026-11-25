@@ -222,7 +222,8 @@ const LANDMARKS = { main: "main", nav: "navigation", header: "banner", footer: "
 //   vendor publishes them in a form log-scan can't read; probeUa: the user agent --ai-bot-probe sends.
 // Each row follows the vendor's own page. Anthropic names three bots, so anthropic-ai and Claude-Web aren't rows, and
 // Claude-Agent is log-scan only since its page doesn't say how robots.txt applies. Google-NotebookLM (supported until
-// Aug 2026) and GoogleMessages are log-scan only. Cohere runs no crawler, so it isn't listed.
+// Aug 2026) and GoogleMessages are log-scan only, and so is AI2Bot, whose page gives only its user agent. Cohere runs
+// no crawler, so it isn't listed.
 // https://developers.openai.com/api/docs/bots
 // https://docs.perplexity.ai/guides/bots
 // https://support.claude.com/en/articles/8896518
@@ -236,6 +237,7 @@ const LANDMARKS = { main: "main", nav: "navigation", header: "banner", footer: "
 // https://developers.facebook.com/docs/sharing/webmasters/web-crawlers
 // https://support.apple.com/en-us/119829
 // https://docs.cohere.com/docs/cohere-web-crawlers
+// https://allenai.org/crawler
 /** @type {{ name: string, vendor: string, kind?: string, mayIgnore?: boolean, alias?: string, fallback?: string, ownGroupOnly?: boolean, group?: string, purpose?: string, ips?: string[], ipsAt?: string, probeUa?: string }[]} */
 export const BOTS = JSON.parse(readFileSync(new URL("../data/ai-bots.json", import.meta.url), "utf8"));
 // The robots table's rows, in file order.

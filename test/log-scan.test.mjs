@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { ROOT, SCRIPTS, node, tmp } from "./helpers.mjs";
 import { parseLogLines } from "../skills/seo-supervisor/scripts/log-scan.mjs";
+import { AI_BOTS } from "../skills/seo-supervisor/scripts/checks/agents.mjs";
 
 const L = join(ROOT, "test", "fixtures", "logs");
 const FIXTURES = ["access.log", "common.log", "app.jsonl"].flatMap(f => ["--log", join(L, f)]);
@@ -100,6 +101,15 @@ test("parseLogLines reads combined, common and JSON lines into one shape, and le
       referer: undefined,
     },
   ]);
+});
+
+test("AI2Bot counts as an AI training crawler, and stays out of the robots table", async () => {
+  const r = await scanLines(hits("Mozilla/5.0 (compatible) AI2Bot (+https://www.allenai.org/crawler)", 2, 0));
+  assert.deepEqual(
+    [r.bots.AI2Bot?.vendor, r.bots.AI2Bot?.group, r.bots.AI2Bot?.requests],
+    ["Allen Institute for AI", "ai-training", 2],
+  );
+  assert.ok(!AI_BOTS.some(([name]) => name === "AI2Bot"), "its page says nothing about robots.txt");
 });
 
 test("gzip files and whole directories read like plain logs", async () => {
