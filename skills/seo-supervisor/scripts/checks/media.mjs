@@ -10,6 +10,13 @@ export const CHECKS = {
     "Google reads alt text to understand an image and asks for useful, descriptive text, not a list of keywords. A file name, a bare word such as “image”, a string of keywords or a paragraph tells search engines and screen-reader users little about what the picture shows.",
     'Describe what the image shows in its context, in a short sentence (“Engineer fitting a combi boiler in a Leeds kitchen”). Use `alt=""` for decorative images, and put long descriptions in the text or a caption.',
   ],
+  "img-camera-name": [
+    "MEDIA-02",
+    "low",
+    n => `${n} page(s) show images with a camera's default file name`,
+    "These images keep the name the camera, phone or screenshot tool gave them, such as `IMG_4032.jpg` or `DSC0042.jpg`. Google's image guide says the file name gives it light clues about what the image shows, and that `my-new-black-kitten.jpg` is better than `IMG00023.JPG`.",
+    "Rename the files to a few words about what each shows (`engineer-fitting-combi-boiler.jpg`), in the language of the page, and update the links. A CMS often keeps the uploaded name, so rename before uploading, or set the media library to rename on upload.",
+  ],
   "image-preloads": [
     "PERF-03",
     "low",
@@ -43,20 +50,28 @@ export const CHECKS = {
 // Local lines, apart from Google's warning against keyword-stuffed alt text. Empty alt is right for decorative images.
 // https://developers.google.com/search/docs/appearance/google-images
 const GENERIC = /^(image|img|photo|picture|pic|graphic|icon|banner|untitled|placeholder)s?$/i;
-export function altProblem(alt, src = "") {
-  const a = String(alt ?? "").trim();
-  if (!a) return null;
-  let stem = String(src)
+// The names cameras, phones and screenshot tools give files (IMG_4032, DSC0042, PXL_2026…).
+const CAMERA = /^(img|dsc|dscn|dcim|pxl|mvimg|screenshot)[\s_-]?\d/i;
+const stemOf = src => {
+  const stem = String(src)
     .split(/[?#]/)[0]
     .split("/")
     .pop()
     .replace(/\.[a-z0-9]+$/i, "");
   try {
-    stem = decodeURIComponent(stem);
-  } catch {}
+    return decodeURIComponent(stem);
+  } catch {
+    return stem;
+  }
+};
+export const cameraName = src => CAMERA.test(stemOf(src));
+export function altProblem(alt, src = "") {
+  const a = String(alt ?? "").trim();
+  if (!a) return null;
+  const stem = stemOf(src);
   if (
     /\.(jpe?g|png|gif|webp|avif|svg|bmp|tiff?|heic)$/i.test(a) ||
-    /^(img|dsc|dscn|dcim|pxl|mvimg|screenshot)[\s_-]?\d/i.test(a) ||
+    CAMERA.test(a) ||
     (/[-_\d]/.test(stem) && a.toLowerCase() === stem.toLowerCase())
   )
     return "a file name";

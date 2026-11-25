@@ -7,7 +7,7 @@ import { isBusinessType } from "../lib/business.mjs";
 import { pool } from "../crawl/queue.mjs";
 import { quote } from "../lib/findings.mjs";
 import { imageSize, imageMeta } from "../lib/image-size.mjs";
-import { altProblem, cdnOf, uncached } from "./media.mjs";
+import { altProblem, cameraName, cdnOf, uncached } from "./media.mjs";
 import { medianScores } from "./lighthouse.mjs";
 import { estSaving } from "../images.mjs";
 import { SUPERSEDED } from "./schema.mjs";
@@ -298,6 +298,8 @@ export function mediaData(site, { speed, lighthouse, imageInfo }) {
         .filter(([, why]) => why);
     if (bad.length)
       add("img-alt-quality", u, `${bad.length} image(s), e.g. “${bad[0][0].trim().slice(0, 60)}” (${bad[0][1]})`);
+    const camera = [...new Set(p.imgs.map(i => i.src).filter(s => s && !/^data:/i.test(s) && cameraName(s)))];
+    if (camera.length) add("img-camera-name", u, `${camera.length} image(s), e.g. ${camera[0]}`);
     if (p.imagePreloads > 1)
       add("image-preloads", u, `${p.imagePreloads} image preloads: ${p.preloadHrefs.join(", ")}`);
     if (p.prerender.length) add("prerender-hint", u, `<link rel="prerender" href="${p.prerender[0]}">`);

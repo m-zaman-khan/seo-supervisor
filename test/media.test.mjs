@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "./serve.mjs";
 import { SKILL, SCRIPTS, node, tmp } from "./helpers.mjs";
-import { altProblem, lazySrc, domShape, hintsOf } from "../skills/seo-supervisor/scripts/checks/media.mjs";
+import { altProblem, cameraName, lazySrc, domShape, hintsOf } from "../skills/seo-supervisor/scripts/checks/media.mjs";
 import { imageMeta, imageSize } from "../skills/seo-supervisor/scripts/lib/image-size.mjs";
 import { withAiLabel } from "../skills/seo-supervisor/scripts/images.mjs";
 import { band, checkSpeed, labLcpElement, speedTrend } from "../skills/seo-supervisor/scripts/checks/speed.mjs";
@@ -95,6 +95,20 @@ test("alt text that is a file name, a generic word, a keyword list or very long 
     "team",
   ])
     assert.equal(altProblem(ok, "/img/team.jpg"), null, ok);
+});
+
+test("camera and phone default file names are recognised; descriptive ones and ones that only start alike aren't", () => {
+  for (const src of [
+    "/uploads/IMG00023.JPG",
+    "https://cdn.example/IMG_4032.jpg?w=800",
+    "/DSC_0042.jpeg",
+    "/PXL_20260101_101500.jpg",
+    "/img/IMG-20260101-WA0001.webp",
+    "/Screenshot%202026-01-01%20at%2010.00.png",
+  ])
+    assert.ok(cameraName(src), src);
+  for (const src of ["/my-new-black-kitten.jpg", "/img/team.jpg", "/images/dscount-banner.png", "/img2/logo.png", ""])
+    assert.ok(!cameraName(src), src);
 });
 
 test("a lazy loader's real file is found behind its placeholder", () => {
@@ -603,6 +617,7 @@ async function crawlSite(pages, { args = [], env = {}, ...serveOpts } = {}) {
 const findingOf = (r, check) => r.findings.find(f => f.check === check);
 const MEDIA_CHECKS = [
   "img-alt-quality",
+  "img-camera-name",
   "image-preloads",
   "prerender-hint",
   "image-over-500kb",
@@ -696,6 +711,21 @@ test("the image and page-shape problems these checks look for, on one site", asy
   assert.deepEqual(m.imageCache.uncached.map(u => u.replace(/^.*\//, "")).sort(), ["a.jpg", "hero.jpg"]);
   assert.equal(m.imageCache.cdn, "Cloudflare");
   assert.ok(!r.passed.some(p => p.rule === "PERF-01"));
+});
+
+test("images with a camera's default file name are flagged once per page, as MEDIA-02", async () => {
+  const r = await crawlSite({
+    "/": page(
+      "Boiler repairs and servicing in Leeds",
+      '<img src="/uploads/IMG_4032.jpg" alt="Engineer fitting a boiler"> <img src="/uploads/IMG_4032.jpg" alt=""> <img src="/uploads/DSC0042.jpg" alt="Our van"> <img src="/team.jpg" alt="The team">',
+    ),
+  });
+  const f = findingOf(r, "img-camera-name");
+  assert.deepEqual([f?.rule, f?.severity], ["MEDIA-02", "low"]);
+  assert.deepEqual(
+    f.evidence.map(e => [new URL(e.url).pathname, e.detail]),
+    [["/", "2 image(s), e.g. /uploads/IMG_4032.jpg"]],
+  );
 });
 
 // PageSpeed and CrUX stand-ins on one local server.

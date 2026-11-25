@@ -9,6 +9,7 @@
 ### MEDIA-02 · Images are described and named · medium
 - **Check:** crawler `img-alt`, and `img-alt-quality` (low, under CONTENT-08): alt text that is a file name (`IMG_4032.jpg`, the image's own file name), a bare word such as "image" or "photo", a list of four or more short comma-separated keywords (Google's image guide warns against keyword-stuffed alt text), or over 150 characters (our own line; a long description belongs in the text or a caption). Empty alt on decorative images is right and isn't flagged. Filenames in the image folder or CMS.
 - **Pass:** alt text describes the image in context (CONTENT-08); filenames are descriptive (`ssl-certificate-chain-diagram.webp`, not `IMG_4032.jpg`) and translated per locale; the same image uses the same URL everywhere; formats are BMP, GIF, JPEG, PNG, WebP, SVG or AVIF, with an extension that matches.
+- **Camera names:** `img-camera-name` (low, once per page) flags images shown on indexable pages that keep a camera's, phone's or screenshot tool's default file name (`IMG_4032.jpg`, `DSC0042.jpg`, `PXL_…`, `Screenshot …`), the pattern `img-alt-quality` uses for alt text. Google: "`my-new-black-kitten.jpg` is better than `IMG00023.JPG`" (developers.google.com/search/docs/appearance/google-images, checked 26 Nov 2026).
 
 ### MEDIA-03 · Each page signals its preferred thumbnail · medium
 - **Check:** `primaryImageOfPage`, `image` on the page's `mainEntity`, or `og:image`.
