@@ -150,3 +150,95 @@ test("pages sharing only long-tail or home-page queries aren't reported as compe
     undefined,
   );
 });
+
+// ---------- pages with clicks against the crawl ----------
+const T = (clicks, impressions = clicks * 20 + 5) => ({ clicks, impressions, ctr: 0.05, position: 5 });
+const trafficOf = paths => Object.fromEntries(paths.map(([p, c]) => [p, T(c)]));
+const L = "http://localhost:3000";
+const crawlOf = (extra = {}) => ({
+  stats: { capped: false },
+  options: { includeQuery: false },
+  pages: [{ url: L + "/live/", status: 200 }],
+  errors: [
+    { url: L + "/gone", status: 404 },
+    { url: L + "/removed/", status: 410 },
+    { url: L + "/broken/", status: 503 },
+    { url: L + "/quiet/", status: 404 },
+  ],
+  redirects: [{ from: L + "/moved/", to: L + "/live/", status: 301 }],
+  ...extra,
+});
+const traffic = trafficOf([
+  ["/live", 90],
+  ["/gone/", 50],
+  ["/removed/", 7],
+  ["/broken/", 3],
+  ["/quiet/", 0],
+  ["/moved/", 30],
+  ["/orphan/", 12],
+  ["/guide.pdf", 40],
+  ["/search?q=x", 5],
+]);
+const urls = Object.fromEntries(Object.keys(traffic).map(p => [p, "https://example.com" + p]));
+
+test("pages with search clicks that now answer 404, 410 or 5xx are dead; ones the crawl never met are unreached", async () => {
+  const { gscFindings } = await import("../skills/seo-supervisor/scripts/gsc-import.mjs");
+  const notes = [],
+    f = Object.fromEntries(gscFindings(traffic, {}, urls, crawlOf(), notes).map(x => [x.check, x]));
+  assert.deepEqual(
+    f["search-page-dead"].evidence.map(e => [new URL(e.url).pathname, e.detail]),
+    [
+      ["/gone/", "answers 404 · 50 clicks in Search Console"],
+      ["/removed/", "answers 410 · 7 clicks in Search Console"],
+      ["/broken/", "answers 503 · 3 clicks in Search Console"],
+    ],
+    "by clicks; the trailing slash is loose; no clicks, no finding",
+  );
+  assert.deepEqual(
+    [f["search-page-dead"].rule, f["search-page-dead"].severity, f["search-page-dead"].category],
+    ["URL-07", "high", "URLs & canonicals"],
+  );
+  assert.deepEqual(
+    f["search-page-unreached"].evidence.map(e => new URL(e.url).pathname),
+    ["/orphan/"],
+    "a redirect the crawl met is reached; files and ?query pages aren't crawled",
+  );
+  assert.deepEqual([f["search-page-unreached"].rule, f["search-page-unreached"].severity], ["LINK-02", "medium"]);
+  assert.deepEqual(notes, []);
+});
+
+test("under a crawl capped at --max or kept to one section, unreached pages with clicks are a note, not a finding", async () => {
+  const { gscFindings } = await import("../skills/seo-supervisor/scripts/gsc-import.mjs");
+  for (const [crawl, why] of [
+    [crawlOf({ stats: { capped: true } }), /stopped at --max/],
+    [crawlOf({ section: { include: ["/blog/"], exclude: [] } }), /one section/],
+  ]) {
+    const notes = [],
+      checks = gscFindings(traffic, {}, urls, crawl, notes).map(x => x.check);
+    assert.ok(checks.includes("search-page-dead"));
+    assert.ok(!checks.includes("search-page-unreached"));
+    assert.ok(
+      notes.some(n => /1 page\(s\) with search clicks/.test(n) && why.test(n)),
+      notes.join("\n"),
+    );
+  }
+  assert.deepEqual(
+    gscFindings(traffic, {}, urls, { pages: [] }, []).filter(x => /search-page/.test(x.check)),
+    [],
+    "an empty crawl judges nothing",
+  );
+});
+
+test("gsc-import --crawl matches the export's pages with the crawl", async () => {
+  const dir = tmp();
+  writeFileSync(
+    join(dir, "Pages.csv"),
+    "Top pages,Clicks,Impressions,CTR,Position\nhttps://example.com/gone/,50,800,6%,3\nhttps://example.com/live/,9,100,9%,2\n",
+  );
+  writeFileSync(join(dir, "crawl.json"), JSON.stringify(crawlOf()));
+  const r = await run(dir, ["--crawl", join(dir, "crawl.json")]);
+  assert.deepEqual(
+    r.findings.filter(f => /search-page/.test(f.check)).map(f => [f.check, f.count]),
+    [["search-page-dead", 1]],
+  );
+});

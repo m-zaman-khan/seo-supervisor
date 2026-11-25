@@ -1037,6 +1037,33 @@ test("fetch: no matching property, no sitemap and no analytics scope are explain
   }
 });
 
+test("fetch: pages with clicks that the crawl found dead are a finding; unreached ones under a capped crawl are a note", async () => {
+  const g = await fakeGoogle(apiRoutes()),
+    home = tmp();
+  store(home);
+  try {
+    const L = "http://localhost:3000";
+    const crawl = {
+      stats: { capped: true },
+      pages: [{ url: L + "/", status: 200 }],
+      errors: [{ url: L + "/a/", status: 404 }],
+    };
+    const r = await fetchWith(g, home, { crawl });
+    const dead = r.findings.find(f => f.check === "search-page-dead");
+    assert.deepEqual(
+      dead?.evidence.map(e => [e.url, e.detail]),
+      [["https://www.example.com/a/", "answers 404 · 50 clicks in Search Console"]],
+    );
+    assert.ok(!r.findings.some(f => f.check === "search-page-unreached"));
+    assert.ok(
+      r.notes.some(n => /page\(s\) with search clicks weren't reached by the crawl, which stopped at --max/.test(n)),
+      r.notes.join("\n"),
+    );
+  } finally {
+    await g.close();
+  }
+});
+
 test("fetch from the CLI writes seo-audit/google.json", async () => {
   const g = await fakeGoogle(apiRoutes()),
     home = tmp(),

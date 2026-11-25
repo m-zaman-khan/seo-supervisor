@@ -172,7 +172,7 @@ export async function fetchGoogle({
   const sitemaps = await readSitemaps(c);
   const { analytics, gaProp, gaRead } = await readAnalytics(c, scope, ga4Property);
   const analyticsDetail = await readAnalyticsDetail(c, gaProp, gaRead);
-  const findings = googleFindings(notes, inspection, sitemaps, traffic, pageQueries, urls);
+  const findings = googleFindings(notes, inspection, sitemaps, traffic, pageQueries, urls, crawl);
   const anomalies = anomalyNotes(notes, trafficChange, searchTypes, startDate, endDate, prevStart);
 
   return {
@@ -689,7 +689,7 @@ async function readAnalyticsDetail({ g, E, attempt, startDate, endDate }, gaProp
 
 // ---------- findings ----------
 // These stay in this file: lib/score.mjs knownChecks() reads check names from scripts/ and scripts/checks/ only.
-function googleFindings(notes, inspection, sitemaps, traffic, pageQueries, urls) {
+function googleFindings(notes, inspection, sitemaps, traffic, pageQueries, urls, crawl) {
   const own = [];
   const finding = (check, rule, severity, category, title, why, fix, evidence) => {
     if (!evidence.length) return;
@@ -784,7 +784,7 @@ function googleFindings(notes, inspection, sitemaps, traffic, pageQueries, urls)
     "Open each page in Search Console's URL Inspection, or Google's Rich Results Test, to see where the error is. Fix the markup in the template, then click Request indexing.",
     rich,
   );
-  return [...gscFindings(traffic, pageQueries, urls), ...own].map((f, i) => ({
+  return [...gscFindings(traffic, pageQueries, urls, crawl, notes), ...own].map((f, i) => ({
     ...f,
     id: "G-" + String(i + 1).padStart(3, "0"),
   }));

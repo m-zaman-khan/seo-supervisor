@@ -9,6 +9,8 @@ import { parseCsv } from "./lib/csv.mjs";
 import { parseArgs } from "./lib/args.mjs";
 import { Fail, runMain } from "./lib/cli.mjs";
 import { foundOn } from "./lib/findings.mjs";
+import { FILE_EXT } from "./lib/html.mjs";
+import { slashKey } from "./google/search-console.mjs";
 
 // http/https and www variants of a page add up; position is weighted by impressions.
 export function addTraffic(traffic, path, m) {
@@ -29,19 +31,20 @@ export function addTraffic(traffic, path, m) {
   };
 }
 
-// traffic and pageQueries are keyed by path; urls gives each path's full URL for the evidence.
-export function gscFindings(traffic, pageQueries, urls) {
+// traffic and pageQueries are keyed by path; urls gives each path's full URL for the evidence. crawl, a parsed
+// seo-crawl.json, adds the pages with clicks it found dead or never reached; notes gets what it couldn't judge.
+export function gscFindings(traffic, pageQueries, urls, crawl = null, notes = []) {
   const findings = [];
   const fmtN = n => n.toLocaleString("en-US"),
     pct = x => `${Math.round(x * 1000) / 10}%`;
-  const finding = (check, rule, severity, title, why, fix, evidence) => {
+  const finding = (check, rule, severity, title, why, fix, evidence, category = "Search intent") => {
     if (!evidence.length) return;
     const ex = evidence[0];
     findings.push({
       check,
       rule,
       severity,
-      category: "Search intent",
+      category,
       title,
       what: foundOn(evidence.length, ex),
       why,
@@ -117,10 +120,80 @@ export function gscFindings(traffic, pageQueries, urls) {
     "Pick one page per query and make it the clear answer. Link the others to it, and merge or refocus pages that cover the same thing.",
     competing,
   );
+  if (crawl?.pages?.length) crawlStatus(traffic, urls, crawl, notes, finding, fmtN);
   findings.forEach((f, i) => {
     f.id = "G-" + String(i + 1).padStart(3, "0");
   });
   return findings;
+}
+
+// Pages with search clicks matched with the crawl by path, the trailing slash loose. One that now answers 404, 410 or
+// 5xx is dead. One the crawl never met as a page, an error or a redirect has no link or sitemap entry leading there;
+// a crawl stopped at --max, kept to one section or past its 500 kept redirects can't tell, so it's a note then. Files
+// and ?query pages, which the crawl doesn't fetch, are left out.
+// https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes
+function crawlStatus(traffic, urls, crawl, notes, finding, fmtN) {
+  const key = u => {
+    try {
+      const x = new URL(u, "https://site.invalid");
+      return slashKey(x.pathname + x.search);
+    } catch {
+      return null;
+    }
+  };
+  const met = new Map([
+    ...(crawl.redirects || []).map(r => [key(r.from), r.status]),
+    ...crawl.pages.map(p => [key(p.url), p.status ?? 200]),
+    ...(crawl.errors || []).map(e => [key(e.url), e.status]),
+  ]);
+  const dead = [],
+    unreached = [];
+  for (const [path, t] of Object.entries(traffic)) {
+    if (!(t.clicks > 0)) continue;
+    const s = met.get(key(path)),
+      clicks = `${fmtN(t.clicks)} click${t.clicks === 1 ? "" : "s"} in Search Console`,
+      row = { url: urls[path] || path, clicks: t.clicks };
+    if (s === 404 || s === 410 || s >= 500) dead.push({ ...row, detail: `answers ${s} · ${clicks}` });
+    else if (
+      s === undefined &&
+      !FILE_EXT.test(path.split("?")[0]) &&
+      (crawl.options?.includeQuery || !path.includes("?"))
+    )
+      unreached.push({ ...row, detail: clicks });
+  }
+  const top = list => list.sort((a, b) => b.clicks - a.clicks).map(({ url, detail }) => ({ url, detail }));
+  finding(
+    "search-page-dead",
+    "URL-07",
+    "high",
+    `${dead.length} page(s) that get search clicks now answer 404, 410 or a server error`,
+    "Search Console shows clicks to these pages, but the crawl found them dead. Every visitor from search now lands on an error, and the page's rankings fade.",
+    "Bring the page back, or 301 it to its closest live page, never just the home page. A 5xx is a server fault to fix (CRAWL-05). A page gone for good with nothing close can stay 404 or 410.",
+    top(dead),
+    "URLs & canonicals",
+  );
+  const partial = crawl.stats?.capped
+    ? "stopped at --max"
+    : crawl.section
+      ? "covered one section"
+      : crawl.redirects?.length >= 500
+        ? "kept only its first 500 redirects"
+        : null;
+  if (partial && unreached.length)
+    notes.push(
+      `${unreached.length} page(s) with search clicks weren't reached by the crawl, which ${partial}, so whether a link leads there wasn't judged, e.g. ${top(unreached)[0].url}.`,
+    );
+  else
+    finding(
+      "search-page-unreached",
+      "LINK-02",
+      "medium",
+      `${unreached.length} page(s) that get search clicks weren't reached by the crawl`,
+      "Search Console shows clicks to these pages, but no link or sitemap entry on the site leads to them, so the crawl never met them. A live one is an orphan that visitors can't browse to; a gone one should redirect.",
+      "Test them: list them for the crawler (old-urls.mjs --google writes the list) and crawl with --urls, then read Search Console again, and the dead ones show as dead. Link each live one from its hub and related pages, and list it in the sitemap.",
+      top(unreached),
+      "Internal linking",
+    );
 }
 
 // Search Console's AI export has the page column, then Impressions, with "~" and "-" downloaded as zeros. Bing doesn't
@@ -156,10 +229,10 @@ function aiReport(rows, metric, host) {
 
 // --site is the other scripts' name for --site-origin.
 const USAGE =
-  "usage: node gsc-import.mjs --pages Pages.csv [--queries Queries.csv] [--page-queries dir/] [--site-origin https://x] [--out seo-audit/gsc.json]\n       node gsc-import.mjs --ai-google Pages.csv [--ai-bing ai-pages.csv] [--site-origin https://x] [--out seo-audit/ai-reports.json]";
+  "usage: node gsc-import.mjs --pages Pages.csv [--queries Queries.csv] [--page-queries dir/] [--site-origin https://x] [--crawl seo-audit/seo-crawl.json] [--out seo-audit/gsc.json]\n       node gsc-import.mjs --ai-google Pages.csv [--ai-bing ai-pages.csv] [--site-origin https://x] [--out seo-audit/ai-reports.json]";
 function main(argv) {
   const args = parseArgs(argv, {
-    flags: ["pages", "queries", "page-queries", "site-origin", "out", "ai-google", "ai-bing"],
+    flags: ["pages", "queries", "page-queries", "site-origin", "out", "ai-google", "ai-bing", "crawl"],
     aliases: { site: "site-origin" },
     positionals: 0,
     usage: USAGE,
@@ -279,12 +352,29 @@ function main(argv) {
     }
   }
 
-  const findings = gscFindings(traffic, pageQueries, urls);
+  let crawl = null;
+  if (typeof args.crawl === "string")
+    try {
+      crawl = JSON.parse(readFileSync(args.crawl, "utf8"));
+    } catch (e) {
+      throw new Fail(`gsc-import: --crawl ${args.crawl} isn't a readable seo-crawl.json (${e.code || e.message}).`);
+    }
+  const notes = [],
+    findings = gscFindings(traffic, pageQueries, urls, crawl, notes);
   mkdirSync(dirname(OUT), { recursive: true });
   writeFileSync(
     OUT,
     JSON.stringify(
-      { source: "search-console", period, traffic, queries, pageQueries, findings, ...(aiReports && { aiReports }) },
+      {
+        source: "search-console",
+        period,
+        traffic,
+        queries,
+        pageQueries,
+        findings,
+        ...(notes.length && { notes }),
+        ...(aiReports && { aiReports }),
+      },
       null,
       2,
     ),
@@ -292,6 +382,7 @@ function main(argv) {
   console.log(
     `gsc-import: ${Object.keys(traffic).length} pages, ${queries.length} queries, ${Object.keys(pageQueries).length} per-page exports, ${findings.length} findings · wrote ${OUT}`,
   );
+  for (const n of notes) console.log("note: " + n);
   return 0;
 }
 
