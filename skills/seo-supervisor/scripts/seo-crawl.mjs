@@ -158,8 +158,8 @@ Data inputs
                              JSON array. An old,new pair (two CSV columns, or from and to in JSON)
                              says where each old address must land
   --old-origin <address>     after a domain move, the old domain, like https://old.example.com:
-                             each --urls path is asked there, and must 301 to its new address or
-                             the same path here
+                             each --urls path is asked there, then on its http:// and www forms,
+                             and must 301 to its new address or the same path here
   --redirect-rules <file>    the site's own redirect rules to test: vercel.json, netlify.toml or a
                              _redirects file (Netlify, Cloudflare Pages). Each fixed path must
                              301 or 308 in one hop to its target. Crawl a server that applies them

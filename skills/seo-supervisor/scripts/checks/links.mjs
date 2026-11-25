@@ -1,6 +1,7 @@
 // @ts-check
 // The crawler's link checks and link data. site is the crawl's context (seo-crawl.mjs).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { isIP } from "node:net";
 import { basename, dirname } from "node:path";
 import { TEMPORARY, clean, homeAlias, isLocal, slashOnly, urlOr } from "../crawl/fetch.mjs";
 import { actionLink, pool } from "../crawl/queue.mjs";
@@ -294,8 +295,13 @@ export async function oldUrls(
   const valid = sources.filter(([o]) => typeof o === "string" && o),
     redirectSources = valid.map(([o]) => o);
   if (redirectSources.length) {
+    // key: the old path with no trailing slash; file: the rules file it came from; form: the old domain's other
+    // form it's asked on.
+    /** @type {{ url: string, key: string, target: string | null, file?: string, form?: string }[]} */
+    const list = [],
+      variants = [];
     const seenR = new Set(),
-      list = []; // { url, key: the old path with no trailing slash, target, file }
+      forms = OLD ? oldForms(OLD) : [];
     for (const [src, to, file] of valid) {
       let x;
       try {
@@ -310,6 +316,7 @@ export async function oldUrls(
         key = p0.replace(/(.)\/$/, "$1") + x.search;
       if (OLD) {
         list.push({ url: OLD + p0 + x.search, key, target, file });
+        for (const form of forms) variants.push({ url: form + p0 + x.search, key, target, form });
         continue;
       }
       for (const path of [p0, alt]) {
@@ -325,6 +332,24 @@ export async function oldUrls(
     // The crawl's pool, read back in order.
     const tested = list.slice(0, 2000),
       answers = await pool(tested, conc, e => follow(e.url).then(r => viaRefresh(r, follow)));
+    // Each other form is tried on its first path; one that doesn't answer was never served and isn't asked again.
+    const probed = new Map(),
+      live = new Set(),
+      silent = [];
+    for (const form of forms) {
+      const e = variants.find(v => v.form === form);
+      if (!e || tested.length >= 2000) break;
+      const r = await follow(e.url).then(x => viaRefresh(x, follow));
+      if (!r.status) silent.push(`${form} (${r.error || "no answer"})`);
+      else {
+        live.add(form);
+        probed.set(e.url, r);
+      }
+    }
+    const asked = variants.filter(v => live.has(v.form)),
+      more = asked.slice(0, 2000 - tested.length);
+    tested.push(...more);
+    answers.push(...(await pool(more, conc, e => probed.get(e.url) ?? follow(e.url).then(x => viaRefresh(x, follow)))));
     // Google may treat old URLs redirected to one irrelevant page, such as the home page, as soft 404s. Any landing on
     // the home page counts, its own addresses aside; another from 5 old paths (local cut-off): merging a few is fine.
     // https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes
@@ -345,6 +370,7 @@ export async function oldUrls(
       if (first(check, ruleKey(c.rule.from)))
         add(check, START_ORIGIN + c.rule.from, `in ${c.rule.file}: ${c.hops.join(" → ")}${c.loop ? ", a loop" : ""}`);
     }
+    const byRules = new Set(once); // keys the rules files' own chains flagged
     // A framework's dev server doesn't run the host's rules, so on this computer a rules file none of whose sources
     // redirected is a note, not one finding per rule.
     const unapplied = new Set();
@@ -365,6 +391,11 @@ export async function oldUrls(
       const r = answers[i],
         u = e.url;
       if (unapplied.has(e.file)) continue;
+      // A path's other forms are reported once a check, and only where its own address wasn't.
+      const flag = (check, detail) => {
+        if (byRules.has(`${check} ${e.key}`)) return;
+        if (first(check, e.key) || !e.form) add(check, u, detail);
+      };
       // The private-address guard refused it before any request.
       if (!r.chain.length && r.error) {
         refused.push(`${u} (${r.error})`);
@@ -389,16 +420,16 @@ export async function oldUrls(
         continue;
       }
       if (r.status >= 400 || r.status === 0) {
-        if (!once.has(`redirect-broken ${e.key}`)) add("redirect-broken", u, trail + (r.error ? ` (${r.error})` : ""));
+        flag("redirect-broken", trail + (r.error ? ` (${r.error})` : ""));
         continue;
       }
-      if (r.chain.length > 2 && !once.has(`redirect-chain ${e.key}`)) add("redirect-chain", u, trail);
+      if (r.chain.length > 2) flag("redirect-chain", trail);
       if (
         r.chain.some(
           (c, i) => (TEMPORARY.has(c.status) || c.refresh > 0) && !slashOnly(c.url, r.chain[i + 1]?.url ?? r.finalUrl),
         )
       )
-        add("old-url-temporary", u, trail);
+        flag("old-url-temporary", trail);
       const fin = toCrawl(r.finalUrl);
       if (r.status !== 200) continue;
       if (slashOnly(u, fin)) {
@@ -415,14 +446,23 @@ export async function oldUrls(
         if (!isHomePath(from) && !homeAlias(from) && first("old-url-to-home", e.key)) add("old-url-to-home", u, trail);
         continue;
       }
+      if (e.form) continue;
       if (!e.target) (landed.get(fin) || landed.set(fin, new Set()).get(fin)).add(e.key);
       moved.push([e, fin]);
     }
     notes.push(
       OLD
-        ? `Tested ${tested.length} old URLs on ${OLD}.`
+        ? `Tested ${tested.length - more.length} old URLs on ${OLD}${more.length ? `, and ${more.length} on its other forms (${forms.filter(f => more.some(v => v.form === f)).join(", ")})` : ""}.`
         : `Tested ${tested.length} old/redirect URLs, each with and without a trailing slash.`,
     );
+    if (silent.length)
+      notes.push(
+        `The old domain's other form(s) ${silent.join(", ")} didn't answer, so their paths weren't asked. That's fine for a form the old site never served.`,
+      );
+    if (more.length < asked.length)
+      notes.push(
+        `The old domain's other forms were asked for ${more.length} of ${asked.length} addresses: the crawl tests 2,000 old addresses at most, the old domain's own first.`,
+      );
     if (refused.length)
       notes.push(
         `${refused.length} old URL(s) weren't asked, since the address isn't public or can't be reached safely, e.g. ${quote(refused[0])}.`,
@@ -455,7 +495,7 @@ async function viaRefresh(r, follow) {
 }
 
 // Pages still naming the old domain after a move. The guide names internal links and hreflang; og:url and JSON-LD
-// are links too. A move between www, http and https on one of the site's own hosts has no other domain to look for.
+// are links too. An http to https move on one of the site's own hosts has no other domain to look for.
 // https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes
 export function oldDomainNamed(site, OLD) {
   const { htmlPages, add, startOrigin, expectOrigin, bareHost } = site;
@@ -481,6 +521,17 @@ export function oldDomainNamed(site, OLD) {
     const eg = [...links, ...hreflang.map(([, u]) => u), og, ...schema].find(Boolean);
     if (eg) add("old-domain-named", p.finalUrl, `${old} in ${new Intl.ListFormat("en-GB").format(where)}, e.g. ${eg}`);
   }
+}
+
+// The old origin's other forms, http:// and the www or bare host, which Google's guide has verified and moved too.
+// None for an IP address, a single-label host or a port.
+// https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes#prepare-new-site
+function oldForms(old) {
+  const o = new URL(old),
+    h = o.hostname;
+  if (o.port || isIP(h) || !h.includes(".")) return [];
+  const other = h.startsWith("www.") ? h.slice(4) : "www." + h;
+  return [...new Set([`http://${h}`, `${o.protocol}//${other}`, `http://${other}`])].filter(f => f !== o.origin);
 }
 
 // Each moved page against its old page, by path, from the newest earlier crawl that has it. Lost is a title or H1 the

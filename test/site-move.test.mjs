@@ -512,13 +512,14 @@ test("--old-origin asks each old path on the old domain, which must redirect to 
     all,
     follow: async u => {
       asked.push(u);
+      if (!u.startsWith(OLD + "/")) return { status: 0, error: "ENOTFOUND", chain: [{ url: u, status: 0 }] };
       return u.endsWith("/g") ? { status: 0, error: "old.example isn't a public address", chain: [] } : follow(u);
     },
   });
   assert.deepEqual(
-    asked,
+    asked.slice(0, 7),
     ["/a", "/b", "/c", "/d", "/e", "/f", "/g"].map(p => OLD + p),
-    "the old domain only, each path as listed",
+    "the old domain first, each path as listed",
   );
   const urls = k => (r.findings.get(k)?.evidence || []).map(e => e.url);
   assert.deepEqual(urls("redirect-wrong-target"), [OLD + "/b"]);
@@ -534,6 +535,55 @@ test("--old-origin asks each old path on the old domain, which must redirect to 
     r.notes.join("\n"),
   );
   assert.deepEqual(all, [], "the old domain's answers stay out of this site's records");
+});
+
+test("--old-origin also asks each path's http:// and www forms, and skips a form that doesn't answer", async () => {
+  const asked = [];
+  const r = await run(
+    ["/a", "/b"],
+    {},
+    {
+      oldOrigin: OLD,
+      follow: async u => {
+        asked.push(u);
+        const x = new URL(u),
+          to = O + x.pathname;
+        if (x.host === "www.old.example" && x.protocol === "http:")
+          return { status: 0, error: "ENOTFOUND", chain: [{ url: u, status: 0 }], finalUrl: u };
+        if (u === "http://old.example/a")
+          return {
+            status: 200,
+            finalUrl: to,
+            chain: [
+              { url: u, status: 301 },
+              { url: OLD + "/a", status: 301 },
+              { url: to, status: 200 },
+            ],
+          };
+        if (u === "https://www.old.example/a" || u === "http://old.example/b" || u === "https://www.old.example/b")
+          return { status: 200, finalUrl: u, chain: [{ url: u, status: 200 }] };
+        return {
+          status: 200,
+          finalUrl: to,
+          chain: [
+            { url: u, status: 301 },
+            { url: to, status: 200 },
+          ],
+        };
+      },
+    },
+  );
+  const urls = k => (r.findings.get(k)?.evidence || []).map(e => e.url);
+  assert.deepEqual(urls("redirect-chain"), ["http://old.example/a"]);
+  assert.deepEqual(
+    urls("old-url-not-redirected"),
+    ["https://www.old.example/a", "http://old.example/b"],
+    "each path once a check",
+  );
+  assert.ok(!r.findings.has("redirect-broken"), "a form that doesn't answer isn't broken");
+  assert.equal(asked.filter(u => u.startsWith("http://www.")).length, 1, "tried once, then left");
+  assert.match(r.notes.join("\n"), /Tested 2 old URLs on https:\/\/old\.example, and 4 on its other forms/);
+  assert.match(r.notes.join("\n"), /http:\/\/www\.old\.example \(ENOTFOUND\) didn't answer/);
 });
 
 test("--old-origin end to end: the old server is asked, and its redirects are judged against the crawled site", async () => {
