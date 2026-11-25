@@ -216,3 +216,14 @@ test("MAP-07's rule text names the check, says it can be turned off, and keeps i
   assert.match(myth, /^- llms\.txt, Markdown copies/, "the myth line is there");
   assert.match(myth, /MAP-07/, "and says why the audit still reports a missing one");
 });
+
+test("an llms.txt link the server rate-limits (503 with Retry-After) isn't called broken", async () => {
+  const r = await crawlSite(
+    { "/llms.txt": file("text/plain; charset=utf-8", "# Northwind\n\n- [Busy](https://site.example/busy/): busy\n") },
+    {
+      before: (req, res) =>
+        req.url.startsWith("/busy") && (res.writeHead(503, { "Retry-After": "0" }).end("busy"), true),
+    },
+  );
+  assert.ok(!findingOf(r, "llms-txt-links"), JSON.stringify(findingOf(r, "llms-txt-links")?.evidence));
+});

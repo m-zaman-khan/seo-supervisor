@@ -5,6 +5,7 @@ import { pool } from "../crawl/queue.mjs";
 import { quote } from "../lib/findings.mjs";
 import { tagsOf } from "../lib/html.mjs";
 import { challengeOf } from "./bots.mjs";
+import { rateLimited } from "./crawl.mjs";
 
 const noindexed = r =>
   /\b(noindex|none)\b/i.test(r.headers?.get?.("x-robots-tag") || "") ||
@@ -65,7 +66,7 @@ async function llmsLinks(body, { at, origin, pages, follow, toCrawl, conc, add, 
   const asked = new Map(await pool(ask.slice(0, LLMS_ASK), conc, async u => [u, await follow(u)]));
   for (const [u, href] of own) {
     const r = pages.get(u) ?? asked.get(u);
-    if (!r || r.status === 429 || (r.headers && challengeOf(r))) continue;
+    if (!r || rateLimited(r) || (r.headers && challengeOf(r))) continue;
     if (!r.status || r.status >= 400)
       add("llms-txt-links", at, `links to ${href}: ${r.status ? `status ${r.status}` : `no answer (${r.error})`}`);
     else if (r.chain?.length > 1) add("llms-txt-links", at, `links to ${href}, which redirects to ${r.finalUrl}`);
