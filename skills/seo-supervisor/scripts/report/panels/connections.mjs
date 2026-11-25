@@ -1,7 +1,7 @@
 // @ts-check
 // Panels from connected services: their reports, the change check and the new searches.
 import { fmtDate, num, obj, plural, isCount, isText } from "../format.mjs";
-import { isoDates } from "../traffic.mjs";
+import { byPath, isoDates } from "../traffic.mjs";
 import { periodOf } from "../sources.mjs";
 
 export function connectionPanels({ raw }) {
@@ -200,5 +200,48 @@ export function connectionPanels({ raw }) {
       ],
     };
   };
-  return { connections, changeCheck, newSearches, bingView };
+  // Pages with GAP_CLICKS or more clicks on one engine and no row on the other. Each side keeps its own dates and the
+  // totals aren't set side by side: the engines count differently.
+  const GAP_CLICKS = 10; // local cut-off
+  const engineGaps = () => {
+    const google = obj(raw.traffic),
+      b = obj(bing?.traffic);
+    if (!google || !b || !Object.keys(google).length || !Object.keys(b).length) return null;
+    const clicks = t => (Number.isFinite(t?.clicks) ? t.clicks : 0);
+    const strong = (mine, theirs, name) =>
+      Object.entries(mine)
+        .filter(([p, t]) => clicks(t) >= GAP_CLICKS && !byPath(theirs, p))
+        .sort((x, y) => clicks(y[1]) - clicks(x[1]))
+        .slice(0, 10)
+        .map(([p, t]) => [
+          { code: p },
+          `${plural(clicks(t), "click")} · ${plural(Number(t.impressions) || 0, "impression")} on ${name}`,
+        ]);
+    const onGoogle = strong(google, b, "Google"),
+      onBing = strong(b, google, "Bing");
+    if (!onGoogle.length && !onBing.length) return null;
+    const gWhen = isText(raw.trafficPeriod) ? ` (${raw.trafficPeriod.toLowerCase()})` : "",
+      bWhen = isoDates(bing) ? ` (${isoDates(bing)})` : "";
+    return {
+      tab: "search-ai",
+      cls: "enginegaps",
+      title: "Google vs Bing",
+      blocks: [
+        {
+          p: `Pages with ${GAP_CLICKS} or more clicks on one engine (our own line) that the other engine's page list doesn't have: Search Console${gWhen}, Bing Webmaster Tools${bWhen}. A page one engine sends people to and the other doesn't show is worth a look in the other's own tool. The totals aren't compared, as the engines count differently. Information only.`,
+        },
+        onGoogle.length && {
+          sub: `Shown on Google, not on Bing (${onGoogle.length})`,
+          heading: "Shown on Google, not on Bing",
+          blocks: [{ rows: onGoogle }],
+        },
+        onBing.length && {
+          sub: `Shown on Bing, not on Google (${onBing.length})`,
+          heading: "Shown on Bing, not on Google",
+          blocks: [{ rows: onBing }],
+        },
+      ],
+    };
+  };
+  return { connections, changeCheck, newSearches, bingView, engineGaps };
 }

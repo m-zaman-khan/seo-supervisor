@@ -135,6 +135,43 @@ test("Bing's own view: pages in its index over time, the sitemaps it knows and i
   assert.equal(connectionPanels({ raw: { bing: { traffic: {} } } }).bingView(), null);
 });
 
+test("Google vs Bing: pages strong on one engine that the other lists nothing for, each with its own dates", () => {
+  const raw = {
+    trafficPeriod: "Last 90 days, 2026-08-24 to 2026-11-21",
+    traffic: {
+      "/pricing/": { clicks: 40, impressions: 900 },
+      "/guide/": { clicks: 12, impressions: 300 },
+      "/both/": { clicks: 50, impressions: 800 },
+      "/few/": { clicks: 9, impressions: 400 },
+      "/<b>x</b>": { clicks: 10, impressions: 10 },
+    },
+    bing: {
+      period: { from: "2026-08-20", to: "2026-11-23" },
+      traffic: {
+        "/both": { clicks: 3, impressions: 40 },
+        "/bing-only/": { clicks: 15, impressions: 200 },
+        "/guide/": { clicks: 0, impressions: 5 },
+      },
+    },
+  };
+  const { engineGaps } = connectionPanels({ raw });
+  const { html, md } = draw(engineGaps());
+  assert.match(md, /^## Google vs Bing/);
+  assert.match(md, /10 or more clicks on one engine \(our own line\)/);
+  assert.match(md, /last 90 days, 2026-08-24 to 2026-11-21/);
+  assert.match(md, /2026-08-20 to 2026-11-23/);
+  const google = md.slice(md.indexOf("### Shown on Google"), md.indexOf("### Shown on Bing"));
+  assert.match(google, /- `\/pricing\/` 40 clicks · 900 impressions on Google\n- `\/<b>x<\/b>` 10 clicks/);
+  assert.doesNotMatch(
+    google,
+    /\/both\/|\/guide\/|\/few\//,
+    "Bing lists /both (no slash) and /guide/; /few/ is under 10",
+  );
+  assert.match(md.slice(md.indexOf("### Shown on Bing")), /- `\/bing-only\/` 15 clicks · 200 impressions on Bing/);
+  assert.ok(!html.includes("<b>x</b>"));
+  assert.equal(connectionPanels({ raw: { traffic: raw.traffic } }).engineGaps(), null, "needs both engines");
+});
+
 test("each data panel is null when its data is missing or empty", () => {
   const empty = {
     logScan: { bots: {}, aiReferrals: {}, googleReferrals: null, repeated404s: [] },
