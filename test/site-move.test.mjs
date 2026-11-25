@@ -22,9 +22,9 @@ const store = () => {
     },
   };
 };
-// routes: path -> [status, target path]; any other path answers 200 itself.
+// routes: URL or path -> [status, target]; any other URL answers 200 itself.
 const stubFollow = routes => async u => {
-  const r = routes[new URL(u).pathname];
+  const r = routes[u] ?? routes[new URL(u).pathname];
   if (!r) return { status: 200, finalUrl: u, chain: [{ url: u, status: 200 }] };
   const to = new URL(r[1], u).href;
   return {
@@ -202,8 +202,9 @@ test("a new page that lost its old page's title, H1, structured data or indexing
 
 const html = (title, h1 = title, body = "") =>
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title></head><body><main>${h1 ? `<h1>${h1}</h1>` : ""}<p>${"Boiler repairs and servicing across the city, with a written price first. ".repeat(8)}</p>${body}</main></body></html>`;
-// Pages ({ "/path/": html }) served from a temp folder, with redirects ({ path: [status, to] }), crawled as O.
-async function crawl(pages, redirects, args, out = join(tmp(), "seo-crawl.json")) {
+// Pages ({ "/path/": html }) served from a temp folder, with redirects ({ path: [status, to] }), crawled as O. started
+// gets the server's address before the crawl.
+async function crawl(pages, redirects, args, out = join(tmp(), "seo-crawl.json"), started = u => u) {
   const dir = tmp();
   for (const [p, body] of Object.entries(pages)) {
     mkdirSync(join(dir, p), { recursive: true });
@@ -218,6 +219,7 @@ async function crawl(pages, redirects, args, out = join(tmp(), "seo-crawl.json")
       return true;
     },
   });
+  started(site.url);
   try {
     await node([join(SCRIPTS, "seo-crawl.mjs"), "--url", site.url, "--site-origin", O, "--out", out, ...args]);
   } finally {
@@ -252,6 +254,88 @@ test("the crawl compares a moved page with the old page in the crawl it replaces
     [["/boilers/", "replaces /boilers.html; lost the H1, Product structured data"]],
   );
   assert.ok(existsSync(join(out, "..", "history", "2026-10-01-seo-crawl.json")), "the replaced crawl is in history/");
+});
+
+const OLD = "https://old.example";
+test("--old-origin asks each old path on the old domain, which must redirect to the same path or its new URL", async () => {
+  const asked = [],
+    all = [];
+  const routes = {
+    [OLD + "/a"]: [301, O + "/a"],
+    [OLD + "/b"]: [301, O + "/"],
+    [OLD + "/d"]: [301, O + "/new-d"],
+    [OLD + "/e"]: [302, O + "/e"],
+    [OLD + "/f"]: [301, O + "/f"],
+  };
+  const follow = stubFollow(routes);
+  const r = await run(["/a", "/b", "/c", "/d,/new-d", "/e", `${OLD}/f`, "/g"], routes, {
+    oldOrigin: OLD,
+    all,
+    follow: async u => {
+      asked.push(u);
+      return u.endsWith("/g") ? { status: 0, error: "old.example isn't a public address", chain: [] } : follow(u);
+    },
+  });
+  assert.deepEqual(
+    asked,
+    ["/a", "/b", "/c", "/d", "/e", "/f", "/g"].map(p => OLD + p),
+    "the old domain only, each path as listed",
+  );
+  const urls = k => (r.findings.get(k)?.evidence || []).map(e => e.url);
+  assert.deepEqual(urls("redirect-wrong-target"), [OLD + "/b"]);
+  assert.match(
+    r.findings.get("redirect-wrong-target").evidence[0].detail,
+    /site\.example\/, not https:\/\/site\.example\/b$/,
+  );
+  assert.deepEqual(urls("old-url-not-redirected"), [OLD + "/c"]);
+  assert.deepEqual(urls("old-url-temporary"), [OLD + "/e"]);
+  assert.ok(!r.findings.has("redirect-broken"), "a refused address isn't an error page");
+  assert.ok(
+    r.notes.some(n => /old\.example\/g/.test(n) && /public address/.test(n)),
+    r.notes.join("\n"),
+  );
+  assert.deepEqual(all, [], "the old domain's answers stay out of this site's records");
+});
+
+test("--old-origin end to end: the old server is asked, and its redirects are judged against the crawled site", async () => {
+  const dir = tmp(),
+    list = join(tmp(), "old.txt");
+  writeFileSync(list, "/a/\n/c/\n");
+  let newOrigin = "";
+  const old = await serve(dir, {
+    before(req, res) {
+      if (req.url === "/a/") res.writeHead(301, { Location: newOrigin + "/a/" }).end();
+      else res.writeHead(200, { "Content-Type": "text/html" }).end(html("Old page C"));
+      return true;
+    },
+  });
+  try {
+    const r = await crawl(
+      { "/": html("Boiler repairs in Leeds", undefined, '<a href="/a/">A</a>'), "/a/": html("Boilers") },
+      {},
+      ["--urls", list, "--old-origin", old.url],
+      undefined,
+      u => (newOrigin = u),
+    );
+    const urls = k => (r.findings.find(f => f.check === k)?.evidence || []).map(e => e.url);
+    assert.deepEqual(urls("old-url-not-redirected"), [old.url + "/c/"]);
+    assert.deepEqual(urls("redirect-wrong-target"), []);
+    assert.match(r.notes.join("\n"), new RegExp(`Tested 2 old URLs on ${old.url.replace(/[.]/g, "\\.")}`));
+  } finally {
+    await old.close();
+  }
+});
+
+test("--old-origin needs --urls, and a full address that isn't the crawled site", async () => {
+  for (const [args, why] of [
+    [["--old-origin", OLD], /--old-origin needs --urls/],
+    [["--old-origin", "old.example", "--urls", "x.txt"], /--old-origin needs a full web address/],
+  ])
+    await assert.rejects(
+      node([join(SCRIPTS, "seo-crawl.mjs"), "--url", "http://127.0.0.1:9", ...args], { cwd: tmp() }),
+      e => e.code === 2 && why.test(e.stderr),
+      args.join(" "),
+    );
 });
 
 test("with no earlier crawl of the old pages, a note says the pages weren't compared", async () => {

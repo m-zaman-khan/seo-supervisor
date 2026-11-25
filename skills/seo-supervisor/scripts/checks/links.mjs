@@ -5,6 +5,7 @@ import { basename, dirname } from "node:path";
 import { TEMPORARY, homeAlias, isLocal, slashOnly, urlOr } from "../crawl/fetch.mjs";
 import { pool } from "../crawl/queue.mjs";
 import { FILE_EXT } from "../lib/html.mjs";
+import { loopback } from "../lib/net.mjs";
 import { checkOutbound } from "./outbound.mjs";
 import { hasName } from "./crawl.mjs";
 import { pageRank, scale as strengthScale } from "./link-strength.mjs";
@@ -117,9 +118,14 @@ export async function slashStyle(site, SLASH) {
 }
 
 // Old URLs and redirect sources (URL-07), from --urls and --next-manifest, each tried with and without a trailing
-// slash; their records join site.all. An old,new pair names where the old URL must land. earlier() gives the earlier
-// crawls, newest first, whose pages the moved ones are compared with. Returns the sources read.
-export async function oldUrls(site, { urlList: URL_LIST, nextManifest: NEXT_MANIFEST, earlier = () => [] }) {
+// slash; their records join site.all. An old,new pair names where the old URL must land. With oldOrigin (a domain
+// move), each path is asked on the old domain as listed, and must land on its new URL or the same path here; those
+// answers stay out of site.all, whose records are matched by path. earlier() gives the earlier crawls, newest first,
+// whose pages the moved ones are compared with. Returns the sources read.
+export async function oldUrls(
+  site,
+  { urlList: URL_LIST, nextManifest: NEXT_MANIFEST, oldOrigin: OLD = null, earlier = () => [] },
+) {
   const { pages, all, byPage, home, start, add, evalRules, notes, follow, toCrawl, ignoreNoindex } = site;
   const { startOrigin: START_ORIGIN, conc: CONC } = site;
   const sources = []; // [old URL, its new URL or null]
@@ -144,7 +150,7 @@ export async function oldUrls(site, { urlList: URL_LIST, nextManifest: NEXT_MANI
         );
       else
         sources.push(
-          ...parseCsv("old,new\n" + raw.replace(/^﻿/, ""))
+          ...parseCsv("old,new\n" + raw.replace(/^\uFEFF/, ""))
             .map(r => [r.old, newUrl(r.new)])
             .filter(([o]) => !o.startsWith("#") && !/^(url|source|from|old)$/i.test(o)),
         );
@@ -175,10 +181,14 @@ export async function oldUrls(site, { urlList: URL_LIST, nextManifest: NEXT_MANI
         continue;
       }
       const t = to && urlOr(to, START_ORIGIN),
-        target = t ? toCrawl(t.href) : null;
+        target = t ? toCrawl(t.href) : OLD ? START_ORIGIN + x.pathname + x.search : null;
       const p0 = x.pathname,
         alt = p0 === "/" ? p0 : p0.endsWith("/") ? p0.slice(0, -1) : p0 + "/",
         key = p0.replace(/(.)\/$/, "$1") + x.search;
+      if (OLD) {
+        list.push({ url: OLD + p0 + x.search, key, target });
+        continue;
+      }
       for (const path of [p0, alt]) {
         const full = START_ORIGIN + path + x.search;
         if (!seenR.has(full)) {
@@ -187,8 +197,10 @@ export async function oldUrls(site, { urlList: URL_LIST, nextManifest: NEXT_MANI
         }
       }
     }
+    // The old domain is often production: at most 4 requests at once there, as for any server but this machine.
+    const conc = OLD && !loopback(new URL(OLD).hostname) ? Math.min(CONC, 4) : CONC;
     const tested = list.slice(0, 2000),
-      answers = await pool(tested, CONC, e => follow(e.url)); // the crawl's pool, read back in order
+      answers = await pool(tested, conc, e => follow(e.url)); // the crawl's pool, read back in order
     // Google may treat old URLs redirected to one irrelevant page, such as the home page, as soft 404s. Each old URL
     // landing on the home page is flagged, the home page's own addresses aside. Another page is flagged once 5 old
     // paths land there (a local threshold), since merging a few pages into one is fine.
@@ -198,12 +210,18 @@ export async function oldUrls(site, { urlList: URL_LIST, nextManifest: NEXT_MANI
     const once = new Set(), // check and old path, so both slash forms are flagged once
       first = (check, key) => !once.has(`${check} ${key}`) && !!once.add(`${check} ${key}`);
     const landed = new Map(), // final URL -> old paths
-      moved = []; // [entry, final URL]
+      moved = [],
+      refused = [];
     for (const [i, e] of tested.entries()) {
       const r = answers[i],
         u = e.url;
+      // The private-address guard refused it before any request.
+      if (!r.chain.length && r.error) {
+        refused.push(`${u} (${r.error})`);
+        continue;
+      }
       // Kept with the crawl's records so the report lists it; links-import.mjs and seo-diff.mjs read it from there.
-      if (!pages.has(u))
+      if (!OLD && !pages.has(u))
         all.push({ url: u, status: r.status, finalUrl: r.finalUrl, chain: r.chain, error: r.error || null });
       const trail = r.chain.map(c => c.status).join(" → ") + ` → ${r.finalUrl}`;
       if (r.status >= 400 || r.status === 0) {
@@ -232,7 +250,15 @@ export async function oldUrls(site, { urlList: URL_LIST, nextManifest: NEXT_MANI
       if (!e.target) (landed.get(fin) || landed.set(fin, new Set()).get(fin)).add(e.key);
       moved.push([e, fin]);
     }
-    notes.push(`Tested ${tested.length} old/redirect URLs, each with and without a trailing slash.`);
+    notes.push(
+      OLD
+        ? `Tested ${tested.length} old URLs on ${OLD}.`
+        : `Tested ${tested.length} old/redirect URLs, each with and without a trailing slash.`,
+    );
+    if (refused.length)
+      notes.push(
+        `${refused.length} old URL(s) weren't asked, since the address isn't public or can't be reached safely, e.g. ${quote(refused[0])}.`,
+      );
     for (const [to, from] of landed)
       if (from.size >= 5)
         add(

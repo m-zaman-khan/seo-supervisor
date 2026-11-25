@@ -669,15 +669,15 @@ export const CHECKS = {
     "URL-07",
     "high",
     n => `${n} old URL(s) still answer with their own page instead of redirecting`,
-    "The list pairs each of these old URLs with a new one, but the old URL still shows a page. Search engines keep both, and the old page's links and rankings don't move to the new one.",
+    "Each of these old URLs has a new URL (its pair in the list, or after a domain move the same path on the new domain), but the old URL still shows a page. Search engines keep both, and the old page's links and rankings don't move to the new one.",
     "Add a 301 or 308 from each old URL to its new URL, in one hop, and keep it for at least a year.",
   ],
   "redirect-wrong-target": [
     "URL-07",
     "medium",
     n => `${n} old URL(s) redirect somewhere other than their new URL`,
-    "The list pairs each of these old URLs with a new one, but the redirect lands on a different page, so visitors and search engines don't reach the page meant to replace the old one.",
-    "Point each redirect at the new URL in the list, in one hop. If the list is out of date, fix the list.",
+    "Each of these old URLs has a new URL (its pair in the list, or after a domain move the same path on the new domain), but the redirect lands on a different page, so visitors and search engines don't reach the page meant to replace the old one.",
+    "Point each redirect at its new URL, in one hop. After a domain move, redirect every path to the same path on the new domain, unless the list maps it elsewhere. If the list is out of date, fix the list.",
   ],
   "moved-page-lost": [
     "URL-07",

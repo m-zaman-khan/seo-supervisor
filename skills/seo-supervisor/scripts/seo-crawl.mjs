@@ -130,6 +130,9 @@ Data inputs
   --urls <file>              old addresses or redirect sources to test: one per line, a CSV or a
                              JSON array. An old,new pair (two CSV columns, or from and to in JSON)
                              says where each old address must land
+  --old-origin <address>     after a domain move, the old domain, like https://old.example.com:
+                             each --urls path is asked there, and must 301 to its new address or
+                             the same path here
   --next-manifest <file>     test every fixed-path redirect in a Next.js build's
                              .next/routes-manifest.json
   --gsc-indexing <file>      Search Console's Page indexing export (its Chart.csv): Google's
@@ -151,6 +154,7 @@ const FLAGS = [
   "banned",
   "verify",
   "urls",
+  "old-origin",
   "next-manifest",
   "psi-endpoint",
   "crux-endpoint",
@@ -200,9 +204,16 @@ await runMain(() => {
     for (const k of ["urls", "next-manifest"])
       if (k in a) no(k, "tests redirects, which a build folder doesn't have. Crawl the running site with it instead.");
   }
-  for (const k of ["url", "site-origin"])
+  for (const k of ["url", "site-origin", "old-origin"])
     if (k in a && !(URL.canParse(a[k]) && /^https?:$/.test(new URL(a[k]).protocol)))
       no(k, `needs a full web address, like http://localhost:3000 (got “${a[k]}”).`);
+  if ("old-origin" in a && typeof a.urls !== "string" && typeof a["next-manifest"] !== "string")
+    no("old-origin", "needs --urls: the old addresses to ask the old domain for.");
+  if (
+    "old-origin" in a &&
+    [a.url, a["site-origin"]].some(u => u && new URL(u).origin === new URL(a["old-origin"]).origin)
+  )
+    no("old-origin", "is the site being crawled; give the old domain the site moved from.");
   for (const k of ["max", "concurrency"])
     if (k in a && !/^[1-9]\d*$/.test(a[k]))
       no(k, `needs a whole number of 1 or more, like --${k} ${k === "max" ? 1000 : 4}.`);
@@ -251,6 +262,7 @@ const BANNED = typeof args.banned === "string" ? new RegExp(args.banned, "i") : 
 const VERIFY = typeof args.verify === "string" ? new RegExp(args.verify, "i") : null;
 const URL_LIST = typeof args.urls === "string" ? args.urls : null;
 const NEXT_MANIFEST = typeof args["next-manifest"] === "string" ? args["next-manifest"] : null;
+const OLD_ORIGIN = typeof args["old-origin"] === "string" ? new URL(args["old-origin"]).origin : null;
 // Locally the server's own speed is the limit, so 8 at once; 4 against any other server.
 const CONC = Number(args.concurrency || (loopback(START.hostname) ? 8 : 4));
 const SLASH = ["always", "never"].includes(args["trailing-slash"]) ? args["trailing-slash"] : "auto";
@@ -531,7 +543,12 @@ const earlier = () => {
       .reverse(),
   ];
 };
-const redirectSources = await oldUrls(site, { urlList: URL_LIST, nextManifest: NEXT_MANIFEST, earlier });
+const redirectSources = await oldUrls(site, {
+  urlList: URL_LIST,
+  nextManifest: NEXT_MANIFEST,
+  oldOrigin: OLD_ORIGIN,
+  earlier,
+});
 
 // ---------- live origin: certificate, http→https and other-host redirects, HSTS ----------
 // One deeper page tests whether the other host's redirect keeps the path.
