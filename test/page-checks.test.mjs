@@ -607,3 +607,9 @@ test("the crawl flags each check on its own page, at low severity under the owni
     "the rest of the spam policies still can't be crawled, so it never passes",
   );
 });
+
+test("hashRoutes: a jump link to an id on the page, or #p1, isn't a page number", () => {
+  assert.equal(hashRoutes('<a href="#p1">1</a> <a href="#p2">2</a> <p id="p1">One</p>'), null);
+  assert.equal(hashRoutes('<a href="#page2">2</a> <h2 id="page2">Two</h2>'), null);
+  assert.equal(hashRoutes('<a href="#/page/2">2</a>'), "page numbers after a # (#/page/2)");
+});

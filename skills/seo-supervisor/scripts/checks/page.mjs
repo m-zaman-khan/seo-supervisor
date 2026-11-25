@@ -193,7 +193,7 @@ export function backTrap(html) {
 // https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics
 // https://developers.google.com/search/docs/specialty/ecommerce/pagination-and-incremental-page-loading
 // https://developers.google.com/search/blog/2017/12/rendering-ajax-crawling-pages
-const PAGE_HASH = /^#!?\/?(?:page|p|pg|paged)[=\/:_-]?\d+\/?$/i,
+const PAGE_HASH = /^#!?\/?(?:page|pg|paged)[=\/]\d+\/?$/i,
   VIEW_HASH = /^#(?:!\/?|\/)[^\s/]/;
 export function hashRoutes(html) {
   const h = strip(html),
