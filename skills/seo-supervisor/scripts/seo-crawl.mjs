@@ -67,7 +67,7 @@ import {
   contentChecks,
   localData,
 } from "./checks/site-content.mjs";
-import { hygieneChecks, markdownCheck } from "./checks/site-hygiene.mjs";
+import { hygieneChecks, markdownCheck, markdownCopies } from "./checks/site-hygiene.mjs";
 import { checkCoverage } from "./checks/coverage.mjs";
 import { checkLanguages, otherSiteTargets, linksBack } from "./checks/hreflang.mjs";
 import { checkLive } from "./checks/tls.mjs";
@@ -455,7 +455,7 @@ if (crawler.actions.length)
   );
 
 // Soft 404, llms.txt, Markdown, security.txt and the home page's security headers.
-const mdHome = await probeSite({
+const { mdHome, llmsMarkdown } = await probeSite({
   start: START,
   startOrigin: START_ORIGIN,
   expectOrigin: EXPECT_ORIGIN,
@@ -1046,6 +1046,7 @@ linkedOnce(site, { section: SECTION, capped });
 await hygieneChecks(site, UA);
 
 await markdownCheck(site, { mdHome, renderSample });
+await markdownCopies(site, { llmsMarkdown });
 
 linkStrength(site, { section: SECTION, capped });
 

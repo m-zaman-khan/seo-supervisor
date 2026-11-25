@@ -455,6 +455,14 @@ export const PLACEHOLDER_IMG =
 // unregistered shortcode as plain text. A tag named in a sentence ("one <h1> per page") has no attributes or closing
 // tag, so it doesn't count.
 // https://developer.wordpress.org/apis/shortcode/
+export const SHORTCODE = new RegExp(
+  [
+    String.raw`\[\/?(?:vc|et_pb|fusion|av|cs|ux|mk|tatsu)_[\w-]+(?:\s[^\]]{0,80})?\]`,
+    String.raw`\[(?:contact-form-7|wpforms|gravityforms?|gallery|caption|embed|playlist|rev_slider|elementor-template|woocommerce_\w+)\b[^\]]{0,80}\]`,
+    String.raw`\[[a-z][\w-]{1,40}\s+[a-z][\w-]*=(?:"[^"\]]*"|'[^'\]]*'|[^\s\]]+)[^\]]{0,80}\]`,
+    String.raw`\[\/[a-z][\w-]{1,40}\]`,
+  ].join("|"),
+);
 const MARKUP = new RegExp(
   [
     String.raw`\*\*[^\s*][^*]{0,60}?[^\s*]\*\*`,
@@ -462,10 +470,7 @@ const MARKUP = new RegExp(
     String.raw`(?:^|(?<=\s))#{2,6} [A-ZÀ-ÖØ-Þ]\S*(?: \S+){0,2}|\`\`\``,
     String.raw`<(?<tag>p|div|span|strong|em|li|a|h[1-6]|blockquote|td)\b[^<>]{0,100}>[^<>]{1,200}<\/\k<tag>>`,
     String.raw`<(?:a|img|div|span|p|iframe|section)\s+(?:href|src|class|style|id)\s*=\s*["'][^<>]{0,100}>`,
-    String.raw`\[\/?(?:vc|et_pb|fusion|av|cs|ux|mk|tatsu)_[\w-]+(?:\s[^\]]{0,80})?\]`,
-    String.raw`\[(?:contact-form-7|wpforms|gravityforms?|gallery|caption|embed|playlist|rev_slider|elementor-template|woocommerce_\w+)\b[^\]]{0,80}\]`,
-    String.raw`\[[a-z][\w-]{1,40}\s+[a-z][\w-]*=(?:"[^"\]]*"|'[^'\]]*'|[^\s\]]+)[^\]]{0,80}\]`,
-    String.raw`\[\/[a-z][\w-]{1,40}\]`,
+    SHORTCODE.source,
   ].join("|"),
 );
 export const unrenderedMarkup = text => text.match(MARKUP)?.[0].slice(0, 80) ?? null;

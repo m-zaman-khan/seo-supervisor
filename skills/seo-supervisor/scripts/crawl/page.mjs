@@ -479,7 +479,8 @@ export function analyze(url, html, headers, xRobotsLines, site) {
   const canon = canonicalsOf(googleHeadLinks, headers.get("link"), url, base),
     short = headLinks.find(l => relIs(l, "shortlink") && l.href)?.href;
   const snippetCaps = directives.flatMap(r => /^max-snippet:(\d+)$/.exec(r)?.[1] ?? []).map(Number),
-    snip = snippetBlocks(body);
+    snip = snippetBlocks(body),
+    mdAlt = headLinks.find(l => relIs(l, "alternate") && /^text\/(x-)?markdown\b/i.test(l.type || "") && l.href)?.href;
   const rec = {
     base,
     title: titleM ? textOf(titleM[1]) : null,
@@ -510,6 +511,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     headerRules,
     canonicals: canon.list,
     hreflang,
+    markdownAlt: mdAlt ? (resolve(mdAlt)?.href ?? null) : null,
     products,
     amounts,
     nosnippet: directives.some(r => r === "nosnippet" || r === "max-snippet:0"),

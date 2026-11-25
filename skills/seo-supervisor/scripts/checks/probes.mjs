@@ -47,7 +47,9 @@ export function securityTxtProblems({ body = "", ct = "", finalUrl = "" }, { now
 
 const LLMS_ASK = 20; // local cap
 // llms.txt's links to this site: from the crawl when it reached them, else asked once (up to LLMS_ASK). A rate limit
-// or a bot challenge isn't judged.
+// or a bot challenge isn't judged, nor a noindex on a Markdown copy, which keeps it from duplicating its page. Returns
+// the Markdown links, for site-hygiene.mjs markdownCopies.
+const isMarkdown = (u, r) => /\.(md|markdown)$/i.test(new URL(u).pathname) || /^text\/(x-)?markdown/i.test(r?.ct || "");
 async function llmsLinks(body, { at, origin, pages, follow, toCrawl, conc, add, notes }) {
   const own = new Map();
   for (const [, href] of body.matchAll(/\]\(\s*<?([^)\s>]+)/g)) {
@@ -67,12 +69,15 @@ async function llmsLinks(body, { at, origin, pages, follow, toCrawl, conc, add, 
     if (!r.status || r.status >= 400)
       add("llms-txt-links", at, `links to ${href}: ${r.status ? `status ${r.status}` : `no answer (${r.error})`}`);
     else if (r.chain?.length > 1) add("llms-txt-links", at, `links to ${href}, which redirects to ${r.finalUrl}`);
-    else if (r.noindex ?? noindexed(r)) add("llms-txt-links", at, `links to ${href}, which is noindex`);
+    else if (!isMarkdown(u, r) && (r.noindex ?? noindexed(r)))
+      add("llms-txt-links", at, `links to ${href}, which is noindex`);
   }
+  return [...own.keys()].filter(u => isMarkdown(u, pages.get(u) ?? asked.get(u)));
 }
 
-// Returns the start page's Markdown, or null, for site-hygiene.mjs markdownCheck. checkLive is --check-live, which
-// reads HSTS on the live origin itself; pages (the crawl's records) give the top sections to probe.
+// Returns the start page's Markdown, or null, for site-hygiene.mjs markdownCheck, and llms.txt's Markdown links for
+// markdownCopies. checkLive is --check-live, which reads HSTS on the live origin itself; pages (the crawl's records)
+// give the top sections to probe.
 export async function probeSite({
   start: START,
   startOrigin: START_ORIGIN,
@@ -135,6 +140,7 @@ export async function probeSite({
         ? `answered ${llms.status}`
         : "";
   if (!refused) evalRules("MAP-07");
+  let llmsMarkdown = [];
   if (refused)
     skip(
       "MAP-07",
@@ -152,7 +158,7 @@ export async function probeSite({
       !/\[[^\]]+\]\([^)\s]+\)/.test(llms.body) && "no Markdown links",
     ].filter(Boolean);
     if (problems.length) add("llms-structure", START_ORIGIN + "/llms.txt", problems.join(", "));
-    await llmsLinks(llms.body, {
+    llmsMarkdown = await llmsLinks(llms.body, {
       at: START_ORIGIN + "/llms.txt",
       origin: START_ORIGIN,
       pages,
@@ -261,5 +267,5 @@ export async function probeSite({
           : `asked with ${asked}: ${etag ?? since}, it sent the whole page again (200) instead of 304 Not Modified`,
       );
   }
-  return mdHome;
+  return { mdHome, llmsMarkdown };
 }

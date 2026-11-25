@@ -1713,6 +1713,22 @@ Object.assign(CHECKS, {
     "Build the sitemap from the same live data as the pages, and check that it lists every page meant to rank. If a file isn't needed, take it out of robots.txt and the sitemap index.",
   ],
 });
+// Google reads a rel="canonical" Link header on files that aren't HTML; the template tags are our own list.
+// https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls
+CHECKS["markdown-copy-duplicate"] = [
+  "AI-05",
+  "low",
+  n => `${n} Markdown copy(ies) of pages may show in search as duplicates`,
+  'These Markdown files copy a page for AI tools, linked from llms.txt or from the page\'s `<link rel="alternate" type="text/markdown">`, and answer 200 with neither a `Link: <page address>; rel="canonical"` header nor a noindex. A search engine that finds one can index it as a second version of the page. Google reads a rel="canonical" HTTP header on files that aren\'t HTML, so the header can point it back at the page. This is only a possible duplicate: a copy no search engine finds does no harm.',
+  'Send a `Link: <https://www.example.com/page/>; rel="canonical"` header with each Markdown copy, naming the page it copies, or `X-Robots-Tag: noindex` to keep it out of search. AI tools can still read it either way.',
+];
+CHECKS["markdown-template-leftovers"] = [
+  "AI-05",
+  "low",
+  n => `${n} Markdown copy(ies) of pages still hold template tags or shortcodes`,
+  'These Markdown copies hold text such as `{{ title }}`, `{% include %}` or `[gallery ids="1,2"]`: template tags or shortcodes meant to be filled in when the page is built. AI tools that read the copy get the raw tags instead of the content. The patterns are our own list, and code blocks are skipped, so docs that show template code as an example aren\'t flagged.',
+  "Make the Markdown from the built page, or run the same template and shortcode step that builds the HTML before writing the Markdown.",
+];
 CHECKS["markdown-differs"] = [
   "AI-05",
   "low",

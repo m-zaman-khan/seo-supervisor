@@ -9,11 +9,12 @@ import {
   devLeftovers,
   previewLeftovers,
 } from "./hygiene.mjs";
-import { pathKey, upTo, urlOr } from "../crawl/fetch.mjs";
+import { clean, pathKey, upTo, urlOr } from "../crawl/fetch.mjs";
 import { pool } from "../crawl/queue.mjs";
 import { NOSPACE_RUN } from "../lib/html.mjs";
 import { quote } from "../lib/findings.mjs";
 import { mainWords as pickMainWords } from "../keyword-ideas.mjs";
+import { SHORTCODE } from "./content.mjs";
 
 // Analytics, secret keys and local addresses are checked on every page read, as they matter on pages search engines
 // skip too; the rest only on indexable pages.
@@ -239,5 +240,41 @@ export async function markdownCheck(site, { mdHome, renderSample }) {
         u,
         `the Markdown has ${Math.round(100 * kept)}% of the page's main words, and ${Math.round(100 * unseen)}% of its own words aren't on the page; our own limit is half`,
       );
+  }
+}
+
+// Markdown copies of pages, linked from llms.txt or a page's <link rel="alternate" type="text/markdown">. One answering
+// 200 with neither a rel="canonical" Link header, which Google reads on files that aren't HTML, nor a noindex may be
+// indexed as a duplicate of its page. The template tags looked for are our own list, and code is skipped.
+// https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls
+const MD_COPIES = 20; // local cap
+const TEMPLATE = new RegExp(String.raw`\{\{[^{}\n]{1,80}\}\}|\{%[^%\n]{1,80}%\}|${SHORTCODE.source}`);
+export async function markdownCopies(site, { llmsMarkdown = [] }) {
+  const { htmlPages, add, notes, conc: CONC, get, startOrigin: START_ORIGIN, toCrawl } = site;
+  const from = new Map(llmsMarkdown.map(u => [u, "linked from llms.txt"]));
+  for (const p of htmlPages) {
+    const u = p.markdownAlt && clean(toCrawl(p.markdownAlt));
+    if (u && new URL(u).origin === START_ORIGIN && !from.has(u))
+      from.set(u, `the Markdown copy (rel=alternate) of ${p.finalUrl}`);
+  }
+  const urls = [...from.keys()].slice(0, MD_COPIES);
+  if (from.size > MD_COPIES)
+    notes.push(`${from.size} Markdown copies of pages were found; the first ${MD_COPIES} were checked (our own cap).`);
+  const answers = await pool(urls, CONC, u =>
+    get(u, { accept: "text/markdown,text/plain;q=0.9,*/*;q=0.8", text: /^text\/(x-)?(markdown|plain)/i }),
+  );
+  for (const [i, u] of urls.entries()) {
+    const r = answers[i];
+    if (r.status !== 200 || !/^text\/(x-)?(markdown|plain)/i.test(r.ct)) continue;
+    if (
+      !/\brel\s*=\s*"?canonical\b/i.test(r.headers.get("link") || "") &&
+      !/\b(noindex|none)\b/i.test(r.headers.get("x-robots-tag") || "")
+    )
+      add("markdown-copy-duplicate", u, from.get(u));
+    const left = r.body
+      .replace(/^(```|~~~)[\s\S]*?^\1/gm, " ")
+      .replace(/`[^`\n]*`/g, " ")
+      .match(TEMPLATE)?.[0];
+    if (left) add("markdown-template-leftovers", u, quote(left));
   }
 }

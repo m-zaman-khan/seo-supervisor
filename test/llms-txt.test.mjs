@@ -10,7 +10,7 @@ import { SCRIPTS, SKILL, node, tmp } from "./helpers.mjs";
 const page = title =>
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title></head><body><main><h1>${title}</h1><p>Boiler repairs and servicing across Leeds, with a written price before any work starts.</p></main></body></html>`;
 
-async function crawlSite(files = {}, { pages = {}, before } = {}) {
+async function crawlSite(files = {}, { pages = {}, before, headers } = {}) {
   const dir = tmp(),
     out = join(tmp(), "crawl.json");
   mkdirSync(dir, { recursive: true });
@@ -20,7 +20,7 @@ async function crawlSite(files = {}, { pages = {}, before } = {}) {
     writeFileSync(join(dir, p, "index.html"), html);
   }
   writeFileSync(join(dir, "robots.txt"), "User-agent: *\nAllow: /\n");
-  const site = await serve(dir, { files, before });
+  const site = await serve(dir, { files, before, headers });
   try {
     await node([
       join(SCRIPTS, "seo-crawl.mjs"),
@@ -142,6 +142,63 @@ test("llms.txt links on the site that are broken, redirect or are noindex are a 
     "links to https://site.example/old/, which is noindex",
   ]);
   assert.match(f.fix, /sitemap/);
+});
+
+test("Markdown copies from llms.txt or rel=alternate: a possible duplicate without a canonical header or noindex, and template leftovers", async () => {
+  const md = body => file("text/markdown; charset=utf-8", body);
+  const llms = [
+    "# Northwind Plumbing",
+    "",
+    "- [Home](https://site.example/index.md): repairs",
+    "- [Prices](https://site.example/prices.md): what we charge",
+    "- [Team](https://site.example/team.md): who we are",
+  ].join("\n");
+  const alt = path =>
+    page("Boiler servicing").replace("<head>", `<head><link rel="alternate" type="text/markdown" href="${path}">`);
+  const headers = {
+    "/prices.md": { Link: '<https://site.example/prices/>; rel="canonical"' },
+    "/team.md": { "X-Robots-Tag": "noindex" },
+  };
+  const r = await crawlSite(
+    {
+      "/llms.txt": file("text/plain; charset=utf-8", llms),
+      "/index.md": md(
+        "# Boiler repairs\n\nCall {{ site.phone }} today.\n\n```\n{% raw %}{{ shown as code }}{% endraw %}\n```\n",
+      ),
+      "/prices.md": md("# Prices\n\nFrom £79."),
+      "/team.md": md('# Team\n\n[gallery ids="1,2"]\n'),
+      "/servicing.md": md("# Servicing\n\nA yearly check."),
+    },
+    { pages: { "/": alt("/servicing.md") }, headers },
+  );
+  const dup = findingOf(r, "markdown-copy-duplicate");
+  assert.ok(dup, JSON.stringify(r.findings.map(x => x.check)));
+  assert.deepEqual([dup.rule, dup.severity], ["AI-05", "low"]);
+  assert.deepEqual(
+    dup.evidence.map(e => [new URL(e.url).pathname, e.detail.replace(/http:\/\/127\.0\.0\.1:\d+/, "")]).sort(),
+    [
+      ["/index.md", "linked from llms.txt"],
+      ["/servicing.md", "the Markdown copy (rel=alternate) of /"],
+    ],
+    "a canonical Link header or a noindex settles it",
+  );
+  assert.match(dup.why, /possible/);
+  assert.match(dup.fix, /rel="canonical"/);
+  const left = findingOf(r, "markdown-template-leftovers");
+  assert.deepEqual([left.rule, left.severity], ["AI-05", "low"]);
+  assert.deepEqual(
+    left.evidence.map(e => [new URL(e.url).pathname, e.detail]).sort(),
+    [
+      ["/index.md", '"{{ site.phone }}"'],
+      ["/team.md", '"[gallery ids=\\"1,2\\"]"'],
+    ],
+    "code blocks are skipped",
+  );
+  assert.match(left.why, /our own/);
+  assert.ok(
+    !findingOf(r, "llms-txt-links"),
+    "a Markdown copy kept out of search with noindex is the fix, not a bad llms.txt link",
+  );
 });
 
 test("MAP-07's rule text names the check, says it can be turned off, and keeps it off the ranking claims", () => {
