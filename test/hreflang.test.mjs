@@ -456,6 +456,34 @@ test("untranslated copies, lang=auto, a Translate widget and inLanguage mismatch
   );
 });
 
+test("language versions joined by hreflang aren't near-duplicates or duplicate titles and descriptions; other pages are", async () => {
+  const TITLE = "Boiler repair across the region",
+    desc = d => `<meta name="description" content="${d}">`,
+    EN_DESC = desc("Boiler repairs within two hours across the region, with a written guarantee on every job."),
+    DE_DESC = desc("Heizungswartung für Vermieter in der ganzen Region, mit schriftlicher Garantie."),
+    set = tags(["en-GB", "/en-gb/"], ["en-US", "/en-us/"], ["de", "/de/"], ["x-default", "/en-gb/"]);
+  const r = await crawl({
+    "/": html(
+      "en",
+      "Heating engineers for the whole region",
+      '<a href="/en-gb/">UK</a> <a href="/en-us/">US</a> <a href="/de/">Deutsch</a> <a href="/a/">A</a> <a href="/b/">B</a>',
+    ),
+    "/en-gb/": html("en-GB", TITLE, EN, set + EN_DESC),
+    "/en-us/": html("en-US", TITLE, EN, set + EN_DESC),
+    "/de/": html("de", TITLE, EN, set + EN_DESC),
+    // Two copies no hreflang joins.
+    "/a/": html("de", "Heizungswartung für Vermieter", DE, DE_DESC),
+    "/b/": html("de", "Heizungswartung für Vermieter", DE, DE_DESC),
+  });
+  assert.deepEqual(
+    evidence(r, "near-duplicate").map(e => [e.url, e.detail.split(" ").at(-1)].map(u => new URL(u).pathname).sort()),
+    [["/a/", "/b/"]],
+  );
+  assert.deepEqual(paths(r, "title-dup").sort(), ["/a/", "/b/"]);
+  assert.deepEqual(paths(r, "desc-dup").sort(), ["/a/", "/b/"]);
+  assert.deepEqual([...new Set(paths(r, "untranslated-copy"))], ["/de/"], "the untranslated version stays flagged");
+});
+
 test("a language version that redirects or switches language by Accept-Language is flagged; an x-default home page that redirects isn't", async () => {
   const set = tags(["x-default", "/"], ["en", "/en/"], ["de", "/de/"]);
   const asked = [];

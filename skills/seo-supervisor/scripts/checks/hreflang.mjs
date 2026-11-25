@@ -194,6 +194,21 @@ export function checkHreflang(pages, { add, canonicalFor, statusOf, origin }) {
   }
 }
 
+// Whether two crawled URLs are language versions, one listing the other in its hreflang. Localized versions count as
+// duplicates only when the main text is untranslated, which untranslated-copy flags.
+// https://developers.google.com/search/docs/specialty/international/localized-versions
+export function alternatesOf(pages, origin) {
+  const key = u => {
+    const x = new URL(u);
+    return pathKey(x) + x.search;
+  };
+  const pairs = new Set();
+  for (const p of pages)
+    for (const e of entriesOf(p, origin))
+      if (e.ours && key(e.href) !== key(p.finalUrl)) pairs.add([key(p.finalUrl), key(e.href)].sort().join(" "));
+  return (a, b) => pairs.has([key(a), key(b)].sort().join(" "));
+}
+
 // hreflang targets on other sites, as target URL -> [{ url, lang }] of the pages listing them. The crawler visits them
 // only with --outside and --hreflang-other-sites.
 export function otherSiteTargets(pages, origin) {

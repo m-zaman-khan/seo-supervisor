@@ -1,7 +1,7 @@
 // @ts-check
 // Per-page checks over every crawled HTML page, plus the site-wide ones that need the same pass.
 import { allowedBy, groupOf } from "./robots.mjs";
-import { checkHreflang } from "./hreflang.mjs";
+import { alternatesOf, checkHreflang } from "./hreflang.mjs";
 import { titleWidth, widthText } from "./content.mjs";
 import { judgeLocal, napDrift } from "./local.mjs";
 import { isHtmlSitemap } from "./links.mjs";
@@ -543,9 +543,11 @@ export function checkPages(site) {
         `${r.type} on ${at.length} page(s), e.g. ${at[0].finalUrl}: Google retired ${r.feature} in ${r.since.slice(0, 4)}, but keep it: ${r.note}.`,
       );
   }
+  const versions = alternatesOf(htmlPages, EXPECT_ORIGIN);
   const cand = htmlPages.filter(p => p.shingles && !p.clientOnly && indexable(p));
   for (const [i, j, dice] of nearPairs(cand.map(p => p.shingles)))
-    add("near-duplicate", cand[i].finalUrl, `${Math.round(dice * 100)}% shared with ${cand[j].finalUrl}`);
+    if (!versions(cand[i].finalUrl, cand[j].finalUrl))
+      add("near-duplicate", cand[i].finalUrl, `${Math.round(dice * 100)}% shared with ${cand[j].finalUrl}`);
   for (const { q, pages: ps } of faqMap.values())
     if (ps.length > 1) add("faq-reused", ps[0], `“${q.slice(0, 70)}” on ${ps.length} pages`);
   const PER_PAGE_RULES = [
@@ -584,8 +586,9 @@ export function checkPages(site) {
   if (checkedPages === 0)
     for (const r of PER_PAGE_RULES)
       if (evaluated.delete(r)) notChecked.push({ rule: r, area: `${r} ${RULES[r][0]}`, reason: nothingChecked });
-  for (const [t, us] of titleMap) if (us.length > 1) for (const u of us) add("title-dup", u, t);
-  for (const [d, us] of descMap) if (us.length > 1) for (const u of us) add("desc-dup", u, d.slice(0, 80));
+  const shared = (us, u) => us.some(v => v !== u && !versions(u, v));
+  for (const [t, us] of titleMap) for (const u of us) if (shared(us, u)) add("title-dup", u, t);
+  for (const [d, us] of descMap) for (const u of us) if (shared(us, u)) add("desc-dup", u, d.slice(0, 80));
   if (htmlPages.some(p => p.products?.length)) evalRules("SHOP-05");
   if (htmlPages.some(p => pageOf(p.finalUrl) || p.nextHref || p.loadMore)) evalRules("URL-08");
   evalRules("META-08");

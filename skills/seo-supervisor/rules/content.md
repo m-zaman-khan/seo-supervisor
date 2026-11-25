@@ -22,6 +22,7 @@
 
 ### CONTENT-04 · Templated pages have unique content · high (blocker when it covers most of the site)
 - **Check:** crawler `near-duplicate` (5-word shingles, more than 60% shared), `title-dup`, `desc-dup`. Code: templates that only swap a city, product or tool name, and FAQ answers reused across pages.
+- **Language versions:** two pages joined by hreflang (either one lists the other) aren't compared with each other for these three. Google counts localized versions as duplicates only "if the main content of the page remains untranslated", and small regional differences in one language (`en-GB`, `en-US`) are fine ("Tell Google about localized versions of your page", checked 26 Nov 2026). An untranslated version is `untranslated-copy` (META-08) instead.
 - **Pass:** each page has its own intro, specifics and FAQs. FAQ questions aren't reused across pages. Pages that can't be made unique are merged or noindexed.
 - **Fix:** add per-item content fields and a build check (shingle similarity over 0.5 on intros fails; any repeated FAQ question fails). Don't publish a page until its unique fields are filled.
 
