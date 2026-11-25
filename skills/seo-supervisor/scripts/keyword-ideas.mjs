@@ -24,7 +24,7 @@ const norm = s =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 // Scripts written without spaces between words, as seo-crawl.mjs lists them: no reliable words, so no gap is claimed.
-const NOSPACE = /[\p{scx=Han}\p{scx=Hira}\p{scx=Kana}\p{scx=Thai}\p{scx=Laoo}\p{scx=Khmr}\p{scx=Mymr}]/u;
+export const NOSPACE = /[\p{scx=Han}\p{scx=Hira}\p{scx=Kana}\p{scx=Thai}\p{scx=Laoo}\p{scx=Khmr}\p{scx=Mymr}]/u;
 // Words that don't say what a query is about: question words, filler and short function words in English, Spanish,
 // French, German, Portuguese and Italian (accents dropped). Words under 3 letters are skipped anyway.
 const STOP = new Set(
@@ -56,7 +56,7 @@ const same = (a, b) => {
 };
 // A page is about a query when its title and H1 hold the query's main words. With 3 or more, all but one is enough: the
 // extra word is usually a place or a detail ("boiler servicing leeds" on a page titled "Boiler servicing").
-const covers = (pageWords, words) =>
+export const covers = (pageWords, words) =>
   words.filter(w => pageWords.some(p => same(w, p))).length >= (words.length >= 3 ? words.length - 1 : words.length);
 // English question words followed by at least two more words ("how much" alone isn't a question), or a question mark in
 // any language. "can", "do", "is" and the like start a question only before a pronoun or an article, so "can opener

@@ -174,6 +174,9 @@ export function aiPanels({ raw, lighthouse }) {
           date: day(a.date) ? a.date : "an unknown date",
           questions: strs(a.questions).length,
           repeat: cnt(a.repeat) || 1,
+          pageFor: new Map(
+            Object.entries(obj(a.answerPages) || {}).filter(([, p]) => p === null || typeof p === "string"),
+          ),
           engines: engines.map(e => ({
             ...e,
             range: rangeOf(e.range),
@@ -215,12 +218,23 @@ export function aiPanels({ raw, lighthouse }) {
     e.named !== null && e.namedNotCited !== null
       ? `Your brand is named in ${e.named} of ${plural(e.answers, "answer")}${e.named ? `; ${e.namedNotCited} of them ${e.namedNotCited === 1 ? "doesn't" : "don't"} cite your site` : ""}.`
       : "";
+  // With --crawl, the crawled page that has the question's words, or none.
+  const neverRow = q =>
+    !answers.pageFor.has(q)
+      ? [q]
+      : [
+          q,
+          answers.pageFor.get(q)
+            ? ["the page with its words: ", { code: answers.pageFor.get(q) }]
+            : "no crawled page has its words",
+          " · ",
+        ];
   const answersLists = e =>
     [
       ["Rivals", e.rivals.map(([d, n]) => [d, `cited in ${n} of ${plural(e.answers, "answer")}`])],
       ["Other sites cited most", e.others.map(([d, n]) => [d, `cited in ${n} of ${plural(e.answers, "answer")}`])],
       ["Your pages cited", e.pages.map(([p, n]) => [{ code: p }, citedIn(n)])],
-      ["Questions whose answers never cited your site", e.never.map(q => [q])],
+      ["Questions whose answers never cited your site", e.never.map(neverRow)],
     ].filter(([, rows]) => rows.length);
   // Per engine: one line on the page; in the Markdown, a ### heading with the line and why it stopped.
   const engineHead = e => ({

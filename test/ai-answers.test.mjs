@@ -451,6 +451,69 @@ test("--from-ideas adds Search Console's question searches to the questions file
   }
 });
 
+test("--crawl names the crawled page that has each never-cited question's words, or none", async () => {
+  const home = tmp(),
+    srv = await fake({ "/pplx": () => pplxAnswer(["https://other.net/"]) }),
+    crawl = join(home, "seo-crawl.json"),
+    words = join(home, "seo-crawl.words.json");
+  const Q3 = "how to clean a gizmo",
+    Q4 = "東京 修理";
+  const page = (path, w) => ({ path, words: w, links: [] });
+  writeFileSync(crawl, JSON.stringify({ pages: [], pageWords: { file: "seo-crawl.words.json", stamp: 7, pages: 3 } }));
+  writeFileSync(
+    words,
+    JSON.stringify({
+      stamp: 7,
+      pages: [
+        page("/", "acme widgets home"),
+        page("/repairs", "widget repairs shop"),
+        page("/blog/cost", "what widget repair costs guide"),
+        { ...page("/jp", "gizmo clean"), nospace: true },
+      ],
+    }),
+  );
+  const run = (extra = []) =>
+    node(
+      [
+        ANSWERS,
+        "--site",
+        SITE,
+        "--questions",
+        questions(home, [Q1, Q2, Q3, Q4]),
+        "--out",
+        join(home, "ai.json"),
+      ].concat(["--engines", "perplexity", "--repeat", "1", "--crawl", crawl, "--yes"], extra),
+      { env: envFor(home, srv, { PERPLEXITY_API_KEY: "pplx-key-0001" }) },
+    );
+  try {
+    const r = await run();
+    const out = output(home);
+    assert.deepEqual(out.engines.perplexity.neverCited, [Q1, Q2, Q3, Q4]);
+    assert.deepEqual(
+      out.answerPages,
+      { [Q1]: "/repairs", [Q2]: "/blog/cost", [Q3]: null },
+      "the page holding most of its words, plurals too; a page mostly without spaces isn't matched",
+    );
+    assert.match(r.stdout, /"how much does widget repair cost" \(the page with its words: \/blog\/cost\)/);
+    assert.match(r.stdout, /"how to clean a gizmo" \(no crawled page has its words\)/);
+    assert.match(r.stdout, /1 question is in a script written without spaces between words/);
+
+    writeFileSync(
+      crawl,
+      JSON.stringify({ pages: [], stats: { capped: true }, pageWords: { file: "seo-crawl.words.json", stamp: 7 } }),
+    );
+    assert.match((await run()).stdout, /The crawl stopped at its page limit \(--max\)/);
+    writeFileSync(crawl, JSON.stringify({ pages: [], pageWords: { file: "seo-crawl.words.json", stamp: 8 } }));
+    const stale = await run();
+    assert.equal(output(home).answerPages, undefined);
+    assert.match(stale.stdout, /wasn't checked: seo-crawl\.words\.json is missing or from another crawl/);
+    writeFileSync(crawl, "{}");
+    await assert.rejects(run(), e => e.code === 2 && /isn't the crawler's seo-crawl\.json/.test(e.stderr));
+  } finally {
+    await srv.close();
+  }
+});
+
 test("without --yes it's a dry run: it shows each question, where it goes and how many requests, and sends nothing", async () => {
   const home = tmp(),
     srv = await fake({ "/pplx": PPLX, "/oai": OAI });
@@ -635,6 +698,7 @@ const aiAnswers = {
   rivals: ["rival.com", XSS],
   questions: [Q1, Q2, XSS],
   repeat: 3,
+  answerPages: { [Q2]: "/blog/cost", [XSS]: null },
   engines: {
     perplexity: {
       name: "Perplexity",
@@ -709,6 +773,8 @@ test("the report's AI answer check: counts with the sample and date, rivals, pag
     assert.match(s, /Other sites cited most[^]*reddit\.com[^\n]*4 of 9/);
     assert.match(s, /\/pricing/);
     assert.match(s, new RegExp(Q2));
+    assert.match(s, new RegExp(`${Q2}[^]{0,60}the page with its words: [^]{0,20}/blog/cost`));
+    assert.match(s, /no crawled page has its words/);
     assert.match(s, /stopped/);
     assert.match(s, /ChatGPT or Perplexity apps/);
     assert.match(s, /day to day/);

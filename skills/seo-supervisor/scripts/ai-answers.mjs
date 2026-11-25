@@ -2,12 +2,13 @@
 // @ts-check
 // How often AI answer engines cite a site, or its rivals, when asked a list of questions.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { isMain } from "./lib/is-main.mjs";
 import { parseArgs } from "./lib/args.mjs";
 import { Fail, runMain, warnProxy } from "./lib/cli.mjs";
 import { SERVICES, activeKeys, keyFile, call, Refused, domainOf } from "./connect-keys.mjs";
 import { hasBrand, withSiteName } from "./links-import.mjs";
+import { NOSPACE, covers, mainWords } from "./keyword-ideas.mjs";
 
 // Answers vary from run to run, so each question is asked several times.
 const MAX_QUESTIONS = 20,
@@ -70,7 +71,7 @@ const IDS = Object.keys(ENGINES);
 const CAVEAT =
   "These answers come from the providers' APIs. They can differ from what people see in the ChatGPT or Perplexity apps, which add personal settings and location. Answers also change from day to day. So this is a sample to compare over time, not a ranking.";
 const USAGE =
-  'usage: node ai-answers.mjs --site https://www.example.com --questions questions.txt [--from-ideas seo-audit/keyword-ideas.json] [--rivals a.com,b.com] [--brand "Acme|Acme Widgets"] [--repeat 3] [--engines perplexity,openai] [--out seo-audit/ai-answers.json] [--yes]';
+  'usage: node ai-answers.mjs --site https://www.example.com --questions questions.txt [--from-ideas seo-audit/keyword-ideas.json] [--rivals a.com,b.com] [--brand "Acme|Acme Widgets"] [--crawl seo-audit/seo-crawl.json] [--repeat 3] [--engines perplexity,openai] [--out seo-audit/ai-answers.json] [--yes]';
 const fail = msg => {
   throw new Fail("ai-answers: " + msg);
 };
@@ -282,10 +283,51 @@ function fromIdeas(ideasFile, text, questions) {
   };
 }
 
+// The words of each indexable page's title, H1s and main text, from the file the crawl names beside it (as
+// keyword-ideas.mjs reads it), or why they can't be used. Pages mostly in a script without spaces are left out.
+function crawlWords(crawlFile) {
+  let crawl, words;
+  try {
+    crawl = JSON.parse(readFileSync(crawlFile, "utf8"));
+  } catch (e) {
+    fail(`can't read ${crawlFile} (${e.code || "it isn't JSON"}).`);
+  }
+  if (!Array.isArray(crawl?.pages)) fail(`${crawlFile} isn't the crawler's seo-crawl.json (it has no pages list).`);
+  const pw = crawl.pageWords;
+  if (typeof pw?.file !== "string")
+    return { why: "the crawl has no page words, so an older crawler made it (run seo-crawl.mjs again)" };
+  // Only the file name is used, so nothing outside the crawl's folder is read.
+  try {
+    words = JSON.parse(readFileSync(join(dirname(resolve(crawlFile)), basename(pw.file)), "utf8"));
+  } catch {}
+  if (words?.stamp !== pw.stamp || !Array.isArray(words.pages))
+    return { why: `${pw.file} is missing or from another crawl (run seo-crawl.mjs again)` };
+  return {
+    capped: !!crawl.stats?.capped,
+    pages: words.pages
+      .filter(p => typeof p?.path === "string" && typeof p.words === "string" && !p.nospace)
+      .map(p => ({ path: p.path, words: p.words.split(" ") })),
+  };
+}
+// The page holding the most of the question's main words, by keyword-ideas' covers() rule; null when none does, and
+// undefined for a question in a script without spaces, which has no words to match. Every page against every
+// question: fine for a few thousand pages; index the words as keyword-ideas does if it gets slow.
+function pageFor(question, pages) {
+  const w = mainWords(question);
+  if (NOSPACE.test(question)) return undefined;
+  let best = null,
+    most = 0;
+  for (const p of pages) {
+    const n = covers(p.words, w) ? w.filter(x => covers(p.words, [x])).length : 0;
+    if (n > most) [best, most] = [p.path, n];
+  }
+  return best;
+}
+
 // --competitors is the name rdap.mjs and connect-keys.mjs use for --rivals.
 function main(argv) {
   const args = parseArgs(argv, {
-    flags: ["site", "questions", "from-ideas", "rivals", "brand", "repeat", "engines", "out"],
+    flags: ["site", "questions", "from-ideas", "rivals", "brand", "crawl", "repeat", "engines", "out"],
     booleans: ["yes"],
     aliases: { competitors: "rivals" },
     positionals: 0,
@@ -345,6 +387,7 @@ function main(argv) {
     .filter(r => !domainOf(r))
     .map(r => `Skipped rival "${r}": it's not a domain name like rival.com.`);
   const rivals = [...new Set(listed.map(domainOf).filter(d => d && d !== host))];
+  const crawl = str("crawl") ? crawlWords(str("crawl")) : null;
   const brand = withSiteName(str("brand"), host);
   notes.push(
     brand
@@ -406,6 +449,7 @@ function main(argv) {
     repeat,
     rivals,
     brand,
+    crawl,
     engines,
     keys,
     endpoints,
@@ -415,7 +459,21 @@ function main(argv) {
   });
 }
 
-async function run({ siteUrl, host, questions, repeat, rivals, brand, engines, keys, endpoints, notes, skipped, out }) {
+async function run({
+  siteUrl,
+  host,
+  questions,
+  repeat,
+  rivals,
+  brand,
+  crawl,
+  engines,
+  keys,
+  endpoints,
+  notes,
+  skipped,
+  out,
+}) {
   const date = new Date().toISOString().slice(0, 10);
   const { answers, errors, unread } = await askAll({
     questions,
@@ -438,6 +496,21 @@ async function run({ siteUrl, host, questions, repeat, rivals, brand, engines, k
     notes.push(
       `${SERVICES[id].name}: ${plural(n, "answer")} failed or couldn't be read, so ${n === 1 ? "it's" : "they're"} left out.`,
     );
+  const summary = summarize({ answers, questions, repeat, host, rivals, brand, previous, engines, errors, unread });
+  const never = questions.filter(q => Object.values(summary).some(e => e.neverCited.includes(q)));
+  let answerPages;
+  if (crawl?.pages) {
+    answerPages = Object.fromEntries(never.map(q => [q, pageFor(q, crawl.pages)]).filter(([, p]) => p !== undefined));
+    const n = never.length - Object.keys(answerPages).length;
+    if (n)
+      notes.push(
+        `${plural(n, "question")} ${n === 1 ? "is" : "are"} in a script written without spaces between words, so no page was matched to ${n === 1 ? "it" : "them"}.`,
+      );
+    if (crawl.capped)
+      notes.push(
+        "The crawl stopped at its page limit (--max), so a page it didn't reach may have a never-cited question's words.",
+      );
+  } else if (crawl) notes.push(`Which page has each never-cited question's words wasn't checked: ${crawl.why}.`);
   const result = {
     source: "ai-answers",
     date,
@@ -447,12 +520,19 @@ async function run({ siteUrl, host, questions, repeat, rivals, brand, engines, k
     brand,
     questions,
     repeat,
-    engines: summarize({ answers, questions, repeat, host, rivals, brand, previous, engines, errors, unread }),
+    engines: summary,
+    ...(answerPages && { answerPages }),
     answers,
     notes,
   };
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, JSON.stringify(result, null, 2));
+  const pageNote = q =>
+    !answerPages || !Object.hasOwn(answerPages, q)
+      ? ""
+      : answerPages[q]
+        ? ` (the page with its words: ${answerPages[q]})`
+        : " (no crawled page has its words)";
   for (const [id, e] of Object.entries(result.engines)) {
     if (e.error)
       console.log(
@@ -479,7 +559,9 @@ async function run({ siteUrl, host, questions, repeat, rivals, brand, engines, k
           .join(", ")}`,
       );
     if (e.neverCited.length)
-      console.log(`  Questions whose answers never cited your site: ${e.neverCited.map(q => `"${q}"`).join(", ")}`);
+      console.log(
+        `  Questions whose answers never cited your site: ${e.neverCited.map(q => `"${q}"${pageNote(q)}`).join(", ")}`,
+      );
   }
   for (const n of notes) console.log("ai-answers: " + n);
   console.log(`ai-answers: ${METHOD}\nai-answers: ${CAVEAT}\nai-answers: wrote ${out}`);
