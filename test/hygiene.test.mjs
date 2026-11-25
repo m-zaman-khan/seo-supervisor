@@ -866,3 +866,44 @@ test("the report lists app link files and PDFs as information, escaped, and neve
   }
   assert.ok(!on.html.includes(evil) && !on.md.includes(evil), "crawled text is escaped");
 });
+
+test("a linked PDF over Googlebot's 64 MB is flagged from a HEAD request, without downloading it", async () => {
+  const MB = 1024 * 1024,
+    asked = [];
+  const sizes = { "/files/big.pdf": 70 * MB, "/files/small.pdf": 2 * MB, "/files/edge.pdf": 64 * MB };
+  const dir = tmp(),
+    out = join(tmp(), "crawl.json");
+  const links = Object.keys(sizes)
+    .map(p => `<a href="${p}">${p}</a>`)
+    .join(" ");
+  for (const [p, html] of Object.entries({
+    "/": page("PDF downloads", { body: links }),
+    "/about/": page("About us"),
+  })) {
+    mkdirSync(join(dir, p), { recursive: true });
+    writeFileSync(join(dir, p, "index.html"), html);
+  }
+  writeFileSync(join(dir, "robots.txt"), "User-agent: *\nAllow: /\n");
+  const site = await serve(dir, {
+    before(req, res) {
+      const size = sizes[new URL(req.url, "http://x").pathname];
+      if (!size) return false;
+      asked.push(`${req.method} ${req.url}`);
+      // A HEAD answer gives the length and no body.
+      res.writeHead(200, { "Content-Type": "application/pdf", "Content-Length": size }).end();
+      return true;
+    },
+  });
+  try {
+    await node([join(SCRIPTS, "seo-crawl.mjs"), "--url", site.url, "--site-origin", ORIGIN, "--out", out]);
+  } finally {
+    await site.close();
+  }
+  const r = JSON.parse(readFileSync(out, "utf8"));
+  const f = findingOf(r, "pdf-over-64mb");
+  assert.deepEqual([f?.rule, f?.severity], ["REND-08", "low"]);
+  assert.deepEqual(byPath(r, "pdf-over-64mb"), { "/files/big.pdf": "70 MB, linked from 1 page(s)" });
+  assert.deepEqual(asked.sort(), ["HEAD /files/big.pdf", "HEAD /files/edge.pdf", "HEAD /files/small.pdf"]);
+  const md = readFileSync(join(SCRIPTS, "..", "rules", "rendering.md"), "utf8");
+  assert.match(md.split("### REND-08")[1].split("\n### ")[0], /`pdf-over-64mb`/);
+});

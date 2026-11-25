@@ -1339,6 +1339,14 @@ export const CHECKS = {
     "Googlebot reads only the first 2 MB of each HTML response. Anything after that isn't indexed.",
     "Move bulky inline data (hydration JSON, long lists) out of the HTML and keep head tags early.",
   ],
+  // https://developers.google.com/search/docs/crawling-indexing/googlebot
+  "pdf-over-64mb": [
+    "REND-08",
+    "low",
+    n => `${n} linked PDF(s) are bigger than the 64 MB Googlebot reads`,
+    "Googlebot reads only the first 64 MB of a PDF and indexes that part, so anything later in these files can't be found in Google. The size comes from the server's answer to a HEAD request; the files weren't downloaded.",
+    "Shrink the PDF (compress or downsample its images), or split it into smaller files. Put the key facts on an HTML page too.",
+  ],
   "html-size": [
     "PERF-06",
     "low",

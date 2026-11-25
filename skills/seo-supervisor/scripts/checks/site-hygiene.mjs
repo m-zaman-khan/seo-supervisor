@@ -192,6 +192,28 @@ export async function hygieneChecks(site, UA) {
     .sort(([a, x], [b, y]) => Number(y.menu) - Number(x.menu) || y.pages - x.pages || a.localeCompare(b));
   if (listed.length)
     extra.pdfLinks = { count: listed.length, pdfs: listed.slice(0, 20).map(([url, e]) => ({ url, ...e })) };
+  // Googlebot reads only the first 64 MB of a PDF. A HEAD answer's Content-Length gives the size without the file;
+  // redirects aren't followed, so no other host is asked. 50 PDFs is a local limit.
+  // https://developers.google.com/search/docs/crawling-indexing/googlebot
+  const heads = [...pdfs.keys()].sort().slice(0, 50);
+  const sizes = await pool(heads, CONC, async u => {
+    try {
+      const r = await fetch(u, {
+        method: "HEAD",
+        redirect: "manual",
+        headers: withSite(u, { "user-agent": UA, accept: "application/pdf,*/*" }),
+        signal: AbortSignal.timeout(15000),
+      });
+      return r.ok ? Number(r.headers.get("content-length")) || 0 : 0;
+    } catch {
+      return 0;
+    }
+  });
+  heads.forEach((u, i) => {
+    if (sizes[i] > 64 * 1024 * 1024)
+      add("pdf-over-64mb", u, `${Math.round(sizes[i] / 1048576)} MB, linked from ${pdfs.get(u).pages} page(s)`);
+  });
+  if (pdfs.size > heads.length) notes.push(`PDF sizes were checked for the first 50 of ${pdfs.size} linked PDFs.`);
 }
 
 // Compares the Markdown served for Accept: text/markdown with the page's words, on the render sample, only when the
