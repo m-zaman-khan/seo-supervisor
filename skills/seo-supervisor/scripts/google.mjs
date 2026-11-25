@@ -169,6 +169,7 @@ export async function fetchGoogle({
   const trafficChange = await readTrafficChange(c, days, traffic, pagesRead, prevStart, prevEnd);
   const { newQueries, lostQueries } = await readQueryChanges(c, days, queries, queriesRead, prevStart, prevEnd);
   const searchTypes = await readSearchTypes(c);
+  const searchAppearance = await readAppearances(c);
   const { byDevice, byCountry } = await readDeviceAndCountry(c);
   const brandSplit = await readBrandSplit(
     c,
@@ -201,6 +202,7 @@ export async function fetchGoogle({
     newQueries,
     lostQueries,
     searchTypes,
+    searchAppearance,
     byDevice,
     byCountry,
     brandSplit,
@@ -380,6 +382,34 @@ async function readSearchTypes({ attempt, sa, pathOf }) {
     }
   });
   return searchTypes;
+}
+
+// searchAppearance can't share a request with another dimension, so the types come first, then each one's pages by a
+// filter. The 10 types with the most clicks (a local cap). Web search only, other subdomains' pages left out.
+// https://developers.google.com/webmaster-tools/v1/how-tos/all-your-data#search-appearance-data
+async function readAppearances({ attempt, sa, pathOf }) {
+  const searchAppearance = {};
+  await attempt("the rich results (search appearance) in Search Console", SC_API, async () => {
+    const types = ((await sa({ dimensions: ["searchAppearance"] })).rows || [])
+      .filter(r => typeof r.keys?.[0] === "string" && r.impressions > 0)
+      .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
+      .slice(0, 10);
+    for (const t of types) {
+      const pages = {},
+        filters = [{ dimension: "searchAppearance", operator: "equals", expression: t.keys[0] }];
+      for (const r of (await sa({ dimensions: ["page"], dimensionFilterGroups: [{ filters }], rowLimit: 10 })).rows ||
+        []) {
+        const p = pathOf(r.keys[0]);
+        if (p)
+          pages[p] = {
+            clicks: (pages[p]?.clicks || 0) + r.clicks,
+            impressions: (pages[p]?.impressions || 0) + r.impressions,
+          };
+      }
+      searchAppearance[t.keys[0]] = { ...ci(t), pages };
+    }
+  });
+  return searchAppearance;
 }
 
 // Country keys are ISO 3166 alpha-3, lower case.

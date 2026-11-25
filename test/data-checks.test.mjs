@@ -237,6 +237,27 @@ test("the report lists the searches that stopped as information, escaped, and no
   assert.doesNotMatch(none.html + none.md, /Searches that stopped/);
 });
 
+test("the report shows rich results by search appearance with their top pages, escaped, and nothing without them", async () => {
+  const searchAppearance = {
+    REVIEW_SNIPPET: {
+      clicks: 30,
+      impressions: 900,
+      pages: { "/a/": { clicks: 21, impressions: 550 }, "/b/": { clicks: 9, impressions: 350 } },
+    },
+    "<b>odd</b>": { clicks: 1, impressions: 5, pages: {} },
+    VIDEO: { clicks: "2", impressions: 100 },
+  };
+  const { html, md } = await render({ searchAppearance });
+  assert.ok(md.includes("## Rich results in Google Search"), md);
+  assert.ok(md.includes("| Review snippet | 30 | 900 | `/a/` 21 · `/b/` 9 |"), md);
+  assert.ok(html.includes("&lt;b&gt;odd&lt;/b&gt;") && !html.includes("<b>odd</b>"), "escaped");
+  assert.doesNotMatch(md, /\| Video \|/, "numbers that aren't numbers are left out");
+  const plain = await render({}),
+    score = h => h.match(/<span class="n">(\d+)<\/span>/)[1];
+  assert.equal(score(html), score(plain.html), "the score doesn't change");
+  assert.doesNotMatch(plain.html + plain.md, /Rich results in Google Search/);
+});
+
 // ---------- seo-crawl.mjs: the Markdown version says the same as the page ----------
 const ORIGIN = "https://site.example";
 // 50+ distinct words of main text, so the page is long enough to compare.

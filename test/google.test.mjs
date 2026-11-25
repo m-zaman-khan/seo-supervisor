@@ -559,6 +559,20 @@ const countryRows = [
   ["nld", 6],
   ["usa", 40],
 ].map(([k, c]) => ({ keys: [k], clicks: c, impressions: c * 50 + 10, ctr: c / (c * 50 + 10), position: 4 }));
+const appearanceRows = [
+  ["VIDEO", 2, 100],
+  ["REVIEW_SNIPPET", 30, 900],
+  ["AMP_BLUE_LINK", 0, 0],
+].map(([k, c, i]) => ({ keys: [k], clicks: c, impressions: i, ctr: i ? c / i : 0, position: 3 }));
+const appearancePages = {
+  REVIEW_SNIPPET: [
+    PAGE("https://www.example.com/a/", 20, 500, 3),
+    PAGE("http://example.com/a/", 1, 50, 3),
+    PAGE("https://www.example.com/b/", 9, 350, 4),
+    PAGE("https://blog.example.com/x/", 5, 90, 2),
+  ],
+  VIDEO: [PAGE("https://www.example.com/guide/", 2, 100, 6)],
+};
 const RICH = {
   "/a/": {
     verdict: "FAIL",
@@ -607,6 +621,9 @@ function apiRoutes(over = {}) {
       const d = body.dimensions.join(",");
       if (body.type !== "web") return [200, { rows: typeRows[body.type]?.[d] || [] }];
       if (d === "device" || d === "country") return [200, { rows: d === "device" ? deviceRows : countryRows }];
+      if (d === "searchAppearance") return [200, { rows: appearanceRows }];
+      const look = body.dimensionFilterGroups?.[0]?.filters?.find(f => f.dimension === "searchAppearance");
+      if (look) return [200, { rows: appearancePages[look.expression] || [] }];
       const all =
         d === "page"
           ? isBefore(body)
@@ -1145,6 +1162,7 @@ test("fetch from the CLI writes seo-audit/google.json", async () => {
       "newQueries",
       "lostQueries",
       "searchTypes",
+      "searchAppearance",
       "byDevice",
       "byCountry",
       "brandSplit",
@@ -1203,6 +1221,43 @@ test("fetch: image, video, news, Google News and Discover totals and top pages, 
       ),
       "the same period",
     );
+  } finally {
+    await g.close();
+  }
+});
+
+test("fetch: rich results by search appearance, read alone first, then each type's top pages with a filter", async () => {
+  const g = await fakeGoogle(apiRoutes()),
+    home = tmp();
+  store(home);
+  try {
+    const r = await fetchWith(g, home);
+    assert.deepEqual(
+      r.searchAppearance,
+      {
+        REVIEW_SNIPPET: {
+          clicks: 30,
+          impressions: 900,
+          pages: { "/a/": { clicks: 21, impressions: 550 }, "/b/": { clicks: 9, impressions: 350 } },
+        },
+        VIDEO: { clicks: 2, impressions: 100, pages: { "/guide/": { clicks: 2, impressions: 100 } } },
+      },
+      "most clicks first; www and apex add up; other subdomains and types with no impressions are left out",
+    );
+    const sa = g.hits.filter(h => h.path.endsWith("/searchAnalytics/query"));
+    assert.ok(
+      sa.filter(h => h.body.dimensions.includes("searchAppearance")).every(h => h.body.dimensions.length === 1),
+      "Google doesn't allow searchAppearance beside another dimension",
+    );
+    const filtered = sa.filter(h => h.body.dimensionFilterGroups);
+    assert.deepEqual(
+      filtered.map(h => [h.body.dimensions.join(), h.body.dimensionFilterGroups[0].filters[0].expression]),
+      [
+        ["page", "REVIEW_SNIPPET"],
+        ["page", "VIDEO"],
+      ],
+    );
+    assert.equal(filtered[0].body.type, "web");
   } finally {
     await g.close();
   }

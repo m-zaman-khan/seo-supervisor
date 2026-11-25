@@ -388,3 +388,35 @@ export function indexVerdictPanel({ raw }) {
     ],
   };
 }
+
+// searchAppearance: Google's type codes (REVIEW_SNIPPET and the like), shown as words; pages most clicks first.
+const appearanceName = k => (/^[A-Z0-9_]+$/.test(k) ? k.charAt(0) + k.slice(1).toLowerCase().replace(/_/g, " ") : k);
+export function appearancePanel({ raw }) {
+  const types = Object.entries(obj(raw.searchAppearance) || {})
+    .filter(([, t]) => obj(t) && fin(t.clicks) && fin(t.impressions))
+    .sort((a, b) => b[1].clicks - a[1].clicks || b[1].impressions - a[1].impressions);
+  if (!types.length) return null;
+  const period = periodOf(raw, "searchAppearance");
+  const top = pages =>
+    Object.entries(obj(pages) || {})
+      .filter(([, x]) => obj(x) && fin(x.clicks))
+      .sort((a, b) => b[1].clicks - a[1].clicks)
+      .slice(0, 3)
+      .flatMap(([p, x], i) => [i ? " · " : "", { code: p }, ` ${num(x.clicks)}`]);
+  return {
+    tab: "search-ai",
+    cls: "appearance",
+    title: "Rich results in Google Search",
+    blocks: [
+      {
+        p: `${fromLine(raw, "searchAppearance")} How Google showed the site in web search${isText(period) ? `, ${period.charAt(0).toLowerCase()}${period.slice(1)}` : ""}: review stars, videos, product details and the like, as Search Console's search appearance names them. A result can show in more than one way, so these overlap. Information only.`.trim(),
+      },
+      {
+        head: ["Appearance", "Clicks", "Impressions", "Top pages by clicks"],
+        align: ["---", "---:", "---:", "---"],
+        cap: 10,
+        rows: types.map(([k, t]) => [appearanceName(k), num(t.clicks), num(t.impressions), top(t.pages)]),
+      },
+    ],
+  };
+}
