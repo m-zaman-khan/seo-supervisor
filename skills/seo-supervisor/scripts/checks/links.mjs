@@ -15,6 +15,7 @@ import { quote } from "../lib/findings.mjs";
 import { parseCsv } from "../lib/csv.mjs";
 import { RETIRED } from "../seo-diff.mjs";
 import { redact } from "../lib/redact.mjs";
+import { suggester } from "../lib/suggest.mjs";
 import { maskKeys } from "./hygiene.mjs";
 import { readRedirectRules, ruleChains } from "./redirect-rules.mjs";
 
@@ -243,7 +244,7 @@ export async function oldUrls(
   },
 ) {
   const { pages, all, byPage, home, start, add, evalRules, notes, follow, toCrawl, ignoreNoindex } = site;
-  const { startOrigin: START_ORIGIN, conc: CONC } = site;
+  const { startOrigin: START_ORIGIN, expectOrigin: EXPECT_ORIGIN, conc: CONC } = site;
   const sources = [], // [old URL, its new URL or null, the rules file it's from]
     ruleSet = [];
   // Only an address counts as the new URL, so a CSV of old URLs and their clicks reads as old URLs alone.
@@ -265,12 +266,18 @@ export async function oldUrls(
               )
             : Object.entries(j).map(([k, v]) => [k, newUrl(v)])),
         );
-      else
-        sources.push(
-          ...parseCsv("old,new\n" + raw.replace(/^\uFEFF/, ""))
-            .map(r => [r.old, newUrl(r.new)])
-            .filter(([o]) => !o.startsWith("#") && !/^(url|source|from|old)$/i.test(o)),
+      else {
+        const rows = parseCsv("old,new\n" + raw.replace(/^\uFEFF/, "")).filter(
+          r => !r.old.startsWith("#") && !/^(url|source|from|old)$/i.test(r.old),
         );
+        sources.push(...rows.map(r => [r.old, newUrl(r.new)]));
+        // old-urls.mjs --suggest marks its guesses so they aren't tested as the redirect map.
+        const guessed = rows.filter(r => /^suggested:/i.test(r.new || "")).length;
+        if (guessed)
+          notes.push(
+            `${guessed} old URL(s) in --urls have only a suggested new URL, so it wasn't tested as their target. Check each one and delete “suggested: ” to make it the redirect map.`,
+          );
+      }
     } catch (e) {
       notes.push("Could not read --urls: " + e.message);
     }
@@ -387,6 +394,16 @@ export async function oldUrls(
           );
         }
     if (tested.some(e => !unapplied.has(e.file))) evalRules("URL-07");
+    // A suggested new URL for an old one that ends in an error or whose new URL wasn't crawled, from the crawled pages
+    // and the old page's title in an earlier crawl.
+    const crawls = earlier().map(c => new Map((c?.pages || []).map(p => [keyOf(p.url), p]))),
+      indexable = site.indexable ?? (p => !p.noindex),
+      pick = suggester([...byPage.values()].filter(indexable).map(p => ({ url: p.finalUrl, title: p.title }))),
+      crawled = u => byPage.has(u) || byPage.has(u.endsWith("/") ? u.slice(0, -1) : u + "/");
+    const suggested = e => {
+      const s = pick(e.url, crawls.map(m => m.get(e.key)).find(Boolean)?.title);
+      return s ? `; suggested: ${EXPECT_ORIGIN}${new URL(s).pathname}${new URL(s).search}` : "";
+    };
     for (const [i, e] of tested.entries()) {
       const r = answers[i],
         u = e.url;
@@ -420,7 +437,7 @@ export async function oldUrls(
         continue;
       }
       if (r.status >= 400 || r.status === 0) {
-        flag("redirect-broken", trail + (r.error ? ` (${r.error})` : ""));
+        flag("redirect-broken", trail + (r.error ? ` (${r.error})` : "") + suggested(e));
         continue;
       }
       if (r.chain.length > 2) flag("redirect-chain", trail);
@@ -433,8 +450,14 @@ export async function oldUrls(
       const fin = toCrawl(r.finalUrl);
       if (r.status !== 200) continue;
       if (slashOnly(u, fin)) {
-        if (e.target && !slashOnly(u, e.target) && first("old-url-not-redirected", e.key))
-          add("old-url-not-redirected", u, `answers ${r.status} itself; its new URL is ${e.target}`);
+        if (e.target && !slashOnly(u, e.target) && first("old-url-not-redirected", e.key)) {
+          const hint = crawled(e.target) ? "" : suggested(e);
+          add(
+            "old-url-not-redirected",
+            u,
+            `answers ${r.status} itself; its new URL is ${e.target}${hint && `, not a page this crawl found${hint}`}`,
+          );
+        }
         continue;
       }
       if (e.target && !slashOnly(fin, e.target)) {
@@ -474,7 +497,7 @@ export async function oldUrls(
           to,
           `${from.size} old URLs redirect here, e.g. ${[...from].slice(0, 3).join(", ")}`,
         );
-    if (moved.length) movedPagesLost(moved, { earlier, byPage, add, notes, ignoreNoindex, first });
+    if (moved.length) movedPagesLost(moved, { crawls, byPage, add, notes, ignoreNoindex, first });
   }
   return redirectSources;
 }
@@ -534,14 +557,13 @@ function oldForms(old) {
   return [...new Set([`http://${h}`, `${o.protocol}//${other}`, `http://${other}`])].filter(f => f !== o.origin);
 }
 
+const keyOf = u => {
+  const x = urlOr(u);
+  return x ? x.pathname.replace(/(.)\/$/, "$1") + x.search : null;
+};
 // Each moved page against its old page, by path, from the newest earlier crawl that has it. Lost is a title or H1 the
 // old page had, a structured data type it had (retired ones aside), or indexing (expected before launch).
-function movedPagesLost(moved, { earlier, byPage, add, notes, ignoreNoindex, first }) {
-  const keyOf = u => {
-    const x = urlOr(u);
-    return x ? x.pathname.replace(/(.)\/$/, "$1") + x.search : null;
-  };
-  const crawls = earlier().map(c => new Map((c?.pages || []).map(p => [keyOf(p.url), p])));
+function movedPagesLost(moved, { crawls, byPage, add, notes, ignoreNoindex, first }) {
   let matched = 0;
   for (const [e, fin] of moved) {
     const o = crawls.map(m => m.get(e.key)).find(Boolean),

@@ -207,7 +207,10 @@ test("a page other sites link to that now returns 404 is linked-page-broken; a l
   assert.deepEqual(
     f.evidence,
     [
-      { url: "https://www.acme.com/old-guide/", detail: "returns 404 · 70 links from other sites (Search Console)" },
+      {
+        url: "https://www.acme.com/old-guide/",
+        detail: "returns 404 · 70 links from other sites (Search Console) · suggested: https://www.acme.com/guide/",
+      },
       { url: "https://www.acme.com/loop/", detail: "redirects in a loop · 60 links from other sites (Search Console)" },
       {
         url: "https://www.acme.com/promo/",
@@ -219,6 +222,7 @@ test("a page other sites link to that now returns 404 is linked-page-broken; a l
   );
   assert.match(f.what, /^4 cases, for example `https:\/\/www\.acme\.com\/old-guide\/` \(returns 404/);
   assert.match(f.fix, /301/);
+  assert.match(f.fix, /suggested.*our own guess/);
   assert.ok(
     r.notes.some(n => /^1 of the pages other sites link to wasn't reached by the crawl/.test(n) && /--urls/.test(n)),
     "/never-crawled/ isn't judged; blog.acme.com is another host",

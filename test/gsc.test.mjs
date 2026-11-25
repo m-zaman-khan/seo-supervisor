@@ -302,6 +302,46 @@ test("pages with search clicks that now answer 404, 410 or 5xx are dead; ones th
   assert.deepEqual(notes, []);
 });
 
+test("a dead page with search clicks names a suggested new URL from the crawl's live, indexable pages", async () => {
+  const { gscFindings } = await import("../skills/seo-supervisor/scripts/gsc-import.mjs");
+  const crawl = crawlOf({
+    siteOrigin: "https://example.com",
+    pages: [
+      { url: L + "/live/", status: 200 },
+      { url: L + "/guides/boiler-repair/", status: 200, title: "Boiler repair guide" },
+      { url: L + "/removed-guide/", status: 200, noindex: true, title: "Removed" },
+    ],
+    errors: [
+      { url: L + "/gone", status: 404 },
+      { url: L + "/removed/", status: 410 },
+      { url: L + "/boiler-repair-tips/", status: 404 },
+    ],
+  });
+  const dead = gscFindings(
+    trafficOf([
+      ["/gone/", 4],
+      ["/boiler-repair-tips/", 9],
+      ["/removed/", 2],
+    ]),
+    {},
+    {},
+    crawl,
+  ).find(x => x.check === "search-page-dead");
+  assert.deepEqual(
+    dead.evidence.map(e => [new URL(e.url, "https://example.com").pathname, e.detail]),
+    [
+      [
+        "/boiler-repair-tips/",
+        "answers 404 · 9 clicks in Search Console · suggested: https://example.com/guides/boiler-repair/",
+      ],
+      ["/gone/", "answers 404 · 4 clicks in Search Console"],
+      ["/removed/", "answers 410 · 2 clicks in Search Console"],
+    ],
+    "a noindex page isn't suggested",
+  );
+  assert.match(dead.fix, /suggested.*our own guess/);
+});
+
 test("under a crawl capped at --max or kept to one section, unreached pages are a note, not a finding", async () => {
   const { gscFindings } = await import("../skills/seo-supervisor/scripts/gsc-import.mjs");
   for (const [crawl, why] of [

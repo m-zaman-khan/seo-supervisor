@@ -13,6 +13,7 @@ import { FILE_EXT } from "./lib/html.mjs";
 import { allowedBy, groupOf, parseRobots } from "./lib/robots.mjs";
 import { slashKey } from "./google/search-console.mjs";
 import { hasBrand, withSiteName } from "./links-import.mjs";
+import { crawlSuggester } from "./lib/suggest.mjs";
 
 // http/https and www variants of a page add up; position is weighted by impressions.
 export function addTraffic(traffic, path, m) {
@@ -216,7 +217,8 @@ function crawlStatus(traffic, urls, crawl, notes, finding, fmtN) {
     unreached = [],
     ignored = [],
     noindexed = [],
-    blocked = [];
+    blocked = [],
+    suggest = crawlSuggester(crawl);
   const n = (x, word) => `${fmtN(x)} ${word}${x === 1 ? "" : "s"}`;
   for (const [path, t] of Object.entries(traffic)) {
     const p = crawled.get(keyOf(path)),
@@ -252,7 +254,10 @@ function crawlStatus(traffic, urls, crawl, notes, finding, fmtN) {
       });
     if (!(t.clicks > 0)) continue;
     if (p?.noindex && !crawl.options?.ignoreNoindex) noindexed.push({ ...row, detail: `noindex · ${clicks}` });
-    if (s === 404 || s === 410 || s >= 500) dead.push({ ...row, detail: `answers ${s} · ${clicks}` });
+    if (s === 404 || s === 410 || s >= 500) {
+      const to = suggest(new URL(path, crawl.siteOrigin || "https://site.invalid").href);
+      dead.push({ ...row, detail: `answers ${s} · ${clicks}${to ? ` · suggested: ${to}` : ""}` });
+    }
   }
   const top = list =>
     list
@@ -264,7 +269,7 @@ function crawlStatus(traffic, urls, crawl, notes, finding, fmtN) {
     "high",
     `${dead.length} page(s) that get search clicks now answer 404, 410 or a server error`,
     "Search Console shows clicks to these pages, but the crawl found them dead. Every visitor from search now lands on an error, and the page's rankings fade.",
-    "Bring the page back, or 301 it to its closest live page, never just the home page. A 5xx is a server fault to fix (CRAWL-05). A page gone for good with nothing close can stay 404 or 410.",
+    "Bring the page back, or 301 it to its closest live page, never just the home page. Where a crawled page's address or title shares most of the dead URL's words, the evidence names it as suggested: our own guess, so check it first. A 5xx is a server fault to fix (CRAWL-05). A page gone for good with nothing close can stay 404 or 410.",
     top(dead),
     "URLs & canonicals",
   );

@@ -11,6 +11,7 @@ import { parseArgs } from "./lib/args.mjs";
 import { Fail, runMain } from "./lib/cli.mjs";
 import { foundOn } from "./lib/findings.mjs";
 import { homeAlias } from "./crawl/fetch.mjs";
+import { crawlSuggester } from "./lib/suggest.mjs";
 
 const USAGE =
   'usage: node links-import.mjs --dir seo-audit/links --site https://www.example.com [--brand "Acme"] [--keys seo-audit/keys.json] [--previous <earlier links.json>] [--crawl seo-audit/seo-crawl.json] [--out seo-audit/links.json]';
@@ -411,7 +412,8 @@ function brokenLinked(linked, crawl, site) {
     );
   };
   const seen = new Set(),
-    broken = [];
+    broken = [],
+    suggest = crawlSuggester(crawl, site.origin);
   let unreached = 0;
   for (const l of linked) {
     const u = url(l.url);
@@ -432,7 +434,13 @@ function brokenLinked(linked, crawl, site) {
         n == null
           ? "linked from other sites"
           : `${n.toLocaleString("en-US")} link${n === 1 ? "" : "s"} from other sites`;
-    if (why) broken.push({ url: l.url, links: n ?? 0, detail: `${why} · ${from} (${l.source})` });
+    const to = why && suggest(l.url);
+    if (why)
+      broken.push({
+        url: l.url,
+        links: n ?? 0,
+        detail: `${why} · ${from} (${l.source})${to ? ` · suggested: ${to}` : ""}`,
+      });
     else if (!r && !pages.has(pathOf(u)) && !errors.has(pathOf(u))) unreached++;
   }
   broken.sort((a, b) => b.links - a.links);
@@ -447,7 +455,7 @@ function brokenLinked(linked, crawl, site) {
           title: `${broken.length} page(s) other sites link to are broken or redirect to the home page`,
           what: foundOn(broken.length, broken[0]),
           why: "Other sites link to these pages, but they now return 404 or 410, redirect in a loop, or redirect to the home page, which Google may treat as a soft 404. Visitors who follow those links hit a dead end, and what the links brought the site is lost.",
-          fix: "Redirect each one with a 301 to the closest live page: the page that replaced it, or its section, never just the home page. If the content is gone for good and nothing comes close, keep the 404 or 410 and ask the linking sites to update the link (Search Console's Links report lists them).",
+          fix: "Redirect each one with a 301 to the closest live page: the page that replaced it, or its section, never just the home page. Where a crawled page's address or title shares most of the broken URL's words, the evidence names it as suggested: our own guess, so check it first. If the content is gone for good and nothing comes close, keep the 404 or 410 and ask the linking sites to update the link (Search Console's Links report lists them).",
           count: broken.length,
           evidence: broken.slice(0, 100).map(b => ({ url: b.url, detail: b.detail })),
           source: "links-import",

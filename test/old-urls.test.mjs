@@ -296,6 +296,62 @@ test("--crawl adds the old crawl's redirects and WordPress /?p=N shortlinks, eac
   );
 });
 
+test("--suggest fills the new column with a suggested new URL from the new site's crawl, marked so --urls skips it", async () => {
+  const dir = tmp(),
+    out = join(dir, "old-urls.csv");
+  writeFileSync(
+    join(dir, "Pages.csv"),
+    "Top pages,Clicks\nhttps://www.example.com/combi-boilers.html,30\nhttps://www.example.com/zzz/,2\n",
+  );
+  writeFileSync(
+    join(dir, "new.json"),
+    JSON.stringify({
+      siteOrigin: "https://new.example",
+      pages: [
+        { url: "http://localhost:3000/", status: 200, title: "Home" },
+        { url: "http://localhost:3000/boilers/combi/", status: 200, title: "Combi boilers" },
+      ],
+    }),
+  );
+  const { stdout } = await node([
+    CLI,
+    "--pages",
+    join(dir, "Pages.csv"),
+    "--suggest",
+    join(dir, "new.json"),
+    "--out",
+    out,
+  ]);
+  assert.match(stdout, /1 with a suggested new URL/);
+  assert.deepEqual(
+    parseCsv(readFileSync(out, "utf8")).map(r => [r.old, r.new]),
+    [
+      ["https://www.example.com/combi-boilers.html", "suggested: https://new.example/boilers/combi/"],
+      ["https://www.example.com/zzz/", ""],
+    ],
+  );
+  await assert.rejects(
+    node([CLI, "--pages", join(dir, "Pages.csv"), "--suggest", join(dir, "Pages.csv"), "--out", out]),
+    e => e.code === 2 && /isn't a crawl from seo-crawl\.mjs/.test(e.stderr),
+  );
+  const local = "http://127.0.0.1:4000";
+  writeFileSync(
+    join(dir, "old.json"),
+    JSON.stringify({
+      startUrl: local + "/",
+      siteOrigin: SITE,
+      redirects: [{ from: local + "/combi-boilers.html", to: local + "/combi/", status: 301 }],
+      pages: [],
+    }),
+  );
+  const r = await oldUrlList({ crawl: join(dir, "old.json"), suggest: join(dir, "new.json") });
+  assert.deepEqual(
+    r.rows.map(x => [x.url, x.to, x.suggested]),
+    [[SITE + "/combi-boilers.html", "/combi/", null]],
+    "the old site's own redirect target wins",
+  );
+});
+
 test("old-urls needs a source, and --site for Search Console, the sitemaps and the logs", async () => {
   for (const args of [
     [],

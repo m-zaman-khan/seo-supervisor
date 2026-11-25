@@ -852,7 +852,7 @@ export const CHECKS = {
     "high",
     n => `${n} old URL(s) end in an error instead of a live page`,
     "Old URLs carry backlinks, bookmarks and printed links. If they end in a 404 or a loop, that traffic and authority is lost.",
-    "Point each old URL at its closest live page with one 301/308, covering both trailing-slash forms.",
+    "Point each old URL at its closest live page with one 301/308, covering both trailing-slash forms. Where a crawled page's address or title shares most of the old URL's words, the evidence names it as suggested: our own guess, so check it before you redirect.",
   ],
   "old-url-temporary": [
     "URL-07",
@@ -873,7 +873,7 @@ export const CHECKS = {
     "high",
     n => `${n} old URL(s) still answer with their own page instead of redirecting`,
     "Each of these old URLs has a new URL (its pair in the list, the target of its redirect rule, or after a domain move the same path on the new domain), but the old URL still shows a page. Search engines keep both, and the old page's links and rankings don't move to the new one.",
-    "Add a 301 or 308 from each old URL to its new URL, in one hop, and keep it for at least a year. On Netlify, a rule doesn't replace a file that exists at its path unless it's forced: `301!` in `_redirects`, or `force = true` in `netlify.toml`.",
+    "Add a 301 or 308 from each old URL to its new URL, in one hop, and keep it for at least a year. When that new URL isn't a page the crawl found, the evidence names a suggested one by the words in its address and title: our own guess, so check it first. On Netlify, a rule doesn't replace a file that exists at its path unless it's forced: `301!` in `_redirects`, or `force = true` in `netlify.toml`.",
   ],
   "redirect-wrong-target": [
     "URL-07",

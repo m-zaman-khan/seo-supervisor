@@ -8,6 +8,7 @@ import { CHECKS } from "../skills/seo-supervisor/scripts/crawl/catalog.mjs";
 import { oldDomainNamed, oldUrls } from "../skills/seo-supervisor/scripts/checks/links.mjs";
 import { readRedirectRules } from "../skills/seo-supervisor/scripts/checks/redirect-rules.mjs";
 import { deployCheck } from "../skills/seo-supervisor/scripts/deploy-check.mjs";
+import { suggester } from "../skills/seo-supervisor/scripts/lib/suggest.mjs";
 
 const O = "https://site.example";
 const store = () => {
@@ -54,6 +55,7 @@ async function run(lines, routes, { earlier, oldOrigin, ...extra } = {}) {
       expectOrigin: O,
       toCrawl: u => u,
       follow: stubFollow(routes),
+      indexable: p => !p.noindex,
       ...extra,
     },
     { urlList: list, nextManifest: null, earlier, oldOrigin },
@@ -150,6 +152,7 @@ test("old,new pairs from JSON: from/to, source/destination and an object of old 
         startOrigin: O,
         expectOrigin: O,
         toCrawl: u => u,
+        indexable: () => true,
         follow: stubFollow({ "/b": [301, "/elsewhere"], "/b/": [301, "/elsewhere"] }),
       },
       { urlList: list, nextManifest: null },
@@ -465,6 +468,67 @@ test("an old URL's instant meta refresh counts as a permanent redirect, and a de
   );
   assert.deepEqual(on("old-url-to-home"), [["/old-c/", `meta refresh → 200 → ${r.startUrl}`]]);
   assert.deepEqual(on("meta-refresh"), [["/old-b/", "→ /b/ after 5 s, which Google treats as a temporary redirect"]]);
+});
+
+test("a suggested new URL shares most of the old address's words, is never the home page, and isn't given on a tie", () => {
+  const pick = suggester([
+    { url: O + "/", title: "Boilers" },
+    { url: O + "/boilers/combi/", title: "Combi boilers" },
+    { url: O + "/boilers/", title: "All our boilers" },
+    { url: O + "/about-us/", title: "About us" },
+    { url: O + "/about/team/", title: "Our team" },
+    { url: O + "/files/price-list.pdf" },
+    { url: O + "/blog/a/", title: "Same" },
+    { url: O + "/blog/b/", title: "Same" },
+  ]);
+  assert.equal(pick("https://old.example/best-combi-boilers-2019.html"), O + "/boilers/combi/");
+  assert.equal(pick("https://old.example/about"), O + "/about-us/", "the fewest extra words");
+  assert.equal(pick("https://old.example/boilers"), O + "/boilers/", "the same path first");
+  assert.equal(pick("https://old.example/downloads/price-list-2024.pdf"), O + "/files/price-list.pdf");
+  assert.equal(pick("https://old.example/price-list"), null, "a page isn't sent to a file");
+  assert.equal(pick("https://old.example/contact"), null);
+  assert.equal(pick("https://old.example/x", "Same"), null, "a tie");
+});
+
+test("a dead old URL, or one whose new URL the crawl didn't find, names a suggested new URL", async () => {
+  const byPage = new Map([
+    newPage("/boilers/combi/", { title: "Combi boilers" }),
+    newPage("/contact/", { title: "Contact us" }),
+  ]);
+  const earlier = [{ pages: [{ url: "https://old.example/zzz", status: 200, title: "Combi boilers" }] }];
+  const r = await run(
+    ["/combi-boilers", "/zzz", "/qqq", "/contact-page,/contact-us/"],
+    {},
+    {
+      byPage,
+      indexable: p => !p.noindex,
+      earlier: () => earlier,
+      follow: async u =>
+        /contact/.test(u)
+          ? { status: 200, finalUrl: u, chain: [{ url: u, status: 200 }] }
+          : { status: 404, finalUrl: u, chain: [{ url: u, status: 404 }] },
+    },
+  );
+  const broken = Object.fromEntries(
+    r.findings.get("redirect-broken").evidence.map(e => [e.url.replace(O, ""), e.detail]),
+  );
+  assert.equal(broken["/combi-boilers"], `404 → ${O}/combi-boilers; suggested: ${O}/boilers/combi/`);
+  assert.equal(broken["/zzz/"], `404 → ${O}/zzz/; suggested: ${O}/boilers/combi/`, "by the old page's title");
+  assert.equal(broken["/qqq"], `404 → ${O}/qqq`);
+  assert.deepEqual(
+    r.findings.get("old-url-not-redirected").evidence.map(e => e.detail),
+    [`answers 200 itself; its new URL is ${O}/contact-us/, not a page this crawl found; suggested: ${O}/contact/`],
+  );
+  assert.match(CHECKS["redirect-broken"][4], /suggested.*our own guess/);
+});
+
+test("a new column still marked suggested isn't the old URL's target until the owner confirms it", async () => {
+  const r = await run(["old,new,clicks", "/a,suggested: https://site.example/new-a,4", "/b,/new-b"], {});
+  assert.deepEqual(r.at("old-url-not-redirected"), ["/b"]);
+  assert.ok(
+    r.notes.some(n => /^1 old URL\(s\) in --urls have only a suggested new URL/.test(n)),
+    r.notes.join("\n"),
+  );
 });
 
 test("the crawl compares a moved page with the old page in the crawl it replaces, then files that crawl", async () => {
