@@ -70,6 +70,33 @@ export const pathKey = u => {
   return x.pathname + x.search;
 };
 
+// --header-file: "Name: value" lines and # comments. Errors name the line, never the value. The names the crawler
+// sends itself, and the hop-by-hop ones, are refused.
+// https://www.rfc-editor.org/rfc/rfc9110#section-5.1
+const OWN_HEADERS =
+  /^(host|user-agent|accept|accept-encoding|range|connection|content-length|transfer-encoding|keep-alive|te|upgrade|expect)$/i;
+/** @param {string} text @param {number} [now] @returns {Record<string, string>} names lowercased */
+export function readHeaderFile(text, now = Date.now()) {
+  const headers = /** @type {Record<string, string>} */ ({});
+  for (const [i, line] of text.split(/\r?\n/).entries()) {
+    if (!line.trim() || line.trimStart().startsWith("#")) continue;
+    const m = /^([!#$%&'*+.^`|~\w-]+):[ \t]*([\t\x20-\x7e]*?)[ \t]*$/.exec(line);
+    if (!m || !m[2]) throw new Error(`line ${i + 1} isn't a "Name: value" header`);
+    if (OWN_HEADERS.test(m[1])) throw new Error(`line ${i + 1} sets ${m[1]}, which the crawler sets itself`);
+    headers[m[1].toLowerCase()] = m[2];
+  }
+  if (!Object.keys(headers).length) throw new Error("it has no headers");
+  // A Shopify crawler signature can't be renewed, and an expired one is rate-limited like any crawler.
+  // https://help.shopify.com/en/manual/promoting-marketing/seo/crawling-your-store
+  // https://www.rfc-editor.org/rfc/rfc9421#section-2.3
+  const expires = Number(/;\s*expires=(\d+)/.exec(headers["signature-input"] || "")?.[1]) * 1000;
+  if (expires && expires < now)
+    throw new Error(
+      `its Signature-Input expired on ${new Date(expires).toISOString().slice(0, 10)}. Create a new signature in Shopify admin (Online Store > Preferences > Crawler access)`,
+    );
+  return headers;
+}
+
 // fetch() for off-site URLs, connecting through guarded() so the address connected to is the one checked. The body is
 // unpacked through pipeline(), not pipe(), so a timeout or dropped connection errors instead of hanging the unpacker.
 // Exported for tests.
@@ -103,9 +130,23 @@ export const pinnedFetch = (url, { headers, signal }, dns) =>
   });
 
 // One crawl's request state. toCrawl is a function because seo-crawl.mjs may learn the public origin mid-crawl (from
-// robots.txt, the sitemap or the home page's canonical). Tests pass their own dns.
-export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns = lookup }) {
+// robots.txt, the sitemap or the home page's canonical). Tests pass their own dns. headers: --header-file's.
+export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns = lookup, headers: SITE = {} }) {
   const blocked = new Map(); // URL -> why it wasn't fetched
+  // Sent to the crawled origin only. Redirects are followed by hand, so they never carry them to another host.
+  const withSite = (url, h) => (urlOr(url)?.origin === START_ORIGIN ? { ...SITE, ...h } : h);
+  // Their values, as written and JSON-escaped, are hidden wherever a page echoes them back. Parts under 8 characters
+  // stay, since they'd match ordinary text.
+  const secrets = [
+    ...new Set(
+      Object.values(SITE)
+        .flatMap(v => v.split(/\s+/))
+        .filter(p => p.length >= 8)
+        .flatMap(p => [p, JSON.stringify(p).slice(1, -1)]),
+    ),
+  ].sort((a, b) => b.length - a.length);
+  /** @param {string} s */
+  const hideSent = s => secrets.reduce((t, p) => t.split(p).join("[hidden]"), s);
   const publicLookup = /** @type {(host: string, opts: { all: boolean }) => Promise<unknown>} */ (
     promisify(guarded(dns))
   );
@@ -165,7 +206,7 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
         const t = performance.now(); // time to the response headers, in ms
         const res = await request(url, {
           redirect: "manual",
-          headers: { "user-agent": ua, accept },
+          headers: withSite(url, { "user-agent": ua, accept }),
           signal: AbortSignal.timeout(20000),
         });
         if ((res.status === 429 || (res.status === 503 && own)) && !waited) {
@@ -182,7 +223,7 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
           over = false;
         if (want && res.status < 300 && want.test(ct)) {
           const b = await bodyUpTo(res, max);
-          if (!(over = !b)) body = new TextDecoder().decode(b);
+          if (!(over = !b)) body = hideSent(new TextDecoder().decode(b));
         } else await bodyUpTo(res, PAGE_MAX).catch(() => {});
         return { status: res.status, headers: res.headers, ct, body, location: res.headers.get("location"), ms, over };
       } catch (e) {
@@ -242,7 +283,11 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
         if (slow.until > Date.now()) await sleep(slow.until - Date.now());
         const r = await fetch(url, {
           redirect: "manual",
-          headers: { "user-agent": UA, range: `bytes=0-${max - 1}`, accept: "image/avif,image/webp,image/*,*/*;q=0.8" },
+          headers: withSite(url, {
+            "user-agent": UA,
+            range: `bytes=0-${max - 1}`,
+            accept: "image/avif,image/webp,image/*,*/*;q=0.8",
+          }),
           signal: AbortSignal.timeout(15000),
         });
         if ((r.status === 429 || r.status === 503) && !waited) {
@@ -297,7 +342,7 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
         if (slow.until > Date.now()) await sleep(slow.until - Date.now());
         res = await request(url, {
           redirect: "manual",
-          headers: { "user-agent": UA, accept: "application/xml,text/xml;q=0.9,*/*;q=0.8" },
+          headers: withSite(url, { "user-agent": UA, accept: "application/xml,text/xml;q=0.9,*/*;q=0.8" }),
           signal: AbortSignal.timeout(60000),
         });
         if ((res.status === 429 || (res.status === 503 && urlOr(url)?.origin === START_ORIGIN)) && !waited) {
@@ -344,7 +389,7 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
       const req = (url.startsWith("https:") ? httpsGet : httpGet)(
         url,
         {
-          headers: { "user-agent": UA, accept: "text/html" },
+          headers: withSite(url, { "user-agent": UA, accept: "text/html" }),
           timeout: 15000,
           ...(onSite(new URL(url)) ? {} : { lookup: guarded(dns) }),
         },
@@ -358,5 +403,5 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
       );
       req.on("timeout", () => req.destroy(new Error("timeout"))).on("error", () => ok(null));
     });
-  return { get, follow, firstBytes, fetchSitemap, xRobotsLines, blocked, slow };
+  return { get, follow, firstBytes, fetchSitemap, xRobotsLines, blocked, slow, withSite, hideSent };
 }

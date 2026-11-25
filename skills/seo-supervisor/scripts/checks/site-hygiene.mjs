@@ -22,6 +22,7 @@ export async function hygieneChecks(site, UA) {
     indexable,
     selfHosts,
     bareHost,
+    withSite,
   } = site;
   const read = htmlPages.filter(p => p.hygieneSignals);
   // The business nodes at the top of the home page's schema are the site's own; a rated business elsewhere is the same
@@ -136,7 +137,7 @@ export async function hygieneChecks(site, UA) {
     try {
       const r = await fetch(START_ORIGIN + APP_FILES[k], {
         redirect: "manual",
-        headers: { "user-agent": UA, accept: "application/json" },
+        headers: withSite(START_ORIGIN, { "user-agent": UA, accept: "application/json" }),
         signal: AbortSignal.timeout(15000),
       });
       res = {

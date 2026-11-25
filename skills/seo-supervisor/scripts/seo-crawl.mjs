@@ -14,7 +14,7 @@ import { loopback } from "./lib/net.mjs";
 import { redact, hideSecrets } from "./lib/redact.mjs";
 import { createFindings, quote } from "./lib/findings.mjs";
 import { RULES, CHECKS, HOST_OR_CDN } from "./crawl/catalog.mjs";
-import { PAGE_MAX, clean, createFetcher, isLocal, isPublic, mapOrigin, urlOr } from "./crawl/fetch.mjs";
+import { PAGE_MAX, clean, createFetcher, isLocal, isPublic, mapOrigin, readHeaderFile, urlOr } from "./crawl/fetch.mjs";
 import { createCrawler } from "./crawl/queue.mjs";
 import { checkRobots, versionedNote, aiBotAccess, aiRobotRules } from "./checks/robots.mjs";
 import { SITEMAP_KEEP, findSitemaps, checkSitemapFiles, checkSitemapEntries } from "./checks/sitemap.mjs";
@@ -130,6 +130,9 @@ Data inputs
                              .next/routes-manifest.json
   --gsc-indexing <file>      Search Console's Page indexing export (its Chart.csv): Google's
                              indexed count beside the crawl's, information only
+  --header-file <file>       request headers, one "Name: value" a line (a staging login, Shopify's
+                             crawler signature): sent only to --url's own origin, only over https
+                             or to this computer, and never saved or shown
 
 Output
   --out <file>               where the crawl is written (default seo-audit/seo-crawl.json);
@@ -153,6 +156,7 @@ const FLAGS = [
   "include",
   "exclude",
   "gsc-indexing",
+  "header-file",
   "max",
   "concurrency",
   "out",
@@ -168,7 +172,7 @@ const BOOLEANS = [
   "clean-screenshots",
   "include-query",
 ];
-/** @type {{ args: ReturnType<typeof parseArgs>, browser: string | null } | undefined} */
+/** @type {{ args: ReturnType<typeof parseArgs>, browser: string | null, headers: Record<string, string> | null } | undefined} */
 let options;
 await runMain(() => {
   const a = parseArgs(process.argv.slice(2), { flags: FLAGS, booleans: BOOLEANS, positionals: 0, usage: USAGE });
@@ -192,6 +196,22 @@ await runMain(() => {
       } catch (e) {
         no(k, `isn't a valid pattern (${e.message}).`);
       }
+  let headers = null;
+  if ("header-file" in a) {
+    const u = new URL(a.url);
+    if (typeof a["header-file"] !== "string") no("header-file", 'needs a file of "Name: value" lines.');
+    if (u.protocol !== "https:" && !loopback(u.hostname))
+      no(
+        "header-file",
+        `sends its headers only over https:// or to this computer, so a password never travels in plain text (--url is ${u.origin}).`,
+      );
+    try {
+      headers = readHeaderFile(readFileSync(a["header-file"], "utf8"));
+    } catch (e) {
+      if (e.code) throw e; // a file that can't be opened: runMain says why
+      throw new Fail(`seo-crawl: --header-file: ${e.message}.`);
+    }
+  }
   // With --outside, find the browser first: a CHROME_PATH that points at nothing stops the crawl before it starts.
   let browser = null;
   if (a.outside)
@@ -200,10 +220,10 @@ await runMain(() => {
     } catch (e) {
       throw new Fail(`seo-crawl: ${e.message}`);
     }
-  options = { args: a, browser };
+  options = { args: a, browser, headers };
 });
 if (!options) process.exit(); // runMain said why and set the exit code; nothing has been asked of the site yet
-const { args, browser } = options;
+const { args, browser, headers: HEADERS } = options;
 const START = new URL(args.url);
 const START_ORIGIN = START.origin;
 const MAX = Number(args.max || 1000);
@@ -228,10 +248,11 @@ let SITE_ORIGIN = typeof args["site-origin"] === "string" ? new URL(args["site-o
 // Public-origin URLs mapped onto the crawl origin. SITE_ORIGIN may still be found while the crawl runs (robots.txt's
 // Sitemap: line, the sitemap, the home page's canonical), so every module gets this function, never the value.
 const toCrawl = u => mapOrigin(u, SITE_ORIGIN, START_ORIGIN);
-const { get, follow, firstBytes, fetchSitemap, xRobotsLines, blocked, slow } = createFetcher({
+const { get, follow, firstBytes, fetchSitemap, xRobotsLines, blocked, slow, withSite, hideSent } = createFetcher({
   startOrigin: START_ORIGIN,
   ua: UA,
   toCrawl,
+  headers: HEADERS || {},
 });
 const notes = [];
 // --include and --exclude: comma-separated path prefixes, so one crawl can cover one section such as /blog/.
@@ -460,6 +481,7 @@ const site = {
   get,
   follow,
   firstBytes,
+  withSite,
   finalOf,
   isHome,
   canonicalFor,
@@ -813,6 +835,10 @@ if ((browser || lighthouseBin) && chromeProxyArgs().length)
   notes.push(
     "A proxy is set (HTTPS_PROXY or HTTP_PROXY), so headless Chrome and Lighthouse went through it, and the guard that keeps them off private and cloud-metadata addresses didn't run for renders and Lighthouse. The proxy decides what they can reach.",
   );
+if (HEADERS)
+  notes.push(
+    `Sent the --header-file headers (${Object.keys(HEADERS).join(", ")}) with every request to ${START_ORIGIN}, and nowhere else.${browser || lighthouseBin ? " Chrome and Lighthouse don't send them, so a page behind a login renders as its login screen there." : ""}`,
+  );
 
 versionedNote(robots, notes);
 checkCoverage(site, {
@@ -1059,7 +1085,7 @@ const passed = [...evaluated]
   .sort()
   .map(r => ({ rule: r, title: RULES[r][0], category: RULES[r][1] }));
 // Every note and every notChecked reason, whichever check wrote it and whenever, through one scrub.
-const scrubText = s => redact(maskKeys(String(s)));
+const scrubText = s => redact(maskKeys(hideSent(String(s))));
 const noteList = notes.map(scrubText);
 const report = {
   tool: "seo-supervisor-crawler",
@@ -1141,7 +1167,7 @@ if (basename(OUT) === "seo-crawl.json" && existsSync(OUT))
   } catch (e) {
     console.log(`note: the previous ${OUT} couldn't be filed in history/ (${e.message})`);
   }
-writeFileSync(OUT, JSON.stringify(report, null, 2));
+writeFileSync(OUT, hideSent(JSON.stringify(report, null, 2)));
 const counts = out.reduce((m, f) => ((m[f.severity] = (m[f.severity] || 0) + 1), m), {});
 console.log(
   `seo-crawl: ${htmlPages.length} HTML pages (${fetched} fetched), ${sm.entries.length} sitemap URLs, ${out.length} findings ` +

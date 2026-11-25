@@ -29,6 +29,7 @@ Can search engines reach the pages, and are they allowed to index the right ones
 - **Check:** code: deployment config and middleware for non-production environments.
 - **Pass:** staging sends `X-Robots-Tag: noindex, nofollow` on every response (including sitemap and robots routes) and sits behind auth or deployment protection. Preview deployments do the same.
 - **Fix:** don't rely on `Disallow: /`. A blocked URL can still be indexed from links alone, and Google can't see a noindex it isn't allowed to crawl.
+- **Crawling protected staging:** pass the login or bypass header with `seo-crawl.mjs --header-file <file>`, so the password stays on.
 
 ### CRAWL-05 · Correct status codes, and no soft 404s · high
 - **Check:** crawler `soft-404`, `server-error`. Code: not-found handling, retired-content handling, maintenance mode.

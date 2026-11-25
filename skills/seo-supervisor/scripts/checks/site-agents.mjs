@@ -5,7 +5,7 @@ import { agentFiles, BING_PREFS } from "./agents.mjs";
 // Unnamed controls (AI-05 counts as checked once a page has a control), plus WebMCP tools, agent files and writing
 // notes for the report. UA is the crawler's user agent, for the agent file requests.
 export async function agentData(site, UA) {
-  const { htmlPages, add, evalRules, notes, extra, startOrigin: START_ORIGIN, indexable } = site;
+  const { htmlPages, add, evalRules, notes, extra, startOrigin: START_ORIGIN, indexable, withSite } = site;
   const tools = [],
     writingNotes = [];
   for (const p of htmlPages) {
@@ -30,7 +30,7 @@ export async function agentData(site, UA) {
     u =>
       fetch(u, {
         redirect: "manual",
-        headers: { "user-agent": UA, accept: "application/json,*/*;q=0.8" },
+        headers: withSite(u, { "user-agent": UA, accept: "application/json,*/*;q=0.8" }),
         signal: AbortSignal.timeout(15000),
       }),
     START_ORIGIN,
