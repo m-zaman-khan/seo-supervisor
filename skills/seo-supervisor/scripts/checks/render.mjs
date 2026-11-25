@@ -50,7 +50,26 @@ export const CHECKS = {
     "The HTML the server sends holds more than twice the words the page has once its JavaScript has run, and at least 100 more (our own lines). Google indexes the page as rendered, and says that content which isn't in the rendered HTML can't be indexed, so the text a script removes or replaces counts for nothing. A framework that fails to hydrate and swaps the page for an error message or an empty shell is the usual cause. Crawlers that don't run JavaScript still read the server's text, so they and Google see different pages.",
     "Open the page with JavaScript on and compare it with View Source. Fix the script error that clears the content (the browser console usually names it), and make the client render the same content as the server.",
   ],
+  // Google: use a JavaScript redirect only when a server-side or meta refresh one can't be done.
+  // https://developers.google.com/search/docs/crawling-indexing/301-redirects
+  "js-redirect": [
+    "CRAWL-08",
+    "low",
+    n => `${n} page(s) redirect with JavaScript`,
+    "When Chrome loaded these pages, a script sent the browser on to another address (by setting `window.location`, for example). Google says to use a JavaScript redirect only if a server-side or meta refresh redirect can't be done: it renders pages later, and if rendering fails it might never see the redirect, so the old address can stay in search and its links aren't passed on. Crawlers that don't run JavaScript never follow it.",
+    'Redirect on the server or the CDN with a 301 or 308 to the final address. Where only the page itself can redirect, an instant meta refresh (`<meta http-equiv="refresh" content="0; url=…">`), which Google reads as a permanent redirect, comes next.',
+  ],
 };
+
+/** Where a script sent the page: the last document navigation after the first (main-frame URLs, in order) when it
+ * left that address, else null. History API and #fragment changes aren't navigations, and a reload stays put.
+ * @param {string} url @param {string[]} navigated */
+export function scriptRedirect(url, navigated) {
+  const bare = u => u.split("#")[0],
+    [first, ...later] = navigated.filter(u => /^https?:/i.test(u)).map(bare);
+  const to = later.at(-1);
+  return to && to !== first ? to : null;
+}
 
 // A CHROME_PATH with no file there (a typo, or a Git Bash /c/... path on Windows) throws rather than quietly running a
 // browser nobody chose.
@@ -299,14 +318,17 @@ export async function openSession(browser, siteUrl, { dns } = {}) {
 }
 
 // A browser context per render, so cookies, storage and cache never carry over, and the same 5 s of virtual time the
-// one-shot render gets from --virtual-time-budget. timeoutMs is real time.
-async function renderIn(session, url, timeoutMs, dns) {
+// one-shot render gets from --virtual-time-budget. timeoutMs is real time. navigated gets the main frame's documents.
+async function renderIn(session, url, timeoutMs, dns, navigated = []) {
   const checkAddress = session.checkAddress || (await addressCheck(url, { dns }));
   const page = await session.newPage({ isolated: true });
   let timer;
   try {
     const budget = new Promise(ok => page.on("Emulation.virtualTimeBudgetExpired", ok));
     await guardTab(page, checkAddress);
+    page.on("Page.frameNavigated", p => {
+      if (!p.frame.parentId) navigated.push(p.frame.url);
+    });
     await page.send("Page.enable");
     const nav = await page.send("Page.navigate", { url });
     if (nav.errorText) throw new Error(redact(`Chrome couldn't load ${url}: ${nav.errorText}`));
@@ -343,10 +365,10 @@ async function renderIn(session, url, timeoutMs, dns) {
 /**
  * @param {string} browser
  * @param {string} url
- * @param {{ timeoutMs?: number, dns?: typeof lookup }} [options]
+ * @param {{ timeoutMs?: number, dns?: typeof lookup, navigated?: string[] }} [options] navigated: filled in a session only
  * @param {Awaited<ReturnType<typeof launchChrome>> & { checkAddress?: (host: string) => Promise<string[] | null> } | null} [session] */
-export async function renderPage(browser, url, { timeoutMs = 20000, dns } = {}, session = null) {
-  if (session) return renderIn(session, url, timeoutMs, dns);
+export async function renderPage(browser, url, { timeoutMs = 20000, dns, navigated } = {}, session = null) {
+  if (session) return renderIn(session, url, timeoutMs, dns, navigated);
   const profile = quietProfile(mkdtempSync(join(tmpdir(), "seo-supervisor-render-")));
   const guard = await startGuard(url, { dns });
   const args = renderArgs(profile, url, {}, guard?.args);

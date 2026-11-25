@@ -8,6 +8,7 @@ import {
   changesText,
   compareRendered,
   renderFindings,
+  scriptRedirect,
 } from "../skills/seo-supervisor/scripts/checks/render.mjs";
 import { labLcpElement } from "../skills/seo-supervisor/scripts/checks/speed.mjs";
 import { mediaData } from "../skills/seo-supervisor/scripts/checks/assets.mjs";
@@ -101,6 +102,17 @@ test("render-removes-text: the rendered page keeps under half the server HTML's 
     "under 100 words gone",
   );
   assert.deepEqual(RENDER_CHECKS["render-removes-text"].slice(0, 2), ["REND-06", "medium"]);
+});
+
+test("a script redirect is a second document navigation to another address; history changes and reloads aren't", () => {
+  const A = "https://a.example/old/";
+  assert.equal(scriptRedirect(A, [A, "https://a.example/new/"]), "https://a.example/new/");
+  assert.equal(scriptRedirect(A, ["about:blank", A, "https://a.example/new/#top"]), "https://a.example/new/");
+  assert.equal(scriptRedirect(A, [A, A]), null, "a reload");
+  assert.equal(scriptRedirect(A, ["https://a.example/moved/"]), null, "a server redirect is one navigation");
+  assert.equal(scriptRedirect(A, [A]), null);
+  assert.equal(scriptRedirect(A, []), null);
+  assert.deepEqual(RENDER_CHECKS["js-redirect"].slice(0, 2), ["CRAWL-08", "low"]);
 });
 
 test("a title JavaScript sets or changes is the low render-changes-text; canonical and robots stay high", () => {

@@ -81,7 +81,7 @@ import {
   CRUX_HISTORY_ENDPOINT,
   labLcpBreakdown,
 } from "./checks/speed.mjs";
-import { findBrowser, openSession, renderPage, renderFindings, renderAll } from "./checks/render.mjs";
+import { findBrowser, openSession, renderPage, renderFindings, renderAll, scriptRedirect } from "./checks/render.mjs";
 import { checkPages as browserChecks } from "./checks/visual.mjs";
 import { checkLighthouse, findLighthouse, ALL_CAP } from "./checks/lighthouse.mjs";
 import { trustSignals } from "./checks/trust.mjs";
@@ -778,13 +778,20 @@ if (browser) {
   else
     for (const u of renderList) {
       try {
-        const [rawRes, dom] = await Promise.all([get(u, { manual: false }), renderPage(browser, u, {}, session)]);
+        const navigated = [],
+          [rawRes, dom] = await Promise.all([
+            get(u, { manual: false }),
+            renderPage(browser, u, { navigated }, session),
+          ]);
         if (rawRes.status !== 200 || !rawRes.body) {
           renderFailure ||= `the raw HTML of ${u} couldn't be fetched again`;
           continue;
         }
         rendered++;
-        renderFindings(u, rawRes.body, dom, { add, clientRendered: !!byPage.get(u)?.clientOnly });
+        // The DOM is the target's, so it isn't compared with this page's HTML.
+        const moved = scriptRedirect(u, navigated);
+        if (moved) add("js-redirect", u, `a script sends it to ${moved}`);
+        else renderFindings(u, rawRes.body, dom, { add, clientRendered: !!byPage.get(u)?.clientOnly });
       } catch (e) {
         renderFailure ||= String(e.message).split("\n")[0].slice(0, 120);
       }

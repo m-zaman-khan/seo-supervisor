@@ -14,6 +14,7 @@ import {
   openSession,
   renderArgs,
   renderPage,
+  scriptRedirect,
   startGuard,
 } from "../../skills/seo-supervisor/scripts/checks/render.mjs";
 import { checkPages, checkVisual } from "../../skills/seo-supervisor/scripts/checks/visual.mjs";
@@ -141,6 +142,9 @@ test(
       login: page(
         `<main><h1>Sign in</h1><form><input name="email"><input type="password" name="pw"><button>Log in</button></form></main>`,
       ).replace("<title>Page", "<title>Sign in"),
+      moved: page(
+        `<h1>Moved</h1><script>history.replaceState(null, "", "/moved/?v=1"); location.href = "/late/"</script>`,
+      ),
     };
     for (const [name, html] of Object.entries(pages)) {
       mkdirSync(join(dir, name));
@@ -166,6 +170,9 @@ test(
         ["seen:", "seen:"],
         "each render starts with no cookies, like the one-shot render's fresh profile",
       );
+      const navigated = [];
+      await renderPage(b, `${site.url}/moved/`, { navigated }, session);
+      assert.equal(scriptRedirect(`${site.url}/moved/`, navigated), `${site.url}/late/`, JSON.stringify(navigated));
       await assert.rejects(
         renderPage(b, `${site.url}/login/`, {}, session),
         /Chrome showed a login screen at .*\/login\/, so it wasn't compared with the raw HTML/,
