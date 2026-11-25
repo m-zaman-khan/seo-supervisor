@@ -11,7 +11,7 @@ import { Fail, runMain } from "./lib/cli.mjs";
 import { foundOn } from "./lib/findings.mjs";
 import { FILE_EXT } from "./lib/html.mjs";
 import { allowedBy, groupOf, parseRobots } from "./lib/robots.mjs";
-import { slashKey } from "./google/search-console.mjs";
+import { bare, slashKey } from "./google/search-console.mjs";
 import { hasBrand, withSiteName } from "./links-import.mjs";
 import { crawlSuggester } from "./lib/suggest.mjs";
 
@@ -187,7 +187,16 @@ export function gscFindings(traffic, pageQueries, urls, crawl = null, notes = []
     generated.sort((a, b) => b.impressions - a.impressions).map(({ url, detail }) => ({ url, detail })),
     "Crawling & indexing",
   );
-  if (crawl?.pages?.length) crawlStatus(traffic, urls, crawl, notes, finding, fmtN);
+  if (crawl?.pages?.length) {
+    crawlStatus(traffic, urls, crawl, notes, finding, fmtN);
+    // A local or staging copy may lack pages the live site has, such as ones its CMS serves.
+    const site = Object.values(urls)[0],
+      host = crawl.startUrl && new URL(crawl.startUrl).host;
+    if (host && site && bare(new URL(crawl.startUrl).hostname) !== bare(new URL(site).hostname))
+      notes.push(
+        `The crawl is of ${host}, not ${bare(new URL(site).hostname)}, so a page with search clicks that it found dead or never reached may only be missing from that copy. Crawl the live site to confirm.`,
+      );
+  }
   findings.forEach((f, i) => {
     f.id = "G-" + String(i + 1).padStart(3, "0");
   });

@@ -444,3 +444,16 @@ test("gsc-import --crawl matches the export's pages with the crawl", async () =>
     [["search-page-dead", 1]],
   );
 });
+
+test("a crawl of another host than Search Console's says its dead and unreached pages may be the copy's", async () => {
+  const { gscFindings } = await import("../skills/seo-supervisor/scripts/gsc-import.mjs");
+  const notes = [];
+  gscFindings(traffic, {}, urls, crawlOf({ startUrl: L + "/" }), notes);
+  assert.ok(
+    notes.some(n => /localhost:3000, not example\.com/.test(n) && /Crawl the live site/.test(n)),
+    notes.join("\n"),
+  );
+  const live = [];
+  gscFindings(traffic, {}, urls, crawlOf({ startUrl: "https://www.example.com/" }), live);
+  assert.ok(!live.some(n => /not example\.com/.test(n)), live.join("\n"));
+});
