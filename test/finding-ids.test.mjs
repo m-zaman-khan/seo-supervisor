@@ -8,7 +8,8 @@ import { SKILL, node, tmp } from "./helpers.mjs";
 import { serve } from "./serve.mjs";
 import { ID_ALIASES, RULES, currentId } from "../skills/seo-supervisor/scripts/crawl/catalog.mjs";
 import { applyChecks, findingsOf, knownChecks } from "../skills/seo-supervisor/scripts/lib/score.mjs";
-import { foundOn, quote } from "../skills/seo-supervisor/scripts/lib/findings.mjs";
+import { createFindings, foundOn, quote, urlPattern } from "../skills/seo-supervisor/scripts/lib/findings.mjs";
+import { render } from "../skills/seo-supervisor/scripts/render-report.mjs";
 import { localData } from "../skills/seo-supervisor/scripts/checks/site-content.mjs";
 import { securityHeaders } from "../skills/seo-supervisor/scripts/checks/site-security.mjs";
 import { CHECKS as TLS_CHECKS } from "../skills/seo-supervisor/scripts/checks/tls.mjs";
@@ -314,6 +315,58 @@ test("foundOn writes one case or a count, with web addresses as code spans that 
     "Found on `https://a.example/` (names `https://b.example/` already).",
     "a code span stays one",
   );
+});
+
+// ---------- template groups ----------
+test("a finding's pages are grouped by URL pattern and shared detail over every case, past the 100 kept", () => {
+  const store = createFindings({ "img-dimensions": ["PERF-02", "low", n => `${n}`, "", ""] });
+  const O = "https://a.example";
+  for (let i = 0; i < 412; i++) store.add("img-dimensions", `${O}/blog/post-${i}/`, i < 300 ? "1 image(s)" : `${i}`);
+  for (const p of ["/shop/2026/a", "/shop/2025/b", "/shop/2024/c", "/about", "/docs/x"])
+    store.add("img-dimensions", O + p, "unique " + p);
+  store.add("img-dimensions", `${O}/blog/post-1/`, "1 image(s)");
+  const [f] = store.list({ source: "seo-crawl", prefix: "C", category: "Speed" });
+  assert.equal(f.evidence.length, 100);
+  assert.deepEqual(f.groups, [
+    { pattern: "/blog/*/", pages: 412 },
+    { pattern: "/shop/*/*", pages: 3 },
+    { detail: "1 image(s)", pages: 300 },
+  ]);
+  assert.equal(urlPattern(`${O}/about`), null, "a top-level page belongs to no pattern");
+  const small = createFindings({ "img-dimensions": ["PERF-02", "low", n => `${n}`, "", ""] });
+  small.add("img-dimensions", `${O}/blog/a/`, "x");
+  assert.equal(small.list({ source: "seo-crawl", prefix: "C", category: "Speed" })[0].groups, undefined);
+});
+
+test("the finding card says one template fix may cover the group's pages, as SEO Supervisor's own grouping", () => {
+  const ev = n => Array.from({ length: n }, (_, i) => ({ url: `https://a.example/blog/p${i}/`, detail: "<b>x</b>" }));
+  const finding = (id, extra) => ({ id, rule: "PERF-02", severity: "low", title: id, category: "Speed", ...extra });
+  const raw = {
+    site: { name: "S", url: "https://a.example" },
+    run: { date: "2026-11-20" },
+    passed: [],
+    findings: [
+      finding("F-001", { count: 412, evidence: ev(4), groups: [{ pattern: "/blog/*/", pages: 412 }] }),
+      finding("F-002", { count: 900, evidence: ev(5) }),
+      finding("F-003", { count: 2, evidence: ev(2) }),
+    ],
+  };
+  const { html, md } = render(raw, { dir: tmp(), mdFile: "a.md" });
+  const card = id => html.slice(html.indexOf(`id="${id}"`), html.indexOf("</article>", html.indexOf(`id="${id}"`)));
+  assert.match(
+    card("F-001"),
+    /Pages that likely share one template \(SEO Supervisor's own grouping, a guess\): <code>\/blog\/\*\/<\/code> 412 pages\. One fix where these pages are built may fix them all\./,
+  );
+  assert.match(
+    md,
+    /Pages that likely share one template \(SEO Supervisor's own grouping, a guess\): `\/blog\/\*\/` 412 pages\./,
+  );
+  // No groups in the audit: worked out from the examples listed, and it says so when they're only some of the cases.
+  assert.match(
+    card("F-002"),
+    /<code>\/blog\/\*\/<\/code> 5 pages · the same detail “&lt;b&gt;x&lt;\/b&gt;” on 5 pages, among the 5 examples listed\./,
+  );
+  assert.doesNotMatch(card("F-003"), /likely share one template/);
 });
 
 test("every script builds its findings' what with foundOn, not a copy of it", () => {

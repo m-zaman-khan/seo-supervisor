@@ -2,7 +2,23 @@
 // The Findings, Decisions, Changes, Passed and Limits tabs.
 import { SEV, isOpen } from "../lib/score.mjs";
 import { recheckOf, RECHECK_NOTE } from "../lib/recheck.mjs";
-import { SEV_LABEL, STATUS_LABEL, ICON, dot, esc, inl, link, num } from "./format.mjs";
+import { pageTally } from "../lib/findings.mjs";
+import {
+  SEV_LABEL,
+  STATUS_LABEL,
+  ICON,
+  dot,
+  esc,
+  inl,
+  link,
+  num,
+  noteCode,
+  noteMd,
+  obj,
+  plural,
+  isCount,
+  isText,
+} from "./format.mjs";
 import { ownLabel } from "./model.mjs";
 import { actions, isOwnersCall } from "./overview.mjs";
 
@@ -17,6 +33,28 @@ const recheckHtml = f => {
     ? `<div class="ev recheck"><h4>Check the fix yourself</h4><p><code>${esc(r.command)}</code></p><p class="quiet">${esc(r.hint)}</p></div>`
     : "";
 };
+// The crawler's groups, else ones worked out from the examples listed; listed is how many there are when they're only
+// some of the cases. Shown when 3 or more pages share a pattern or a detail.
+function templateGroups(f) {
+  const ok = g => obj(g) && isCount(g.pages) && g.pages >= 3 && (isText(g.pattern) || isText(g.detail));
+  if (Array.isArray(f.groups)) return { groups: f.groups.filter(ok), listed: 0 };
+  const ev = (Array.isArray(f.evidence) ? f.evidence : []).filter(obj),
+    t = pageTally();
+  for (const e of ev) t.add(isText(e.url) ? e.url : null, isText(e.detail) ? e.detail : null);
+  return { groups: t.groups(), listed: (Number(f.count) || 0) > ev.length ? ev.length : 0 };
+}
+const groupsLine = (f, code, text) => {
+  const { groups, listed } = templateGroups(f);
+  return groups.length
+    ? `Pages that likely share one template (SEO Supervisor's own grouping, a guess): ${groups.map(g => (isText(g.pattern) ? `${code(g.pattern)} ${plural(g.pages, "page")}` : `the same detail “${text(g.detail)}” on ${plural(g.pages, "page")}`)).join(" · ")}${listed ? `, among the ${num(listed)} examples listed` : ""}. One fix where these pages are built may fix them all.`
+    : "";
+};
+export const groupsMd = f => groupsLine(f, noteCode, noteMd);
+const groupsHtml = f => {
+  const l = groupsLine(f, s => `<code>${esc(s)}</code>`, esc);
+  return l ? `<p class="quiet">${l}</p>` : "";
+};
+
 // Plain text with the command in backticks: inl renders it on the page, mdSafe in the Markdown. Fix mode asks first
 // on anything isOwnersCall() marks.
 export const nextStep = (f, decisions = []) =>
@@ -66,7 +104,7 @@ export function findingTabs(m, { trafficHtml, clarityHtml }) {
           ${isFixed && f.fixed ? `<div class="donebox"><h4>What was done</h4><p>${inl(f.fixed.summary || "")}</p>${(f.fixed.files || []).length ? `<p class="files">${f.fixed.files.map(x => `<code>${esc(x)}</code>`).join(" ")}</p>` : ""}${f.fixed.verified ? `<p class="quiet">${ICON.check} ${inl(f.fixed.verified)}</p>` : ""}</div>` : ""}
         </div>
       </div>
-      ${trafficHtml(f)}${clarityHtml(f)}${evidenceHtml(f)}${nextStep(f, decisions) ? `<div class="ev next"><h4>Next step</h4><p>${inl(nextStep(f, decisions))}</p></div>` : ""}${recheckHtml(f)}
+      ${trafficHtml(f)}${clarityHtml(f)}${groupsHtml(f)}${evidenceHtml(f)}${nextStep(f, decisions) ? `<div class="ev next"><h4>Next step</h4><p>${inl(nextStep(f, decisions))}</p></div>` : ""}${recheckHtml(f)}
     </div>
   </article>`;
   }

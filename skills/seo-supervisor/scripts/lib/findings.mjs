@@ -1,7 +1,7 @@
 // @ts-check
 // The finding store for the crawler and content-scan.mjs; other scripts build findings with findingOf and foundOn. Per
-// check key: a count and the first 100 evidence lines ({ url, detail? }), plus the rules evaluated and those that
-// couldn't be checked. scrub(text) runs on every URL and detail on the way in, so the crawler's masking of secret keys
+// check key: a count, the first 100 evidence lines ({ url, detail? }) and its pages' groups, plus the rules evaluated
+// and those that couldn't be checked. scrub(text) runs on every URL and detail on the way in, so the crawler's masking of secret keys
 // and home folders covers every check's evidence.
 
 const ORDER = { blocker: 0, high: 1, "needs-decision": 2, medium: 3, low: 4 };
@@ -12,14 +12,15 @@ const ORDER = { blocker: 0, high: 1, "needs-decision": 2, medium: 3, low: 4 };
  * @param {Record<string, string[]>} [rules] rule id -> [title, category]: skip's area and list's category
  */
 export function createFindings(checks, scrub = s => s, rules = {}) {
-  const findings = new Map(); // key -> {evidence:[], count}
+  const findings = new Map(); // key -> {evidence:[], count, pages}
   function add(key, url, detail) {
     if (!checks[key]) throw new Error("unknown check " + key);
     url = url && scrub(url);
     if (detail != null) detail = scrub(String(detail));
     let f = findings.get(key);
-    if (!f) findings.set(key, (f = { evidence: [], count: 0 }));
+    if (!f) findings.set(key, (f = { evidence: [], count: 0, pages: pageTally() }));
     f.count++;
+    f.pages.add(url, detail);
     if (f.evidence.length < 100) f.evidence.push(detail ? { url, detail } : { url });
   }
   // A check that counts something other than its evidence lines (pairs, distinct texts) sets its own total.
@@ -52,10 +53,12 @@ export function createFindings(checks, scrub = s => s, rules = {}) {
 /**
  * One finding as every script writes it, from its catalog entry and its evidence.
  * @param {string} check @param {any[]} entry [rule, severity, title(n), why, fix]
- * @param {{ count: number, evidence: any[] }} found @param {{ source: string, category: string }} where
+ * @param {{ count: number, evidence: any[], pages?: ReturnType<typeof pageTally> }} found
+ * @param {{ source: string, category: string }} where
  */
-export function findingOf(check, entry, { count, evidence }, { source, category }) {
+export function findingOf(check, entry, { count, evidence, pages }, { source, category }) {
   const [rule, severity, title, why, fix] = entry;
+  const groups = pages?.groups() || [];
   return {
     check,
     rule,
@@ -67,8 +70,51 @@ export function findingOf(check, entry, { count, evidence }, { source, category 
     fix,
     count,
     evidence,
+    ...(groups.length ? { groups } : {}),
     source,
     status: severity === "needs-decision" ? "needs-decision" : "open",
+  };
+}
+
+// Pages that share a URL pattern, or the same detail, often come from one template, so one fix there may cover them
+// all. A heuristic: the report labels it SEO Supervisor's own. A pattern keeps the folders and turns the last segment,
+// and any with a digit, into *: /blog/2026/a-post/ is /blog/*/*/. A top-level page has none.
+export const urlPattern = u => {
+  let path;
+  try {
+    path = new URL(u, "http://x").pathname;
+  } catch {
+    return null;
+  }
+  const s = path.split("/").filter(Boolean);
+  return s.length < 2
+    ? null
+    : `/${s.map((x, i) => (i === s.length - 1 || /\d/.test(x) ? "*" : x)).join("/")}${path.endsWith("/") ? "/" : ""}`;
+};
+const GROUP_PAGES = 3,
+  GROUPS_EACH = 3,
+  DETAILS_MAX = 1000; // distinct details per check; a detail first seen after that isn't grouped
+// Distinct pages per pattern and per detail, for every case a check adds, not only the 100 kept as evidence.
+export function pageTally() {
+  const patterns = new Map(),
+    details = new Map(),
+    put = (m, k, url) => (m.get(k) || m.set(k, new Set()).get(k)).add(url);
+  return {
+    add(url, detail) {
+      if (!url) return;
+      const p = urlPattern(url);
+      if (p) put(patterns, p, url);
+      if (detail && (details.has(detail) || details.size < DETAILS_MAX)) put(details, detail, url);
+    },
+    groups() {
+      const top = (m, k) =>
+        [...m]
+          .filter(([, s]) => s.size >= GROUP_PAGES)
+          .sort((a, b) => b[1].size - a[1].size)
+          .slice(0, GROUPS_EACH)
+          .map(([v, s]) => ({ [k]: v, pages: s.size }));
+      return [...top(patterns, "pattern"), ...top(details, "detail")];
+    },
   };
 }
 

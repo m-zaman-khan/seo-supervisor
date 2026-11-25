@@ -237,7 +237,7 @@ Add `--pdf` if the owner wants a PDF too (`seo-audit.pdf`, printed by the instal
 
 The score is computed by the renderer from findings and passed rules; the model is in `report-format.md`. Never type a score by hand.
 
-**Check settings.** If the owner wants a check off for this project, or at another severity, put it in `seo-audit/settings.json` as `"checks": { "off": ["no-hsts"], "severity": { "img-alt-quality": "medium" } }`, using the finding's `check` id, and keep `check` on findings you copy from the crawl. The renderer applies it before the score and lists it in the report; tell the owner in chat. Blockers can't be turned off or lowered there: drop a blocker only per run, with the reason in `notes`.
+**Check settings.** If the owner wants a check off for this project, or at another severity, put it in `seo-audit/settings.json` as `"checks": { "off": ["no-hsts"], "severity": { "img-alt-quality": "medium" } }`, using the finding's `check` id, and keep `check` (and `groups`, the pages that share a URL pattern or detail) on findings you copy from the crawl. The renderer applies it before the score and lists it in the report; tell the owner in chat. Blockers can't be turned off or lowered there: drop a blocker only per run, with the reason in `notes`.
 
 **Who fixes it.** Set `fixBy: "owner"` on every finding only the owner can resolve:
 - content or facts you must not invent (local proof, reviews, photos, credentials, prices)

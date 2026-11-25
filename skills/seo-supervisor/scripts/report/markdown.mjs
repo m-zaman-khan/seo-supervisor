@@ -6,7 +6,7 @@ import { recheckOf } from "../lib/recheck.mjs";
 import { planMarkdown } from "../report-plan.mjs";
 import { SEV_LABEL, STATUS_LABEL, cellMd, fmtDate, mdSafe, noteCode, noteMd, num, plural } from "./format.mjs";
 import { needsYou, ownLabel } from "./model.mjs";
-import { effortOf, nextStep } from "./findings.mjs";
+import { effortOf, groupsMd, nextStep } from "./findings.mjs";
 import { SCORE_HOW, actions, hostLine, keyNumbers, scopeText } from "./overview.mjs";
 
 /**
@@ -166,6 +166,7 @@ export function markdown(
     if (t) L.push(`${noteMd(t.text)} on ${noteCode(t.path)}`, "");
     const c = clarityOf(f);
     if (c) L.push(`${noteMd(c.text)} on ${noteCode(c.path)}`, "");
+    if (groupsMd(f)) L.push(groupsMd(f), "");
     if ((f.evidence || []).length) {
       L.push("| Where | Detail |", "| --- | --- |");
       for (const e of f.evidence)
