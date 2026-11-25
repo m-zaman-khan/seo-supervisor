@@ -115,6 +115,7 @@ export async function pinnedGet(
         : e.code === "ENOTPUBLIC"
           ? e.message
           : `couldn't connect (${e.code || e.cause?.code || e.message})`,
+      code: e.code || e.cause?.code,
     };
   }
 }

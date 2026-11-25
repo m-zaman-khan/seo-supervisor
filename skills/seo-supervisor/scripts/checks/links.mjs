@@ -510,7 +510,8 @@ export async function outboundLinks(site, OUTBOUND) {
     for (const href of linksAway(p, site)) if (!outbound.has(href)) outbound.set(href, p.finalUrl);
   if (OUTBOUND) {
     const r = await checkOutbound([...outbound.keys()], { limit: 100 });
-    for (const b of r.broken) add("outbound-broken", outbound.get(b.url), `links to ${b.url}: status ${b.status}`);
+    for (const b of r.broken)
+      add("outbound-broken", outbound.get(b.url), `links to ${b.url}: ${b.reason ?? `status ${b.status}`}`);
     extra.outboundLinks = { checked: Math.min(outbound.size, 100), ...r };
     if (r.unreachable.length)
       notes.push(

@@ -14,7 +14,7 @@ export const CHECKS = {
     "CRAWL-07",
     "low",
     n => `${n} link(s) to other sites are broken`,
-    "These links point at pages on other sites that answer 404 or 410: the page is gone. Visitors who follow them hit a dead end, and a page full of dead links looks neglected.",
+    "These links point at pages on other sites that answer 404 or 410, or at a host name that no longer exists: the page is gone. Visitors who follow them hit a dead end, and a page full of dead links looks neglected.",
     "Update each link to the page's new address, link to another source, or remove it. Links that couldn't be checked (the site turned the visit away or didn't answer) aren't counted here; the notes list them.",
   ],
 };
@@ -43,11 +43,20 @@ export async function checkOutbound(urls, { limit = 100, timeout = 15000, allow 
       }
     }),
   );
-  // Only 404 and 410 are broken; a refusal, an error or no answer means the link couldn't be checked.
+  // 404, 410 and a host name with no DNS record are broken; a refusal, an error or no answer means the link couldn't be
+  // checked. With no host resolving at all, the missing records are this computer's network.
+  const resolved = results.some(r => r.status),
+    gone = r => resolved && r.code === "ENOTFOUND";
   return {
-    broken: results.filter(r => r.status === 404 || r.status === 410).map(({ url, status }) => ({ url, status })),
+    broken: results
+      .filter(r => r.status === 404 || r.status === 410 || gone(r))
+      .map(r =>
+        gone(r)
+          ? { url: r.url, status: null, reason: "its host name has no DNS record" }
+          : { url: r.url, status: r.status },
+      ),
     unreachable: results
-      .filter(r => r.reason || (!ok(r.status) && r.status !== 404 && r.status !== 410))
+      .filter(r => !gone(r) && (r.reason || (!ok(r.status) && r.status !== 404 && r.status !== 410)))
       .map(({ url, status, reason }) => ({
         url,
         ...(reason ? {} : { status }),

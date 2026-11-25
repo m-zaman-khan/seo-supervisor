@@ -9,6 +9,7 @@ import { actionLink } from "../skills/seo-supervisor/scripts/crawl/queue.mjs";
 import { sameSite } from "../skills/seo-supervisor/scripts/crawl/fetch.mjs";
 import { CHECKS, RULES } from "../skills/seo-supervisor/scripts/crawl/catalog.mjs";
 import { createFindings } from "../skills/seo-supervisor/scripts/lib/findings.mjs";
+import { checkOutbound } from "../skills/seo-supervisor/scripts/checks/outbound.mjs";
 import {
   checkSitemapEntries,
   checkSitemapFiles,
@@ -417,4 +418,23 @@ test("a sitemap that answers 403 wasn't checked; one that answers 404 is missing
   const missing = await sitemapRun({});
   assert.ok(missing.findings.has("sitemap-missing"));
   assert.deepEqual(missing.notChecked, []);
+});
+
+test("a link to another site whose host name doesn't exist is broken, unless no host resolved at all", async () => {
+  const other = await serve(tmp(), { before: (req, res) => !!res.writeHead(200).end() });
+  const nxdomain = (name, opts, cb) =>
+    cb(Object.assign(new Error(`getaddrinfo ENOTFOUND ${name}`), { code: "ENOTFOUND" }));
+  try {
+    const o = { allow: async () => true, dns: nxdomain };
+    const r = await checkOutbound([`${other.url}/fine`, "https://closed-shop.example/offer"], o);
+    assert.deepEqual(r.broken, [
+      { url: "https://closed-shop.example/offer", status: null, reason: "its host name has no DNS record" },
+    ]);
+    assert.deepEqual(r.unreachable, []);
+    const offline = await checkOutbound(["https://closed-shop.example/offer", "https://elsewhere.example/"], o);
+    assert.deepEqual(offline.broken, [], "every lookup failing is this computer's network, not dead links");
+    assert.equal(offline.unreachable.length, 2);
+  } finally {
+    await other.close();
+  }
 });
