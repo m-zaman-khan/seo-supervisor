@@ -4,7 +4,8 @@ import { norm } from "../lib/html.mjs";
 import { clean } from "../crawl/fetch.mjs";
 import { identityDrift, identityNoId, undefinedIds } from "./page.mjs";
 import { brandTail, dateProblems, sectionOf, templatedDescs, templatedShare } from "./content.mjs";
-import { quote } from "../lib/findings.mjs";
+import { quote, urlPattern } from "../lib/findings.mjs";
+import { isSchemaA } from "../lib/business.mjs";
 
 export function pageMarkup(site) {
   const { htmlPages, add, indexable } = site;
@@ -108,6 +109,30 @@ export function shopChecks(site) {
         Object.keys(SHOP_FIELDS).map(f => [f, products.filter(pr => pr.fields.includes(f)).length]),
       ),
     };
+}
+
+// Pages of one URL pattern usually share a template, so the main schema type or byline most of them carry and a few
+// lack points at a template branch that drops it. 5 pages and 80% are local lines.
+const GAP_TYPES = "Product Article Event Recipe JobPosting Course SoftwareApplication LocalBusiness".split(" ");
+export function templateGaps(site) {
+  const { htmlPages, add, indexable } = site;
+  const byPattern = new Map();
+  for (const p of htmlPages) {
+    const k = indexable(p) && !p.clientOnly && urlPattern(p.finalUrl);
+    if (k) (byPattern.get(k) || byPattern.set(k, []).get(k)).push(p);
+  }
+  for (const [k, ps] of byPattern) {
+    if (ps.length < 5) continue;
+    const gap = (check, has, what) => {
+      const n = ps.filter(has).length;
+      if (n < ps.length && n >= 0.8 * ps.length)
+        for (const p of ps.filter(p => !has(p)))
+          add(check, p.finalUrl, `${n} of ${ps.length} pages in ${k} ${what}; this one doesn't`);
+    };
+    for (const t of GAP_TYPES)
+      gap("schema-template-gap", p => [...p.types, ...p.schemaOther].some(x => isSchemaA(x, t)), `carry ${t}`);
+    gap("byline-template-gap", p => p.trust?.authorByline.length > 0, "name an author");
+  }
 }
 
 // A description's main words are read as META-09 reads a title's, matched by stem or acronym. The 4-word minimum, a

@@ -264,3 +264,48 @@ test("crawler: placeholders, the superseded Attorney type and schema images that
   assert.deepEqual(pathsOf(r, "schema-superseded"), ["/firm/", "/old/"], "JSON-LD and Microdata");
   assert.match(sup.evidence[0].detail, /Attorney → LegalService/);
 });
+
+// ---------- template gaps ----------
+const COPY = "Plain words about this page, written for the people who read it. ".repeat(8);
+const at = (path, schema, extra = "") =>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Page ${path}</title><link rel="canonical" href="https://site.example${path}">${schema ? `<script type="application/ld+json">${JSON.stringify({ ...CTX, ...schema })}</script>` : ""}</head><body><main><h1>Page ${path}</h1>${extra}<p>${COPY}</p></main></body></html>`;
+const linked = pages => ({
+  "/": at(
+    "/",
+    null,
+    Object.keys(pages)
+      .map(p => `<a href="${p}">${p}</a>`)
+      .join(" "),
+  ),
+  ...pages,
+});
+
+test("crawler: a page lacking the schema type or byline most pages of its URL pattern carry is flagged as a template gap", async () => {
+  const pages = {};
+  for (let i = 1; i <= 6; i++)
+    pages[`/products/p${i}/`] = at(`/products/p${i}/`, i < 6 ? { "@type": "Product", name: `P${i}` } : null);
+  for (let i = 1; i <= 5; i++)
+    pages[`/blog/post-${i}/`] = at(
+      `/blog/post-${i}/`,
+      { "@type": "BlogPosting", headline: `Post ${i}` },
+      i < 5 ? '<p class="byline">By Ann Lee</p>' : "",
+    );
+  // Too few pages, and a type on half of them, raise nothing.
+  for (let i = 1; i <= 4; i++)
+    pages[`/news/item-${i}/`] = at(`/news/item-${i}/`, i < 4 ? { "@type": "Article" } : null);
+  for (let i = 1; i <= 6; i++)
+    pages[`/events/e${i}/`] = at(`/events/e${i}/`, i <= 3 ? { "@type": "Event", name: `E${i}` } : null);
+  const r = await crawl(linked(pages));
+  const s = findingOf(r, "schema-template-gap"),
+    b = findingOf(r, "byline-template-gap");
+  assert.deepEqual([s?.rule, s?.severity, b?.rule, b?.severity], ["SCHEMA-03", "low", "CONTENT-07", "low"]);
+  assert.deepEqual(pathsOf(r, "schema-template-gap"), ["/products/p6/"]);
+  assert.equal(s.evidence[0].detail, "5 of 6 pages in /products/*/ carry Product; this one doesn't");
+  assert.deepEqual(pathsOf(r, "byline-template-gap"), ["/blog/post-5/"]);
+  assert.equal(b.evidence[0].detail, "4 of 5 pages in /blog/*/ name an author; this one doesn't");
+  for (const f of [s, b]) assert.match(f.why, /our own/);
+  const md = readFileSync(join(SKILL, "rules", "structured-data.md"), "utf8");
+  assert.match(md.split("### SCHEMA-03")[1].split("\n### ")[0], /`schema-template-gap`/);
+  const content = readFileSync(join(SKILL, "rules", "content.md"), "utf8");
+  assert.match(content.split("### CONTENT-07")[1].split("\n### ")[0], /`byline-template-gap`/);
+});

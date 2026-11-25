@@ -41,6 +41,7 @@ import {
   descStartsWithTitle,
   pageSignals,
   shopChecks,
+  templateGaps,
   contentChecks,
   localData,
 } from "./checks/site-content.mjs";
@@ -1019,6 +1020,7 @@ if (slowed) notes.push(slowed);
 await schemaImages(site);
 
 shopChecks(site);
+templateGaps(site);
 
 mediaData(site, { speed, lighthouse, imageInfo });
 // Only once the phone trend came back: a site without it has no tablet or page data either. A 404 is no news.

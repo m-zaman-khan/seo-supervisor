@@ -869,6 +869,20 @@ export const CHECKS = {
     "Schema tells search and AI engines what each page is.",
     "Add the schema type the profile assigns to each page type.",
   ],
+  "schema-template-gap": [
+    "SCHEMA-03",
+    "low",
+    n => `${n} page(s) lack the structured data most pages of their kind carry`,
+    "Most pages with the same URL pattern (such as /products/*/) carry one main schema type (Product, Article, Event, Recipe, JobPosting, Course, SoftwareApplication or LocalBusiness), and these pages don't. Pages of one pattern usually come from one template, so the template probably leaves the markup out in some cases, such as a missing field or another layout, and these pages lose their rich results. This is our own heuristic: a pattern of 5 or more pages, with the type on at least 80% of them.",
+    "Open the template for this pattern and find why it leaves the markup out on these pages (often a field that's empty for them), then build the schema the same way for every page. If these pages really are a different kind of page, close this finding.",
+  ],
+  "byline-template-gap": [
+    "CONTENT-07",
+    "low",
+    n => `${n} page(s) don't name an author where most pages of their kind do`,
+    "Most pages with the same URL pattern (such as /blog/*/) name their author, in the Article schema or a byline on the page, and these pages don't. Pages of one pattern usually come from one template, so some articles are probably missing their author field. Readers and Google look for who wrote the advice. This is our own heuristic: a pattern of 5 or more pages, with an author on at least 80% of them.",
+    "Give each of these articles its author, on the page and as `author` in its Article schema, from the same author field as the others. If they're meant to have no author (a press release, a notice), close this finding.",
+  ],
   "nap-not-shown": [
     "LOCAL-05",
     "medium",

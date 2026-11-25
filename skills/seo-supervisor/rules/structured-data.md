@@ -41,6 +41,7 @@
 
 ### SCHEMA-03 · Each page type carries the schema the profile assigns · medium
 - **Check:** crawler `jsonld-none` (no JSON-LD, Microdata or RDFa at all) and the `schema` list per page in `seo-crawl.json` (plus `schemaOther` for Microdata and RDFa), compared with the profile's schema column.
+- **Template gaps:** crawler `schema-template-gap` (low) when most indexable pages of one URL pattern (`/products/*/`, the folders kept and the last part or any part with a digit as `*`) carry one main type, and a few don't: "5 of 6 pages in /products/*/ carry Product; this one doesn't". Main types are Product, Article, Event, Recipe, JobPosting, Course, SoftwareApplication and LocalBusiness, each with its subtypes (BlogPosting counts as Article), at the top level, in JSON-LD, Microdata or RDFa. Our own heuristic: a pattern of 5 or more pages, the type on at least 80% of them. It usually means a template branch that drops the markup when a field is empty.
 
 | Page type | Schema |
 | --- | --- |
