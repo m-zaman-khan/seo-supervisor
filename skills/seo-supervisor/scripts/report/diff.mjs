@@ -240,6 +240,7 @@ export function diffParts({ raw, findings }, { googleUpdatesText }) {
   ${[
     ["Pages added", diff.added],
     ["Pages gone", diff.removed],
+    ["Files gone", diff.filesRemoved],
   ]
     .filter(([, l]) => (l || []).length)
     .map(

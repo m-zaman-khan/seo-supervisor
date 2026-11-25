@@ -844,3 +844,28 @@ test("speed and schema-field changes show in Since last audit with plain labels"
     assert.match(text, /Schema fields added: Product gained brand/);
   }
 });
+
+test("the site's own images, PDFs and videos that went are listed as files gone, by path", async () => {
+  const F = (path, kind) => ({ url: `https://e.com${path}`, kind });
+  const crawl = files => ({ options: { max: 1000 }, stats: { fetched: 10, capped: false }, pages: [], files });
+  const was = crawl([
+    F("/img/a.jpg", "image"),
+    F("/docs/price.pdf", "pdf"),
+    F("/v/tour.mp4", "video"),
+    F("/app.css?ver=2", "css"),
+  ]);
+  const d = diffCrawls(was, crawl([F("/img/a.jpg", "image"), F("/app.css?ver=3", "css")]));
+  assert.deepEqual(d.filesRemoved, ["/docs/price.pdf", "/v/tour.mp4"], "a new ?ver= on the same file isn't a change");
+  assert.ok(d.compared.includes("files"));
+  assert.equal(diffCrawls(was, { ...crawl([]), stats: { capped: true } }).filesRemoved, undefined, "a capped crawl");
+  assert.equal(diffCrawls({ pages: [] }, crawl([])).filesRemoved, undefined, "an older crawl didn't record its files");
+  const { html, md } = await render({
+    regressions: [],
+    improvements: [],
+    changed: [],
+    added: [],
+    removed: [],
+    filesRemoved: d.filesRemoved,
+  });
+  for (const text of [html, md]) assert.match(text, /Files gone[\s\S]*\/docs\/price\.pdf/);
+});

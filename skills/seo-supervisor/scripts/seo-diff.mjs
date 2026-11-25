@@ -454,6 +454,18 @@ export function diffCrawls(oldReport, newReport) {
         regressions.push({ path: s.path, kind: "section-shrunk", before: s.pages, after: n });
     }
   }
+  // The site's own files the old crawl's pages loaded or linked and the new crawl's don't, by path: a new ?ver= on a
+  // stylesheet is the same file. Both crawls must be whole and have listed them all.
+  const fileList = r => (Array.isArray(r.files) && !r.filesCut ? r.files : null),
+    wasFiles = fileList(oldReport),
+    nowFiles = fileList(newReport);
+  let filesRemoved;
+  if (links && wasFiles && nowFiles) {
+    compared.add("files");
+    const key = u => pathOf(u).split("?")[0],
+      now = new Set(nowFiles.map(f => key(f.url)));
+    filesRemoved = [...new Set(wasFiles.map(f => key(f.url)))].filter(p => !now.has(p)).sort();
+  }
   // Only new pages that load: a new URL in the error list is a broken link target, not an added page. A page the last
   // crawl didn't reach (it stopped at --max, or covered another section) isn't known to be new.
   const added = addedUnknown
@@ -479,6 +491,7 @@ export function diffCrawls(oldReport, newReport) {
           .map(([p]) => p)
           .sort(),
     ...(goneUnknown ? { removedUnknown: goneUnknown } : {}),
+    ...(filesRemoved ? { filesRemoved } : {}),
     ...(addedUnknown ? { addedUnknown } : {}),
   };
 }
@@ -577,7 +590,7 @@ if (isMain(import.meta.url))
       mkdirSync(dirname(out), { recursive: true });
       writeFileSync(out, JSON.stringify(diff, null, 2));
       console.log(
-        `seo-diff: ${diff.regressions.length} regressions, ${diff.improvements.length} improvements, ${diff.added.length} pages added, ${diff.removed.length} gone · wrote ${out}`,
+        `seo-diff: ${diff.regressions.length} regressions, ${diff.improvements.length} improvements, ${diff.added.length} pages added, ${diff.removed.length} gone${diff.filesRemoved ? `, ${diff.filesRemoved.length} files gone` : ""} · wrote ${out}`,
       );
       if (args["fail-on-regressions"] && diff.regressions.length) return 1;
     }

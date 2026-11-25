@@ -319,7 +319,7 @@ export async function oldUrls(
       const t = to && urlOr(to, START_ORIGIN),
         target = t ? toCrawl(t.href) : OLD ? START_ORIGIN + x.pathname + x.search : null;
       const p0 = x.pathname,
-        alt = p0 === "/" ? p0 : p0.endsWith("/") ? p0.slice(0, -1) : p0 + "/",
+        alt = p0 === "/" || FILE_EXT.test(p0) ? p0 : p0.endsWith("/") ? p0.slice(0, -1) : p0 + "/",
         key = p0.replace(/(.)\/$/, "$1") + x.search;
       if (OLD) {
         list.push({ url: OLD + p0 + x.search, key, target, file });
@@ -764,6 +764,38 @@ const scrubbed = sections => {
     ? sections
     : sections.map(x => ({ heading: x.heading && scrub(x.heading), sentences: x.sentences.map(scrub) }));
 };
+
+// The site's own images, stylesheets, scripts, videos and linked files (PDFs and other downloads), which a move must
+// redirect like its pages. A build hash in a script or stylesheet's name changes on every deploy, so those are left
+// out. The first 5,000 (a local cap), for old-urls.mjs --crawl and seo-diff.mjs.
+// https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes#prepare-url-mapping
+const HASHED = /[.-]([A-Za-z0-9_]{8,})\.(?:m?js|css)$/;
+export function siteFiles(site) {
+  const { htmlPages, extra, startOrigin: START_ORIGIN, toCrawl } = site;
+  const files = new Map(); // crawl URL -> kind
+  const put = (src, base, kind) => {
+    const x = urlOr(String(src).trim(), base),
+      c = x && /^https?:$/.test(x.protocol) ? clean(toCrawl(x.href)) : null,
+      y = c && new URL(c);
+    if (!y || y.origin !== START_ORIGIN || files.has(c)) return;
+    const h = HASHED.exec(y.pathname)?.[1];
+    if (h && /\d/.test(h) && /[a-z]/i.test(h)) return;
+    files.set(c, kind ?? (/\.pdf$/i.test(y.pathname) ? "pdf" : "download"));
+  };
+  for (const p of htmlPages) {
+    for (const i of p.imgs) if (i.src && !/^data:/i.test(i.src)) put(i.src, p.base, "image");
+    for (const s of p.stylesheets || []) put(s, p.base, "css");
+    for (const s of p.hygieneSignals?.js || []) put(s, p.base, "js");
+    for (const s of p.mediaSrcs || []) put(s, p.base, "video");
+    for (const a of p.anchors) {
+      const x = a.href && urlOr(a.href.trim(), p.base);
+      if (x && FILE_EXT.test(x.pathname)) put(x.href, p.base, null);
+    }
+  }
+  const list = [...files].sort(([a], [b]) => a.localeCompare(b)).map(([url, kind]) => ({ url, kind }));
+  extra.files = list.slice(0, 5000);
+  if (list.length > 5000) extra.filesCut = true;
+}
 
 // Links to other sites, counted from the pages already read with no requests. pages: distinct addresses per page;
 // domains: distinct addresses per host (www left off), the 1,000 most linked, which links-import.mjs crosses with

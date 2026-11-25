@@ -212,6 +212,7 @@ export function markdown(
     for (const [h, l] of [
       ["Pages added", diff.added],
       ["Pages gone", diff.removed],
+      ["Files gone", diff.filesRemoved],
     ])
       if ((l || []).length) L.push(`### ${h}`, "", ...l.map(p => `- ${noteCode(p)}`), "");
     L.push(...linksDroppedMd());

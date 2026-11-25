@@ -64,7 +64,7 @@ export function suggester(pages) {
 }
 
 /** The same over a crawl file (seo-crawl.json): its pages that answer 200, aren't noindex and aren't canonical to
- * another page. The answer is an address on origin, by default the crawl's public origin.
+ * another page, and its own files. The answer is an address on origin, by default the crawl's public origin.
  * @returns {(old: string, title?: string | null) => string | null} */
 export function crawlSuggester(crawl, origin = crawl?.siteOrigin) {
   const at = u => {
@@ -81,7 +81,8 @@ export function crawlSuggester(crawl, origin = crawl?.siteOrigin) {
       !p.noindex &&
       (!p.canonical || at(p.canonical)?.pathname === at(p.url).pathname),
   );
-  const pick = suggester(live.map(p => ({ url: p.url, title: p.title })));
+  const files = Array.isArray(crawl?.files) ? crawl.files.filter(f => at(f?.url)) : [];
+  const pick = suggester([...live.map(p => ({ url: p.url, title: p.title })), ...files.map(f => ({ url: f.url }))]);
   return (old, title) => {
     const s = at(pick(old, title) || "");
     return s && new URL(s.pathname + s.search, origin || s.origin).href;

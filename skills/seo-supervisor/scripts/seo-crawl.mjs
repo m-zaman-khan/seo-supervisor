@@ -50,6 +50,7 @@ import {
   slashStyle,
   oldUrls,
   oldDomainNamed,
+  siteFiles,
   outboundLinks,
   linkedOnce,
   linkStrength,
@@ -1132,6 +1133,7 @@ contentChecks(site, { titleWords, brandWords, acronyms });
 localData(site, localBusiness);
 
 otherSites(site, outbound);
+siteFiles(site);
 
 // E-E-A-T signals for the trust view, never findings or scored; last, so the security findings are in. HTTPS counts
 // with no open TRUST-01 or TRUST-07 finding, and is unknown without a public origin. Locally a missing security header

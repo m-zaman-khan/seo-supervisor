@@ -278,7 +278,7 @@ test("--crawl adds the old crawl's redirects and WordPress /?p=N shortlinks, eac
     }),
   );
   const { stdout } = await node([CLI, "--crawl", join(dir, "old.json"), "--out", out]);
-  assert.match(stdout, /4 old URLs \(the old crawl 4\)/);
+  assert.match(stdout, /8 old URLs \(the old crawl 8\)/);
   assert.deepEqual(
     parseCsv(readFileSync(out, "utf8")).map(r => [r.old, r.new]),
     [
@@ -286,8 +286,9 @@ test("--crawl adds the old crawl's redirects and WordPress /?p=N shortlinks, eac
       [SITE + "/shop", "https://shop.example.net/"],
       [SITE + "/loop", ""],
       [SITE + "/?p=12", "/new-post/"],
+      ...["/new-post/", "/x/", "/y/", "/z/"].map(p => [SITE + p, ""]),
     ],
-    "a slash-only redirect is the page itself",
+    "a slash-only redirect is the page itself; the old crawl's pages follow",
   );
   writeFileSync(join(dir, "bad.json"), "{}");
   await assert.rejects(
@@ -349,6 +350,37 @@ test("--suggest fills the new column with a suggested new URL from the new site'
     r.rows.map(x => [x.url, x.to, x.suggested]),
     [[SITE + "/combi-boilers.html", "/combi/", null]],
     "the old site's own redirect target wins",
+  );
+});
+
+test("--crawl adds the old site's crawled pages and the files they load or link, on its public origin", async () => {
+  const dir = tmp(),
+    out = join(dir, "old-urls.csv");
+  writeFileSync(
+    join(dir, "old.json"),
+    JSON.stringify({
+      startUrl: "http://localhost:3000/",
+      siteOrigin: "https://www.example.com",
+      pages: [
+        { url: "http://localhost:3000/", status: 200 },
+        { url: "http://localhost:3000/about/", status: 200 },
+      ],
+      files: [
+        { url: "http://localhost:3000/img/team.jpg", kind: "image" },
+        { url: "http://localhost:3000/docs/prices.pdf", kind: "pdf" },
+      ],
+    }),
+  );
+  const { stdout } = await node([CLI, "--crawl", join(dir, "old.json"), "--out", out]);
+  assert.match(stdout, /4 old URLs \(the old crawl 4, 2 of them files\)/);
+  assert.deepEqual(
+    parseCsv(readFileSync(out, "utf8")).map(r => r.old),
+    [
+      "https://www.example.com/",
+      "https://www.example.com/about/",
+      "https://www.example.com/img/team.jpg",
+      "https://www.example.com/docs/prices.pdf",
+    ],
   );
 });
 

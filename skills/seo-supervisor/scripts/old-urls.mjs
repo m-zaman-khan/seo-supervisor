@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // @ts-check
-// The old site's URL list for seo-crawl.mjs --urls, from Search Console, the old sitemaps, a Pages export or the logs.
+// The old site's URL list for seo-crawl.mjs --urls, from Search Console, the old sitemaps, a Pages export, the logs
+// or an old crawl.
 import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -34,9 +35,10 @@ Fill in the new column to make it a redirect map. Give one source or more:
   --pages <file>     a Search Console Pages export (Performance, Pages, Export, Download CSV)
   --logs <file>      the old site's access log, plain or .gz (repeat for more files): each page
                      it answered with 200 or 304, most requested first
-  --crawl <file>     an earlier seo-crawl.json of the old site: the addresses that redirected there,
-                     and WordPress's /?p=N shortlinks, each with where the old site sent it as its
-                     new address (change it where that page moved)
+  --crawl <file>     an earlier seo-crawl.json of the old site: its pages, the images, PDFs, videos,
+                     stylesheets and scripts they load or link (a move redirects those too), the
+                     addresses that redirected there, and WordPress's /?p=N shortlinks, each with
+                     where the old site sent it as its new address (change it where that page moved)
   --site <address>   the old site: needed for --google, --sitemap and --logs; with --pages or
                      --crawl, only its addresses are kept
   --suggest <file>   the new site's crawl: each old URL with no new address gets "suggested: " and
@@ -73,7 +75,7 @@ export async function oldUrlList({
   const host = site ? new URL(site).hostname : null,
     byPath = new Map(),
     notes = [],
-    counts = { google: 0, sitemap: 0, pages: 0, logs: 0, crawl: 0 };
+    counts = { google: 0, sitemap: 0, pages: 0, logs: 0, crawl: 0, files: 0 };
   // Variants of one page add up within a source; across sources the larger count stands.
   const put = (u, clicks, from, to = null) => {
     let x;
@@ -89,9 +91,20 @@ export async function oldUrlList({
     if (!had) {
       byPath.set(key, { url: x.origin + path, clicks, from, to });
       counts[from]++;
+      return true;
+      return true;
     } else if (clicks != null)
       had.clicks = had.from === from ? (had.clicks ?? 0) + clicks : Math.max(had.clicks ?? 0, clicks);
     if (had && to) had.to ??= to;
+  };
+  const readCrawl = (file, flag, which) => {
+    let c = null;
+    try {
+      c = JSON.parse(readFileSync(file, "utf8"));
+    } catch {}
+    if (!Array.isArray(c?.pages))
+      throw new Fail(`old-urls: ${file} isn't a crawl from seo-crawl.mjs. Give ${flag} ${which} seo-crawl.json.`);
+    return c;
   };
   if (google) {
     days = daysOf(days, "old-urls");
@@ -179,6 +192,9 @@ export async function oldUrlList({
       if (s && /^\?p=\d+$/.test(s.search) && bare(s.hostname) === bare(urlOr(pub(p.url))?.hostname ?? ""))
         put(s.href, null, "crawl", newOf(p.url));
     }
+    for (const p of c.pages) if ((p.status ?? 200) === 200) put(pub(p.url), null, "crawl");
+    for (const f of Array.isArray(c.files) ? c.files : [])
+      if (typeof f?.url === "string" && put(pub(f.url), null, "crawl")) counts.files++;
   }
   let incomplete = null;
   if (sitemap) {
@@ -208,17 +224,7 @@ export async function oldUrlList({
       incomplete = `The old sitemaps didn't all load: ${why.join("; ")}. So this list is missing their addresses and doesn't cover the whole old site. Fix the sitemap, or name one that loads with --sitemap <url>, or add --google or --pages.`;
   }
   let pick = /** @type {(old: string) => string | null} */ (() => null);
-  if (suggest) {
-    let crawl = null;
-    try {
-      crawl = JSON.parse(readFileSync(suggest, "utf8"));
-    } catch {}
-    if (!Array.isArray(crawl?.pages))
-      throw new Fail(
-        `old-urls: ${suggest} isn't a crawl from seo-crawl.mjs. Give --suggest the new site's seo-crawl.json.`,
-      );
-    pick = crawlSuggester(crawl);
-  }
+  if (suggest) pick = crawlSuggester(readCrawl(suggest, "--suggest", "the new site's"));
   const rows = [...byPath.values()]
     .sort((a, b) => (b.clicks ?? -1) - (a.clicks ?? -1))
     .map(({ url, clicks, to }) => ({ url, clicks, ...(to ? { to } : {}), suggested: to ? null : pick(url) }));
@@ -272,7 +278,7 @@ if (isMain(import.meta.url))
       a.google && `Search Console ${r.counts.google}`,
       str("pages") && `the Pages export ${r.counts.pages}`,
       logs.length && `the server logs ${r.counts.logs}`,
-      str("crawl") && `the old crawl ${r.counts.crawl}`,
+      str("crawl") && `the old crawl ${r.counts.crawl}${r.counts.files ? `, ${r.counts.files} of them files` : ""}`,
       a.sitemap && `the sitemaps ${r.counts.sitemap}${r.incomplete ? "" : ", every sitemap file loaded"}`,
     ].filter(Boolean);
     const sug = str("suggest") ? `, ${r.rows.filter(x => x.suggested).length} with a suggested new URL` : "";

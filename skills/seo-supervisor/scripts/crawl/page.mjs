@@ -610,6 +610,9 @@ export function analyze(url, html, headers, xRobotsLines, site) {
   rec.pictureNoImg = [...body.matchAll(/<picture\b[^>]*>([\s\S]*?)<\/picture>/gi)]
     .filter(([, inner]) => !tagsOf(inner, "img").some(i => i.src?.trim()))
     .map(([, inner]) => tagsOf(inner, "source")[0]?.srcset?.trim().split(/\s+/)[0] || "no source");
+  rec.mediaSrcs = [
+    ...new Set(["video", "audio", "source"].flatMap(t => tagsOf(body, t).map(m => m.src?.trim())).filter(Boolean)),
+  ];
   // Images from the 11th on with no loading attribute (an explicit eager is a choice), bar script-loaded and tiny ones.
   rec.eagerLate = imgs
     .slice(10)

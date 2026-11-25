@@ -743,6 +743,47 @@ test("a move from www to the bare domain flags only the old www host", () => {
   assert.deepEqual(named("http://site.example"), [], "an http-to-https move has no other domain to look for");
 });
 
+test("the crawl lists the site's own images, PDFs, videos, stylesheets and scripts, without build-hashed files", async () => {
+  const files =
+    '<img src="/img/boiler.jpg" alt="A boiler"><a href="/docs/prices.pdf">Prices</a><video src="/v/tour.mp4"></video>' +
+    '<img src="https://cdn.other.example/x.png" alt="x">';
+  const r = await crawl(
+    {
+      "/": html("Boiler repairs in Leeds", undefined, files).replace(
+        "</head>",
+        '<link rel="stylesheet" href="/css/site.css"><script src="/js/app.js"></script><script src="/_next/static/chunks/main-4f9a1c2e7b.js"></script></head>',
+      ),
+    },
+    {},
+    [],
+  );
+  assert.deepEqual(
+    r.files.map(f => [new URL(f.url).pathname, f.kind]),
+    [
+      ["/css/site.css", "css"],
+      ["/docs/prices.pdf", "pdf"],
+      ["/img/boiler.jpg", "image"],
+      ["/js/app.js", "js"],
+      ["/v/tour.mp4", "video"],
+    ],
+  );
+});
+
+test("an old file's URL is asked as listed, not again with a trailing slash", async () => {
+  const asked = [];
+  await run(
+    ["/docs/prices.pdf", "/a"],
+    {},
+    {
+      follow: async u => {
+        asked.push(u.replace(O, ""));
+        return { status: 200, finalUrl: u, chain: [{ url: u, status: 200 }] };
+      },
+    },
+  );
+  assert.deepEqual(asked, ["/docs/prices.pdf", "/a", "/a/"]);
+});
+
 test("--old-origin needs --urls, and a full address that isn't the crawled site", async () => {
   for (const [args, why] of [
     [["--old-origin", OLD], /--old-origin needs --urls/],
