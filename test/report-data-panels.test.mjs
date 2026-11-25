@@ -135,6 +135,20 @@ test("Bing's own view: pages in its index over time, the sitemaps it knows and i
   assert.equal(connectionPanels({ raw: { bing: { traffic: {} } } }).bingView(), null);
 });
 
+test("Bing's own view: daily clicks and impressions from every Bing vertical, the last 28 days against the 28 before", () => {
+  const day = i => new Date(Date.parse("2026-10-01") + i * 864e5).toISOString().slice(0, 10);
+  const daily = Array.from({ length: 56 }, (_, i) => ({ date: day(i), clicks: i < 28 ? 2 : 3, impressions: 50 }));
+  const { md } = draw(connectionPanels({ raw: { bing: { daily: [...daily, { date: "x", clicks: 9 }] } } }).bingView());
+  assert.match(
+    md,
+    /Bing clicks and impressions from 1 Oct 2026 to 25 Nov 2026, across every Bing vertical \(web, chat, news, images, videos and the knowledge panel\): 140 clicks · 2,800 impressions\./,
+  );
+  assert.match(md, /Last 28 days: 84 clicks, against 56 in the 28 days before \(\+50%\)\./);
+  const short = draw(connectionPanels({ raw: { bing: { daily: daily.slice(20) } } }).bingView()).md;
+  assert.match(short, /from 21 Oct 2026 to 25 Nov 2026, .*: 100 clicks · 1,800 impressions\./);
+  assert.doesNotMatch(short, /Last 28 days/, "under 56 days there's no full 28 days before");
+});
+
 test("From your connections: a GA4 property that marks no key events gets a plain line, from google.json too", () => {
   const line = /Google Analytics: this property marks no key events/;
   const { connections } = connectionPanels({ raw: { keyEventNames: [] } });

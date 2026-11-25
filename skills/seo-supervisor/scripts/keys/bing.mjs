@@ -8,7 +8,7 @@ export const bing = {
   env: "BING_WEBMASTER_KEY",
   endpointEnv: "BING_WEBMASTER_ENDPOINT",
   endpoint: "https://ssl.bing.com/webmaster/api.svc/json",
-  adds: "Bing clicks and impressions by page and query, the pages other sites link to, problems Bing hit crawling the site, and Bing's own view: pages in its index over time, the sitemaps it knows and when it last crawled key pages",
+  adds: "Bing clicks and impressions by page and query, the pages other sites link to, problems Bing hit crawling the site, and Bing's own view: pages in its index over time, daily clicks and impressions, the sitemaps it knows and when it last crawled key pages",
   where: "bing.com/webmasters → Settings → API Access",
   guide: [
     "Bing Webmaster Tools (free) adds Bing clicks and impressions by page and query, the pages other sites link to, and the problems Bing hit while crawling your site.",
@@ -192,7 +192,7 @@ export async function fetchBing(key, site, base, notes, { pages: chosen = [], si
     notes.push(`Bing didn't give crawl issues, so they weren't checked: ${e.message}`);
   }
 
-  const { crawlStats, feeds, urlInfo } = await bingView(get, siteUrl, p, notes);
+  const { crawlStats, daily, feeds, urlInfo } = await bingView(get, siteUrl, p, notes);
   return {
     siteUrl,
     period: dates.length ? { from: day(Math.min(...dates)), to: day(Math.max(...dates)) } : null,
@@ -201,14 +201,15 @@ export async function fetchBing(key, site, base, notes, { pages: chosen = [], si
     backlinks: { pages: pages.sort((a, b) => b.count - a.count), sample, ...(byPage && { byPage }) },
     crawlIssues,
     crawlStats,
+    daily,
     feeds,
     urlInfo,
     ...(sister && { sister: sisterOut }),
   };
 }
 
-// Bing's own view: its daily crawl counts (the last 6 months), the sitemaps it knows and its index details for the home
-// page and the pages with the most Bing clicks. A part Bing refuses is a note.
+// Bing's own view: its daily crawl counts (the last 6 months), daily clicks and impressions, the sitemaps it knows and
+// its index details for the home page and the pages with the most Bing clicks. A part Bing refuses is a note.
 // https://learn.microsoft.com/dotnet/api/microsoft.bing.webmaster.api.interfaces.iwebmasterapi.getcrawlstats
 // https://learn.microsoft.com/dotnet/api/microsoft.bing.webmaster.api.interfaces.iwebmasterapi.getfeeds
 // https://learn.microsoft.com/dotnet/api/microsoft.bing.webmaster.api.interfaces.iwebmasterapi.geturlinfo
@@ -239,6 +240,14 @@ async function bingView(get, siteUrl, traffic, notes) {
         blocked: count(r.BlockedByRobotsTxt),
       }))
       .filter(r => r.date)
+      .sort((a, b) => a.date.localeCompare(b.date)),
+  );
+  // The counts take in every Bing vertical (web, chat, news, images, videos and the knowledge panel) from 24 Mar 2023.
+  // https://learn.microsoft.com/dotnet/api/microsoft.bing.webmaster.api.interfaces.iwebmasterapi.getrankandtrafficstats
+  const daily = await part("daily clicks and impressions", async () =>
+    ((await get("GetRankAndTrafficStats", { siteUrl })) || [])
+      .map(r => ({ date: bingDay(r.Date), clicks: count(r.Clicks), impressions: count(r.Impressions) }))
+      .filter(r => r.date && r.clicks != null && r.impressions != null)
       .sort((a, b) => a.date.localeCompare(b.date)),
   );
   const feeds = await part("sitemap list", async () =>
@@ -274,7 +283,7 @@ async function bingView(get, siteUrl, traffic, notes) {
       size: x.DocumentSize > 0 ? x.DocumentSize : null,
     });
   }
-  return { crawlStats, feeds, urlInfo };
+  return { crawlStats, daily, feeds, urlInfo };
 }
 
 // ---------- Bing URL submission: a write to Bing, so the CLI runs it only with --yes ----------

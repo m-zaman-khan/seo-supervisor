@@ -85,6 +85,13 @@ const BING = {
       { Date: "/Date(1760000000000-0700)/", InIndex: 1000, CrawledPages: 300, CrawlErrors: 2, BlockedByRobotsTxt: 1 },
     ],
   },
+  GetRankAndTrafficStats: {
+    d: [
+      { Date: "/Date(1763000000000-0700)/", Clicks: 12, Impressions: 300 },
+      { Date: "/Date(1762900000000-0700)/", Clicks: 4, Impressions: 90 },
+      { Date: "/Date(1762950000000-0700)/", Clicks: 0, Impressions: 40 },
+    ],
+  },
   GetFeeds: {
     d: [
       {
@@ -409,6 +416,7 @@ test("Bing: matches the site, then reads traffic, queries, links, crawl issues a
       "GetUrlLinks",
       "GetCrawlIssues",
       "GetCrawlStats",
+      "GetRankAndTrafficStats",
       "GetFeeds",
       "GetUrlInfo",
       "GetUrlInfo",
@@ -445,6 +453,11 @@ test("Bing: matches the site, then reads traffic, queries, links, crawl issues a
     assert.deepEqual(o.bing.crawlStats, [
       { date: "2025-10-09", inIndex: 1000, crawled: 300, errors: 2, blocked: 1 },
       { date: "2025-11-13", inIndex: 1240, crawled: 320, errors: 3, blocked: 0 },
+    ]);
+    assert.deepEqual(o.bing.daily, [
+      { date: "2025-11-11", clicks: 4, impressions: 90 },
+      { date: "2025-11-12", clicks: 0, impressions: 40 },
+      { date: "2025-11-13", clicks: 12, impressions: 300 },
     ]);
     assert.deepEqual(o.bing.feeds, [
       {
@@ -491,13 +504,20 @@ test("Bing: matches the site, then reads traffic, queries, links, crawl issues a
 
 test("Bing: no sitemap known to Bing is a note, and a part of its own view Bing refuses is a note too", async () => {
   const home = tmp(),
-    srv = await fake({ bing: { ...BING, GetFeeds: { d: [] }, GetCrawlStats: [503, {}] } });
+    srv = await fake({
+      bing: { ...BING, GetFeeds: { d: [] }, GetCrawlStats: [503, {}], GetRankAndTrafficStats: [503, {}] },
+    });
   try {
     const r = await fetchCli(home, srv, { BING_WEBMASTER_KEY: "b-key-0001" }, ["--yes"]);
     assert.equal(r.code ?? 0, 0, "the rest of Bing's data stays: no refusal");
     const o = output(home);
     assert.deepEqual(o.bing.feeds, []);
     assert.equal(o.bing.crawlStats, null);
+    assert.equal(o.bing.daily, null);
+    assert.ok(
+      o.notes.some(n => /daily clicks and impressions/.test(n)),
+      o.notes.join("\n"),
+    );
     assert.equal(o.bing.urlInfo.length, 2);
     assert.ok(
       o.notes.some(n => /no sitemap/i.test(n) && /Bing/.test(n)),

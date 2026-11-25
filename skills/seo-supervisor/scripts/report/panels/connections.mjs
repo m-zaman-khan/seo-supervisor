@@ -158,17 +158,33 @@ export function connectionPanels({ raw }) {
     const l = newSearchLine();
     return l && { title: "New searches", blocks: [{ quiet: l }] };
   };
-  // keys/bing.mjs's crawlStats (by day, oldest first), feeds and urlInfo. Sitemap status is Bing's own word.
+  // keys/bing.mjs's crawlStats and daily (by day, oldest first), feeds and urlInfo. Sitemap status is Bing's own word.
   const bingView = () => {
     const day = d => /^\d{4}-\d{2}-\d{2}$/.test(d),
       list = x => (Array.isArray(x) ? x.filter(obj) : []),
       stats = list(bing?.crawlStats).filter(r => day(r.date) && isCount(r.inIndex)),
       feeds = list(bing?.feeds).filter(f => isText(f.url)),
-      pages = list(bing?.urlInfo).filter(u => isText(u.url));
-    if (!stats.length && !feeds.length && !pages.length) return null;
+      pages = list(bing?.urlInfo).filter(u => isText(u.url)),
+      daily = list(bing?.daily).filter(r => day(r.date) && isCount(r.clicks) && isCount(r.impressions));
+    if (!stats.length && !daily.length && !feeds.length && !pages.length) return null;
     const [a, z] = [stats[0], stats.at(-1)],
       when = d => (day(d) ? fmtDate(d) : "");
     const change = a?.inIndex > 0 ? Math.round((100 * (z.inIndex - a.inIndex)) / a.inIndex) : null;
+    const dailyLine = () => {
+      const first = daily[0].date,
+        last = daily.at(-1).date,
+        back = n => new Date(Date.parse(last) - n * 864e5).toISOString().slice(0, 10),
+        sum = (k, from = first, to = last) =>
+          daily.filter(r => r.date >= from && r.date <= to).reduce((s, r) => s + r[k], 0);
+      const now = sum("clicks", back(27)),
+        was = sum("clicks", back(55), back(28)),
+        p = was > 0 ? Math.round((100 * (now - was)) / was) : null;
+      const trend =
+        first <= back(55)
+          ? ` Last 28 days: ${plural(now, "click")}, against ${num(was)} in the 28 days before${p != null ? ` (${p >= 0 ? "+" : "−"}${Math.abs(p)}%)` : ""}.`
+          : "";
+      return `Bing clicks and impressions from ${fmtDate(first)} to ${fmtDate(last)}, across every Bing vertical (web, chat, news, images, videos and the knowledge panel): ${plural(sum("clicks"), "click")} · ${plural(sum("impressions"), "impression")}.${trend} As it counts every vertical, it may not match Bing's page list.`;
+    };
     return {
       tab: "search-ai",
       cls: "bingview",
@@ -182,6 +198,7 @@ export function connectionPanels({ raw }) {
               : `${num(z.inIndex)} on ${fmtDate(z.date)}`
           }. On ${fmtDate(z.date)} Bing crawled ${plural(isCount(z.crawled) ? z.crawled : 0, "page")}: ${plural(isCount(z.errors) ? z.errors : 0, "crawl error")}, ${num(isCount(z.blocked) ? z.blocked : 0)} blocked by robots.txt.`,
         },
+        daily.length && { p: dailyLine() },
         feeds.length && {
           head: ["Sitemap", "Status", "URLs", "Last read by Bing"],
           align: ["---", "---", "---:", "---"],
