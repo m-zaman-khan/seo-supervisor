@@ -947,10 +947,15 @@ async function googleFetch(route, extra = {}) {
 
 test("Search Console: site totals from one query with no dimensions, and whether the listed queries cover them", async () => {
   const { r, hits } = await googleFetch(googleRoute());
+  const now = hits.find(h => h.body?.dimensions?.join() === "page").body.startDate;
   const total = hits.filter(
-    h => h.path.endsWith("/searchAnalytics/query") && h.body.type === "web" && !h.body.dimensions.length,
+    h =>
+      h.path.endsWith("/searchAnalytics/query") &&
+      h.body.type === "web" &&
+      !h.body.dimensions.length &&
+      h.body.startDate === now,
   );
-  assert.equal(total.length, 1);
+  assert.equal(total.length, 1, "one for this period; the period before's is the search types' comparison");
   assert.deepEqual(r.siteTotals, {
     clicks: 40,
     impressions: 2000,

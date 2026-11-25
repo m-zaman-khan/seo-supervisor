@@ -181,7 +181,7 @@ export async function fetchGoogle({
   const dropStart = await readDropStart(c, days, prevStart, updates, crawlDates);
   const { newQueries, lostQueries, before } = await readQueryChanges(c, days, queries, queriesRead, prevStart, prevEnd);
   const was = 2 * days + 2 <= 482 ? { startDate: prevStart, endDate: prevEnd } : null;
-  const { searchTypes, typeChange } = await readSearchTypes(c, was);
+  const { searchTypes, typeChange } = await readSearchTypes(c, was, siteTotals?.clicks);
   const searchAppearance = await readAppearances(c);
   const { byDevice, byCountry, deviceChange, countryChange } = await readDeviceAndCountry(c, was);
   const names = withSiteName(brand ?? crawl?.options?.brand, h);
@@ -509,9 +509,10 @@ const changeOf = (now, was) => {
 const clicksOf = rows => rows.map(r => [r.keys[0], r.clicks]);
 
 // Only the page dimension, which every type allows: Discover and Google News have no queries. Totals are the
-// property's, other subdomains included. was: the period before's dates, to compare each type's clicks with.
+// property's, other subdomains included. was: the period before's dates, to compare each type's clicks with, and
+// webClicks this period's web search clicks (readSiteTotals), when read.
 // https://developers.google.com/search/docs/monitor-debug/debugging-search-traffic-drops
-async function readSearchTypes({ attempt, sa, pathOf }, was) {
+async function readSearchTypes({ attempt, sa, pathOf }, was, webClicks) {
   const searchTypes = {},
     now = [],
     then = [];
@@ -519,8 +520,8 @@ async function readSearchTypes({ attempt, sa, pathOf }, was) {
   // webMultimodal is Google Lens, Circle to Search and image uploads.
   await attempt("the image, video, news, Discover and Lens results in Search Console", SC_API, async () => {
     const clicks = async (type, dates = {}) => (await sa({ type, ...dates })).rows?.[0]?.clicks || 0;
-    if (was) {
-      now.push(["web", await clicks("web")]);
+    if (was && webClicks !== undefined) {
+      now.push(["web", webClicks]);
       then.push(["web", await clicks("web", was)]);
     }
     for (const type of ["image", "video", "news", "googleNews", "discover", "webMultimodal"]) {
