@@ -163,8 +163,15 @@ export async function fetchGoogle({
   const sa = body =>
     g.call(`${scBase}/searchAnalytics/query`, { startDate, endDate, type: "web", dimensions: [], ...body });
   const rowsFor = (dimensions, dates) => readRows(sa, dimensions, dates, pageSize, notes);
+  // Each GA4 report's metadata is kept for analyticsQuality's notes.
+  const gaReports = [],
+    runReport = async (gaProp, what, body) => {
+      const rep = await g.call(`${E.analyticsData}/properties/${gaProp}:runReport`, body);
+      gaReports.push({ what, meta: rep?.metadata || {} });
+      return rep;
+    };
   // Shared by the sections below. They run in order, and later ones read what earlier ones returned.
-  const c = { g, E, who, notes, attempt, origin, h, prop, scBase, startDate, endDate, pathOf, sa, rowsFor };
+  const c = { g, E, who, notes, attempt, origin, h, prop, scBase, startDate, endDate, pathOf, sa, rowsFor, runReport };
 
   const { traffic, urls, pageQueries, queries, pagesRead, pagesCut, queriesRead } = await readPerformance(c);
   const siteTotals = await readSiteTotals(c, queries, queriesRead);
@@ -190,6 +197,7 @@ export async function fetchGoogle({
   const { analytics, gaProp, gaRead } = await readAnalytics(c, scope, ga4Property);
   const analyticsDetail = await readAnalyticsDetail(c, gaProp, gaRead);
   const siteSearch = await readSiteSearch(c, gaProp, gaRead);
+  notes.push(...analyticsQuality(gaReports));
   const findings = googleFindings(notes, inspection, sitemaps, traffic, pageQueries, urls, crawl);
   const anomalies = anomalyNotes(notes, trafficChange, searchTypes, startDate, endDate, prevStart);
 
@@ -894,7 +902,7 @@ async function readSitemaps({ g, attempt, notes, prop, scBase }) {
 }
 
 // GA4: --ga4-property, else the one property whose web stream is this site (even when it's the only one).
-async function readAnalytics({ g, E, attempt, notes, h, startDate, endDate }, scope, ga4Property) {
+async function readAnalytics({ g, E, attempt, notes, h, startDate, endDate, runReport }, scope, ga4Property) {
   const analytics = {};
   let gaProp = ga4Property ? String(ga4Property).replace(/^properties\//, "") : null,
     gaRead = false;
@@ -947,7 +955,7 @@ async function readAnalytics({ g, E, attempt, notes, h, startDate, endDate }, sc
     // https://developers.google.com/analytics/devguides/reporting/data/v1/api-schema
     if (gaProp)
       await attempt(`Google Analytics property ${gaProp}`, DATA_API, async () => {
-        const rep = await g.call(`${E.analyticsData}/properties/${gaProp}:runReport`, {
+        const rep = await runReport(gaProp, "the organic landing pages", {
           dateRanges: [{ startDate, endDate }],
           dimensions: [{ name: "landingPage" }],
           metrics: [{ name: "sessions" }, { name: "engagedSessions" }, { name: "keyEvents" }],
@@ -991,8 +999,15 @@ const AI_SOURCES = `(.*\\.)?(${[
 ]
   .map(h => h.replace(/\./g, "\\."))
   .join("|")})`;
+const DETAIL = {
+  "": "the organic totals",
+  date: "the organic sessions by day",
+  deviceCategory: "the organic sessions by device",
+  country: "the organic sessions by country",
+  sessionSource: "the AI Assistant channel",
+};
 // Runs only after the landing pages were read: a refusal or a used-up quota there would only repeat here.
-async function readAnalyticsDetail({ g, E, attempt, startDate, endDate }, gaProp, gaRead) {
+async function readAnalyticsDetail({ attempt, startDate, endDate, runReport }, gaProp, gaRead) {
   let analyticsDetail = null;
   if (gaRead)
     await attempt(
@@ -1002,7 +1017,7 @@ async function readAnalyticsDetail({ g, E, attempt, startDate, endDate }, gaProp
         const rows = async (dimension, value = "Organic Search") =>
           (
             (
-              await g.call(`${E.analyticsData}/properties/${gaProp}:runReport`, {
+              await runReport(gaProp, DETAIL[dimension ?? ""], {
                 dateRanges: [{ startDate, endDate }],
                 ...(dimension ? { dimensions: [{ name: dimension }] } : {}),
                 metrics: [{ name: "sessions" }, { name: "totalUsers" }],
@@ -1043,7 +1058,7 @@ async function readAnalyticsDetail({ g, E, attempt, startDate, endDate }, gaProp
         // Unassigned. Its own rows are skipped here, so no session counts twice.
         const outside = {};
         for (const r of (
-          await g.call(`${E.analyticsData}/properties/${gaProp}:runReport`, {
+          await runReport(gaProp, "the AI assistants in other channels", {
             dateRanges: [{ startDate, endDate }],
             dimensions: [{ name: "sessionSource" }, { name: "sessionDefaultChannelGroup" }],
             metrics: [{ name: "sessions" }],
@@ -1083,11 +1098,11 @@ async function readAnalyticsDetail({ g, E, attempt, startDate, endDate }, gaProp
 // Enhanced measurement's site search sends view_search_results, its search_term filling searchTerm. Every visit counts,
 // not only organic ones. null: not read.
 // https://support.google.com/analytics/answer/9216061
-async function readSiteSearch({ g, E, attempt, notes, startDate, endDate }, gaProp, gaRead) {
+async function readSiteSearch({ attempt, notes, startDate, endDate, runReport }, gaProp, gaRead) {
   let siteSearch = null;
   if (gaRead)
     await attempt(`the site-search terms in Google Analytics property ${gaProp}`, DATA_API, async () => {
-      const rep = await g.call(`${E.analyticsData}/properties/${gaProp}:runReport`, {
+      const rep = await runReport(gaProp, "the site-search terms", {
         dateRanges: [{ startDate, endDate }],
         dimensions: [{ name: "searchTerm" }],
         metrics: [{ name: "eventCount" }],
@@ -1107,6 +1122,45 @@ async function readSiteSearch({ g, E, attempt, notes, startDate, endDate }, gaPr
         );
     });
   return siteSearch;
+}
+
+// One note per kind of gap GA4 flags in a report's metadata, naming the reports.
+// https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/ResponseMetaData
+function analyticsQuality(reports) {
+  const which = (pick, label = r => r.what) => [...new Set(reports.filter(pick).map(label))].join(", ");
+  // samplesReadCount and samplingSpaceSize are int64 strings, one pair per date range.
+  const read = r => {
+    const s = Array.isArray(r.meta.samplingMetadatas) ? r.meta.samplingMetadatas : [];
+    const x = Math.min(
+      ...s.map(m => Number(m?.samplesReadCount) / Number(m?.samplingSpaceSize)).filter(Number.isFinite),
+    );
+    return x < 1 ? x : null;
+  };
+  const cut = new Map();
+  for (const r of reports)
+    for (const t of Array.isArray(r.meta.dataTruncationReasons) ? r.meta.dataTruncationReasons : []) {
+      const why =
+        typeof t?.dataTruncationMessage === "string" && t.dataTruncationMessage.trim()
+          ? t.dataTruncationMessage.trim()
+          : `${t?.dataTruncationType || "no reason given"}${t?.dataTruncationDate ? `, data before ${t.dataTruncationDate}` : ""}`;
+      cut.set(why, [...new Set([...(cut.get(why) || []), r.what])]);
+    }
+  const thresholded = which(r => r.meta.subjectToThresholding === true),
+    other = which(r => r.meta.dataLossFromOtherRow === true),
+    sampled = which(
+      r => read(r) != null,
+      r => `${r.what} (${Math.round(1000 * read(r)) / 10}% of the events)`,
+    );
+  return [
+    thresholded &&
+      `Google Analytics applied its privacy thresholds to ${thresholded}, so rows with too few users may be left out: small pages, countries or search terms can be missing. A report under thresholds can still be complete.`,
+    other &&
+      `Google Analytics folded the rarest rows of ${other} into one "(other)" row, as the property has too many different values for one report, so some pages or values are missing and their sessions count under "(other)".`,
+    sampled && `Google Analytics sampled ${sampled}, so those numbers are estimates.`,
+    ...[...cut].map(
+      ([why, what]) => `Google Analytics cut short ${what.join(", ")}: ${why}${/[.!?]$/.test(why) ? "" : "."}`,
+    ),
+  ].filter(Boolean);
 }
 
 // ---------- findings ----------

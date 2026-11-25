@@ -871,6 +871,57 @@ test("fetch: GA4 site-search terms, most searched first; none is a note, not zer
   }
 });
 
+test("fetch: GA4's thresholding, (other) row, sampling and cut-short data become notes naming the reports", async () => {
+  const meta = {
+    landingPage: {
+      subjectToThresholding: true,
+      dataLossFromOtherRow: true,
+      samplingMetadatas: [{ samplesReadCount: "250000", samplingSpaceSize: "1000000" }],
+    },
+    country: { subjectToThresholding: true, dataLossFromOtherRow: false },
+    searchTerm: {
+      dataTruncationReasons: [
+        {
+          dataTruncationType: "PROPERTY_DATA_RETENTION",
+          dataTruncationMessage: "Data before 2026-03-01 is past the property's retention period.",
+          dataTruncationDate: "2026-03-01",
+        },
+      ],
+    },
+  };
+  const g = await fakeGoogle(
+      apiRoutes({
+        "POST /data/v1beta/properties/222:runReport": ({ body }) => [
+          200,
+          { rows: [], metadata: meta[body.dimensions?.[0]?.name] || { subjectToThresholding: false } },
+        ],
+      }),
+    ),
+    home = tmp();
+  store(home);
+  try {
+    const r = await fetchWith(g, home, { ga4Property: "222" });
+    const note = re => r.notes.find(n => re.test(n)) || "";
+    assert.match(note(/threshold/), /the organic landing pages, the organic sessions by country\b/);
+    assert.match(note(/"\(other\)"/), /the organic landing pages\b/);
+    assert.doesNotMatch(note(/"\(other\)"/), /by country/);
+    assert.match(note(/sampled/), /the organic landing pages \(25% of the events\)/);
+    assert.match(note(/cut short/), /the site-search terms: Data before 2026-03-01 is past the property's retention/);
+    assert.equal(r.notes.filter(n => /threshold/.test(n)).length, 1, "one note per kind");
+  } finally {
+    await g.close();
+  }
+  const clean = await fakeGoogle(apiRoutes()),
+    home2 = tmp();
+  store(home2);
+  try {
+    const r = await fetchWith(clean, home2, { ga4Property: "222" });
+    assert.ok(!r.notes.some(n => /threshold|sampled|cut short|"\(other\)"/.test(n)), r.notes.join("\n"));
+  } finally {
+    await clean.close();
+  }
+});
+
 test("fetch: an expired token is refreshed first and saved; a 401 refreshes once and retries", async () => {
   const g = await fakeGoogle(
     apiRoutes({
