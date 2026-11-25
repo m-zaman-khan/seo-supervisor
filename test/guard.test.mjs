@@ -34,6 +34,7 @@ test("outside: our scripts with --yes ask, the same commands without it are allo
     `${S}/ai-answers.mjs --site https://x.com --questions q.txt`,
     `${S}/geo-grid.mjs --find "Bob's Plumbing, Leeds"`,
     `${S}/business-profile.mjs --place-id ChIJN1t_tDeuEmsRUsoyG83frY4`,
+    `${S}/keyword-data.mjs --site https://x.com --service dataforseo`,
     `${S}/rdap.mjs --site https://x.com`,
     `${S}/osm.mjs --crawl seo-audit/seo-crawl.json`,
     `${S}/commoncrawl.mjs --site https://x.com`,
@@ -56,6 +57,7 @@ test("outside: our scripts with --yes ask, the same commands without it are allo
     "outside",
   );
   assert.match(check(bash(`${S}/ai-answers.mjs --site https://x.com --questions q.txt --yes`)).reason, /costs money/);
+  assert.match(check(bash(`${S}/keyword-data.mjs --site https://x.com --yes`)).reason, /costs money/);
   // Near-misses: other tools' --yes, and the crawl without --yes.
   allows(bash("npm install --yes"));
   allows(bash("npx --yes seo-supervisor --with-browser"));

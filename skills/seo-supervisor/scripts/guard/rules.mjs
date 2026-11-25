@@ -642,6 +642,9 @@ const OUTSIDE = {
   "business-profile": a =>
     yes(a) &&
     "This asks Google Places for the business's own Business Profile with the owner's key. It can cost money.",
+  "keyword-data": a =>
+    yes(a) &&
+    "This sends the keywords, the site's domain and any competitors to DataForSEO or Semrush with the owner's key, and each request costs money.",
   rdap: a => yes(a) && "This sends the domain names to IANA and to each domain's registry.",
   osm: a => yes(a) && "This sends the business's address to OpenStreetMap, and asks for similar businesses nearby.",
   commoncrawl: a => yes(a) && "This downloads data about links to the site from Common Crawl.",
