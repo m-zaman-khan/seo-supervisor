@@ -88,6 +88,7 @@ export function checkRobots(robotsRes, { add, evalRules, startOrigin: START_ORIG
     // A line may start with the path it applies to: `Content-Signal: /blog/ search=yes`. https://contentsignals.org
     for (const m of robotsRes.body.matchAll(/^\s*content-signal\s*:\s*(?:\/\S*\s+)?(.*)$/gim))
       for (const pair of m[1]
+        .replace(/#.*/, "")
         .split(",")
         .map(x => x.trim())
         .filter(Boolean)) {
@@ -217,6 +218,8 @@ export function robotsLint(txt) {
           "robots-line-ignored",
           `${at} ${why}${forgiven ? ": Google reads it, but other crawlers that follow RFC 9309 skip it" : ", so crawlers skip it"}`,
         ]);
+    // Google still starts a group at a forgiven User-agent line, which is reported on its own.
+    if (forgiven && googleField(key) === "user-agent") grouped = true;
     if (c < 0) skipped("has no colon");
     else if (key === "user-agent") grouped = true;
     else if (key === "allow" || key === "disallow") {

@@ -583,6 +583,18 @@ test("both Cloudflare robots.txt blocks are recognised, in any case, and the rep
   assert.match(md, /# BEGIN Cloudflare Bot Preference Sync/);
 });
 
+test("robots.txt: a Content-Signal line's # comment isn't a signal, and a forgiven User-agent line starts a group", () => {
+  const cs = robotsOf("User-agent: *\nContent-Signal: search=yes, ai-train=no # our policy\nAllow: /\n");
+  assert.ok(!cs.findings.has("content-signal-invalid"), JSON.stringify(cs.findings.get("content-signal-invalid")));
+  const ua = robotsOf("User-agent Googlebot\nDisallow: /x/\n");
+  const lines = ua.findings.get("robots-line-ignored")?.evidence.map(e => e.detail) || [];
+  assert.ok(
+    lines.some(d => /^line 1:.*has no colon/.test(d)),
+    lines.join("\n"),
+  );
+  assert.ok(!lines.some(d => /belongs to no group/.test(d)), lines.join("\n"));
+});
+
 test("a rate-limited canonical, breadcrumb or hreflang target isn't called broken", async () => {
   const crumbs = JSON.stringify({
     "@context": "https://schema.org",
