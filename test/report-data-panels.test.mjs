@@ -58,6 +58,27 @@ test("each data panel renders from the kitchen-sink audit, with a topic tab, on 
     assert.ok(text.includes(want), `missing ${want}`);
 });
 
+test("keyword ideas show what people searched for on the site, with the page already about it", () => {
+  const vm = keywordIdeasPanel({
+    raw: {
+      keywordIdeas: {
+        almostThere: [],
+        gaps: null,
+        questions: [],
+        siteSearch: [
+          { phrase: "opening hours", evidence: { searches: 15, page: "/hours/" } },
+          { phrase: "gift cards", evidence: { searches: 1, page: null } },
+        ],
+      },
+    },
+  });
+  const { md } = draw(vm);
+  assert.match(md, /### Searched on your site\n/);
+  assert.match(md, /^- opening hours: 15 searches on the site · about it: `\/hours\/`$/m);
+  assert.match(md, /^- gift cards: 1 search on the site$/m);
+  assert.match(md, /site's own search/);
+});
+
 test("each data panel is null when its data is missing or empty", () => {
   const empty = {
     logScan: { bots: {}, aiReferrals: {}, googleReferrals: null, repeated404s: [] },

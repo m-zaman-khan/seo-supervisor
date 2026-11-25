@@ -228,6 +228,35 @@ test("--extra phrases keep their source labels; malformed entries are skipped wi
   assert.ok(r.notes.some(n => /3 .*skipped/.test(n)));
 });
 
+test("what people typed into the site's own search box becomes “Searched on your site”, with the page about each", () => {
+  const crawl = { siteOrigin: "https://www.acme.com", pages: [page("/hours/", "Opening hours | Acme")] };
+  const r = keywordIdeas({
+    search: {
+      ...search([]),
+      siteSearch: [
+        { term: "(not set)", searches: 50 },
+        { term: "Opening Hours", searches: 12 },
+        { term: "gift cards", searches: 4 },
+        { term: "opening hours ", searches: 3 },
+        { term: " ", searches: 9 },
+      ],
+    },
+    crawl,
+  });
+  assert.deepEqual(phrases(r.siteSearch), ["Opening Hours", "gift cards"], "the same term in any case is one idea");
+  assert.equal(r.siteSearch[0].source, "Google Analytics site search");
+  assert.deepEqual(r.siteSearch[0].evidence, { searches: 15, page: "/hours/" });
+  assert.match(r.siteSearch[0].use, /\/hours\//);
+  assert.deepEqual(r.siteSearch[1].evidence, { searches: 4, page: null });
+  const md = ideasMarkdown(r);
+  assert.match(md, /## Searched on your site/);
+  assert.match(md, /\| gift cards \| Google Analytics site search \| 4 searches on the site \|/);
+
+  const none = keywordIdeas({ search: search([q("boiler repair", 50, 12)]) });
+  assert.equal(none.siteSearch, null, "not read: google.json without site search, or a Search Console export");
+  assert.match(ideasMarkdown(none), /## Searched on your site\n\n[^\n]+\n\nNot checked: /);
+});
+
 test("the honesty notes are always there, in the JSON and the Markdown", () => {
   const r = keywordIdeas({ search: search([q("leak detection", 90, 30)]) });
   const all = r.notes.join(" ");

@@ -217,6 +217,11 @@ const IDEAS = [
     "Searches below page one where no page's title or H1 holds the search's main words. A new page or a section could answer them.",
   ],
   ["questions", "Questions people search", "Each could be an FAQ entry or a section on the page that fits best."],
+  [
+    "siteSearch",
+    "Searched on your site",
+    "What people typed into the site's own search box (Google Analytics): things visitors expected the site to have.",
+  ],
 ];
 export function keywordIdeasPanel({ raw }) {
   const k = obj(raw.keywordIdeas),
@@ -240,7 +245,12 @@ export function keywordIdeasPanel({ raw }) {
             `${plural(e.impressions, "impression")}${fin(e.position) ? `, position ${e.position}` : ""}`,
             ...(isText(e.page) ? [", shows ", { code: e.page }] : []),
           ]
-        : [];
+        : obj(e) && fin(e.searches)
+          ? [
+              `${plural(e.searches, "search", "searches")} on the site`,
+              ...(isText(e.page) ? [" · about it: ", { code: e.page }] : []),
+            ]
+          : [];
     return fin(v)
       ? [`${num(v)} searches a month`, ...(parts.length ? [" · ", ...parts] : [])]
       : parts.length
@@ -256,7 +266,7 @@ export function keywordIdeasPanel({ raw }) {
     title: "Keyword ideas",
     blocks: [
       {
-        p: `${fromLine(raw, "keywordIdeas")} From Search Console. You pick which ideas become targets. ${volumes} Information only.`.trim(),
+        p: `${fromLine(raw, "keywordIdeas")} From Search Console${arr(k?.siteSearch).length ? " and the site's own search, as Google Analytics records it" : ""}. You pick which ideas become targets. ${volumes} Information only.`.trim(),
       },
       ...groups.map(([title, what, list]) => ({
         sub: `${title} (${num(list.length)})`,

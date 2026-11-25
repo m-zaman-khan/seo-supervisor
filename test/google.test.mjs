@@ -807,6 +807,48 @@ test("fetch: Search Console data in gsc-import's shape, URL Inspection and sitem
   }
 });
 
+// https://support.google.com/analytics/answer/9216061 (site search sends view_search_results with search_term)
+test("fetch: GA4 site-search terms, most searched first; none is a note, not zero demand", async () => {
+  const ga = rows => ({
+    "POST /data/v1beta/properties/222:runReport": ({ body }) =>
+      body.dimensions?.[0]?.name === "searchTerm"
+        ? [200, { rows }]
+        : [200, { rows: [{ dimensionValues: [{ value: "/a/" }], metricValues: [{ value: "5" }, { value: "4" }] }] }],
+  });
+  const term = (t, n) => ({ dimensionValues: [{ value: t }], metricValues: [{ value: String(n) }] });
+  const g = await fakeGoogle(apiRoutes(ga([term("gift cards", 4), term("(not set)", 30), term("opening hours", 12)]))),
+    home = tmp();
+  store(home);
+  try {
+    const r = await fetchWith(g, home, { ga4Property: "222" });
+    assert.deepEqual(r.siteSearch, [
+      { term: "opening hours", searches: 12 },
+      { term: "gift cards", searches: 4 },
+    ]);
+    const asked = g.hits.find(h => h.body.dimensions?.[0]?.name === "searchTerm").body;
+    assert.deepEqual(asked.metrics, [{ name: "eventCount" }]);
+    assert.deepEqual(asked.dimensionFilter.filter, {
+      fieldName: "eventName",
+      stringFilter: { matchType: "EXACT", value: "view_search_results" },
+    });
+  } finally {
+    await g.close();
+  }
+  const none = await fakeGoogle(apiRoutes(ga([]))),
+    home2 = tmp();
+  store(home2);
+  try {
+    const r = await fetchWith(none, home2, { ga4Property: "222" });
+    assert.deepEqual(r.siteSearch, []);
+    assert.ok(
+      r.notes.some(n => /site search/i.test(n) && /Enhanced measurement/.test(n)),
+      r.notes.join("\n"),
+    );
+  } finally {
+    await none.close();
+  }
+});
+
 test("fetch: an expired token is refreshed first and saved; a 401 refreshes once and retries", async () => {
   const g = await fakeGoogle(
     apiRoutes({
@@ -1109,6 +1151,7 @@ test("fetch from the CLI writes seo-audit/google.json", async () => {
       "sitemaps",
       "analytics",
       "analyticsDetail",
+      "siteSearch",
       "anomalies",
       "findings",
       "notes",

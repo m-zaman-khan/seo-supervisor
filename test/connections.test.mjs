@@ -907,6 +907,7 @@ function googleRoute(queriesClicks = [20, 5]) {
         date: [ga(["20261101"], 10, 8), ga(["20261102"], 12, 9), ga(["not a date"], 1, 1)],
         deviceCategory: [ga(["desktop"], 70, 50), ga(["mobile"], 50, 40)],
         country: Array.from({ length: 12 }, (_, i) => ga([`Country ${i}`], 20 - i, 10)),
+        searchTerm: [],
       }[dim];
       return [200, { rows, rowCount: rows.length }];
     }

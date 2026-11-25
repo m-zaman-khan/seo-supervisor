@@ -270,6 +270,33 @@ export function keywordIdeas({ search, crawl = null, brand, extra = [], words = 
       };
     });
 
+  // google.mjs's siteSearch: GA4's site-search terms. The same words in another case or spacing are one idea.
+  let siteSearch = null;
+  if (Array.isArray(search.siteSearch)) {
+    const terms = new Map();
+    for (const t of search.siteSearch) {
+      const k = norm(t?.term);
+      if (!k || t.term === "(not set)" || !(Number(t.searches) > 0)) continue;
+      const x = terms.get(k) || terms.set(k, { phrase: String(t.term).trim(), searches: 0 }).get(k);
+      x.searches += Number(t.searches);
+    }
+    siteSearch = [...terms.values()]
+      .sort((a, b) => b.searches - a.searches)
+      .map(({ phrase, searches }) => {
+        const a = about(phrase);
+        return {
+          phrase,
+          source: "Google Analytics site search",
+          evidence: { searches, page: a ?? null },
+          use: a
+            ? `${a} is already about this: check that the site's search finds it and that it answers what people look for.`
+            : a === null
+              ? "No page's title or H1 is about this. People look for it on the site, so a page or a section could answer it."
+              : "Check whether a page already covers it; if not, a page or a section could answer it.",
+        };
+      });
+  }
+
   // From the crawl's page words: searches a page shows for whose words its text lacks by covers()'s rule, and pages
   // that hold a search's words but don't link to its top page. Within one site, pages whose title and paragraphs match
   // the questions people ask are cited more by AI answers (a preprint). https://arxiv.org/abs/2610.15033
@@ -420,9 +447,8 @@ export function keywordIdeas({ search, crawl = null, brand, extra = [], words = 
       );
   }
 
-  const cap = (name, g) => {
-    if (g && g.length > MAX)
-      notes.push(`${name}: only the first ${MAX} of ${g.length} are listed, most impressions first.`);
+  const cap = (name, g, by = "impressions") => {
+    if (g && g.length > MAX) notes.push(`${name}: only the first ${MAX} of ${g.length} are listed, most ${by} first.`);
     return g && g.slice(0, MAX);
   };
   if (sc)
@@ -442,6 +468,7 @@ export function keywordIdeas({ search, crawl = null, brand, extra = [], words = 
     gaps: cap("Shown for, but no page is about it", gaps),
     questions: cap("Questions people search", questions),
     extra: cap("Ideas from search results and competitors", fromOutside),
+    siteSearch: cap("Searched on your site", siteSearch, "searches"),
     linkIdeas: cap("Internal link ideas", linkIdeas),
     queryGaps: cap("Searches a page doesn't mention", queryGaps),
     notes,
@@ -458,6 +485,7 @@ const GROUPS = [
     "gaps",
     "Shown for, but no page is about it",
     "Queries with impressions, below page one, where no page's title or H1 holds the query's main words. Brand queries are left out.",
+    "Not checked: run with --crawl to read page titles and H1s.",
   ],
   [
     "questions",
@@ -468,6 +496,12 @@ const GROUPS = [
     "extra",
     "Ideas from search results and competitors",
     "Phrases collected with outside checks on. Each keeps the source it came from.",
+  ],
+  [
+    "siteSearch",
+    "Searched on your site",
+    "What people typed into the site's own search box, from Google Analytics, most searched first. Each is something visitors expected the site to have.",
+    "Not checked: this needs google.mjs fetch with Google Analytics connected (a Search Console export has no site search).",
   ],
 ];
 const LIMITS = `Searches with at least ${MIN_IMPRESSIONS} impressions on the page, brand searches left out. At most ${MAX}, most impressions first (our own limit).`;
@@ -505,11 +539,11 @@ export function ideasMarkdown(r) {
       : `From Search Console${r.period ? ` (${md(r.period)})` : ""}. Information only: you pick which ideas become targets.`,
     "",
   ];
-  for (const [key, title, what] of r.searchConsole === false ? [] : GROUPS) {
+  for (const [key, title, what, unchecked] of r.searchConsole === false ? [] : GROUPS) {
     L.push(`## ${title}`, "", what, "");
     const g = r[key];
     if (!g) {
-      L.push("Not checked: run with --crawl to read page titles and H1s.", "");
+      L.push(unchecked, "");
       continue;
     }
     if (!g.length) {
@@ -519,9 +553,11 @@ export function ideasMarkdown(r) {
     L.push("| Phrase | Source | Evidence | Suggested use |", "| --- | --- | --- | --- |");
     for (const i of g) {
       const e = i.evidence,
-        ev = e
-          ? `${n(e.impressions)} impressions, ${n(e.clicks)} clicks, position ${e.position}${e.page ? `, shows ${md(e.page)}` : ""}`
-          : "";
+        ev = !e
+          ? ""
+          : "searches" in e
+            ? `${n(e.searches)} search${e.searches === 1 ? "" : "es"} on the site`
+            : `${n(e.impressions)} impressions, ${n(e.clicks)} clicks, position ${e.position}${e.page ? `, shows ${md(e.page)}` : ""}`;
       L.push(`| ${md(i.phrase)} | ${md(i.source)} | ${ev} | ${md(i.use)} |`);
     }
     L.push("");
@@ -583,7 +619,13 @@ function main(argv) {
   if (!Array.isArray(extra))
     throw new Fail(`keyword-ideas: ${args.extra} must be a JSON list of { "phrase", "source" }.`);
   const any = l => Array.isArray(l) && l.some(valid);
-  if (search && !any(search.queries) && !Object.values(search.pageQueries || {}).some(any) && !extra.length)
+  if (
+    search &&
+    !any(search.queries) &&
+    !Object.values(search.pageQueries || {}).some(any) &&
+    !extra.length &&
+    !search.siteSearch?.length
+  )
     throw new Fail(
       `keyword-ideas: ${file} has no search queries. Import Search Console's Queries export with gsc-import.mjs --queries, or run google.mjs fetch, then try again.`,
     );
@@ -608,7 +650,7 @@ function main(argv) {
         ? `${r.linkIdeas.length} internal link ideas, ${r.queryGaps.length} searches a page doesn't mention`
         : `${r.linkIdeas.length} internal link idea${r.linkIdeas.length === 1 ? "" : "s"} from the crawl alone`,
     found = search
-      ? `${r.almostThere.length} almost there, ${r.gaps ? `${r.gaps.length} with no page about them` : "pages not checked (no --crawl)"}, ${r.questions.length} questions, ${r.extra.length} from outside checks, ${links}`
+      ? `${r.almostThere.length} almost there, ${r.gaps ? `${r.gaps.length} with no page about them` : "pages not checked (no --crawl)"}, ${r.questions.length} questions, ${r.extra.length} from outside checks, ${r.siteSearch ? `${r.siteSearch.length} searched on your site, ` : ""}${links}`
       : `${links} (no Search Console data)`;
   console.log(`keyword-ideas: ${found} · wrote ${out} and ${mdOut}`);
   return 0;

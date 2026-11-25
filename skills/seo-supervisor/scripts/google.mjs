@@ -172,6 +172,7 @@ export async function fetchGoogle({
   const sitemaps = await readSitemaps(c);
   const { analytics, gaProp, gaRead } = await readAnalytics(c, scope, ga4Property);
   const analyticsDetail = await readAnalyticsDetail(c, gaProp, gaRead);
+  const siteSearch = await readSiteSearch(c, gaProp, gaRead);
   const findings = googleFindings(notes, inspection, sitemaps, traffic, pageQueries, urls, crawl);
   const anomalies = anomalyNotes(notes, trafficChange, searchTypes, startDate, endDate, prevStart);
 
@@ -195,6 +196,7 @@ export async function fetchGoogle({
     sitemaps,
     analytics,
     analyticsDetail,
+    siteSearch,
     anomalies,
     findings,
     notes,
@@ -734,6 +736,35 @@ async function readAnalyticsDetail({ g, E, attempt, startDate, endDate }, gaProp
       },
     );
   return analyticsDetail;
+}
+
+// Enhanced measurement's site search sends view_search_results, its search_term filling searchTerm. Every visit counts,
+// not only organic ones. null: not read.
+// https://support.google.com/analytics/answer/9216061
+async function readSiteSearch({ g, E, attempt, notes, startDate, endDate }, gaProp, gaRead) {
+  let siteSearch = null;
+  if (gaRead)
+    await attempt(`the site-search terms in Google Analytics property ${gaProp}`, DATA_API, async () => {
+      const rep = await g.call(`${E.analyticsData}/properties/${gaProp}:runReport`, {
+        dateRanges: [{ startDate, endDate }],
+        dimensions: [{ name: "searchTerm" }],
+        metrics: [{ name: "eventCount" }],
+        dimensionFilter: {
+          filter: { fieldName: "eventName", stringFilter: { matchType: "EXACT", value: "view_search_results" } },
+        },
+        orderBys: [{ metric: { metricName: "eventCount" }, desc: true }],
+        limit: 200,
+      });
+      siteSearch = (rep.rows || [])
+        .map(r => ({ term: r.dimensionValues?.[0]?.value, searches: Number(r.metricValues?.[0]?.value) || 0 }))
+        .filter(t => typeof t.term === "string" && t.term.trim() && t.term !== "(not set)" && t.searches > 0)
+        .sort((a, b) => b.searches - a.searches);
+      if (!siteSearch.length)
+        notes.push(
+          "Google Analytics has no site-search terms for this period. The site may have no search box, Enhanced measurement's Site search may be off (Admin → Data streams → your web stream → Enhanced measurement), or the search box may use a query parameter it doesn't look for. An empty list doesn't mean visitors aren't looking for anything.",
+        );
+    });
+  return siteSearch;
 }
 
 // ---------- findings ----------
