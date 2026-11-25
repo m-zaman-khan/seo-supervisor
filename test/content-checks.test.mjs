@@ -926,6 +926,47 @@ test("placeholderText: script and template leftovers in the text, title, descrip
   );
 });
 
+test("placeholderText: mojibake and entities encoded twice; accented and right-to-left text stays quiet", () => {
+  for (const [s, hit] of [
+    ["We donâ€™t charge for call-outs", "“â€™”"],
+    ["â€œFast and tidyâ€\u009d said one customer", "“â€œ”"],
+    ["Prices in â‚¬", "“â‚¬”"],
+    ["Our cafÃ© in Leeds", "“Ã©”"],
+    ["MÃ¼ller Heating", "“Ã¼”"],
+    ["StraÃŸe 5", "“ÃŸ”"],
+    ["Â© 2026 Northwind", "“Â©”"],
+    ["Open 9&nbsp;to 5", "“&nbsp;”"],
+    ["Fish &amp; chips", "“&amp;”"],
+    ["Call us &#8211; any time", "“&#8211;”"],
+    ["It&rsquo;s free", "“&rsquo;”"],
+  ])
+    assert.equal(placeholderText([], s, `<p>${s}</p>`), hit, s);
+  assert.equal(placeholderText([["title", "CafÃ© | Northwind"]], "x", "<p>x</p>"), "title “CafÃ© | Northwind”");
+  for (const s of [
+    "Café, naïve, Müller, Straße, São Paulo, SÃO PAULO, ÂNGULO, ÎNVĂȚĂMÂNT, © 2026",
+    "Fish & chips; Q&A; R&D; AT&T",
+    "Tom &amp Jerry",
+    "שלום עולם, مرحبا",
+    "Vietnamese: Ẫn, ã, Ã",
+  ])
+    assert.equal(placeholderText([], s, `<p>${s}</p>`), null, s);
+});
+
+test("crawler: mojibake and an entity encoded twice are placeholder-text; one encoded once isn't", async () => {
+  const r = await crawlPages(
+    {
+      "/": doc("Boiler repairs in Leeds", "<p>Open 9&amp;nbsp;to 5, every day.</p>"),
+      "/cafe/": doc("Our cafÃ© | Northwind", "<p>Tea and cake.</p>"),
+      "/fine/": doc("Fish &amp; chips", "<p>Open 9&nbsp;to 5 &mdash; &copy; Northwind</p>"),
+    },
+    "https://www.northwind.test",
+  );
+  assert.deepEqual(evidenceOf(r, "placeholder-text"), {
+    "/": "“&nbsp;”",
+    "/cafe/": "title “Our cafÃ© | Northwind”",
+  });
+});
+
 test("crawler: script and template leftovers are placeholder-text, in the title too; code samples stay quiet", async () => {
   const r = await crawlPages(
     {

@@ -363,6 +363,10 @@ const PH = new RegExp(
     String.raw`\b[Ll]orem [Ii]psum\b|\bTODO\b|\bTBD\b|\bFIXME\b|\[(?:[A-Z][A-Z _]{2,29})\]`,
     String.raw`\{\{[^{}]{1,80}\}\}|\{%[^%]{0,80}%\}|\$\{[^{}]{1,80}\}|\[object [A-Z]\w*\]|[$€£¥]\s?NaN\b`,
     String.raw`�|\b(?:We|You|They|It|Don|Can|Isn|Won|Doesn|Didn|That|There)\?(?:ve|re|s|t|ll|d)\b`,
+    // UTF-8 read as Windows-1252 or Latin-1 (’ shows as â€™, é as Ã©, © as Â©), and entities encoded twice
+    // (&amp;nbsp; shows as &nbsp;).
+    String.raw`â€.?|â‚¬|Ã[\u0080-\u009f¡-¿Œ-Ÿ–-™]|Â[\u0080-¿]`,
+    String.raw`&(?:nbsp|amp|quot|lt|gt|apos|[lr][sd]quo|[mn]dash|hellip|copy|reg|trade|euro|pound|#\d{2,7}|#x[\da-fA-F]{2,6});`,
   ].join("|"),
 );
 // textOf drops <%= x %> as a tag, but browsers show it as text.
