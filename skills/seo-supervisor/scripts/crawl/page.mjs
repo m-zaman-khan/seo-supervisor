@@ -80,6 +80,9 @@ function googleRobots(s) {
 }
 const TITLE = /<title\b[^>]*>([\s\S]*?)<\/title>/i;
 const relIs = (l, r) => (l.rel || "").toLowerCase().split(/\s+/).includes(r);
+// A "Load more" button or a link that goes nowhere: paging that needs a click. English wording only.
+const LOAD_MORE =
+  /^(?:load more|(?:load|show|view|see) more (?:results|posts|articles|products|items|stories|news|projects|jobs|listings))$/i;
 // Google takes a canonical link only from the head, takes the Link header too, and warns the two can disagree, so a
 // header naming another URL is a second canonical (canonical-multiple). relative is the first one written without a
 // scheme, since Google recommends absolute URLs.
@@ -494,6 +497,12 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     normText: norm(text),
     caps: capsOf(text),
     anchors,
+    nextHref: headLinks.find(l => relIs(l, "next") && l.href)?.href ?? null,
+    loadMore:
+      [...body.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/gi)]
+        .map(m => textOf(m[1]))
+        .concat(anchors.filter(a => !a.href || a.href === "#" || /^javascript:/i.test(a.href)).map(a => a.text))
+        .find(t => LOAD_MORE.test(t)) ?? null,
     imgs,
     icons,
     blockingJs,

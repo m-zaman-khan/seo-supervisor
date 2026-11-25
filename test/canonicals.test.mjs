@@ -116,3 +116,30 @@ test("pagination: page-number links are followed, and pages 2 on aren't title or
   // Google: "You can use the same titles and descriptions for all pages in the sequence".
   assert.ok(!findingOf(r, "title-dup") && !findingOf(r, "desc-dup"));
 });
+
+test("a list page with no <a href> to its next page: one the crawl found, its rel=next, or a Load more button", async () => {
+  const r = await crawlSite({
+    "/": page("Boiler repairs and servicing in Leeds", {
+      head: canonical("/"),
+      body: links(["/blog/", "/news/", "/news/page/2/", "/shop/", "/jobs/"]) + "<button>Show more</button>",
+    }),
+    "/blog/": page("Heating advice from our engineers", { head: canonical("/blog/"), body: links(["/blog/page/2/"]) }),
+    "/blog/page/2/": page("Heating advice, page 2", { head: canonical("/blog/page/2/"), body: links(["/blog/"]) }),
+    "/news/": page("Company news and updates", { head: canonical("/news/") }),
+    "/news/page/2/": page("Company news, page 2", { head: canonical("/news/page/2/") }),
+    "/shop/": page("Shop boilers and radiators", {
+      head: canonical("/shop/") + '<link rel="next" href="/shop/?page=2">',
+    }),
+    "/jobs/": page("Jobs at our Leeds office", {
+      head: canonical("/jobs/"),
+      body: '<a href="#" class="more">Load more jobs</a>',
+    }),
+  });
+  assert.deepEqual(pathsOf(r, "pagination-no-link"), ["/jobs/", "/news/", "/shop/"]);
+  const f = findingOf(r, "pagination-no-link");
+  assert.deepEqual([f.rule, f.severity], ["URL-08", "medium"]);
+  const detail = path => f.evidence.find(e => where(e) === path).detail;
+  assert.match(detail("/news/"), /no link to \S+\/news\/page\/2\/$/);
+  assert.match(detail("/shop/"), /no link to \S+\/shop\/\?page=2$/);
+  assert.match(detail("/jobs/"), /“Load more jobs”/);
+});

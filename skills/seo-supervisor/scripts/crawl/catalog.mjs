@@ -319,6 +319,13 @@ export const CHECKS = {
     "Google treats each page of a paginated list as a page of its own, with its own canonical, so pages 2 and on are meant to be indexable (inferred: Google's pagination guide doesn't mention noindex). A noindex is often added there to hide repeated titles, but Google says every page of a list can use the same title and description.",
     "Drop the noindex from pages 2 and on unless they're meant to stay out of search, and give each its own canonical. Repeated titles and descriptions are fine on them.",
   ],
+  "pagination-no-link": [
+    "URL-08",
+    "medium",
+    n => `${n} page(s) of a paginated list have no link to the next page`,
+    "Google finds the pages of a list through `<a href>` links and asks for a link from each page to the next. Its crawlers don't click buttons, so a list paged only by a “Load more” button or by JavaScript leaves the later pages, and the items listed only there, unfound. The next page is the page's rel=next, or the next page the crawl found; with neither, a “Load more” control counts (the wording list is our own).",
+    "Link each page to the next with a real `<a href>` (`?page=2`), even when a “Load more” button or infinite scroll loads it for visitors.",
+  ],
   "noindex-canonical": [
     "CRAWL-02",
     "medium",

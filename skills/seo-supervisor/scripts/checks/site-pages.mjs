@@ -62,6 +62,7 @@ export function checkPages(site) {
     indexable,
     bareHost,
     selfHosts,
+    finalOf,
   } = site;
   for (const p of all) {
     if (p.status >= 500 || p.status === 0) add("server-error", p.url, p.error || `status ${p.status}`);
@@ -220,6 +221,11 @@ export function checkPages(site) {
   const localBusiness = () => (localJudged === undefined ? (localJudged = judgeLocal(htmlPages, shows)) : localJudged);
   // A dev server often skips compression and cache validators that the host or CDN adds in production.
   const live = !devServer(START);
+  const series = new Map(); // a paginated list's first page -> page number -> crawled URL
+  for (const p of htmlPages) {
+    const q = pageOf(p.finalUrl);
+    if (q) (series.get(q.first) || series.set(q.first, new Map()).get(q.first)).set(q.n, p.finalUrl);
+  }
   for (const p of htmlPages) {
     const u = p.finalUrl,
       pg = pageOf(u);
@@ -274,6 +280,20 @@ export function checkPages(site) {
         else if (t && google && !allowedBy(google, pathKey(c.href)) && allowedBy(google, pathKey(u)))
           add("canonical-bad-target", u, `${c.href} → blocked by robots.txt`);
       }
+    }
+    // The next page is its rel=next, or the crawled page after it; with neither, a Load more control alone.
+    {
+      const first = pg?.first ?? clean(u),
+        n = pg?.n ?? 1,
+        rel = p.nextHref && urlOr(p.nextHref, p.base),
+        next = (rel && clean(toCrawl(rel.href))) || series.get(first)?.get(n + 1),
+        linksTo = test => p.links.some(l => test(l.url) || test(finalOf(l.url)));
+      if (
+        next
+          ? !linksTo(l => slashOnly(l, next))
+          : p.loadMore && !linksTo(l => pageOf(l)?.n > n && slashOnly(pageOf(l).first, first))
+      )
+        add("pagination-no-link", u, next ? `no link to ${next}` : `“${p.loadMore}”, and no link to a next page`);
     }
     if (!indexable(p)) continue;
     checkedPages++;
@@ -542,7 +562,7 @@ export function checkPages(site) {
   for (const [t, us] of titleMap) if (us.length > 1) for (const u of us) add("title-dup", u, t);
   for (const [d, us] of descMap) if (us.length > 1) for (const u of us) add("desc-dup", u, d.slice(0, 80));
   if (htmlPages.some(p => p.products?.length)) evalRules("SHOP-05");
-  if (htmlPages.some(p => pageOf(p.finalUrl))) evalRules("URL-08");
+  if (htmlPages.some(p => pageOf(p.finalUrl) || p.nextHref || p.loadMore)) evalRules("URL-08");
   evalRules("META-08");
   checkHreflang(htmlPages, {
     add,
