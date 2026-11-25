@@ -53,6 +53,8 @@ export function pageSignals(site, { capped = false, section = false } = {}) {
     if (utm.length) add("internal-link-utm", u, `${utm.length} link(s), e.g. ${utm[0]}`);
     if (r.backTrap) add("back-button-trap", u, r.backTrap);
     if (r.hashRoutes) add("hash-routing", u, r.hashRoutes);
+    if (r.antiFlicker)
+      add(r.antiFlicker.optimize ? "anti-flicker-optimize" : "anti-flicker-hide", u, r.antiFlicker.detail);
     if (r.paywall) add("paywall-text-sent", u, `about ${r.paywall.words} words inside ${r.paywall.selector}`);
     if (r.late.length) {
       const at = !r.lateAt

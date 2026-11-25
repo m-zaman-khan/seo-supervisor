@@ -8,6 +8,7 @@ import { renderFindings } from "../skills/seo-supervisor/scripts/checks/render.m
 import { SCRIPTS, node, tmp } from "./helpers.mjs";
 import {
   affiliateLinks,
+  antiFlicker,
   backTrap,
   hashRoutes,
   identityDrift,
@@ -434,6 +435,45 @@ test("undefinedIds: a reference with a #part on this site that no crawled page d
 });
 
 // ---------- the crawl ----------
+test("antiFlicker: Optimize's async-hide snippet, VWO hiding the body, and CSS that hides html or body until a script runs", () => {
+  const OPTIMIZE = `<style>.async-hide { opacity: 0 !important} </style><script>(function(a,s,y,n,c,h,i,d,e){s.className+=' '+y;h.start=1*new Date;h.end=i=function(){s.className=s.className.replace(RegExp(' ?'+y),'')};(a[n]=a[n]||[]).hide=h;setTimeout(function(){i();h.end=null},c);h.timeout=c;})(window,document.documentElement,'async-hide','dataLayer',4000,{'OPT-ABC123':true});</script>`;
+  assert.deepEqual(antiFlicker(OPTIMIZE), {
+    optimize: true,
+    detail: "Google Optimize's anti-flicker snippet (async-hide), up to 4000 ms",
+  });
+  assert.deepEqual(
+    antiFlicker(
+      `<script>window._vwo_code || (function(){var account_id=1, settings_tolerance=2000, hide_element='body', hide_element_style='opacity:0 !important';})()</script>`,
+    ),
+    { optimize: false, detail: "VWO's snippet hides the body, up to 2000 ms" },
+  );
+  assert.deepEqual(antiFlicker("<style>html, body { margin: 0 } body{opacity:0;transition:opacity .3s}</style>"), {
+    optimize: false,
+    detail: "an inline style hides <body> (opacity 0)",
+  });
+  assert.deepEqual(antiFlicker('<body style="visibility: hidden">'), {
+    optimize: false,
+    detail: "an inline style hides <body> (visibility hidden)",
+  });
+  assert.equal(antiFlicker("<style>body.menu-open{overflow:hidden} .hero{opacity:0} body{opacity:0.98}</style>"), null);
+  assert.equal(antiFlicker("<p>We used .async-hide and hide_element='body' once.</p>"), null, "text about it isn't it");
+});
+
+test("a page that hides itself until a testing script runs is flagged, a leftover Optimize snippet more strongly", async () => {
+  const OPTIMIZE = `<style>.async-hide { opacity: 0 !important} </style><script>(function(a,s,y,n,c,h,i,d,e){s.className+=' '+y;h.start=1*new Date;h.end=i=function(){s.className=s.className.replace(RegExp(' ?'+y),'')};(a[n]=a[n]||[]).hide=h;setTimeout(function(){i();h.end=null},c);h.timeout=c;})(window,document.documentElement,'async-hide','dataLayer',4000,{'GTM-K9X2':true});</script>`;
+  const r = await crawlSite({
+    "/": page("Boiler repairs and servicing in Leeds", { head: OPTIMIZE, body: '<a href="/fade/">Fade</a>' }),
+    "/fade/": page("Boiler servicing prices", { head: "<style>body{opacity:0}</style>" }),
+  });
+  assert.deepEqual(
+    ["anti-flicker-optimize", "anti-flicker-hide"].map(k => [findingOf(r, k)?.severity, byPath(r, k)]),
+    [
+      ["medium", { "/": "Google Optimize's anti-flicker snippet (async-hide), up to 4000 ms" }],
+      ["low", { "/fade/": "an inline style hides <body> (opacity 0)" }],
+    ],
+  );
+});
+
 test("hashRoutes: views behind #/ or #!, the retired fragment meta tag, and page numbers after a #", () => {
   assert.equal(
     hashRoutes('<a href="#/about">About</a> <a href="/app/#!/contact">Contact</a> <a href="#/">Home</a>'),

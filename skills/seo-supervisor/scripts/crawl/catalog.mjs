@@ -1351,6 +1351,20 @@ export const CHECKS = {
     "The browser stops drawing the page until each `<script src>` in the head without `async` or `defer` has downloaded and run, and until every stylesheet has loaded. That delays the first paint and the largest one (LCP), most on slow phones.",
     'Add `defer` to head scripts (or move them to the end of the body); keep only scripts that must run first, such as a consent manager, blocking. Combine stylesheets, load page-specific CSS only where it\'s used, and load non-critical CSS with `media="print" onload="this.media=\'all\'"`.',
   ],
+  "anti-flicker-hide": [
+    "PERF-03",
+    "low",
+    n => `${n} page(s) hide the whole page until a script shows it`,
+    "An inline snippet hides the page (opacity 0 or visibility hidden on `<html>` or `<body>`) until a script shows it again, usually an A/B testing tool's anti-flicker snippet with a timeout of a few seconds, or a fade-in effect. Nothing on the page is drawn until then, so the first paint and the LCP wait for the script or the timeout. Chrome's guide to flicker-free A/B testing says hiding the entire page this way gives up progressive rendering and lets visitors click on content they can't see.",
+    'Remove the snippet when no test is running. While one is, load the testing script in the head with `blocking="render"` instead of hiding the page, as Chrome\'s guide suggests, or run the test on the server. For a fade-in, start from the page fully shown.',
+  ],
+  "anti-flicker-optimize": [
+    "PERF-03",
+    "medium",
+    n => `${n} page(s) still hide themselves for Google Optimize, which has shut down`,
+    "These pages carry Google Optimize's anti-flicker snippet (the `async-hide` class), which hides the whole page until Optimize says its experiment is ready, or until the snippet's timeout (4 seconds by default). Google shut Optimize down on 30 September 2023, so the wait buys nothing: each visitor's first view of the page can be held back for it. Chrome's guide to flicker-free A/B testing says hiding the entire page this way gives up progressive rendering.",
+    "Delete the snippet: the `<style>.async-hide …</style>` line and the script that adds `async-hide` to `<html>`, usually just above the Google Tag Manager or gtag code. Remove any `optimize.js` script tag too.",
+  ],
   "img-dimensions": [
     "PERF-04",
     "low",

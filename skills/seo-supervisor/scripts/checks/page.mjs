@@ -215,6 +215,43 @@ export function hashRoutes(html) {
   return null;
 }
 
+// ---------- the whole page hidden until a script runs (PERF-03) ----------
+// Anti-flicker snippets hide the page until the testing script runs or a timeout ends. Google Optimize, whose snippet
+// adds async-hide, shut down on 30 Sep 2023.
+// https://developer.chrome.com/docs/modern-web-guidance/guides/performance/flicker-free-client-side-ab-testing
+// https://support.google.com/analytics/answer/12979939
+const HIDES = /\b(opacity\s*:\s*0(?![.\d])|visibility\s*:\s*hidden)/i;
+export function antiFlicker(html) {
+  const h = html.replace(/<!--[\s\S]*?-->/g, " ");
+  for (const [, a, js] of h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    if (/\ssrc\s*=/i.test(a)) continue;
+    const ms = /['"]async-hide['"]\s*,\s*['"]\w+['"]\s*,\s*(\d+)/.exec(js)?.[1];
+    if (ms || (/async-hide/.test(js) && /\.hide\s*=/.test(js)))
+      return {
+        optimize: true,
+        detail: `Google Optimize's anti-flicker snippet (async-hide)${ms ? `, up to ${ms} ms` : ""}`,
+      };
+    if (/\bhide_element\s*=\s*['"]body['"]/.test(js)) {
+      const t = /\bsettings_tolerance\s*=\s*(\d+)/.exec(js)?.[1];
+      return { optimize: false, detail: `VWO's snippet hides the body${t ? `, up to ${t} ms` : ""}` };
+    }
+  }
+  const says = (el, rule) => ({
+    optimize: false,
+    detail: `an inline style hides <${el.toLowerCase()}> (${rule.toLowerCase().replace(/\s*:\s*/, " ")})`,
+  });
+  for (const [, css] of h.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi))
+    for (const [, el, rules] of css.matchAll(/(?:^|[}\s,;])(html|body)\s*\{([^}]*)/gi)) {
+      const m = HIDES.exec(rules);
+      if (m) return says(el, m[1]);
+    }
+  for (const [tag, el] of h.matchAll(/<(html|body)\b[^>]*>/gi)) {
+    const m = HIDES.exec(attr(tag, "style") || "");
+    if (m) return says(el, m[1]);
+  }
+  return null;
+}
+
 // ---------- paid text sent in full (REND-06) ----------
 // Google's paywall markup: isAccessibleForFree false, with hasPart elements marked the same and a .class cssSelector.
 // https://developers.google.com/search/docs/appearance/structured-data/paywalled-content
