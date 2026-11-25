@@ -264,6 +264,38 @@ test("a crawled page whose canonical names another URL but that shows in Search 
   assert.match(f.fix, /URL Inspection/);
 });
 
+test("a noindex page that still gets search clicks needs a decision, with its clicks", async () => {
+  const { gscFindings } = await import("../skills/seo-supervisor/scripts/gsc-import.mjs");
+  const crawl = crawlOf({
+    pages: [
+      { url: L + "/old-offer/", status: 200, noindex: true },
+      { url: L + "/thanks/", status: 200, noindex: true },
+      { url: L + "/cart/", status: 200, noindex: true },
+      { url: L + "/live/", status: 200 },
+    ],
+  });
+  const t = { "/old-offer/": T(40), "/thanks/": T(3), "/cart/": T(0), "/live/": T(9) };
+  const u = Object.fromEntries(Object.keys(t).map(p => [p, "https://example.com" + p]));
+  const f = gscFindings(t, {}, u, crawl, []).find(x => x.check === "search-page-noindex");
+  assert.deepEqual(
+    f.evidence,
+    [
+      { url: "https://example.com/old-offer/", detail: "noindex · 40 clicks in Search Console" },
+      { url: "https://example.com/thanks/", detail: "noindex · 3 clicks in Search Console" },
+    ],
+    "most clicks first; impressions alone aren't enough",
+  );
+  assert.deepEqual(
+    [f.rule, f.severity, f.status, f.category],
+    ["CRAWL-02", "needs-decision", "needs-decision", "Crawling & indexing"],
+  );
+  const ignored = crawlOf({ ...crawl, options: { ignoreNoindex: true } });
+  assert.ok(
+    !gscFindings(t, {}, u, ignored, []).some(x => x.check === "search-page-noindex"),
+    "a crawl run with --ignore-noindex treats the noindex as intended",
+  );
+});
+
 test("gsc-import --crawl matches the export's pages with the crawl", async () => {
   const dir = tmp();
   writeFileSync(

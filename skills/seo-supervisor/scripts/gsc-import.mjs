@@ -52,7 +52,7 @@ export function gscFindings(traffic, pageQueries, urls, crawl = null, notes = []
       count: evidence.length,
       evidence,
       source: "search-console",
-      status: "open",
+      status: severity === "needs-decision" ? "needs-decision" : "open",
     });
   };
   // Low CTR: under half the median CTR of pages at a similar position (needs 3+ such pages to compare against).
@@ -148,7 +148,8 @@ function crawlStatus(traffic, urls, crawl, notes, finding, fmtN) {
   const crawled = new Map(crawl.pages.map(p => [key(p.url), p]));
   const dead = [],
     unreached = [],
-    ignored = [];
+    ignored = [],
+    noindexed = [];
   for (const [path, t] of Object.entries(traffic)) {
     const p = crawled.get(key(path));
     // Search Console files a page's data under the canonical Google picked.
@@ -163,6 +164,7 @@ function crawlStatus(traffic, urls, crawl, notes, finding, fmtN) {
     const s = met.get(key(path)),
       clicks = `${fmtN(t.clicks)} click${t.clicks === 1 ? "" : "s"} in Search Console`,
       row = { url: urls[path] || path, clicks: t.clicks };
+    if (p?.noindex && !crawl.options?.ignoreNoindex) noindexed.push({ ...row, detail: `noindex · ${clicks}` });
     if (s === 404 || s === 410 || s >= 500) dead.push({ ...row, detail: `answers ${s} · ${clicks}` });
     else if (
       s === undefined &&
@@ -191,6 +193,17 @@ function crawlStatus(traffic, urls, crawl, notes, finding, fmtN) {
     "Open each page in Search Console's URL Inspection: it shows the canonical Google chose. If it chose this page, make the signals agree: link to the canonical page, list only it in the sitemap, and give the two pages the same main content, or remove the canonical if the pages really differ. A canonical added during the period also leaves the earlier impressions under the old URL.",
     ignored.sort((a, b) => b.impressions - a.impressions).map(({ url, detail }) => ({ url, detail })),
     "URLs & canonicals",
+  );
+  // https://developers.google.com/search/docs/crawling-indexing/block-indexing
+  finding(
+    "search-page-noindex",
+    "CRAWL-02",
+    "needs-decision",
+    `${noindexed.length} noindex page(s) still get clicks from Google Search`,
+    "These pages tell Google not to index them, yet Search Console shows clicks to them in the period. Once Google crawls them again, it drops them from its results, and the visitors they bring stop. Either the noindex is a mistake, or that traffic is meant to go.",
+    "Decide for each page. If it should rank, remove the noindex and request indexing in Search Console's URL Inspection. If it should stay hidden, keep the noindex and make sure the page that should rank instead is linked from it and from the rest of the site.",
+    top(noindexed),
+    "Crawling & indexing",
   );
   const partial = crawl.stats?.capped
     ? "stopped at --max"
