@@ -707,6 +707,7 @@ function apiRoutes(over = {}) {
       200,
       { dataStreams: [{ type: "WEB_DATA_STREAM", webStreamData: { defaultUri: "https://www.example.com" } }] },
     ],
+    "GET /admin/v1beta/properties/222/keyEvents": () => [200, { keyEvents: [{ eventName: "purchase" }] }],
     "POST /data/v1beta/properties/222:runReport": () => [
       200,
       {
@@ -919,6 +920,57 @@ test("fetch: GA4's thresholding, (other) row, sampling and cut-short data become
     assert.ok(!r.notes.some(n => /threshold|sampled|cut short|"\(other\)"/.test(n)), r.notes.join("\n"));
   } finally {
     await clean.close();
+  }
+});
+
+test("fetch: GA4's key events are listed with the read-only sign-in; a property that marks none gets a note", async () => {
+  const keyEvents = list => ({ "GET /admin/v1beta/properties/222/keyEvents": () => [200, list] });
+  const g = await fakeGoogle(
+      apiRoutes(
+        keyEvents({
+          keyEvents: [
+            { name: "properties/222/keyEvents/1", eventName: "purchase" },
+            { eventName: "generate_lead" },
+            {},
+          ],
+        }),
+      ),
+    ),
+    home = tmp();
+  store(home);
+  try {
+    const r = await fetchWith(g, home, { ga4Property: "222" });
+    assert.deepEqual(r.keyEventNames, ["purchase", "generate_lead"]);
+    const asked = g.hits.find(h => h.path.endsWith("/keyEvents"));
+    assert.equal(asked.method, "GET");
+    assert.equal(asked.query.pageSize, "200");
+    assert.equal(asked.auth, "Bearer fresh", "the analytics.readonly sign-in covers it");
+    assert.ok(!r.notes.some(n => /key event/i.test(n)), r.notes.join("\n"));
+  } finally {
+    await g.close();
+  }
+  // An empty list comes back as {}: proto3 JSON leaves empty fields out.
+  const none = await fakeGoogle(apiRoutes(keyEvents({}))),
+    home2 = tmp();
+  store(home2);
+  try {
+    const r = await fetchWith(none, home2, { ga4Property: "222" });
+    assert.deepEqual(r.keyEventNames, []);
+    const n = r.notes.find(x => /no key events/.test(x)) || "";
+    assert.match(n, /property 222/);
+    assert.match(n, /Admin → Data display → Events/);
+  } finally {
+    await none.close();
+  }
+  const noGa = await fakeGoogle(apiRoutes()),
+    home3 = tmp();
+  store(home3, { scope: SC });
+  try {
+    const r = await fetchWith(noGa, home3, { ga4Property: "222" });
+    assert.equal(r.keyEventNames, null);
+    assert.ok(!noGa.hits.some(h => h.path.endsWith("/keyEvents")));
+  } finally {
+    await noGa.close();
   }
 });
 
@@ -1506,6 +1558,7 @@ test("fetch from the CLI writes seo-audit/google.json", async () => {
       "analytics",
       "analyticsDetail",
       "siteSearch",
+      "keyEventNames",
       "anomalies",
       "findings",
       "notes",

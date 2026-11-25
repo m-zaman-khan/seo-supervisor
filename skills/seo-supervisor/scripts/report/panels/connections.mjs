@@ -80,6 +80,9 @@ export function connectionPanels({ raw }) {
       ad &&
         top(ad.byCountry, "sessions") &&
         `Google Analytics organic sessions by country: ${top(ad.byCountry, "sessions")}`,
+      Array.isArray(raw.keyEventNames) &&
+        !raw.keyEventNames.length &&
+        "Google Analytics: this property marks no key events, so pages can't be put in order by the sales, sign-ups or calls they bring. Mark them under Admin → Data display → Events; they count from the day they're marked.",
       ai &&
         n(ai.sessions) > 0 &&
         `Google Analytics AI Assistant channel: ${plural(n(ai.sessions), "session")}${top(ai.bySource, "sessions") ? ` (${top(ai.bySource, "sessions")})` : ""}`,

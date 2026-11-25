@@ -135,6 +135,25 @@ test("Bing's own view: pages in its index over time, the sitemaps it knows and i
   assert.equal(connectionPanels({ raw: { bing: { traffic: {} } } }).bingView(), null);
 });
 
+test("From your connections: a GA4 property that marks no key events gets a plain line, from google.json too", () => {
+  const line = /Google Analytics: this property marks no key events/;
+  const { connections } = connectionPanels({ raw: { keyEventNames: [] } });
+  assert.match(draw(connections()).md, line);
+  assert.match(draw(connections()).md, /Admin → Data display → Events/);
+  assert.equal(connectionPanels({ raw: { keyEventNames: ["purchase"] } }).connections(), 0);
+  assert.equal(connectionPanels({ raw: { keyEventNames: null } }).connections(), 0, "not read");
+  const dir = tmp();
+  writeFileSync(
+    join(dir, "google.json"),
+    JSON.stringify({ source: "google", site: "https://example.com", keyEventNames: [] }),
+  );
+  const page = render(
+    { site: { name: "S", url: "https://example.com" }, findings: [], passed: [] },
+    { dir, mdFile: "a.md" },
+  );
+  assert.match(page.md, line);
+});
+
 test("Google vs Bing: pages strong on one engine that the other lists nothing for, each with its own dates", () => {
   const raw = {
     trafficPeriod: "Last 90 days, 2026-08-24 to 2026-11-21",

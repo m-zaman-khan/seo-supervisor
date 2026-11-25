@@ -197,6 +197,7 @@ export async function fetchGoogle({
   const { analytics, gaProp, gaRead } = await readAnalytics(c, scope, ga4Property);
   const analyticsDetail = await readAnalyticsDetail(c, gaProp, gaRead);
   const siteSearch = await readSiteSearch(c, gaProp, gaRead);
+  const keyEventNames = await readKeyEvents(c, gaProp, gaRead);
   notes.push(...analyticsQuality(gaReports));
   const findings = googleFindings(notes, inspection, sitemaps, traffic, pageQueries, urls, crawl);
   const anomalies = anomalyNotes(notes, trafficChange, searchTypes, startDate, endDate, prevStart);
@@ -226,6 +227,7 @@ export async function fetchGoogle({
     analytics,
     analyticsDetail,
     siteSearch,
+    keyEventNames,
     anomalies,
     findings,
     notes,
@@ -1122,6 +1124,27 @@ async function readSiteSearch({ attempt, notes, startDate, endDate, runReport },
         );
     });
   return siteSearch;
+}
+
+// The names of the events the property marks as key events; null: not read. The list takes the analytics.readonly
+// scope connect asks for, and is empty when none are marked. The first 200 are enough to tell.
+// https://developers.google.com/analytics/devguides/config/admin/v1/rest/v1beta/properties.keyEvents/list
+// https://support.google.com/analytics/answer/13128484
+async function readKeyEvents({ g, E, attempt, notes }, gaProp, gaRead) {
+  let keyEventNames = null;
+  if (gaRead)
+    await attempt(`the key events of Google Analytics property ${gaProp}`, ADMIN_API, async () => {
+      keyEventNames = (
+        (await g.call(`${E.analyticsAdmin}/properties/${gaProp}/keyEvents?pageSize=200`)).keyEvents || []
+      )
+        .map(k => k?.eventName)
+        .filter(n => typeof n === "string" && n);
+      if (!keyEventNames.length)
+        notes.push(
+          `Google Analytics property ${gaProp} marks no key events, so every page's key events read 0 and the report can't put the pages that bring sales, sign-ups or calls first. Mark the actions that matter as key events under Admin → Data display → Events (Mark as key event). They count from the day they're marked.`,
+        );
+    });
+  return keyEventNames;
 }
 
 // One note per kind of gap GA4 flags in a report's metadata, naming the reports.

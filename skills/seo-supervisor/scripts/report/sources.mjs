@@ -44,6 +44,7 @@ const SOURCES = /** @type {[string, string, string[][]][]} */ ([
       ["brandSplit"],
       ["inspection"],
       ["siteTotals", "analyticsDetail"],
+      ["keyEventNames"],
       ["newQueries"],
       ["lostQueries"],
       ["searchAppearance"],
