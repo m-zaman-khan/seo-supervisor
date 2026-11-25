@@ -394,6 +394,20 @@ export function placeholderText(fields, text, html) {
   const h = html.match(SERVER_TAG) ?? html.match(STOCK_TEXT);
   return h ? `“${decode(h[0].replace(/^>\s*|\s*<$/g, ""))}”` : null;
 }
+// WordPress's sample post, sample page and old default tagline. Title-link asks titles to avoid boilerplate.
+// https://developers.google.com/search/docs/appearance/title-link
+const WP_PART = /^(?:hello world!|sample page)$/i,
+  WP_TAGLINE = /\bjust another wordpress (?:site|weblog|blog)\b/i,
+  WP_TEXT =
+    /\bThis is your first post\. Edit or delete it\b|\bThis is an example page\. It[’']s different from a blog post\b/i;
+/** WordPress starter content, as the finding's detail, or null. fields are [label, value]. */
+export function wordpressStarter(fields, text) {
+  for (const [label, v] of fields)
+    if (v && (WP_TAGLINE.test(v) || v.split(TITLE_PARTS).some(s => WP_PART.test(s.trim()))))
+      return `${label} “${v.slice(0, 80)}”`;
+  const m = text.match(WP_TEXT);
+  return m ? `“${m[0]}”` : null;
+}
 
 // ---------- placeholders beyond placeholder-text (CONTENT-09) ----------
 // RFC 2606 reserves the example domains; NANPA keeps 555-0100 to 555-0199 for fiction. The rest is a local list.

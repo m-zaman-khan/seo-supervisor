@@ -470,6 +470,15 @@ export const CHECKS = {
     'Formatting code reached the page as text: Markdown such as **bold**, [link text](address), a ## heading or a ``` code fence, HTML tags such as <p>…</p> or <a href="…">, or a WordPress-style shortcode such as [contact-form-7 id="12"] or [vc_row]. WordPress shows a shortcode whose plugin is gone as plain text, Markdown shows as typed when the page skips the step that turns it into HTML, and HTML shows as tags when the content is escaped before it\'s shown. Visitors see the symbols, and the heading, form, gallery or link that should be there is missing. A tag named in a sentence ("one <h1> per page") doesn\'t count. The patterns are our own, and code samples in <pre> and <code> aren\'t read.',
     "Turn the Markdown into HTML when the page is built, or put back the plugin or theme that handled the shortcode. If the shortcode belonged to a plugin you removed on purpose, take it out of the content (a search and replace over the posts finds every copy). For HTML shown as tags, output the content field as HTML instead of escaping it, once it comes from a trusted editor or has been cleaned.",
   ],
+  // Title-link asks titles to avoid boilerplate.
+  // https://developers.google.com/search/docs/appearance/title-link
+  "wordpress-starter-content": [
+    "CONTENT-09",
+    "medium",
+    n => `${n} page(s) still show WordPress's sample content`,
+    "WordPress fills a new site with a sample post (“Hello world!”, “This is your first post. Edit or delete it”), a “Sample Page”, and on older installs the tagline “Just another WordPress site”, which many themes add to every title and description. Left live, they look unfinished to visitors and put the same boilerplate in each search result, which Google's title-link guide asks you to avoid. The patterns are our own, read in the title, description, H1 and text.",
+    "Delete the sample post and page (Posts and Pages in the dashboard), and redirect their addresses if anything links to them. Change or clear the tagline under Settings › General, or turn off the theme's option that adds it to titles.",
+  ],
   "doc-basics": [
     "REND-09",
     "medium",

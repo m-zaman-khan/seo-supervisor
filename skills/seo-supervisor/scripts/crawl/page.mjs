@@ -59,6 +59,7 @@ import {
   PLACEHOLDER_IMG,
   unrenderedMarkup,
   placeholderText,
+  wordpressStarter,
 } from "../checks/content.mjs";
 import { localFeatures } from "../checks/local.mjs";
 
@@ -276,6 +277,11 @@ export function analyze(url, html, headers, xRobotsLines, site) {
   // Code samples and form hints show example details on purpose.
   const proseHtml = body.replace(/<(pre|code|kbd|samp|textarea|form)\b[\s\S]*?<\/\1\s*>/gi, " "),
     prose = textOf(proseHtml);
+  const shownFields = [
+    ["title", titleM ? textOf(titleM[1]) : null],
+    ["description", meta("description")],
+    ...headings.filter(h => h.level === 1).map(h => ["H1", h.text]),
+  ];
   const MAIN = /<main\b[^>]*>([\s\S]*?)<\/main>/i,
     mainM = body.match(MAIN),
     mainOf = b => (mainM ? (b.match(MAIN)?.[1] ?? "") : b.replace(/<(header|nav|footer|aside)\b[\s\S]*?<\/\1>/gi, " "));
@@ -527,15 +533,8 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     unconfirmed: VERIFY ? ctx(text, VERIFY) : null,
     shingles,
     titleCount,
-    placeholder: placeholderText(
-      [
-        ["title", titleM ? textOf(titleM[1]) : null],
-        ["description", meta("description")],
-        ...headings.filter(h => h.level === 1).map(h => ["H1", h.text]),
-      ],
-      prose,
-      proseHtml,
-    ),
+    placeholder: placeholderText(shownFields, prose, proseHtml),
+    wpStarter: wordpressStarter(shownFields, prose),
     fakeContact: fakeContact(
       prose,
       anchors.map(a => a.href),

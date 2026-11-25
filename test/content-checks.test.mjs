@@ -21,6 +21,7 @@ import {
   fakeContact,
   unrenderedMarkup,
   placeholderText,
+  wordpressStarter,
   pageDates,
   dateProblems,
 } from "../skills/seo-supervisor/scripts/checks/content.mjs";
@@ -1089,6 +1090,52 @@ test("crawler: script and template leftovers are placeholder-text, in the title 
     "/": "“${count}”",
     "/prices/": "title “undefined | Northwind”",
   });
+});
+
+test("wordpressStarter: the Hello world! post, Sample Page and the old tagline; ordinary greetings stay quiet", () => {
+  for (const [fields, text, hit] of [
+    [[["title", "Hello world! – Northwind"]], "", "title “Hello world! – Northwind”"],
+    [[["H1", "Sample Page"]], "", "H1 “Sample Page”"],
+    [[["title", "Northwind | Just another WordPress site"]], "", "title “Northwind | Just another WordPress site”"],
+    [[["description", "Just another WordPress site"]], "", "description “Just another WordPress site”"],
+    [
+      [],
+      "Welcome to WordPress. This is your first post. Edit or delete it, then start writing!",
+      "“This is your first post. Edit or delete it”",
+    ],
+    [
+      [],
+      "This is an example page. It's different from a blog post because it will stay in one place",
+      "“This is an example page. It's different from a blog post”",
+    ],
+  ])
+    assert.equal(wordpressStarter(fields, text), hit, JSON.stringify(fields) + text);
+  for (const [fields, text] of [
+    [[["title", "Hello World in Python | Northwind"]], "Print hello world in one line."],
+    [[["H1", "A sample page of our catalogue"]], "This is an example of our work."],
+    [[["title", "Northwind | Just another plumber"]], "We are just another WordPress agency in Leeds? No."],
+  ])
+    assert.equal(wordpressStarter(fields, text), null, JSON.stringify(fields));
+});
+
+test("crawler: WordPress starter content is wordpress-starter-content, medium", async () => {
+  const r = await crawlPages(
+    {
+      "/": doc("Northwind | Just another WordPress site", "<p>Boilers fixed fast.</p>"),
+      "/hello-world/": doc(
+        "Hello world!",
+        "<p>Welcome to WordPress. This is your first post. Edit or delete it, then start writing!</p>",
+      ),
+      "/about/": doc("About us", "<p>We started in 2009.</p>"),
+    },
+    "https://www.northwind.test",
+  );
+  assert.deepEqual(evidenceOf(r, "wordpress-starter-content"), {
+    "/": "title “Northwind | Just another WordPress site”",
+    "/hello-world/": "title “Hello world!”",
+  });
+  const f = r.findings.find(x => x.check === "wordpress-starter-content");
+  assert.deepEqual([f.rule, f.severity], ["CONTENT-09", "medium"]);
 });
 
 // ---------- dates that disagree ----------
