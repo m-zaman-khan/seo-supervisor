@@ -1,6 +1,8 @@
 // @ts-check
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { join } from "node:path";
+import { SCRIPTS, node, tmp } from "./helpers.mjs";
 import { deployCheck } from "../skills/seo-supervisor/scripts/deploy-check.mjs";
 
 const SITE = "http://site.test";
@@ -69,4 +71,64 @@ test("deploy-check warns on a noindex that only Bing obeys", async () => {
   assert.equal(c.state, "blocker");
   c = await noindex('<meta name="bingbot" content="nosnippet">');
   assert.equal(c.state, "ok");
+});
+
+// answer(path) gives a route for paths routes doesn't hold, such as a catch-all; asked collects every path fetched.
+const site404 = (routes, answer = () => null) => {
+  const asked = [],
+    fetchFn = async url => {
+      const p = new URL(url).pathname;
+      asked.push(p);
+      return web(answer(p) ? { ...routes, [p]: answer(p) } : routes)(url);
+    };
+  return {
+    asked,
+    fetchFn,
+    probes: () => asked.filter(p => p.includes("404-probe")).map(p => p.replace(/[\w-]+$/, "")),
+  };
+};
+const LINKS =
+  '<a href="/blog/a">a</a><a href="blog/b">b</a><a href="/shop/x">x</a><a href="/about">About</a>' +
+  '<a href="http://other.test/elsewhere/">o</a><a href="/feed.xml">feed</a><a href="#top">top</a>';
+
+test("deploy-check asks a made-up URL at the root and in the 3 sections the home page links to most", async () => {
+  const s = site404(home("", LINKS));
+  const r = await deployCheck(SITE, { fetchFn: s.fetchFn, now: Date.parse("2026-11-26T00:00:00Z") });
+  const c = r.checks.find(c => c.id === "not-found");
+  assert.equal(c.state, "ok", c.text);
+  assert.match(c.text, /\/ answers 404, \/blog\/ answers 404/);
+  assert.deepEqual(s.probes(), ["/", "/blog/", "/shop/", "/about/"]);
+  assert.ok(
+    s.asked.includes(`/blog/seo-supervisor-404-probe-${Date.parse("2026-11-26T00:00:00Z").toString(36)}`),
+    s.asked.join(" "),
+  );
+});
+
+test("deploy-check warns when a made-up URL answers 200, and stops at the root when the root does", async () => {
+  let s = site404(home("", LINKS), p => (p.startsWith("/blog/") ? [200, "<html><title>Post</title></html>"] : null));
+  let c = (await deployCheck(SITE, { fetchFn: s.fetchFn })).checks.find(c => c.id === "not-found");
+  assert.equal(c.state, "warning");
+  assert.match(c.text, /http:\/\/site\.test\/blog\/seo-supervisor-404-probe-\w+ answers 200/);
+  assert.doesNotMatch(c.text, /site\.test\/seo-supervisor/, "only the section that answered 200");
+  s = site404(home("", LINKS), p => (p.includes("probe") ? [200, "<html><title>Home</title></html>"] : null));
+  c = (await deployCheck(SITE, { fetchFn: s.fetchFn })).checks.find(c => c.id === "not-found");
+  assert.equal(c.state, "warning");
+  assert.deepEqual(s.probes(), ["/"], "the sections would only repeat the root");
+  s = site404(home("", LINKS), p =>
+    p.includes("probe") ? [200, '<html><head><meta name="robots" content="noindex"></head></html>'] : null,
+  );
+  c = (await deployCheck(SITE, { fetchFn: s.fetchFn })).checks.find(c => c.id === "not-found");
+  assert.equal(c.state, "ok", "Google accepts noindex on an error page");
+  assert.match(c.text, /\/ answers 200 with noindex/);
+});
+
+test("deploy-check asks only the root and the sections --404-paths names", async () => {
+  const s = site404(home("", LINKS));
+  await deployCheck(SITE, { fetchFn: s.fetchFn, notFoundPaths: ["/docs", "/help/faq"] });
+  assert.deepEqual(s.probes(), ["/", "/docs/", "/help/faq/"]);
+  const cli = join(SCRIPTS, "deploy-check.mjs");
+  await assert.rejects(
+    node([cli, "--site", SITE, "--404-paths", "docs"], { cwd: tmp() }),
+    e => e.code === 2 && /--404-paths takes paths that start with \//.test(e.stderr),
+  );
 });

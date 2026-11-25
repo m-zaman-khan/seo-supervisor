@@ -371,7 +371,7 @@ test("deploy-check connects off the site only at the address its check gave: a n
   const r = await deployCheck(SITE, { fetchFn, lookup, connect: cert });
   assert.deepEqual(
     seen.map(u => new URL(u).host),
-    ["www.example.com", "www.example.com"],
+    ["www.example.com", "www.example.com", "www.example.com"],
     "only the site itself goes through fetch",
   );
   assert.deepEqual(

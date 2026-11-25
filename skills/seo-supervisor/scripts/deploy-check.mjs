@@ -10,6 +10,7 @@ import { tlsCert } from "./checks/tls.mjs";
 import { allowedBy, groupFor, groupOf, parseRobots } from "./lib/robots.mjs";
 import { headEndOf, tagsOf } from "./lib/html.mjs";
 import { canonicalsOf } from "./crawl/page.mjs";
+import { urlOr } from "./crawl/fetch.mjs";
 import { VERSION } from "./update-check.mjs";
 import { anomaliesIn, anomalyNote, searchConsole } from "./google/search-console.mjs";
 
@@ -158,13 +159,71 @@ async function stagingState(staging, o) {
       ];
 }
 
+const withBody = async r => ({
+  ...r,
+  body: r.res?.status === 200 ? await r.res.text().catch(() => "") : (await r.res?.body?.cancel(), ""),
+});
+
+// A made-up URL at the root and in up to 3 top sections (a local cap), the ones the home page links to most, since a
+// dynamic route (/blog/[slug]) can answer 200 for any slug. Once the root answers 200 the sections would only repeat
+// it. A 200 with noindex is fine: Google accepts it where a real status is impractical.
+// https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics
+async function notFoundState(home, origin, o, sections, id) {
+  if (!sections) {
+    const own = new URL(home.url).origin,
+      n = new Map();
+    for (const a of tagsOf(home.body, "a")) {
+      const u = a.href ? urlOr(a.href, home.url) : null,
+        s = u?.origin === own && u.pathname.split("/")[1];
+      if (s && !s.includes(".")) n.set(s, (n.get(s) || 0) + 1);
+    }
+    sections = [...n]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([s]) => `/${s}`);
+  }
+  const ask = async path => {
+    const asked = `${origin}${path}/seo-supervisor-404-probe-${id}`,
+      r = await withBody(await load(asked, origin, o));
+    return { ...r, asked, path: path + "/", noindex: !!noindexOf(r.body, r.res?.headers.get("x-robots-tag")) };
+  };
+  const root = await ask(""),
+    got = [root, ...(root.res?.status === 200 ? [] : await Promise.all(sections.map(ask)))];
+  const soft = got.filter(p => p.res?.status === 200 && !p.noindex);
+  if (soft.length)
+    return [
+      "warning",
+      `A made-up URL answers 200 instead of 404 (a soft 404): ${soft.map(p => `${p.asked} answers 200${p.hops ? ` after redirecting to ${p.url}` : ""}`).join("; ")}. Google wastes crawls on these and may index junk URLs. Return a real 404 for unknown paths, and don't redirect them to the home page.`,
+    ];
+  return [
+    "ok",
+    `Made-up URLs aren't served as pages to index: ${got
+      .map(p =>
+        p.error
+          ? `${p.path} didn't answer (${p.error})`
+          : p.noindex
+            ? `${p.path} answers 200 with noindex, which Google accepts (a real 404 is plainer)`
+            : `${p.path} answers ${p.res.status}`,
+      )
+      .join(", ")}.`,
+  ];
+}
+
 /** The checks, in order, each { id, state: "ok" | "warning" | "blocker" | "skipped", text }. staging is the staging
- * copy's address, checked last.
+ * copy's address, checked last. notFoundPaths: the sections to ask a made-up URL in, besides the root (default: the
+ * ones the home page links to most).
  * @param {string} site
- * @param {{ fetchFn?: typeof fetch, connect?: typeof tlsCert, lookup?: any, now?: number, staging?: string | null }} [options] */
+ * @param {{ fetchFn?: typeof fetch, connect?: typeof tlsCert, lookup?: any, now?: number, staging?: string | null, notFoundPaths?: string[] | null }} [options] */
 export async function deployCheck(
   site,
-  { fetchFn = fetch, connect = tlsCert, lookup = dnsLookup, now = Date.now(), staging = null } = {},
+  {
+    fetchFn = fetch,
+    connect = tlsCert,
+    lookup = dnsLookup,
+    now = Date.now(),
+    staging = null,
+    notFoundPaths = null,
+  } = {},
 ) {
   const t0 = Date.now(),
     origin = new URL(site).origin,
@@ -175,14 +234,8 @@ export async function deployCheck(
     host = new URL(origin).hostname,
     port = Number(new URL(origin).port) || 443;
   const [home, robots, cert] = await Promise.all([
-    load(origin + "/", origin, o).then(async r => ({
-      ...r,
-      body: r.res?.status === 200 ? await r.res.text().catch(() => "") : (await r.res?.body?.cancel(), ""),
-    })),
-    load(origin + "/robots.txt", origin, o).then(async r => ({
-      ...r,
-      body: r.res?.status === 200 ? await r.res.text().catch(() => "") : (await r.res?.body?.cancel(), ""),
-    })),
+    load(origin + "/", origin, o).then(withBody),
+    load(origin + "/robots.txt", origin, o).then(withBody),
     https
       ? connect(host, port, TIMEOUT).then(
           c => ({ c, error: null }),
@@ -191,7 +244,8 @@ export async function deployCheck(
       : null,
   ]);
   const via = home.hops ? ` after ${home.hops === 1 ? "a redirect" : `${home.hops} redirects`} to ${home.url}` : "";
-  const homeOk = home.res?.status === 200;
+  const homeOk = home.res?.status === 200,
+    probing = homeOk && notFoundState(home, origin, o, notFoundPaths, now.toString(36));
   if (home.error) put("home", "blocker", `The home page didn't answer: ${home.error}.`);
   else put("home", homeOk ? "ok" : "blocker", `The home page answers ${home.res.status}${via}.`);
   if (!homeOk) put("noindex", "skipped", "The home page didn't load, so its robots rules weren't read.");
@@ -321,6 +375,8 @@ export async function deployCheck(
           : `The home page's canonical points to ${to}, not to itself (${self.href}).`,
       );
   }
+  if (!probing) put("not-found", "skipped", "The home page didn't load, so no made-up URL was asked.");
+  else put("not-found", ...(await probing));
   // Same thresholds as checks/tls.mjs checkLive. Under a third of its lifetime and under 30 days left usually means
   // automatic renewal stopped.
   if (!cert) put("certificate", "skipped", "The site isn't on https://, so there's no certificate to check.");
@@ -497,8 +553,10 @@ export const textOf = r =>
   ].join("\n");
 
 const USAGE = `Usage: node deploy-check.mjs --site https://www.example.com [--json] [--search-console [--since 2026-11-21T14:30Z]]
-       [--staging https://staging.example.com]
+       [--staging https://staging.example.com] [--404-paths /blog,/shop]
 The site's address must start with http:// or https://.
+A made-up URL is asked at the root and in the 3 sections the home page links to most, and should answer 404.
+--404-paths names the sections to ask in instead.
 --staging also checks that the staging copy can't be indexed: it should ask for a login, redirect, answer an error or
 be noindex. It only warns.
 --search-console also compares Google Search clicks since the deploy with the same hours a week before, from your own
@@ -508,7 +566,7 @@ at most 2 days ago; without it, the last 24 hours. It only warns: it never fails
 if (isMain(import.meta.url)) {
   await runMain(async () => {
     const a = parseArgs(process.argv.slice(2), {
-      flags: ["site", "since", "staging"],
+      flags: ["site", "since", "staging", "404-paths"],
       booleans: ["json", "search-console"],
       positionals: 0,
       usage: USAGE,
@@ -534,8 +592,17 @@ if (isMain(import.meta.url)) {
       throw new Fail(
         `deploy-check: --staging needs the staging copy's full address, other than --site's (got “${staging}”).`,
       );
+    const paths =
+      a["404-paths"] === undefined ? null : String(a["404-paths"] === true ? "" : a["404-paths"]).split(",");
+    const badPath = paths?.find(p => !p.trim().startsWith("/"));
+    if (badPath !== undefined)
+      throw new Fail(`deploy-check: --404-paths takes paths that start with /, comma-separated (got “${badPath}”).`);
+    const notFoundPaths = paths && [...new Set(paths.map(p => p.trim().replace(/\/+$/, "")).filter(Boolean))];
     warnProxy();
-    const [r, hourly] = await Promise.all([deployCheck(site, { staging }), gsc ? searchHourly({ site, since }) : null]);
+    const [r, hourly] = await Promise.all([
+      deployCheck(site, { staging, notFoundPaths }),
+      gsc ? searchHourly({ site, since }) : null,
+    ]);
     if (hourly) r.searchConsole = hourly;
     console.log(a.json ? JSON.stringify(r, null, 2) : textOf(r));
     return r.blockers ? 1 : 0; // blockers only: the Search Console part never changes it

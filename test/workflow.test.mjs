@@ -336,7 +336,7 @@ test("deploy-check passes a healthy site and names each blocker on a broken one"
     assert.equal(r.warnings, 0, JSON.stringify(r.checks));
     assert.deepEqual(
       r.checks.map(c => c.id),
-      ["home", "noindex", "robots", "sitemap", "canonical", "certificate"],
+      ["home", "noindex", "robots", "sitemap", "canonical", "not-found", "certificate"],
     );
     assert.equal(r.checks.at(-1).state, "skipped", "no certificate on http://");
     good["/"][2] = page(s.url + "/other/", '<meta name="robots" content="noindex, follow">');
@@ -349,6 +349,7 @@ test("deploy-check passes a healthy site and names each blocker on a broken one"
       robots: "blocker",
       sitemap: "warning",
       canonical: "warning",
+      "not-found": "ok",
       certificate: "skipped",
     });
     const out = await node([join(SCRIPTS, "deploy-check.mjs"), "--site", s.url, "--json"]).then(
