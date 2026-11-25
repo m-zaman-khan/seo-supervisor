@@ -146,6 +146,19 @@ export function aiPanels({ raw, lighthouse }) {
     const cnt = x => (Number.isInteger(x) && x >= 0 ? x : null),
       strs = x => (Array.isArray(x) ? x.filter(s => typeof s === "string") : []);
     const counts = m => Object.entries(obj(m) || {}).filter(([, v]) => cnt(v) !== null);
+    const pct = x => Number.isInteger(x) && Math.abs(x) <= 100,
+      day = d => /^\d{4}-\d{2}-\d{2}$/.test(d);
+    // A null range means too few questions; undefined, a file without ranges, which says nothing.
+    const rangeOf = r => (r === null ? null : obj(r) && pct(r.low) && pct(r.high) ? r : undefined);
+    const changeOf = c =>
+      obj(c) &&
+      day(c.since) &&
+      cnt(c.questions) !== null &&
+      (c.verdict === "too few questions" ||
+        (["likely up", "likely down", "inconclusive"].includes(c.verdict) &&
+          [c.before, c.after, c.low, c.high].every(pct)))
+        ? c
+        : null;
     const engines = Object.values(obj(a?.engines) || {})
       .map(obj)
       .filter(
@@ -158,11 +171,13 @@ export function aiPanels({ raw, lighthouse }) {
       );
     return engines.length
       ? {
-          date: /^\d{4}-\d{2}-\d{2}$/.test(a.date) ? a.date : "an unknown date",
+          date: day(a.date) ? a.date : "an unknown date",
           questions: strs(a.questions).length,
           repeat: cnt(a.repeat) || 1,
           engines: engines.map(e => ({
             ...e,
+            range: rangeOf(e.range),
+            change: changeOf(e.change),
             rivals: counts(e.rivals),
             named: cnt(e.named),
             namedNotCited: cnt(e.namedNotCited),
@@ -176,8 +191,23 @@ export function aiPanels({ raw, lighthouse }) {
   const ANSWERS_INTRO =
     "Whether AI answer engines cited your site when they answered the questions you chose, asked through each provider's API with your own keys. These answers can differ from what people see in the ChatGPT or Perplexity apps, which add personal settings and location, and answers change from day to day. So this is a sample to compare over time, not a ranking. Information only: it doesn't change the score.";
   const engineName = e => `${e.name}${typeof e.model === "string" ? ` (${e.model})` : ""}`;
+  const rangeLine = e =>
+    e.range
+      ? ` Likely range: ${e.range.low}% to ${e.range.high}% of answers cite your site.`
+      : e.range === null && e.answers
+        ? " Too few questions for a likely range (fewer than 5, our own cut-off)."
+        : "";
   const answersHead = e =>
-    `your site was cited in ${e.cited} of ${plural(e.answers, "answer")} (a sample: ${plural(answers.questions, "question")}, asked ${answers.repeat === 1 ? "once" : `${answers.repeat} times`} each, on ${answers.date}).`;
+    `your site was cited in ${e.cited} of ${plural(e.answers, "answer")} (a sample: ${plural(answers.questions, "question")}, asked ${answers.repeat === 1 ? "once" : `${answers.repeat} times`} each, on ${answers.date}).${rangeLine(e)}`;
+  const signed = n => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
+  const changeLine = ({ change: c }) =>
+    !c
+      ? ""
+      : c.verdict === "too few questions"
+        ? `Since the last run on ${c.since}: too few questions to compare (${c.questions} asked in both runs; it needs at least 5, our own cut-off).`
+        : `Since the last run on ${c.since} (the ${plural(c.questions, "question")} both runs asked): ${c.verdict}, from ${c.before}% to ${c.after}% of answers citing your site (likely range of the change ${signed(c.low)} to ${signed(c.high)} points${c.verdict === "inconclusive" ? ", which includes no change" : ""}).`;
+  const RANGE_METHOD =
+    "The likely range is a 90% range. For one run it's a Wilson interval, which holds up for small samples. For the change since the last run, the questions both runs asked, and each one's answers, are resampled with a fixed seed. With fewer than 5 questions there's no range. These are our own rules.";
   const answersStop = e =>
     typeof e.error === "string" ? `${e.name} stopped after ${plural(e.answers, "answer")}: ${e.error}` : "";
   const citedIn = n => `cited in ${plural(n, "answer")}`;
@@ -211,9 +241,11 @@ export function aiPanels({ raw, lighthouse }) {
         { p: ANSWERS_INTRO },
         ...answers.engines.flatMap(e => [
           engineHead(e),
+          changeLine(e) && { p: changeLine(e) },
           namedLine(e) && { p: namedLine(e) },
           ...answersLists(e).flatMap(([t, rows]) => [{ p: `${t}:` }, { rows }]),
         ]),
+        answers.engines.some(e => e.range || e.change) && { p: RANGE_METHOD },
       ],
     };
   return { agents, aiCrawlers, aiAnswers };

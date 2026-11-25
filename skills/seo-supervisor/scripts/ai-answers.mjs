@@ -14,6 +14,11 @@ const MAX_QUESTIONS = 20,
   MAX_REPEAT = 10,
   REPEAT = 3,
   MAX_OTHERS = 10; // local caps, not provider limits
+// Below MIN_QUESTIONS there's no likely range; ROUNDS resamples, as in change-check.mjs. Local rules.
+const MIN_QUESTIONS = 5,
+  ROUNDS = 2000;
+const METHOD =
+  "The likely range is a 90% range. For one run it's a Wilson interval, which holds up for small samples. For the change since the last run, the questions both runs asked, and each one's answers, are resampled 2,000 times with a fixed seed, so the same answers always give the same result. With fewer than 5 questions there's no range. These are our own rules.";
 // Both APIs put the answer in the message item's output_text parts.
 // https://docs.perplexity.ai/docs/agent-api
 // https://developers.openai.com/api/docs/guides/tools-web-search
@@ -82,6 +87,11 @@ const times = n => (n === 1 ? "once" : `${n} times`);
 const plural = (n, w) => `${n} ${n === 1 ? w : w + "s"}`;
 const sampleLine = (e, nQuestions, repeat, date) =>
   `cited in ${e.cited} of ${plural(e.answers, "answer")} (a sample: ${plural(nQuestions, "question")}, asked ${times(repeat)} each, on ${date})`;
+const signed = n => (n > 0 ? `+${n}` : `${n}`);
+const changeLine = c =>
+  c.verdict === "too few questions"
+    ? `Since the last run on ${c.since}: too few questions to compare (${c.questions} asked in both runs; it needs at least ${MIN_QUESTIONS}, our own cut-off).`
+    : `Since the last run on ${c.since} (the ${plural(c.questions, "question")} both runs asked): ${c.verdict}, from ${c.before}% to ${c.after}% of answers citing your site (likely range of the change ${signed(c.low)} to ${signed(c.high)} points${c.verdict === "inconclusive" ? ", which includes no change" : ""}).`;
 const namedLine = e =>
   `Your brand is named in ${e.named} of ${plural(e.answers, "answer")}${e.named ? `; ${e.namedNotCited} of them ${e.namedNotCited === 1 ? "doesn't" : "don't"} cite your site` : ""}.`;
 
@@ -134,8 +144,70 @@ async function askAll({ questions, repeat, engines, keys, endpoints, log }) {
   return { answers, errors, unread };
 }
 
+// A Wilson score interval, 90% with z = 1.6449. Unlike the plain normal one, it holds up for small samples and shares
+// near 0 or 1.
+// https://doi.org/10.1080/01621459.1927.10502953
+// https://doi.org/10.1080/00031305.1998.10480550
+function wilson(k, n, z = 1.6449) {
+  const p = k / n,
+    d = 1 + (z * z) / n,
+    mid = (p + (z * z) / (2 * n)) / d,
+    half = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / d;
+  return { low: Math.round((mid - half) * 100), high: Math.round((mid + half) * 100) };
+}
+// pairs: per question both runs asked, [this run's answers, the last run's], each 1 when it cited the site. Repeated
+// answers to one question aren't independent, so questions are drawn first, then answers within each, with the seeded
+// 32-bit LCG change-check.mjs uses.
+function changeSince(pairs, since) {
+  if (pairs.length < MIN_QUESTIONS) return { since, questions: pairs.length, verdict: "too few questions" };
+  let seed = 1;
+  const pick = list => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return list[Math.floor((seed / 2 ** 32) * list.length)];
+  };
+  const share = (sets, draw = false) => {
+    let hits = 0,
+      n = 0;
+    for (const s of sets)
+      for (const x of s) {
+        hits += draw ? pick(s) : x;
+        n++;
+      }
+    return hits / n;
+  };
+  const diffs = Array.from({ length: ROUNDS }, () => {
+    const drawn = pairs.map(() => pick(pairs)),
+      now = drawn.map(p => p[0]),
+      then = drawn.map(p => p[1]);
+    return share(now, true) - share(then, true);
+  }).sort((a, b) => a - b);
+  const pct = x => Math.round(x * 100),
+    low = pct(diffs[Math.round(0.05 * (ROUNDS - 1))]),
+    high = pct(diffs[Math.round(0.95 * (ROUNDS - 1))]);
+  return {
+    since,
+    questions: pairs.length,
+    before: pct(share(pairs.map(p => p[1]))),
+    after: pct(share(pairs.map(p => p[0]))),
+    low,
+    high,
+    verdict: low > 0 ? "likely up" : high < 0 ? "likely down" : "inconclusive",
+  };
+}
+
 // An answer counts once per host or page, however many of its links point there.
-function summarize({ answers, questions, repeat, host, rivals, brand = "", engines, errors = {}, unread = {} }) {
+function summarize({
+  answers,
+  questions,
+  repeat,
+  host,
+  rivals,
+  brand = "",
+  previous,
+  engines,
+  errors = {},
+  unread = {},
+}) {
   const byCount = (a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1),
     named = a => sentences(a.text).some(s => hasBrand(s, brand));
   return Object.fromEntries(
@@ -150,7 +222,13 @@ function summarize({ answers, questions, repeat, host, rivals, brand = "", engin
         for (const h of new Set(a.cited.map(hostOf)))
           if (h !== host && !rivals.includes(h)) others[h] = (others[h] || 0) + 1;
       }
-      const asked = q => mine.filter(a => a.question === q);
+      const asked = q => mine.filter(a => a.question === q),
+        cited = mine.filter(a => cites(a, host)).length;
+      const before = (previous?.answers || []).filter(
+          a => a?.engine === id && typeof a.question === "string" && Array.isArray(a.cited),
+        ),
+        hits = (list, q) => list.filter(a => a.question === q).map(a => (cites(a, host) ? 1 : 0)),
+        pairs = questions.map(q => [hits(mine, q), hits(before, q)]).filter(([x, y]) => x.length && y.length);
       return [
         id,
         {
@@ -158,7 +236,9 @@ function summarize({ answers, questions, repeat, host, rivals, brand = "", engin
           model: ENGINES[id].model,
           asked: questions.length * repeat,
           answers: mine.length,
-          cited: mine.filter(a => cites(a, host)).length,
+          cited,
+          range: new Set(mine.map(a => a.question)).size >= MIN_QUESTIONS ? wilson(cited, mine.length) : null,
+          ...(before.length && mine.length && { change: changeSince(pairs, previous.date) }),
           rivals: Object.fromEntries(rivals.map(r => [r, mine.filter(a => cites(a, r)).length])),
           ...(brand && {
             named: mine.filter(named).length,
@@ -301,6 +381,13 @@ async function run({ siteUrl, host, questions, repeat, rivals, brand, engines, k
     endpoints,
     log: s => console.error("ai-answers: " + s),
   });
+  // The last run is the file this one replaces.
+  let previous = null;
+  try {
+    const p = JSON.parse(readFileSync(out, "utf8"));
+    if (p?.source === "ai-answers" && p.host === host && /^\d{4}-\d{2}-\d{2}$/.test(p.date) && Array.isArray(p.answers))
+      previous = p;
+  } catch {}
   for (const id of skipped)
     notes.push(`${SERVICES[id].name} wasn't asked: no key is set. To add it: node connect-keys.mjs guide ${id}`);
   for (const [id, n] of Object.entries(unread))
@@ -316,7 +403,7 @@ async function run({ siteUrl, host, questions, repeat, rivals, brand, engines, k
     brand,
     questions,
     repeat,
-    engines: summarize({ answers, questions, repeat, host, rivals, brand, engines, errors, unread }),
+    engines: summarize({ answers, questions, repeat, host, rivals, brand, previous, engines, errors, unread }),
     answers,
     notes,
   };
@@ -329,6 +416,10 @@ async function run({ siteUrl, host, questions, repeat, rivals, brand, engines, k
       );
     if (!e.answers) continue;
     console.log(`ai-answers: ${e.name}: your site was ${sampleLine(e, questions.length, repeat, date)}.`);
+    console.log(
+      `  ${e.range ? `Likely range: ${e.range.low}% to ${e.range.high}% of answers cite your site.` : `Too few questions for a likely range (fewer than ${MIN_QUESTIONS}, our own cut-off).`}`,
+    );
+    if (e.change) console.log(`  ${changeLine(e.change)}`);
     for (const [r, n] of Object.entries(e.rivals))
       console.log(`  ${r}: cited in ${n} of ${plural(e.answers, "answer")}`);
     if (e.named !== undefined) console.log(`  ${namedLine(e)}`);
@@ -347,7 +438,7 @@ async function run({ siteUrl, host, questions, repeat, rivals, brand, engines, k
       console.log(`  Questions whose answers never cited your site: ${e.neverCited.map(q => `"${q}"`).join(", ")}`);
   }
   for (const n of notes) console.log("ai-answers: " + n);
-  console.log(`ai-answers: ${CAVEAT}\nai-answers: wrote ${out}`);
+  console.log(`ai-answers: ${METHOD}\nai-answers: ${CAVEAT}\nai-answers: wrote ${out}`);
   return Object.keys(errors).length ? 1 : 0;
 }
 

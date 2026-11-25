@@ -221,6 +221,8 @@ test("counts the answers that cite the site (www or not) and each rival, with re
     );
     assert.match(r.stdout, /OpenAI: your site was cited in 4 of 6 answers/);
     assert.match(r.stdout, /rival\.com: cited in 5 of 6/);
+    assert.equal(pe.range, null);
+    assert.match(r.stdout, /Too few questions for a likely range \(fewer than 5, our own cut-off\)/);
     assert.match(r.stdout, /ChatGPT or Perplexity apps/);
     assert.match(r.stdout, /personal settings and location/);
     assert.match(r.stdout, /day to day/);
@@ -263,6 +265,108 @@ test("counts the answers that name the brand without citing the site, and the ot
   } finally {
     await srv.close();
   }
+});
+
+const FIVE = ["widget one", "widget two", "widget three", "widget four", "widget five"];
+// pattern[i][k]: whether the answer to FIVE[i], run k, cites the site.
+const citing = pattern => {
+  const seen = {};
+  return ({ body }) => {
+    const i = FIVE.indexOf(body.input),
+      k = (seen[i] = (seen[i] ?? -1) + 1);
+    return pplxAnswer(pattern[i][k] ? ["https://www.example.com/"] : ["https://other.net/"]);
+  };
+};
+const lastRun = (pattern, extra = {}) => ({
+  source: "ai-answers",
+  date: "2026-11-01",
+  host: "example.com",
+  answers: pattern.flatMap((runs, i) =>
+    runs.map((c, k) => ({
+      engine: "perplexity",
+      question: FIVE[i],
+      run: k + 1,
+      cited: c ? ["https://example.com/a"] : [],
+    })),
+  ),
+  ...extra,
+});
+const askFive = async (pattern, previous) => {
+  const home = tmp(),
+    srv = await fake({ "/pplx": citing(pattern) });
+  if (previous) writeFileSync(join(home, "ai.json"), JSON.stringify(previous));
+  try {
+    const r = await node(
+      [ANSWERS, "--site", SITE, "--questions", questions(home, FIVE), "--out", join(home, "ai.json")].concat([
+        "--engines",
+        "perplexity",
+        "--repeat",
+        "2",
+        "--yes",
+      ]),
+      { env: envFor(home, srv, { PERPLEXITY_API_KEY: "pplx-key-0001" }) },
+    );
+    return { r, e: output(home).engines.perplexity };
+  } finally {
+    await srv.close();
+  }
+};
+
+test("a likely range from 5 questions up, and the change since the last run: likely up or down, inconclusive, or too few questions", async () => {
+  const LOW = [
+      [0, 0],
+      [0, 0],
+      [1, 0],
+      [0, 0],
+      [0, 0],
+    ],
+    HIGH = [
+      [1, 1],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+      [1, 1],
+    ];
+  const first = await askFive([
+    [1, 0],
+    [0, 0],
+    [1, 1],
+    [0, 0],
+    [0, 0],
+  ]);
+  assert.deepEqual(first.e.range, { low: 13, high: 56 }, "3 of 10: a 90% Wilson interval");
+  assert.equal(first.e.change, undefined, "no last run");
+  assert.match(first.r.stdout, /Likely range: 13% to 56% of answers cite your site\./);
+  assert.match(first.r.stdout, /Wilson interval/);
+
+  const up = await askFive(HIGH, lastRun(LOW)),
+    c = up.e.change;
+  assert.deepEqual([c.since, c.questions, c.before, c.after, c.verdict], ["2026-11-01", 5, 10, 80, "likely up"]);
+  assert.ok(c.low > 0 && c.low <= 70 && c.high >= 70 && c.high <= 100, JSON.stringify(c));
+  assert.match(
+    up.r.stdout,
+    /Since the last run on 2026-11-01 \(the 5 questions both runs asked\): likely up, from 10% to 80% of answers citing your site \(likely range of the change \+\d+ to \+\d+ points\)\./,
+  );
+  assert.deepEqual((await askFive(HIGH, lastRun(LOW))).e.change, c, "a fixed seed: the same answers, the same range");
+  assert.equal((await askFive(LOW, lastRun(HIGH))).e.change.verdict, "likely down");
+  const same = await askFive(LOW, lastRun(LOW));
+  assert.equal(same.e.change.verdict, "inconclusive");
+  assert.match(
+    same.r.stdout,
+    /inconclusive, from 10% to 10% of answers citing your site \(likely range of the change -\d+ to \+\d+ points, which includes no change\)/,
+  );
+
+  const few = await askFive(HIGH, lastRun(LOW.slice(0, 3)));
+  assert.deepEqual(few.e.change, { since: "2026-11-01", questions: 3, verdict: "too few questions" });
+  assert.match(
+    few.r.stdout,
+    /Since the last run on 2026-11-01: too few questions to compare \(3 asked in both runs; it needs at least 5, our own cut-off\)\./,
+  );
+  assert.equal(
+    (await askFive(HIGH, lastRun(LOW, { host: "other.example" }))).e.change,
+    undefined,
+    "another site's run",
+  );
 });
 
 test("without --yes it's a dry run: it shows each question, where it goes and how many requests, and sends nothing", async () => {
@@ -456,6 +560,8 @@ const aiAnswers = {
       asked: 9,
       answers: 9,
       cited: 2,
+      range: { low: 8, high: 50 },
+      change: { since: "2026-11-01", questions: 5, before: 10, after: 30, low: -10, high: 40, verdict: "inconclusive" },
       rivals: { "rival.com": 5, [XSS]: 1 },
       named: 4,
       namedNotCited: 2,
@@ -469,6 +575,8 @@ const aiAnswers = {
       asked: 9,
       answers: 4,
       cited: 0,
+      range: null,
+      change: { since: "2026-11-01", questions: 3, verdict: "too few questions" },
       rivals: { "rival.com": 1, [XSS]: 0 },
       pages: {},
       neverCited: [Q1],
@@ -506,7 +614,14 @@ test("the report's AI answer check: counts with the sample and date, rivals, pag
       s,
       /Perplexity[^\n]*cited in 2 of 9 answers \(a sample: 3 questions, asked 3 times each, on 2026-11-20\)/,
     );
-    assert.match(s, /OpenAI[^\n]*cited in 0 of 4 answers/);
+    assert.match(s, /on 2026-11-20\)\. Likely range: 8% to 50% of answers cite your site\./);
+    assert.match(
+      s,
+      /Since the last run on 2026-11-01 \(the 5 questions both runs asked\): inconclusive, from 10% to 30% of answers citing your site \(likely range of the change −10 to \+40 points, which includes no change\)\./,
+    );
+    assert.match(s, /OpenAI[^\n]*cited in 0 of 4 answers[^\n]*Too few questions for a likely range \(fewer than 5/);
+    assert.match(s, /Since the last run on 2026-11-01: too few questions to compare \(3 asked in both runs/);
+    assert.match(s, /Wilson interval/);
     assert.match(s, /rival\.com[^\n]*5 of 9/);
     assert.match(s, /Your brand is named in 4 of 9 answers; 2 of them don't cite your site\./);
     assert.match(s, /Other sites cited most[^]*reddit\.com[^\n]*4 of 9/);
