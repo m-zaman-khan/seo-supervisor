@@ -31,7 +31,7 @@
 - **Site-wide:** when the canonical is missing on at least 80% of indexable pages (and at least 3), the crawler reports one `*-sitewide` finding as a **blocker**, not one high per page. Keep it a blocker: it's the usual sign of a site with no SEO work. `canonical-one-url-sitewide` (blocker) is the same for canonicals that all name one other URL, often the home page: at least 3 pages, and at least 80% of the others (our own line), instead of a `canonical-not-self` per page. It's usually a template that writes one fixed address; Google asks for a self-referencing canonical on each canonical page.
 
 ### URL-05 · Breadcrumbs are visible, match their schema, and every level is a real page · high
-- **Check:** crawler `breadcrumb-dead-level`, `breadcrumb-missing`. Code: breadcrumb component and BreadcrumbList builder.
+- **Check:** crawler `breadcrumb-dead-level`, `breadcrumb-missing`, and `breadcrumb-not-shown` (low): a BreadcrumbList name, other than the home level's (often an icon), that the page's text doesn't show, so the markup and the visible trail differ, or there's no visible trail. Google's structured data guidelines: "Don't mark up content that is not visible to readers of the page" (read 26 Nov 2026). Code: breadcrumb component and BreadcrumbList builder.
 - **Pass:** one array renders both the visible trail and BreadcrumbList. Every level except the last is a live hub page. Levels that exist only in the breadcrumb (e.g. "Resources" with no URL prefix) still have a real page at their URL.
 - **Fix:** create the missing hub pages, and share one breadcrumb source.
 

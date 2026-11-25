@@ -364,3 +364,36 @@ test("an article's author as plain text, a Thing or untyped is flagged; a Person
   const md = readFileSync(join(SKILL, "rules", "structured-data.md"), "utf8");
   assert.match(md.split("### SCHEMA-01")[1].split("\n### ")[0], /`article-author-type`/);
 });
+
+test("crawler: BreadcrumbList names the page doesn't show are flagged; a missing BreadcrumbList is low, for desktop results", async () => {
+  const trail = (...items) => ({
+    "@type": "BreadcrumbList",
+    itemListElement: items.map(([name, item], i) => ({ "@type": "ListItem", position: i + 1, name, item })),
+  });
+  const r = await crawl(
+    linked({
+      "/guides/boilers/": at(
+        "/guides/boilers/",
+        trail(["Home", "https://site.example/"], ["Guides", "https://site.example/guides/"], ["Boiler guide"]),
+        '<nav aria-label="Breadcrumb"><a href="/" aria-label="Home">⌂</a> › <a href="/guides/">Guides</a> › Boiler guide</nav>',
+      ),
+      "/guides/hidden/": at(
+        "/guides/hidden/",
+        trail(["Home", "https://site.example/"], ["Resources", "https://site.example/resources/"], ["Hidden page"]),
+      ),
+      "/plain/": at("/plain/", null),
+    }),
+  );
+  const f = findingOf(r, "breadcrumb-not-shown");
+  assert.deepEqual([f?.rule, f?.severity], ["URL-05", "low"]);
+  assert.deepEqual(pathsOf(r, "breadcrumb-not-shown"), ["/guides/hidden/"]);
+  assert.equal(f.evidence[0].detail, "“Resources”, “Hidden page”");
+  const m = findingOf(r, "breadcrumb-missing");
+  assert.deepEqual([m?.severity, pathsOf(r, "breadcrumb-missing")], ["low", ["/plain/"]]);
+  assert.match(m.why, /desktop/);
+  assert.doesNotMatch(m.why, /still show/);
+  const urls = readFileSync(join(SKILL, "rules", "urls.md"), "utf8");
+  assert.match(urls.split("### URL-05")[1].split("\n### ")[0], /`breadcrumb-not-shown`/);
+  const md = readFileSync(join(SKILL, "rules", "structured-data.md"), "utf8");
+  assert.match(md, /### SCHEMA-07 · BreadcrumbList on every page below the home page · low/);
+});

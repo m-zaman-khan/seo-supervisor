@@ -414,6 +414,14 @@ export const CHECKS = {
     "Every breadcrumb level except the last is a link on every page below it. A missing hub page is a broken link sitewide.",
     "Create a real hub page for each level, or fix the breadcrumb URL.",
   ],
+  // https://developers.google.com/search/docs/appearance/structured-data/sd-policies
+  "breadcrumb-not-shown": [
+    "URL-05",
+    "low",
+    n => `${n} page(s) name breadcrumb levels in their schema that the page doesn't show`,
+    "The BreadcrumbList on these pages names levels that appear nowhere in the page's text, so the visible trail and the markup say different things, or there's no visible trail at all. Google's structured data guidelines say not to mark up content that isn't visible to readers of the page. The home level is skipped, as it's often an icon.",
+    "Render the visible breadcrumb and the BreadcrumbList from one array, so every name in the markup is a link or label in the trail. If the page has no visible trail, add one, or remove the markup.",
+  ],
   "client-rendered": [
     "REND-01",
     "blocker",
@@ -952,11 +960,12 @@ export const CHECKS = {
     `Google ended ${RETIRED.map(r => `${r.feature} (${r.since.slice(0, 4)})`).join(", ")}. The markup does no harm but earns nothing.`,
     "Remove it, or keep it knowingly. Don't promise these rich results.",
   ],
+  // https://developers.google.com/search/docs/appearance/structured-data/breadcrumb
   "breadcrumb-missing": [
     "SCHEMA-07",
-    "medium",
+    "low",
     n => `${n} page(s) below the home page have no BreadcrumbList`,
-    "Breadcrumb rich results still show in Google and clarify site structure.",
+    "Google can show a breadcrumb trail beside the result in desktop results, from BreadcrumbList markup; since January 2025 results on phones show only the site's domain there. The markup also tells search engines where the page sits in the site.",
     "Render BreadcrumbList from the same array as the visible breadcrumb.",
   ],
   "sitemap-missing": [

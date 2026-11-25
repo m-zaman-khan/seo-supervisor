@@ -881,6 +881,25 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     ogProduct && !schemaOther.some(isProduct) && !nodes.some(n => deepHas(n, o => typesOf(o).some(isProduct)))
       ? ogProduct
       : null;
+  // BreadcrumbList names the page's text doesn't show, bar the home level, which is often an icon.
+  // https://developers.google.com/search/docs/appearance/structured-data/sd-policies
+  const shown = ` ${rec.normText} `;
+  rec.crumbsHidden = nodes
+    .filter(n => typesOf(n).includes("BreadcrumbList"))
+    .flatMap(n => [].concat(n.itemListElement || []))
+    .filter(i => i && typeof i === "object")
+    .map(i => ({
+      name: i.name ?? i.item?.name,
+      at: typeof i.item === "string" ? i.item : i.item?.["@id"] || i.item?.url,
+    }))
+    .filter(
+      c =>
+        typeof c.name === "string" &&
+        norm(c.name) &&
+        urlOr(c.at || "", base)?.pathname !== "/" &&
+        !shown.includes(` ${norm(c.name)} `),
+    )
+    .map(c => c.name.trim());
   // Separate top-level Products, not variants, on a page with no ItemList or ProductGroup. 3 is a local line.
   if (!nodes.some(n => typesOf(n).some(t => isSchemaA(t, "ItemList") || isSchemaA(t, "ProductGroup")))) {
     const items = nodes.filter(n => typesOf(n).some(isProduct) && !n.isVariantOf && !n.inProductGroupWithID);
