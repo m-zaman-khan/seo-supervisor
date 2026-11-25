@@ -291,6 +291,30 @@ test("a 200 page whose title or H1 reads like an error page is soft-404-page", a
   assert.equal(findingOf(r, "soft-404-page").severity, "high");
 });
 
+test("a noindex page that robots.txt blocks for Googlebot is noindex-blocked, judged by the group Googlebot obeys", async () => {
+  const noindex = '<meta name="robots" content="noindex">';
+  const r = await crawlSite(
+    {
+      "/": page(
+        "Boiler repairs in Leeds",
+        '<a href="/private/">Private</a> <a href="/drafts/">Drafts</a> <a href="/list/?print=1">Print</a> <a href="/open/">Open</a>',
+      ),
+      "/private/": page("Private area", "", noindex),
+      "/drafts/": page("Draft posts", "", noindex),
+      "/list/": page("Price list", "", noindex),
+      "/open/": page("Thanks for your booking", "", noindex),
+    },
+    // Googlebot has its own group, so the `*` group's /drafts/ rule isn't Google's.
+    {
+      robots: "User-agent: *\nDisallow: /drafts/\n\nUser-agent: Googlebot\nDisallow: /private/\nDisallow: /*?print\n",
+      args: ["--include-query"],
+    },
+  );
+  assert.deepEqual(pathsOf(r, "noindex-blocked"), ["/list/", "/private/"]);
+  const f = findingOf(r, "noindex-blocked");
+  assert.deepEqual([f.rule, f.severity], ["CRAWL-02", "medium"]);
+});
+
 test("a made-up URL is probed in each top section; a 200 with noindex is the low soft-404-noindex", async () => {
   // The fetcher's follow and get, answered from memory: /blog/ answers 200 for any slug, /shop/ 200 with a noindex, the
   // rest 404. (An in-process fetch here trips a libuv assertion on Windows under --test-force-exit.)

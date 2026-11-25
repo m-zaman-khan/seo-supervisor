@@ -160,6 +160,14 @@ export const CHECKS = {
     "Noindex is right for search, filter, account and result pages, and wrong anywhere you want traffic.",
     "Check each against the project's SEO profile. Keep noindex only on page types meant to stay hidden.",
   ],
+  // https://developers.google.com/search/docs/crawling-indexing/block-indexing
+  "noindex-blocked": [
+    "CRAWL-02",
+    "medium",
+    n => `${n} noindex page(s) are blocked by robots.txt, so Google never sees the noindex`,
+    "These pages say noindex, but the robots.txt group Googlebot obeys doesn't let it crawl them, so Google never reads the noindex. Google can still index such a URL when other pages link to it, and show it in results without its content.",
+    "If a page should stay out of search, remove the Disallow rule that covers it, so Googlebot can crawl it and see the noindex. If it mustn't be crawled at all, put it behind a login instead.",
+  ],
   "soft-404": [
     "CRAWL-05",
     "high",

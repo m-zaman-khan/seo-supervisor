@@ -51,6 +51,7 @@ const KINDS = /** @type {[(u: string) => string, string, string[]][]} */ ([
       "robots-missing",
       "robots-blocks-assets",
       "sitemap-not-in-robots",
+      "noindex-blocked",
       "content-signal-invalid",
       "content-signal-placement",
       "ai-robots-conflict",

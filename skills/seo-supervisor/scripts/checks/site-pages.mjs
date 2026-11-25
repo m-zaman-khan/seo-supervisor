@@ -6,7 +6,7 @@ import { titleWidth, widthText } from "./content.mjs";
 import { judgeLocal } from "./local.mjs";
 import { isHtmlSitemap } from "./links.mjs";
 import { KEPT, RULES } from "../crawl/catalog.mjs";
-import { clean, devServer, urlOr } from "../crawl/fetch.mjs";
+import { clean, devServer, pathKey, urlOr } from "../crawl/fetch.mjs";
 import { NOSPACE, capsOf, norm } from "../lib/html.mjs";
 
 // [i, j, dice] for pairs of 5-word chunk sets with Dice similarity over 0.6; an inverted index compares only pages that
@@ -204,6 +204,7 @@ export function checkPages(site) {
     if (!IGNORE_NOINDEX) {
       if (isHome(p) && p.noindex) add("home-noindex", u);
       else if (p.noindex && !smSet.has(p.url)) add("noindex-review", u);
+      if (p.noindex && google && !allowedBy(google, pathKey(u))) add("noindex-blocked", u);
     }
     if (p.banned) add("banned-claim", u, `“${p.banned.match}” in: ${p.banned.snippet}`);
     if (p.unconfirmed) add("unconfirmed-claim", u, `“${p.unconfirmed.match}” in: ${p.unconfirmed.snippet}`);
