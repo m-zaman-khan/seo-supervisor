@@ -37,7 +37,8 @@ const GA_API = {
 };
 const USAGE = `usage: node old-urls.mjs --site https://www.example.com [--google [--days 480]] [--ga4 <id>]
          [--sitemap [<url>]] [--pages Pages.csv] [--logs access.log] [--crawl old-seo-crawl.json]
-         [--common-crawl] [--suggest seo-audit/seo-crawl.json] [--out seo-audit/old-urls.csv]
+         [--common-crawl [--yes]] [--suggest seo-audit/seo-crawl.json]
+         [--out seo-audit/old-urls.csv]
 
 The old site's addresses, most clicked first, as a CSV for seo-crawl.mjs --urls (old,new,clicks,
 and sessions with --ga4).
@@ -59,7 +60,8 @@ Fill in the new column to make it a redirect map. Give one source or more:
                      where the old site sent it as its new address (change it where that page moved)
   --common-crawl     a last resort, used only when the other sources found nothing: the old
                      site's addresses in Common Crawl's newest crawls. This sends the domain name
-                     to Common Crawl (index.commoncrawl.org), and its list is only part of a site
+                     to Common Crawl (index.commoncrawl.org), only with --yes (a dry run without
+                     it), and its list is only part of a site
   --site <address>   the old site: needed for --google, --ga4, --sitemap, --logs and
                      --common-crawl; with --pages or --crawl, only its addresses are kept
   --suggest <file>   the new site's crawl: each old URL with no new address gets "suggested: " and
@@ -79,7 +81,7 @@ const fileWhy = f =>
 /** rows: { url, clicks, sessions, to?, suggested }, most clicked first, one per host and path (www and http variants
  * as one); sessions come from GA4, to is the new address an old crawl gave, and suggested the new crawl's guess where
  * there's none. incomplete says why the sitemaps don't cover the old site, or is null.
- * @param {{ site?: string | null, google?: boolean, days?: number | string, ga4?: string | null, sitemap?: string | boolean | null, pages?: string | null, logs?: string[], crawl?: string | null, commonCrawl?: boolean, cc?: any, suggest?: string | null, home?: string, endpoints?: any, pageSize?: number }} o */
+ * @param {{ site?: string | null, google?: boolean, days?: number | string, ga4?: string | null, sitemap?: string | boolean | null, pages?: string | null, logs?: string[], crawl?: string | null, commonCrawl?: boolean, yes?: boolean, cc?: any, suggest?: string | null, home?: string, endpoints?: any, pageSize?: number }} o */
 export async function oldUrlList({
   site = null,
   google = false,
@@ -90,6 +92,7 @@ export async function oldUrlList({
   logs = [],
   crawl = null,
   commonCrawl = false,
+  yes = false,
   cc = {},
   suggest = null,
   home,
@@ -290,6 +293,10 @@ export async function oldUrlList({
     notes.push(
       `Common Crawl wasn't asked: the other sources found ${byPath.size} old URLs, and it's only a last resort.`,
     );
+  else if (commonCrawl && !yes)
+    notes.push(
+      `Common Crawl wasn't asked (dry run): with --yes it sends ${new URL(site).hostname.replace(/^www\./, "")} to Common Crawl's index (index.commoncrawl.org) to list the addresses it saved. Re-run with --yes once the owner agrees.`,
+    );
   else if (commonCrawl) {
     const r = await siteUrls(site, cc);
     for (const u of r.urls) put(u, null, "commoncrawl");
@@ -334,7 +341,7 @@ if (isMain(import.meta.url))
   await runMain(async () => {
     const a = parseArgs(process.argv.slice(2), {
       flags: ["site", "days", "ga4", "sitemap", "pages", "crawl", "suggest", "out"],
-      booleans: ["google", "common-crawl"],
+      booleans: ["google", "common-crawl", "yes"],
       lists: ["logs"],
       positionals: 0,
       usage: USAGE,
@@ -357,6 +364,7 @@ if (isMain(import.meta.url))
       logs,
       crawl: str("crawl"),
       commonCrawl: !!a["common-crawl"],
+      yes: !!a.yes,
       suggest: str("suggest"),
     });
     const out = resolve(str("out") || "seo-audit/old-urls.csv");

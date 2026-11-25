@@ -650,6 +650,7 @@ const OUTSIDE = {
   commoncrawl: a => yes(a) && "This downloads data about links to the site from Common Crawl.",
   "old-urls": a =>
     a.includes("--common-crawl") &&
+    yes(a) &&
     "This sends the old site's domain name to Common Crawl (index.commoncrawl.org), to list the addresses it saved.",
   backlinks: a => yes(a) && "This visits up to 100 pages on other people's websites. Those sites see the visits.",
   "rival-sitemap": a => yes(a) && "This reads a competitor's robots.txt and sitemaps. That site sees the visits.",

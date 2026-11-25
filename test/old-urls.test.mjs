@@ -480,7 +480,7 @@ test("--common-crawl is a last resort: asked only when the other sources found n
     ],
   });
   try {
-    const r = await oldUrlList({ site: SITE, commonCrawl: true, cc: s.cc });
+    const r = await oldUrlList({ site: SITE, commonCrawl: true, yes: true, cc: s.cc });
     assert.deepEqual(
       r.rows.map(x => x.url),
       ["https://www.example.com/a/", "https://example.com/docs/b.pdf"],
@@ -500,7 +500,7 @@ test("--common-crawl is a last resort: asked only when the other sources found n
     const dir = tmp();
     writeFileSync(join(dir, "Pages.csv"), "Top pages,Clicks\nhttps://www.example.com/kept/,3\n");
     const asked = s.hits.length,
-      other = await oldUrlList({ site: SITE, pages: join(dir, "Pages.csv"), commonCrawl: true, cc: s.cc });
+      other = await oldUrlList({ site: SITE, pages: join(dir, "Pages.csv"), commonCrawl: true, yes: true, cc: s.cc });
     assert.equal(s.hits.length, asked, "not asked");
     assert.ok(other.notes.some(n => /Common Crawl wasn't asked/.test(n)));
   } finally {
@@ -527,4 +527,21 @@ test("old-urls needs a source, and --site for Search Console, the sitemaps and t
   const { stdout } = await node([CLI, "--help"]);
   assert.match(stdout, /^usage: node old-urls\.mjs/);
   for (const line of stdout.split("\n")) assert.ok(line.length <= 100, line);
+});
+
+test("--common-crawl without --yes is a dry run that names what it would send", async () => {
+  const s = await fakeCommonCrawl({ "CC-MAIN-2026-43": [{ url: "https://www.example.com/a/", status: "200" }] });
+  try {
+    const r = await oldUrlList({ site: SITE, commonCrawl: true, cc: s.cc });
+    assert.deepEqual(s.hits, [], "nothing sent");
+    assert.deepEqual(r.rows, []);
+    assert.ok(
+      r.notes.some(
+        n => /dry run/.test(n) && /example\.com/.test(n) && /index\.commoncrawl\.org/.test(n) && /--yes/.test(n),
+      ),
+      r.notes.join("\n"),
+    );
+  } finally {
+    await s.close();
+  }
 });
