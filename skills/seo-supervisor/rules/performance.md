@@ -42,7 +42,7 @@
 - **Other images:** `decoding="async"` lets the browser decode an image without holding up other content; web.dev says the effect "may only be noticeable on very large, high-resolution images" (web.dev/learn/performance/image-performance), so it's advice for big images below the hero, not a check.
 
 ### PERF-04 · Layout doesn't jump · medium
-- **Check:** crawler `img-dimensions`. Code: banners injected after load, results areas that grow, embeds. With outside checks on, the lab load names the elements that moved most in each sample page's worst burst of layout shifts (PERF-01's lab speed); start there.
+- **Check:** crawler `img-dimensions`: an `<img>` without both `width` and `height`. web.dev's "Optimize CLS" (updated 7 Feb 2025, read 26 Nov 2026) says "Always include `width` and `height` size attributes on your images and video elements", or "reserve the required space with CSS `aspect-ratio` or similar", so an inline `aspect-ratio` style counts as reserved space. So does a Tailwind aspect class on the image (`aspect-video`, `aspect-square`, `aspect-3/2`, `aspect-[4/3]`), which is our own guess, as stylesheets in files aren't read; Next.js `fill` images and absolutely positioned ones sit in a box their parent sizes. Code: banners injected after load, results areas that grow, embeds. With outside checks on, the lab load names the elements that moved most in each sample page's worst burst of layout shifts (PERF-01's lab speed); start there.
 - **Pass:** images and embeds have width and height or an aspect-ratio box. Dynamic areas reserve space. Nothing is inserted above content after load.
 
 ### PERF-05 · Interactions stay fast · low

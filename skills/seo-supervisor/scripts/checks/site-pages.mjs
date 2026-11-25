@@ -5,6 +5,7 @@ import { alternatesOf, checkHreflang } from "./hreflang.mjs";
 import { titleWidth, widthText } from "./content.mjs";
 import { judgeLocal, napDrift } from "./local.mjs";
 import { isHtmlSitemap } from "./links.mjs";
+import { unsized } from "./media.mjs";
 import { KEPT, RULES } from "../crawl/catalog.mjs";
 import { clean, devServer, pageOf, pathKey, slashOnly, urlOr } from "../crawl/fetch.mjs";
 import { NOSPACE, capsOf, norm } from "../lib/html.mjs";
@@ -421,9 +422,7 @@ export function checkPages(site) {
     if (p.words < 150 && !(p.words < 30 && p.h1Count === 0)) add("thin-page", u, `${p.words} words`);
     const noAlt = p.imgs.filter(i => !("alt" in i)).length;
     if (noAlt) add("img-alt", u, `${noAlt} image(s)`);
-    const noDim = p.imgs.filter(
-      i => !(i.width && i.height) && i["data-nimg"] !== "fill" && !/position:\s*absolute/i.test(i.style || ""),
-    ).length;
+    const noDim = p.imgs.filter(unsized).length;
     if (noDim) add("img-dimensions", u, `${noDim} image(s)`);
     const lcp = p.imgs[p.lcpIndex];
     if (lcp && ((lcp.loading || "").toLowerCase() === "lazy" || p.lcpScriptLazy)) add("lazy-lcp", u, lcp.src || "");

@@ -1376,8 +1376,8 @@ export const CHECKS = {
     "PERF-04",
     "low",
     n => `${n} page(s) have images without width and height`,
-    "Images without dimensions shift the layout as they load (CLS).",
-    "Set width and height (or an aspect-ratio box) on every image.",
+    "Images without dimensions shift the layout as they load (CLS). web.dev asks for `width` and `height` on every image, or the space reserved with CSS `aspect-ratio`. An image with an inline `aspect-ratio` style counts as reserved, and so does one whose class looks like an aspect-ratio utility (Tailwind's `aspect-video`, `aspect-square` or `aspect-[4/3]`; our own guess, as stylesheets in files aren't read).",
+    "Set `width` and `height` on every image, at its real size (CSS can still scale it), or reserve its space with `aspect-ratio`.",
   ],
   "no-speculation-rules": [
     "PERF-09",

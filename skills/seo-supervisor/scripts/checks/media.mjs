@@ -94,6 +94,17 @@ export function lazySrc(i) {
   return !i.src || /^data:/i.test(i.src) || /\blazy/i.test(i.class || "") ? real : null;
 }
 
+// web.dev names width and height, or CSS aspect-ratio. Inline styles are all the crawler reads, so a Tailwind aspect
+// class counting as one is a guess. Next.js fill images and absolute ones sit in a box sized by their parent.
+// https://web.dev/articles/optimize-cls
+const ASPECT_CLASS = /(?:^|\s)aspect-(?:square|video|\d+\/\d+|\[[^\]\s]+\])(?=\s|$)/;
+/** @param {Record<string, string>} i an <img> or embed's attributes */
+export const unsized = i =>
+  !(i.width && i.height) &&
+  i["data-nimg"] !== "fill" &&
+  !/position:\s*absolute|(?:^|;)\s*aspect-ratio\s*:/i.test(i.style || "") &&
+  !ASPECT_CLASS.test(i.class || "");
+
 /** @typedef {{ rels: string[], as?: string, href?: string, imagesrcset?: string }} LinkTag every attribute by its lowercased name (those read here typed), and rel's values */
 /** @type {(html: string) => LinkTag[]} */
 const linkTags = html =>

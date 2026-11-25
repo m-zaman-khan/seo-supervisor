@@ -7,7 +7,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "./serve.mjs";
 import { SKILL, SCRIPTS, node, tmp } from "./helpers.mjs";
-import { altProblem, cameraName, lazySrc, domShape, hintsOf } from "../skills/seo-supervisor/scripts/checks/media.mjs";
+import { altProblem, cameraName, lazySrc, domShape, hintsOf, unsized } from "../skills/seo-supervisor/scripts/checks/media.mjs";
+import { CHECKS } from "../skills/seo-supervisor/scripts/crawl/catalog.mjs";
 import { imageMeta, imageSize } from "../skills/seo-supervisor/scripts/lib/image-size.mjs";
 import { withAiLabel } from "../skills/seo-supervisor/scripts/images.mjs";
 import { band, checkSpeed, labLcpElement, speedTrend } from "../skills/seo-supervisor/scripts/checks/speed.mjs";
@@ -109,6 +110,22 @@ test("camera and phone default file names are recognised; descriptive ones and o
     assert.ok(cameraName(src), src);
   for (const src of ["/my-new-black-kitten.jpg", "/img/team.jpg", "/images/dscount-banner.png", "/img2/logo.png", ""])
     assert.ok(!cameraName(src), src);
+});
+
+test("an image reserves its space with width and height, an inline aspect-ratio, or an aspect utility class (our guess)", () => {
+  assert.equal(unsized({ src: "/a.jpg" }), true);
+  assert.equal(unsized({ src: "/a.jpg", width: "400" }), true, "one side isn't enough");
+  assert.equal(unsized({ src: "/a.jpg", width: "400", height: "300" }), false);
+  assert.equal(unsized({ src: "/a.jpg", style: "width:100%; aspect-ratio: 4 / 3" }), false);
+  assert.equal(unsized({ src: "/a.jpg", class: "w-full aspect-video" }), false);
+  assert.equal(unsized({ src: "/a.jpg", class: "aspect-[4/3] object-cover" }), false);
+  assert.equal(unsized({ src: "/a.jpg", class: "aspect-3/2" }), false);
+  assert.equal(unsized({ src: "/a.jpg", class: "aspect-auto" }), true, "aspect-auto reserves nothing");
+  assert.equal(unsized({ src: "/a.jpg", style: "max-width:100%" }), true);
+  assert.equal(unsized({ src: "/a.jpg", "data-nimg": "fill" }), false, "Next.js fill sits in a sized box");
+  assert.equal(unsized({ src: "/a.jpg", style: "position: absolute; inset: 0" }), false);
+  assert.match(CHECKS["img-dimensions"][3], /aspect-ratio/);
+  assert.match(CHECKS["img-dimensions"][3], /our own guess/);
 });
 
 test("a lazy loader's real file is found behind its placeholder", () => {
