@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 // @ts-check
-// The old site's URL list for seo-crawl.mjs --urls, from Search Console, the old sitemaps or a Pages export.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// The old site's URL list for seo-crawl.mjs --urls, from Search Console, the old sitemaps, a Pages export or the logs.
+import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { createInterface } from "node:readline";
+import { pipeline } from "node:stream";
+import { createGunzip } from "node:zlib";
 import { isMain } from "./lib/is-main.mjs";
 import { parseArgs } from "./lib/args.mjs";
 import { Fail, runMain, warnProxy } from "./lib/cli.mjs";
@@ -10,12 +13,13 @@ import { parseCsv } from "./lib/csv.mjs";
 import { parseRobots } from "./lib/robots.mjs";
 import { createFetcher } from "./crawl/fetch.mjs";
 import { findSitemaps } from "./checks/sitemap.mjs";
+import { FILE, PROBE, parseLogLines } from "./log-scan.mjs";
 import { VERSION } from "./update-check.mjs";
 import { bare, daysOf, pagePath, periodOf, readRows, refused, searchConsole } from "./google/search-console.mjs";
 
 const UA = "seo-supervisor-crawler/" + VERSION;
 const USAGE = `usage: node old-urls.mjs --site https://www.example.com [--google [--days 480]] [--sitemap [<url>]]
-         [--pages Pages.csv] [--out seo-audit/old-urls.csv]
+         [--pages Pages.csv] [--logs access.log] [--out seo-audit/old-urls.csv]
 
 The old site's addresses, most clicked first, as a CSV for seo-crawl.mjs --urls (old,new,clicks).
 Fill in the new column to make it a redirect map. Give one source or more:
@@ -26,8 +30,10 @@ Fill in the new column to make it a redirect map. Give one source or more:
                      /sitemap.xml, or the sitemap named. If a sitemap file won't load, what did
                      load is written, the list is said to be incomplete, and it exits 1
   --pages <file>     a Search Console Pages export (Performance, Pages, Export, Download CSV)
-  --site <address>   the old site: needed for --google and --sitemap; with --pages, only its
-                     addresses are kept
+  --logs <file>      the old site's access log, plain or .gz (repeat for more files): each page
+                     it answered with 200 or 304, most requested first
+  --site <address>   the old site: needed for --google, --sitemap and --logs; with --pages,
+                     only its addresses are kept
   --out <file>       where the list is written (default seo-audit/old-urls.csv)`;
 
 const fileWhy = f =>
@@ -41,13 +47,14 @@ const fileWhy = f =>
 
 /** rows: { url, clicks }, most clicked first, one per host and path (www and http variants as one). incomplete says why
  * the sitemaps don't cover the old site, or is null.
- * @param {{ site?: string | null, google?: boolean, days?: number | string, sitemap?: string | boolean | null, pages?: string | null, home?: string, endpoints?: any, pageSize?: number }} o */
+ * @param {{ site?: string | null, google?: boolean, days?: number | string, sitemap?: string | boolean | null, pages?: string | null, logs?: string[], home?: string, endpoints?: any, pageSize?: number }} o */
 export async function oldUrlList({
   site = null,
   google = false,
   days = 480,
   sitemap = null,
   pages = null,
+  logs = [],
   home,
   endpoints,
   pageSize = 25000,
@@ -55,7 +62,7 @@ export async function oldUrlList({
   const host = site ? new URL(site).hostname : null,
     byPath = new Map(),
     notes = [],
-    counts = { google: 0, sitemap: 0, pages: 0 };
+    counts = { google: 0, sitemap: 0, pages: 0, logs: 0 };
   // Variants of one page add up within a source; across sources the larger count stands.
   const put = (u, clicks, from) => {
     let x;
@@ -100,6 +107,35 @@ export async function oldUrlList({
       );
     // Clicks only when the second column is a count: the Page indexing export has dates there.
     for (const v of rows) put(v[0], /^[\d.,\s]+$/.test(v[1] || "") ? Number(v[1].replace(/\D/g, "")) : null, "pages");
+  }
+  if (logs.length) {
+    // Google's site-move guide names server logs as the place to find the most visited URLs.
+    // https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes
+    const origin = new URL(site).origin,
+      requests = new Map();
+    let read = 0;
+    for (const f of logs) {
+      if (!existsSync(f)) throw new Fail(`old-urls: ${f} doesn't exist. Pass an access log or a .gz of one.`);
+      const input = f.endsWith(".gz") ? pipeline(createReadStream(f), createGunzip(), () => {}) : createReadStream(f);
+      try {
+        for await (const line of createInterface({ input, crlfDelay: Infinity }))
+          for (const r of parseLogLines(line)) {
+            read++;
+            const page = r.path.split("?")[0],
+              p = pagePath(origin + r.path, host);
+            if (p == null || FILE.test(page) || PROBE.test(page) || !/^(GET|HEAD)?$/i.test(r.method ?? "")) continue;
+            if ((r.status >= 200 && r.status < 300) || r.status === 304) requests.set(p, (requests.get(p) || 0) + 1);
+          }
+      } catch (e) {
+        throw new Fail(`old-urls: couldn't read ${f}: ${e.message}`);
+      }
+    }
+    if (!read)
+      throw new Fail(
+        `old-urls: ${logs.join(", ")} isn't an access log: no line is Apache/Nginx combined or common log format, or JSON lines with a path or url and a status.`,
+      );
+    // Requests aren't clicks, so the column stays empty; the stable sort by clicks below keeps this order.
+    for (const [p] of [...requests].sort((a, b) => b[1] - a[1])) put(origin + p, null, "logs");
   }
   let incomplete = null;
   if (sitemap) {
@@ -147,13 +183,20 @@ if (isMain(import.meta.url))
     const a = parseArgs(process.argv.slice(2), {
       flags: ["site", "days", "sitemap", "pages", "out"],
       booleans: ["google"],
+      lists: ["logs"],
       positionals: 0,
       usage: USAGE,
     });
     const str = k => (typeof a[k] === "string" ? a[k] : null),
       site = str("site"),
-      web = site && URL.canParse(site) && /^https?:$/.test(new URL(site).protocol);
-    if (!(a.google || a.sitemap || str("pages")) || ((a.google || a.sitemap || site) && !web)) throw new Fail(USAGE);
+      web = site && URL.canParse(site) && /^https?:$/.test(new URL(site).protocol),
+      logs = a.logs || [];
+    if (logs.some(v => typeof v !== "string")) throw new Fail(USAGE);
+    if (
+      !(a.google || a.sitemap || str("pages") || logs.length) ||
+      ((a.google || a.sitemap || logs.length || site) && !web)
+    )
+      throw new Fail(USAGE);
     warnProxy();
     const r = await oldUrlList({
       site,
@@ -161,6 +204,7 @@ if (isMain(import.meta.url))
       days: a.days ?? 480,
       sitemap: a.sitemap ?? null,
       pages: str("pages"),
+      logs,
     });
     const out = resolve(str("out") || "seo-audit/old-urls.csv");
     mkdirSync(dirname(out), { recursive: true });
@@ -168,6 +212,7 @@ if (isMain(import.meta.url))
     const from = [
       a.google && `Search Console ${r.counts.google}`,
       str("pages") && `the Pages export ${r.counts.pages}`,
+      logs.length && `the server logs ${r.counts.logs}`,
       a.sitemap && `the sitemaps ${r.counts.sitemap}${r.incomplete ? "" : ", every sitemap file loaded"}`,
     ].filter(Boolean);
     console.log(`old-urls: ${r.rows.length} old URLs (${from.join("; ")}) · wrote ${out}`);

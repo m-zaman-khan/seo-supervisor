@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { serve } from "./serve.mjs";
 import { SCRIPTS, node, tmp } from "./helpers.mjs";
 import { oldUrlList } from "../skills/seo-supervisor/scripts/old-urls.mjs";
@@ -183,8 +184,85 @@ test("--pages reads a Search Console Pages export, sorted by clicks, and refuses
   );
 });
 
-test("old-urls needs a source, and --site for Search Console and the sitemaps", async () => {
-  for (const args of [[], ["--site", SITE], ["--google"], ["--sitemap"], ["--site", "example.com", "--google"]])
+test("--logs lists the pages the old site's access logs show it serving, most requested first", async () => {
+  const dir = tmp(),
+    out = join(dir, "old-urls.csv");
+  const l = (path, status = 200, method = "GET") =>
+    `203.0.113.5 - - [12/Nov/2026:10:00:00 +0000] "${method} ${path} HTTP/1.1" ${status} 100 "-" "Mozilla/5.0"`;
+  writeFileSync(
+    join(dir, "access.log"),
+    [
+      l("/b/"),
+      l("/a/"),
+      l("/b/"),
+      l("/a/", 304),
+      l("/b/?utm_source=news"),
+      JSON.stringify({ time: "2026-11-12T10:00:00Z", url: "https://example.com/b/", status: 200, method: "HEAD" }),
+      l("/style.css"),
+      l("/img/x.png"),
+      l("/gone/", 404),
+      l("/moved/", 301),
+      l("/form/", 200, "POST"),
+      l("/wp-login.php"),
+      l("/.env"),
+      "junk",
+    ].join("\n"),
+  );
+  writeFileSync(join(dir, "access.log.1.gz"), gzipSync(l("/c.html") + "\n"));
+  const { stdout } = await node([
+    CLI,
+    "--site",
+    SITE,
+    "--logs",
+    join(dir, "access.log"),
+    "--logs",
+    join(dir, "access.log.1.gz"),
+    "--out",
+    out,
+  ]);
+  assert.match(stdout, /3 old URLs \(the server logs 3\)/);
+  assert.deepEqual(
+    parseCsv(readFileSync(out, "utf8")).map(r => [r.old, r.clicks]),
+    [
+      ["https://www.example.com/b/", ""],
+      ["https://www.example.com/a/", ""],
+      ["https://www.example.com/c.html", ""],
+    ],
+    "files, errors, redirects, POSTs and probe paths are left out; logs have requests, not clicks",
+  );
+
+  writeFileSync(join(dir, "Pages.csv"), "Top pages,Clicks\nhttps://www.example.com/a/,7\n");
+  const both = await oldUrlList({ site: SITE, logs: [join(dir, "access.log")], pages: join(dir, "Pages.csv") });
+  assert.deepEqual(
+    both.rows.map(x => [x.url, x.clicks]),
+    [
+      ["https://www.example.com/a/", 7],
+      ["https://www.example.com/b/", null],
+    ],
+    "pages with clicks first, then the logs' pages by requests",
+  );
+  assert.deepEqual(both.counts.logs, 1);
+
+  writeFileSync(join(dir, "notes.txt"), "hello\nworld\n");
+  await assert.rejects(
+    node([CLI, "--site", SITE, "--logs", join(dir, "notes.txt"), "--out", out]),
+    e => e.code === 2 && /isn't an access log/.test(e.stderr),
+  );
+  await assert.rejects(
+    node([CLI, "--site", SITE, "--logs", join(dir, "missing.log"), "--out", out]),
+    e => e.code === 2 && /missing\.log/.test(e.stderr),
+  );
+});
+
+test("old-urls needs a source, and --site for Search Console, the sitemaps and the logs", async () => {
+  for (const args of [
+    [],
+    ["--site", SITE],
+    ["--google"],
+    ["--sitemap"],
+    ["--logs", "access.log"],
+    ["--site", "example.com", "--google"],
+  ])
     await assert.rejects(
       node([CLI, ...args], { cwd: tmp() }),
       e => e.code === 2 && /usage: node old-urls\.mjs/.test(e.stderr + e.stdout),

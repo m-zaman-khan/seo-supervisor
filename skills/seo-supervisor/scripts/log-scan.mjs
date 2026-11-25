@@ -93,6 +93,11 @@ export function parseLogLines(text) {
     .map(l => parseLine(l.replace(/^﻿/, "").trim()))
     .filter(r => r !== null);
 }
+// A path to a file rather than a page. Known limit: a page path ending in a short extension (/notes.post) reads as a
+// file.
+export const FILE = /\.(?!html?$|php$|aspx?$)[a-z0-9]{1,5}$/i;
+// Bots and scanners probe for these on every site; a 404 is the right answer.
+export const PROBE = /^\/(\.env|wp-|xmlrpc\.php|\.git(\/|$))/i;
 
 // --site is the other scripts' name for --site-origin.
 const USAGE =
@@ -216,10 +221,8 @@ async function main(argv) {
   // Google Search, Images and Discover send a Google domain or the Android app as Referer. Only landing pages count:
   // Google Images loads full-size files with the same Referer.
   // https://developers.google.com/search/docs/monitor-debug/identify-google-search-traffic
-  // Known limit: a page path ending in a short extension (/notes.post) reads as a file.
   const GOOGLE_HOST = /^(www\.)?google\.(com|[a-z]{2}|com?\.[a-z]{2})$/,
     GOOGLE_APP = /^android-app:\/\/com\.google\.android\.googlequicksearchbox(\/|$)/i;
-  const FILE = /\.(?!html?$|php$|aspx?$)[a-z0-9]{1,5}$/i;
 
   const hostOf = s => {
     try {
@@ -517,8 +520,6 @@ async function main(argv) {
     errors,
   );
 
-  // Bots and scanners probe for these on every site; a 404 is the right answer, so they're left out.
-  const PROBE = /^\/(\.env|wp-|xmlrpc\.php|\.git(\/|$))/i;
   const notFound = new Map();
   for (const b of Object.values(bots))
     if (b.bot.group === "search")
