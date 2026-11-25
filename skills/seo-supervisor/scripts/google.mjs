@@ -167,7 +167,7 @@ export async function fetchGoogle({
   const siteTotals = await readSiteTotals(c, queries, queriesRead);
   const { startDate: prevStart, endDate: prevEnd } = periodBefore(days);
   const trafficChange = await readTrafficChange(c, days, traffic, pagesRead, prevStart, prevEnd);
-  const newQueries = await readNewQueries(c, days, queries, queriesRead, prevStart, prevEnd);
+  const { newQueries, lostQueries } = await readQueryChanges(c, days, queries, queriesRead, prevStart, prevEnd);
   const searchTypes = await readSearchTypes(c);
   const { byDevice, byCountry } = await readDeviceAndCountry(c);
   const brandSplit = await readBrandSplit(
@@ -199,6 +199,7 @@ export async function fetchGoogle({
     pageQueries,
     trafficChange,
     newQueries,
+    lostQueries,
     searchTypes,
     byDevice,
     byCountry,
@@ -326,24 +327,35 @@ async function readTrafficChange(
   return trafficChange;
 }
 
-// Queries with no row in the period before. Rows stop at 25,000 and leave out rare (anonymized) queries, so a search
-// listed may have had a few impressions before. https://developers.google.com/webmaster-tools/v1/searchanalytics/query
-async function readNewQueries({ attempt, notes, prop, rowsFor }, days, queries, queriesRead, prevStart, prevEnd) {
-  let newQueries = null;
+// Queries with no row in the other period. Rows stop at 25,000 and leave out rare (anonymized) queries, so a search
+// listed may have had a few impressions there. https://developers.google.com/webmaster-tools/v1/searchanalytics/query
+async function readQueryChanges({ attempt, notes, prop, rowsFor }, days, queries, queriesRead, prevStart, prevEnd) {
+  let newQueries = null,
+    lostQueries = null;
   if (2 * days + 2 <= 482 && queriesRead)
     await attempt(`the searches for ${prop} in Search Console for the period before`, SC_API, async () => {
       const before = await rowsFor(["query"], { startDate: prevStart, endDate: prevEnd }),
-        had = new Set(before.map(r => r.keys[0]));
+        had = new Set(before.map(r => r.keys[0])),
+        has = new Set(queries.map(q => q.query));
       newQueries = queries
         .filter(q => q.impressions > 0 && !had.has(q.query))
         .sort((a, b) => b.impressions - a.impressions || b.clicks - a.clicks)
+        .slice(0, 50);
+      lostQueries = before
+        .filter(r => r.impressions > 0 && !has.has(r.keys[0]))
+        .map(r => ({ query: r.keys[0], ...metrics(r) }))
+        .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
         .slice(0, 50);
       if (before.length >= 25000 && newQueries.length)
         notes.push(
           "Only the period before's top 25,000 searches could be read, so some of the new searches may have been searched then too.",
         );
+      if (queries.length >= 25000 && lostQueries.length)
+        notes.push(
+          "Only this period's top 25,000 searches could be read, so some of the searches that stopped may still show the site now and then.",
+        );
     });
-  return newQueries;
+  return { newQueries, lostQueries };
 }
 
 // Only the page dimension, which every type allows: Discover and Google News have no queries. Totals are the

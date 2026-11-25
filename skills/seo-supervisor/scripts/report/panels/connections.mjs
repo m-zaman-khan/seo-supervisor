@@ -1,5 +1,5 @@
 // @ts-check
-// Panels from connected services: their reports, the change check and the new searches.
+// Panels from connected services: their reports, the change check, and the searches that started or stopped.
 import { fmtDate, num, obj, plural, isCount, isText } from "../format.mjs";
 import { byPath, isoDates } from "../traffic.mjs";
 import { periodOf } from "../sources.mjs";
@@ -243,5 +243,18 @@ export function connectionPanels({ raw }) {
       ],
     };
   };
-  return { connections, changeCheck, newSearches, bingView, engineGaps };
+  // lostQueries: the period before's searches with no row now, the first 10 as given (most clicks first).
+  const lostSearchLine = () => {
+    const q = (Array.isArray(raw.lostQueries) ? raw.lostQueries : [])
+      .filter(x => obj(x) && typeof x.query === "string" && x.query && [x.clicks, x.impressions].every(Number.isFinite))
+      .slice(0, 10);
+    return q.length
+      ? `Searches that showed the site in the period before and have no impressions this period: ${q.map(x => `${x.query} (${plural(x.clicks, "click")}, ${plural(x.impressions, "impression")})`).join(" · ")}. Google hides searches very few people make, so a few of these may still show the site now and then. Information only.`
+      : "";
+  };
+  const lostSearches = () => {
+    const l = lostSearchLine();
+    return l && { title: "Searches that stopped", blocks: [{ quiet: l }] };
+  };
+  return { connections, changeCheck, newSearches, lostSearches, bingView, engineGaps };
 }

@@ -1143,6 +1143,7 @@ test("fetch from the CLI writes seo-audit/google.json", async () => {
       "pageQueries",
       "trafficChange",
       "newQueries",
+      "lostQueries",
       "searchTypes",
       "byDevice",
       "byCountry",

@@ -45,6 +45,7 @@ const SOURCES = /** @type {[string, string, string[][]][]} */ ([
       ["inspection"],
       ["siteTotals", "analyticsDetail"],
       ["newQueries"],
+      ["lostQueries"],
     ],
   ],
   [

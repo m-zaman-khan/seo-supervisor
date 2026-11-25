@@ -152,6 +152,38 @@ test("new searches: our own limit of 50; none past Search Console's 16 months; a
   }
 });
 
+test("searches that stopped: the period before's queries with no row now, most clicks first, and a note when this period was cut at 25,000 rows", async () => {
+  const g = await google(NOW, [...BEFORE, Q("boiler service", 3, 200), Q("old offer", 0, 50), Q("gone", 7, 90)]);
+  try {
+    const r = await fetchWith(g);
+    assert.deepEqual(r.lostQueries, [
+      { query: "gone", clicks: 7, impressions: 90, ctr: 0.0778, position: 5 },
+      { query: "boiler service", clicks: 3, impressions: 200, ctr: 0.015, position: 5 },
+      { query: "old offer", clicks: 0, impressions: 50, ctr: 0, position: 5 },
+    ]);
+    assert.ok(Object.keys(r).indexOf("lostQueries") === Object.keys(r).indexOf("newQueries") + 1);
+    const long = await fetchWith(g, { days: 300 });
+    assert.equal(long.lostQueries, null, "no full period before");
+  } finally {
+    await g.close();
+  }
+  const full = Array.from({ length: 25000 }, (_, i) => Q("now " + i, 0, 1));
+  const g2 = await google(full, [Q("stopped", 2, 30)]);
+  try {
+    const r = await fetchWith(g2, { pageSize: 25000 });
+    assert.deepEqual(
+      r.lostQueries.map(q => q.query),
+      ["stopped"],
+    );
+    assert.ok(
+      r.notes.some(n => /25,000/.test(n) && /stopped/.test(n) && /this period/.test(n)),
+      r.notes.join("\n"),
+    );
+  } finally {
+    await g2.close();
+  }
+});
+
 const render = async extra => {
   const dir = tmp(),
     data = JSON.parse(readFileSync(join(SKILL, "examples", "sample-audit.json"), "utf8"));
@@ -181,6 +213,28 @@ test("the report lists the new searches as information, escaped, and nothing whe
   assert.equal(score(html), score(plain.html), "the score doesn't change");
   const none = await render({ newQueries: [] });
   assert.doesNotMatch(none.html + none.md, /New searches/);
+});
+
+test("the report lists the searches that stopped as information, escaped, and nothing when there are none", async () => {
+  const lostQueries = [
+    { query: "boiler service", clicks: 3, impressions: 200 },
+    { query: "old <i>offer</i>", clicks: 0, impressions: 50 },
+    { query: null, clicks: 1, impressions: 3 },
+  ];
+  const { html, md } = await render({ lostQueries });
+  assert.ok(
+    html.includes(
+      "boiler service (3 clicks, 200 impressions) · old &lt;i&gt;offer&lt;/i&gt; (0 clicks, 50 impressions)",
+    ),
+    "HTML, escaped, in the order given",
+  );
+  assert.ok(md.includes("## Searches that stopped"), md);
+  for (const s of [html, md]) assert.match(s, /no impressions this period/);
+  const plain = await render({}),
+    score = h => h.match(/<span class="n">(\d+)<\/span>/)[1];
+  assert.equal(score(html), score(plain.html), "the score doesn't change");
+  const none = await render({ lostQueries: [] });
+  assert.doesNotMatch(none.html + none.md, /Searches that stopped/);
 });
 
 // ---------- seo-crawl.mjs: the Markdown version says the same as the page ----------
