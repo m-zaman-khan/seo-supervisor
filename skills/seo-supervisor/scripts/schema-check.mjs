@@ -18,6 +18,7 @@ import {
   onlineOnly,
   otherReviewed,
   placeholderIn,
+  ratingOutOfRange,
   sellsWithOffer,
 } from "./checks/schema.mjs";
 // The shared checks live in checks/schema.mjs and are re-exported here for callers of this module.
@@ -28,6 +29,7 @@ export {
   onlineOnly,
   otherReviewed,
   placeholderIn,
+  ratingOutOfRange,
   reviewEventProblems,
   sellsWithOffer,
 } from "./checks/schema.mjs";
@@ -469,6 +471,16 @@ export function checkJsonLd(text) {
       business(v, path, known);
       merchant(v, path, known);
     }
+    const off = known.some(t => isA(t, "Rating")) && ratingOutOfRange(v);
+    if (off)
+      add(
+        "error",
+        "rating-out-of-range",
+        path,
+        known,
+        `"ratingValue" is ${off.value}, outside ${off.worst} to ${off.best}${off.assumed ? ` (no "${off.bound}", so Google takes ${off.bound === "bestRating" ? 5 : 1})` : ""}; give the scale the score uses in "bestRating" and "worstRating"`,
+        { doc: REVIEW_DOC, rule: "SCHEMA-01", key: "ratingValue" },
+      );
     if (known.some(t => isA(t, "Event")) && onlineOnly(v))
       add(
         "warning",

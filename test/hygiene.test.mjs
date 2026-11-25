@@ -13,7 +13,12 @@ import {
   appPromo,
   appFile,
 } from "../skills/seo-supervisor/scripts/checks/hygiene.mjs";
-import { checkJsonLd, onlineOnly, otherReviewed } from "../skills/seo-supervisor/scripts/schema-check.mjs";
+import {
+  checkJsonLd,
+  onlineOnly,
+  otherReviewed,
+  ratingOutOfRange,
+} from "../skills/seo-supervisor/scripts/schema-check.mjs";
 
 const ORIGIN = "https://site.example";
 const COPY =
@@ -345,6 +350,58 @@ test("schema-check warns on both: review-target-conflict (SCHEMA-01) and event-o
   );
 });
 
+test("ratingOutOfRange: a plain number outside worstRating..bestRating, which default to 1 and 5", () => {
+  const r = (ratingValue, extra = {}) => ({ "@type": "Rating", ratingValue, ...extra });
+  assert.deepEqual(ratingOutOfRange(r(9)), { value: 9, worst: 1, best: 5, bound: "bestRating", assumed: true });
+  assert.deepEqual(ratingOutOfRange(r("0", { bestRating: "10" })), {
+    value: 0,
+    worst: 1,
+    best: 10,
+    bound: "worstRating",
+    assumed: true,
+  });
+  assert.deepEqual(ratingOutOfRange(r(11, { bestRating: 10, worstRating: 0 })), {
+    value: 11,
+    worst: 0,
+    best: 10,
+    bound: "bestRating",
+    assumed: false,
+  });
+  for (const [why, x] of [
+    ["in the default range", r("4.5")],
+    ["on its own scale", r(9, { bestRating: 10 })],
+    ["the bottom of a 0 to 10 scale", r(0, { bestRating: 10, worstRating: 0 })],
+    ["a fraction carries its scale", r("4/5")],
+    ["so does a percentage", r("80%")],
+    ["a comma decimal isn't read", r("4,5")],
+    ["no value", r(undefined)],
+    ["a bestRating that isn't a number", r(9, { bestRating: "ten" })],
+  ])
+    assert.equal(ratingOutOfRange(x), null, why);
+});
+
+test("schema-check reports a rating outside its scale as an error under SCHEMA-01, as the crawler does", () => {
+  const [i, ...more] = checkJsonLd(
+    JSON.stringify(
+      PRODUCT(REVIEW({ reviewRating: { "@type": "Rating", ratingValue: 8, bestRating: 10 } }), {
+        aggregateRating: { "@type": "AggregateRating", ratingValue: 9, reviewCount: 3 },
+      }),
+    ),
+  ).filter(i => i.check === "rating-out-of-range");
+  assert.equal(more.length, 0, "the review's 8 out of 10 is fine");
+  assert.deepEqual(
+    [i.severity, i.rule, i.path, i.doc],
+    [
+      "error",
+      "SCHEMA-01",
+      "$.aggregateRating",
+      "https://developers.google.com/search/docs/appearance/structured-data/review-snippet",
+    ],
+  );
+  assert.match(i.message, /"ratingValue" is 9, outside 1 to 5/);
+  assert.match(i.message, /no "bestRating"/);
+});
+
 // ---------- the crawl ----------
 async function crawlSite(pages, files = {}) {
   const dir = tmp(),
@@ -372,7 +429,14 @@ async function crawlSite(pages, files = {}) {
 const findingOf = (r, check) => r.findings.find(f => f.check === check);
 const byPath = (r, check) =>
   Object.fromEntries((findingOf(r, check)?.evidence || []).map(e => [new URL(e.url).pathname, e.detail]));
-const HYGIENE = ["analytics-tag-twice", "secret-key-exposed", "hidden-links", "review-target-conflict", "event-online"];
+const HYGIENE = [
+  "analytics-tag-twice",
+  "secret-key-exposed",
+  "hidden-links",
+  "review-target-conflict",
+  "event-online",
+  "rating-out-of-range",
+];
 
 test("a clean site raises none of these checks: browser keys, one analytics snippet, visible links on a casino page", async () => {
   const { r } = await crawlSite({
@@ -431,6 +495,7 @@ test("the crawl finds each problem on its page, never writes the secret anywhere
             "@type": "Product",
             name: "Copper kettle",
             review: REVIEW({ itemReviewed: { "@type": "Product", name: "Steel kettle" } }),
+            aggregateRating: { "@type": "AggregateRating", ratingValue: 9, reviewCount: 3 },
           },
         ),
       }),
@@ -469,6 +534,13 @@ test("the crawl finds each problem on its page, never writes the secret anywhere
   });
   assert.deepEqual(
     [findingOf(r, "review-target-conflict").rule, findingOf(r, "review-target-conflict").severity],
+    ["SCHEMA-01", "low"],
+  );
+  assert.deepEqual(byPath(r, "rating-out-of-range"), {
+    "/events/": "“Copper kettle”: ratingValue 9 is outside 1 to 5 (no bestRating, so 5)",
+  });
+  assert.deepEqual(
+    [findingOf(r, "rating-out-of-range").rule, findingOf(r, "rating-out-of-range").severity],
     ["SCHEMA-01", "low"],
   );
 

@@ -133,6 +133,22 @@ export function otherReviewed(parent, child) {
   }
   return null;
 }
+// A number is read on a 1 to 5 scale unless bestRating and worstRating set another. A fraction or a percentage carries
+// its own scale, so only plain numbers are judged.
+// https://developers.google.com/search/docs/appearance/structured-data/review-snippet#review-properties
+/** A Rating or AggregateRating whose ratingValue is outside worstRating..bestRating, as { value, worst, best, bound,
+ *  assumed }: bound is the one it crosses, assumed true when that one was left to its default. Else null. */
+export function ratingOutOfRange(r) {
+  const num = v =>
+    typeof v === "number" ? v : typeof v === "string" && /^\s*-?\d+(\.\d+)?\s*$/.test(v) ? Number(v) : NaN;
+  const given = k => r?.[k] != null && r[k] !== "";
+  const value = num(r?.ratingValue),
+    worst = given("worstRating") ? num(r.worstRating) : 1,
+    best = given("bestRating") ? num(r.bestRating) : 5;
+  if ([value, worst, best].some(Number.isNaN) || (value >= worst && value <= best)) return null;
+  const bound = value > best ? "bestRating" : "worstRating";
+  return { value, worst, best, bound, assumed: !given(bound) };
+}
 // Google's event results need a physical location; the online event properties went on 5 Jun 2025. Online mode with no
 // other place, or only VirtualLocations, is online only; Mixed or Offline mode, a Place or a text address isn't.
 export const EVENT_DOC = "https://developers.google.com/search/docs/appearance/structured-data/event";
@@ -160,19 +176,27 @@ const who = (o, types, kind) => ({
   type: types.find(isBusinessType) || "",
   ...(kind && { kind }),
 });
-/** For the crawler: the names of online-only events and each nested review or rating naming another item, at any depth;
- *  the business nodes at the top (orgs) and the businesses rated here (rated), as { id, name, type, kind }. */
+/** For the crawler: the names of online-only events, each nested review or rating naming another item and each rating
+ *  outside its scale, at any depth; the business nodes at the top (orgs) and the businesses rated here (rated), as
+ *  { id, name, type, kind }. */
 export function reviewEventProblems(nodes) {
   const events = [],
     reviews = [],
     orgs = [],
     rated = [],
+    ratings = [],
     seen = new Set();
-  const walk = (o, d) => {
+  const walk = (o, d, owner) => {
     if (!o || typeof o !== "object" || d > 12 || seen.has(o)) return;
     seen.add(o);
-    if (Array.isArray(o)) return o.forEach(x => walk(x, d + 1));
-    const types = typesIn(o);
+    if (Array.isArray(o)) return o.forEach(x => walk(x, d + 1, owner));
+    const types = typesIn(o),
+      name = nameKey(o.name) ? o.name.trim() : owner;
+    const off = types.some(t => isA(t, "Rating")) && ratingOutOfRange(o);
+    if (off)
+      ratings.push(
+        `${name ? `“${name}”: ` : ""}ratingValue ${off.value} is outside ${off.worst} to ${off.best}${off.assumed ? ` (no ${off.bound}, so ${off.bound === "bestRating" ? 5 : 1})` : ""}`,
+      );
     if (types.some(t => isA(t, "Event")) && onlineOnly(o))
       events.push(typeof o.name === "string" && o.name.trim() ? o.name.trim() : "an event");
     if (types.some(isBusinessType)) {
@@ -199,8 +223,8 @@ export function reviewEventProblems(nodes) {
             `${k === "review" ? "a review" : "a rating"} in “${nameKey(o.name) ? o.name.trim() : types[0] || "an item"}” names “${other}”`,
           );
       }
-    Object.values(o).forEach(x => walk(x, d + 1));
+    Object.values(o).forEach(x => walk(x, d + 1, name));
   };
-  nodes.forEach(n => walk(n, 0));
-  return { events, reviews, orgs, rated };
+  nodes.forEach(n => walk(n, 0, ""));
+  return { events, reviews, orgs, rated, ratings };
 }

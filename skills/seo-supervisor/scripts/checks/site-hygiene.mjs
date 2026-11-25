@@ -53,6 +53,7 @@ export async function hygieneChecks(site, UA) {
       add("hidden-links", u, `${away.length} hidden link(s) to other sites, e.g. ${away[0]}`);
     if (h.schema.events.length) add("event-online", u, h.schema.events.map(e => `“${e}”`).join(", "));
     if (h.schema.reviews.length) add("review-target-conflict", u, h.schema.reviews.join("; "));
+    if (h.schema.ratings.length) add("rating-out-of-range", u, h.schema.ratings.join("; "));
     const self = [
       ...new Map(
         h.schema.rated.filter(x => ownId.has(x.id) || ownName.has(key(x.name))).map(x => [x.id || key(x.name), x]),

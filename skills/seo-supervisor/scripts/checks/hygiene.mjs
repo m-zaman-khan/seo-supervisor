@@ -50,6 +50,14 @@ export const CHECKS = {
     "A review or rating here sits inside an item, through its review or aggregateRating property, but also names a different item in itemReviewed. Google's review snippet guide says to leave itemReviewed out of a nested review, as the item it sits in is the one reviewed, and since 12 Nov 2025 it asks sites not to say what's reviewed in more than one way. With two answers Google can't tell which item the rating is for, so the stars may not show.",
     "Remove itemReviewed from the nested review or rating. If the review really is about another item, move it out into its own Review that names that item in itemReviewed.",
   ],
+  // From ratingOutOfRange in schema.mjs, which cites its source.
+  "rating-out-of-range": [
+    "SCHEMA-01",
+    "low",
+    n => `${n} page(s) give a rating outside its own scale`,
+    'A rating here has a ratingValue above its bestRating or below its worstRating. Google\'s review snippet guide says a number is read on a 5-point scale, 1 the lowest and 5 the highest, unless bestRating and worstRating set another one. So a 9 out of 10 marked up without bestRating is a 9 on a scale that stops at 5: it can\'t be read as meant, and the stars may not show. Fractions and percentages ("4/5", "80%") carry their own scale and aren\'t judged.',
+    'Give the scale the scores use: add bestRating (and worstRating, if it isn\'t 1) to each Rating and AggregateRating, from the same setting that shows the score on the page, such as `"bestRating": 10`. Or convert the scores to a 1 to 5 scale.',
+  ],
   // low: the only cost is that the stars don't show. The rule is cited at schema.mjs's reviewEventProblems.
   // https://developers.google.com/search/docs/appearance/structured-data/review-snippet
   "rating-self-serving": [
