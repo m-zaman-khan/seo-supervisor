@@ -821,6 +821,27 @@ test("unrenderedMarkup: Markdown and shortcodes left as text; brackets in ordina
     assert.equal(unrenderedMarkup(s), null, s);
 });
 
+test("unrenderedMarkup: Markdown headings, code fences and escaped HTML shown as text; tags named in a sentence don't count", () => {
+  for (const [s, hit] of [
+    ["Welcome ## Our services We fix boilers.", "## Our services We"],
+    ["## Über uns", "## Über uns"],
+    ["Run this: ```npm install``` and wait", "```"],
+    ["<p>Our engineers are Gas Safe registered.</p>", "<p>Our engineers are Gas Safe registered.</p>"],
+    ['Read <a href="/prices/">our prices</a>', '<a href="/prices/">our prices</a>'],
+    ['<div class="intro">Hello', '<div class="intro">'],
+  ])
+    assert.equal(unrenderedMarkup(s), hit, s);
+  assert.equal(unrenderedMarkup(`<p>${"word ".repeat(40)}</p>`).length, 80, "cut to 80 characters");
+  for (const s of [
+    "Add the <title> tag and one <h1> per page.",
+    "Use <p> for paragraphs and <br> sparingly.",
+    "Press # to repeat, or ## for the menu.",
+    "We're #1 in Leeds. C# and F# developers.",
+    "Ratings: 5 > 4 < 6",
+  ])
+    assert.equal(unrenderedMarkup(s), null, s);
+});
+
 async function crawlPages(pages, origin, files = {}) {
   const dir = tmp(),
     out = join(tmp(), "crawl.json");
@@ -950,6 +971,21 @@ test("placeholderText: mojibake and entities encoded twice; accented and right-t
     "Vietnamese: Ẫn, ã, Ã",
   ])
     assert.equal(placeholderText([], s, `<p>${s}</p>`), null, s);
+});
+
+test("crawler: escaped HTML and a Markdown heading are unrendered-markup; tags named in a sentence aren't", async () => {
+  const r = await crawlPages(
+    {
+      "/": doc("Boiler repairs in Leeds", "<div>&lt;p&gt;Gas Safe registered engineers.&lt;/p&gt;</div>"),
+      "/about/": doc("About us", "<p>## Our story</p><p>We started in 2009.</p>"),
+      "/guide/": doc("Writing good titles", "<p>Give each page one &lt;title&gt; and one &lt;h1&gt;.</p>"),
+    },
+    "https://www.northwind.test",
+  );
+  assert.deepEqual(evidenceOf(r, "unrendered-markup"), {
+    "/": "“<p>Gas Safe registered engineers.</p>”",
+    "/about/": "“## Our story We”",
+  });
 });
 
 test("crawler: mojibake and an entity encoded twice are placeholder-text; one encoded once isn't", async () => {

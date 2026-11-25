@@ -464,9 +464,9 @@ export const CHECKS = {
   "unrendered-markup": [
     "CONTENT-09",
     "medium",
-    n => `${n} page(s) show Markdown or shortcodes as plain text`,
-    'Formatting code reached the page as text: Markdown such as **bold** or [link text](address), or a WordPress-style shortcode such as [contact-form-7 id="12"] or [vc_row]. WordPress shows a shortcode whose plugin is gone as plain text, and Markdown shows as typed when the page skips the step that turns it into HTML. Visitors see the symbols, and the form, gallery or link that should be there is missing. The patterns are our own, and code samples in <pre> and <code> aren\'t read.',
-    "Turn the Markdown into HTML when the page is built, or put back the plugin or theme that handled the shortcode. If the shortcode belonged to a plugin you removed on purpose, take it out of the content (a search and replace over the posts finds every copy).",
+    n => `${n} page(s) show Markdown, HTML tags or shortcodes as plain text`,
+    'Formatting code reached the page as text: Markdown such as **bold**, [link text](address), a ## heading or a ``` code fence, HTML tags such as <p>…</p> or <a href="…">, or a WordPress-style shortcode such as [contact-form-7 id="12"] or [vc_row]. WordPress shows a shortcode whose plugin is gone as plain text, Markdown shows as typed when the page skips the step that turns it into HTML, and HTML shows as tags when the content is escaped before it\'s shown. Visitors see the symbols, and the heading, form, gallery or link that should be there is missing. A tag named in a sentence ("one <h1> per page") doesn\'t count. The patterns are our own, and code samples in <pre> and <code> aren\'t read.',
+    "Turn the Markdown into HTML when the page is built, or put back the plugin or theme that handled the shortcode. If the shortcode belonged to a plugin you removed on purpose, take it out of the content (a search and replace over the posts finds every copy). For HTML shown as tags, output the content field as HTML instead of escaping it, once it comes from a trusted editor or has been cleaned.",
   ],
   "doc-basics": [
     "REND-09",

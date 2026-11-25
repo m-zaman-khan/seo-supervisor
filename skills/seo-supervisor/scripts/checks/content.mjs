@@ -410,20 +410,25 @@ export function fakeContact(text, hrefs = []) {
 }
 export const PLACEHOLDER_IMG =
   /(?:^|\.)(?:placehold\.co|placehold\.it|placeholder\.com|dummyimage\.com|fakeimg\.pl|picsum\.photos|loremflickr\.com|lorempixel\.com|placekitten\.com|placeimg\.com)$/i;
-// Markdown (**bold**, [text](url)) and WordPress-style shortcodes left as text: with attributes, a closing tag, a page
-// builder's prefix or a common plugin's name. WordPress shows an unregistered shortcode as plain text.
+// Markdown (**bold**, [text](url), ## headings, ``` fences), HTML escaped into text, and WordPress-style shortcodes
+// left as text: with attributes, a closing tag, a page builder's prefix or a common plugin's name. WordPress shows an
+// unregistered shortcode as plain text. A tag named in a sentence ("one <h1> per page") has no attributes or closing
+// tag, so it doesn't count.
 // https://developer.wordpress.org/apis/shortcode/
 const MARKUP = new RegExp(
   [
     String.raw`\*\*[^\s*][^*]{0,60}?[^\s*]\*\*`,
     String.raw`!?\[[^\]]{1,80}\]\((?:https?:\/\/|\/|#)[^\s)]*\)`,
+    String.raw`(?:^|(?<=\s))#{2,6} [A-ZÀ-ÖØ-Þ]\S*(?: \S+){0,2}|\`\`\``,
+    String.raw`<(?<tag>p|div|span|strong|em|li|a|h[1-6]|blockquote|td)\b[^<>]{0,100}>[^<>]{1,200}<\/\k<tag>>`,
+    String.raw`<(?:a|img|div|span|p|iframe|section)\s+(?:href|src|class|style|id)\s*=\s*["'][^<>]{0,100}>`,
     String.raw`\[\/?(?:vc|et_pb|fusion|av|cs|ux|mk|tatsu)_[\w-]+(?:\s[^\]]{0,80})?\]`,
     String.raw`\[(?:contact-form-7|wpforms|gravityforms?|gallery|caption|embed|playlist|rev_slider|elementor-template|woocommerce_\w+)\b[^\]]{0,80}\]`,
     String.raw`\[[a-z][\w-]{1,40}\s+[a-z][\w-]*=(?:"[^"\]]*"|'[^'\]]*'|[^\s\]]+)[^\]]{0,80}\]`,
     String.raw`\[\/[a-z][\w-]{1,40}\]`,
   ].join("|"),
 );
-export const unrenderedMarkup = text => text.match(MARKUP)?.[0] ?? null;
+export const unrenderedMarkup = text => text.match(MARKUP)?.[0].slice(0, 80) ?? null;
 
 // ---------- claims ----------
 // One claim per sentence, the first kind that matches. Each pattern needs a figure, a trend or a named study, so
