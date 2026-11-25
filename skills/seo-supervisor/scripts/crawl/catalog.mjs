@@ -364,6 +364,14 @@ export const CHECKS = {
     "The canonical names a page that in turn names a third URL as its canonical, so the page named isn't the canonical by its own account. Google asks for the canonical page itself to carry a canonical to itself; with a chain it gets two answers and has to pick one.",
     "Point the canonical straight at the final URL: the page whose canonical names itself.",
   ],
+  // https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls
+  "link-to-noncanonical": [
+    "URL-04",
+    "low",
+    n => `${n} internal link target(s) name another page as their canonical`,
+    "These links go to pages whose canonical says another page is the one to show in search. Google asks sites to link to the canonical URL rather than a duplicate, so that links and canonicals agree on which URL to show. Links to filter, sort and later list pages are left out, since those are meant to canonicalize elsewhere.",
+    "Update the links to the canonical URL. If the linked page is meant to rank itself, fix its canonical instead.",
+  ],
   "breadcrumb-dead-level": [
     "URL-05",
     "high",

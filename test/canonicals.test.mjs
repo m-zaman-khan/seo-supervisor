@@ -156,3 +156,28 @@ test("a canonical naming a page whose own canonical names a third is a chain", a
   assert.deepEqual([f.rule, f.severity], ["URL-04", "low"]);
   assert.equal(f.evidence[0].detail, `${ORIGIN}/new/ → ${ORIGIN}/final/`);
 });
+
+test("an internal link to a page whose canonical names another page is listed once; filter, sort and later list pages aren't", async () => {
+  const r = await crawlSite(
+    {
+      "/": page("Boiler repairs and servicing in Leeds", {
+        head: canonical("/"),
+        body: links(["/old/", "/about/", "/shop/?sort=price", "/blog/", "/blog/page/2/"]),
+      }),
+      "/about/": page("About our Leeds heating engineers", { head: canonical("/about/"), body: links(["/old/"]) }),
+      "/old/": page("Boiler servicing, old guide", { head: canonical("/new/") }),
+      "/new/": page("Boiler servicing guide", { head: canonical("/new/") }),
+      "/shop/": page("Shop boilers and radiators", { head: canonical("/shop/") }),
+      "/shop/?sort=price": page("Shop boilers and radiators", { head: canonical("/shop/") }),
+      "/blog/": page("Heating advice from our engineers", { head: canonical("/blog/") }),
+      "/blog/page/2/": page("Heating advice from our engineers", { head: canonical("/blog/") }),
+    },
+    { args: ["--include-query"] },
+  );
+  const f = findingOf(r, "link-to-noncanonical");
+  assert.deepEqual([f?.rule, f?.severity], ["URL-04", "low"]);
+  assert.deepEqual(
+    f.evidence.map(e => [where(e), e.detail.replace(/https?:\/\/[^/]+/g, "")]),
+    [["/", "links to /old/, whose canonical is /new/"]],
+  );
+});

@@ -221,7 +221,8 @@ export function checkPages(site) {
   const localBusiness = () => (localJudged === undefined ? (localJudged = judgeLocal(htmlPages, shows)) : localJudged);
   // A dev server often skips compression and cache validators that the host or CDN adds in production.
   const live = !devServer(START);
-  const series = new Map(); // a paginated list's first page -> page number -> crawled URL
+  const series = new Map(), // a paginated list's first page -> page number -> crawled URL
+    nonCanonical = new Set();
   for (const p of htmlPages) {
     const q = pageOf(p.finalUrl);
     if (q) (series.get(q.first) || series.set(q.first, new Map()).get(q.first)).set(q.n, p.finalUrl);
@@ -501,6 +502,21 @@ export function checkPages(site) {
       .map(l => l.href)
       .filter(h => /^http:\/\//i.test(h || "") && ownHosts.has(bareHost(urlOr(h)?.hostname || "")));
     if (insecure.length) add("link-http", u, `${insecure.length} link(s), e.g. ${insecure[0]}`);
+    // Filter, sort and later list pages are meant to canonicalize elsewhere and still be linked.
+    for (const l of p.links) {
+      const t = pages.get(l.url),
+        c =
+          t?.html &&
+          !(t.chain?.length > 1) &&
+          !new URL(l.url).search &&
+          !pageOf(l.url) &&
+          !sitewide.oneUrl.has(t) &&
+          canonicalElsewhere(t);
+      if (c && !nonCanonical.has(l.url)) {
+        nonCanonical.add(l.url);
+        add("link-to-noncanonical", u, `links to ${l.url}, whose canonical is ${c}`);
+      }
+    }
     if (smSet.size && !smSet.has(p.url) && !smSet.has(u)) add("missing-from-sitemap", u);
     for (const b of p.crumbs.slice(0, -1)) {
       const t = pages.get(clean(toCrawl(b)));
