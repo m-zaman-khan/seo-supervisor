@@ -62,6 +62,14 @@ test("outside: our scripts with --yes ask, the same commands without it are allo
   allows(bash(`${S}/seo-crawl.mjs http://localhost:3000 --out seo-audit/seo-crawl.json`));
 });
 
+test("outside: old-urls --common-crawl asks, since it sends the domain to Common Crawl; its other sources don't", () => {
+  assert.match(
+    check(bash(`${S}/old-urls.mjs --site https://x.com --common-crawl`)).reason,
+    /Common Crawl \(index\.commoncrawl\.org\)/,
+  );
+  allows(bash(`${S}/old-urls.mjs --site https://x.com --sitemap --google --ga4 123`));
+});
+
 test("outside: log-scan --verify-ips, schema-check --allow-remote and a crawl with --outside", () => {
   asks(bash(`${S}/log-scan.mjs --log access.log --verify-ips`), "outside");
   asks(bash(`${S}/log-scan.mjs --verify-ips --log access.log`), "outside");

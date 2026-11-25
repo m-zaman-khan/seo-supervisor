@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @ts-check
-// The old site's URL list for seo-crawl.mjs --urls, from Search Console, the old sitemaps, a Pages export, the logs
-// or an old crawl.
+// The old site's URL list for seo-crawl.mjs --urls, from Search Console, GA4, the old sitemaps, a Pages export, the
+// logs, an old crawl or, as a last resort, Common Crawl.
 import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -17,18 +17,36 @@ import { findSitemaps } from "./checks/sitemap.mjs";
 import { FILE, PROBE, parseLogLines } from "./log-scan.mjs";
 import { VERSION } from "./update-check.mjs";
 import { crawlSuggester } from "./lib/suggest.mjs";
-import { bare, daysOf, pagePath, periodOf, readRows, refused, searchConsole } from "./google/search-console.mjs";
+import { siteUrls } from "./commoncrawl.mjs";
+import { GA, SCOPES, explain, session, whoOf } from "./google/session.mjs";
+import {
+  bare,
+  daysAgo,
+  daysOf,
+  pagePath,
+  periodOf,
+  readRows,
+  refused,
+  searchConsole,
+} from "./google/search-console.mjs";
 
 const UA = "seo-supervisor-crawler/" + VERSION;
-const USAGE = `usage: node old-urls.mjs --site https://www.example.com [--google [--days 480]] [--sitemap [<url>]]
-         [--pages Pages.csv] [--logs access.log] [--crawl old-seo-crawl.json]
-         [--suggest seo-audit/seo-crawl.json] [--out seo-audit/old-urls.csv]
+const GA_API = {
+  name: "Google Analytics Data API",
+  where: "Google Analytics → Admin → Property access management",
+};
+const USAGE = `usage: node old-urls.mjs --site https://www.example.com [--google [--days 480]] [--ga4 <id>]
+         [--sitemap [<url>]] [--pages Pages.csv] [--logs access.log] [--crawl old-seo-crawl.json]
+         [--common-crawl] [--suggest seo-audit/seo-crawl.json] [--out seo-audit/old-urls.csv]
 
-The old site's addresses, most clicked first, as a CSV for seo-crawl.mjs --urls (old,new,clicks).
+The old site's addresses, most clicked first, as a CSV for seo-crawl.mjs --urls (old,new,clicks,
+and sessions with --ga4).
 Fill in the new column to make it a redirect map. Give one source or more:
   --google           Search Console's pages for the last 16 months, with their clicks (sign in
                      first: node google.mjs connect)
-  --days <n>         with --google, fewer days than 480
+  --days <n>         with --google or --ga4, fewer days than 480
+  --ga4 <id>         the landing pages of the old site's visits in Google Analytics 4, from every
+                     channel, with their sessions (the property ID: node google.mjs status)
   --sitemap [<url>]  every address in the old sitemaps: robots.txt's Sitemap: lines, else
                      /sitemap.xml, or the sitemap named. If a sitemap file won't load, what did
                      load is written, the list is said to be incomplete, and it exits 1
@@ -39,8 +57,11 @@ Fill in the new column to make it a redirect map. Give one source or more:
                      stylesheets and scripts they load or link (a move redirects those too), the
                      addresses that redirected there, and WordPress's /?p=N shortlinks, each with
                      where the old site sent it as its new address (change it where that page moved)
-  --site <address>   the old site: needed for --google, --sitemap and --logs; with --pages or
-                     --crawl, only its addresses are kept
+  --common-crawl     a last resort, used only when the other sources found nothing: the old
+                     site's addresses in Common Crawl's newest crawls. This sends the domain name
+                     to Common Crawl (index.commoncrawl.org), and its list is only part of a site
+  --site <address>   the old site: needed for --google, --ga4, --sitemap, --logs and
+                     --common-crawl; with --pages or --crawl, only its addresses are kept
   --suggest <file>   the new site's crawl: each old URL with no new address gets "suggested: " and
                      the new page whose address and title share most of its words (our own guess).
                      seo-crawl.mjs --urls skips a suggested URL until you delete "suggested: "
@@ -55,18 +76,21 @@ const fileWhy = f =>
       ? "an HTML page"
       : `not valid XML: ${f.invalid}`;
 
-/** rows: { url, clicks, to?, suggested? }, most clicked first, one per host and path (www and http variants as one);
- * to is the new address an old crawl gave, and suggested the new crawl's guess where there's none. incomplete says why
- * the sitemaps don't cover the old site, or is null.
- * @param {{ site?: string | null, google?: boolean, days?: number | string, sitemap?: string | boolean | null, pages?: string | null, logs?: string[], crawl?: string | null, suggest?: string | null, home?: string, endpoints?: any, pageSize?: number }} o */
+/** rows: { url, clicks, sessions, to?, suggested }, most clicked first, one per host and path (www and http variants
+ * as one); sessions come from GA4, to is the new address an old crawl gave, and suggested the new crawl's guess where
+ * there's none. incomplete says why the sitemaps don't cover the old site, or is null.
+ * @param {{ site?: string | null, google?: boolean, days?: number | string, ga4?: string | null, sitemap?: string | boolean | null, pages?: string | null, logs?: string[], crawl?: string | null, commonCrawl?: boolean, cc?: any, suggest?: string | null, home?: string, endpoints?: any, pageSize?: number }} o */
 export async function oldUrlList({
   site = null,
   google = false,
   days = 480,
+  ga4 = null,
   sitemap = null,
   pages = null,
   logs = [],
   crawl = null,
+  commonCrawl = false,
+  cc = {},
   suggest = null,
   home,
   endpoints,
@@ -75,9 +99,9 @@ export async function oldUrlList({
   const host = site ? new URL(site).hostname : null,
     byPath = new Map(),
     notes = [],
-    counts = { google: 0, sitemap: 0, pages: 0, logs: 0, crawl: 0, files: 0 };
-  // Variants of one page add up within a source; across sources the larger count stands.
-  const put = (u, clicks, from, to = null) => {
+    counts = { google: 0, ga4: 0, sitemap: 0, pages: 0, logs: 0, crawl: 0, files: 0, commoncrawl: 0 };
+  // Variants of one page add up within a source; across sources the larger count stands. Sessions come from GA4 only.
+  const put = (u, clicks, from, to = null, sessions = null) => {
     let x;
     try {
       x = new URL(u);
@@ -89,13 +113,13 @@ export async function oldUrlList({
     const key = bare(x.hostname) + path,
       had = byPath.get(key);
     if (!had) {
-      byPath.set(key, { url: x.origin + path, clicks, from, to });
+      byPath.set(key, { url: x.origin + path, clicks, sessions, from, to });
       counts[from]++;
       return true;
-      return true;
-    } else if (clicks != null)
-      had.clicks = had.from === from ? (had.clicks ?? 0) + clicks : Math.max(had.clicks ?? 0, clicks);
-    if (had && to) had.to ??= to;
+    }
+    if (clicks != null) had.clicks = had.from === from ? (had.clicks ?? 0) + clicks : Math.max(had.clicks ?? 0, clicks);
+    if (sessions != null) had.sessions = (had.sessions ?? 0) + sessions;
+    if (to) had.to ??= to;
   };
   const readCrawl = (file, flag, which) => {
     let c = null;
@@ -123,6 +147,45 @@ export async function oldUrlList({
       throw refused(e, sc.explain(e));
     }
     for (const r of rows) put(r.keys[0], r.clicks, "google");
+  }
+  // Every channel: bookmarks and other sites' links bring visitors to old URLs too. GA4 gives the host and path only.
+  // https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes#prepare-url-mapping
+  // https://developers.google.com/analytics/devguides/reporting/data/v1/api-schema
+  if (ga4) {
+    days = daysOf(days, "old-urls");
+    const g = session({ home, endpoints }),
+      s = g.store(),
+      prop = String(ga4).replace(/^properties\//, "");
+    if (!(s.scope || SCOPES.join(" ")).includes(GA))
+      throw new Fail(
+        "old-urls: Google Analytics wasn't included when you signed in. Run node google.mjs connect again and leave the Google Analytics box ticked.",
+      );
+    if (!/^\d+$/.test(prop))
+      throw new Fail(
+        `old-urls: --ga4 needs the GA4 property's ID, a number (node google.mjs status lists them; got ${ga4}).`,
+      );
+    let rep;
+    try {
+      rep = await g.call(`${g.E.analyticsData}/properties/${prop}:runReport`, {
+        dateRanges: [{ startDate: daysAgo(days), endDate: daysAgo(1) }],
+        dimensions: [{ name: "hostName" }, { name: "landingPagePlusQueryString" }],
+        metrics: [{ name: "sessions" }],
+        orderBys: [{ metric: { metricName: "sessions" }, desc: true }],
+        limit: 25000,
+      });
+    } catch (e) {
+      throw refused(e, explain(e, `Google Analytics property ${prop}`, GA_API, whoOf(s)));
+    }
+    const scheme = new URL(site).protocol;
+    for (const r of rep.rows || []) {
+      const [h, p] = (r.dimensionValues || []).map(v => v?.value);
+      if (h && p?.startsWith("/"))
+        put(`${scheme}//${h}${p}`, null, "ga4", null, Number(r.metricValues?.[0]?.value) || 0);
+    }
+    if (rep.rowCount > 25000)
+      notes.push(
+        `Google Analytics has ${rep.rowCount} landing pages for the period; only the 25,000 most visited were read.`,
+      );
   }
   if (pages) {
     const rows = parseCsv(readFileSync(pages, "utf8")).map(r => Object.values(r));
@@ -223,11 +286,30 @@ export async function oldUrlList({
     if (why.length)
       incomplete = `The old sitemaps didn't all load: ${why.join("; ")}. So this list is missing their addresses and doesn't cover the whole old site. Fix the sitemap, or name one that loads with --sitemap <url>, or add --google or --pages.`;
   }
+  if (commonCrawl && byPath.size)
+    notes.push(
+      `Common Crawl wasn't asked: the other sources found ${byPath.size} old URLs, and it's only a last resort.`,
+    );
+  else if (commonCrawl) {
+    const r = await siteUrls(site, cc);
+    for (const u of r.urls) put(u, null, "commoncrawl");
+    notes.push(...r.notes);
+    if (r.crawl)
+      notes.push(
+        `Common Crawl's ${r.crawl} crawl had ${counts.commoncrawl} of the old site's addresses${r.capped ? " in the first index lines read" : ""}. Its crawler saves only part of a site, so this list isn't the whole old site.`,
+      );
+  }
   let pick = /** @type {(old: string) => string | null} */ (() => null);
   if (suggest) pick = crawlSuggester(readCrawl(suggest, "--suggest", "the new site's"));
   const rows = [...byPath.values()]
-    .sort((a, b) => (b.clicks ?? -1) - (a.clicks ?? -1))
-    .map(({ url, clicks, to }) => ({ url, clicks, ...(to ? { to } : {}), suggested: to ? null : pick(url) }));
+    .sort((a, b) => (b.clicks ?? -1) - (a.clicks ?? -1) || (b.sessions ?? -1) - (a.sessions ?? -1))
+    .map(({ url, clicks, sessions, to }) => ({
+      url,
+      clicks,
+      sessions,
+      ...(to ? { to } : {}),
+      suggested: to ? null : pick(url),
+    }));
   if (rows.length > 1000)
     notes.push(
       "seo-crawl.mjs tests up to 2,000 addresses: the first 1,000 old URLs here, each with and without its trailing slash (2,000 with --old-origin). They're sorted by clicks, so the most clicked come first.",
@@ -238,14 +320,21 @@ export async function oldUrlList({
 const cell = s => (/[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 // The old site's own redirect target wins over a suggestion.
 const newOf = r => r.to ?? (r.suggested ? `suggested: ${r.suggested}` : "");
-export const csvOf = rows =>
-  ["old,new,clicks", ...rows.map(r => `${cell(r.url)},${cell(newOf(r))},${r.clicks ?? ""}`)].join("\n") + "\n";
+export const csvOf = rows => {
+  const ga = rows.some(r => r.sessions != null);
+  return (
+    [
+      ga ? "old,new,clicks,sessions" : "old,new,clicks",
+      ...rows.map(r => `${cell(r.url)},${cell(newOf(r))},${r.clicks ?? ""}${ga ? `,${r.sessions ?? ""}` : ""}`),
+    ].join("\n") + "\n"
+  );
+};
 
 if (isMain(import.meta.url))
   await runMain(async () => {
     const a = parseArgs(process.argv.slice(2), {
-      flags: ["site", "days", "sitemap", "pages", "crawl", "suggest", "out"],
-      booleans: ["google"],
+      flags: ["site", "days", "ga4", "sitemap", "pages", "crawl", "suggest", "out"],
+      booleans: ["google", "common-crawl"],
       lists: ["logs"],
       positionals: 0,
       usage: USAGE,
@@ -255,20 +344,19 @@ if (isMain(import.meta.url))
       web = site && URL.canParse(site) && /^https?:$/.test(new URL(site).protocol),
       logs = a.logs || [];
     if (logs.some(v => typeof v !== "string")) throw new Fail(USAGE);
-    if (
-      !(a.google || a.sitemap || str("pages") || str("crawl") || logs.length) ||
-      ((a.google || a.sitemap || logs.length || site) && !web)
-    )
-      throw new Fail(USAGE);
+    const online = a.google || "ga4" in a || a.sitemap || a["common-crawl"] || logs.length;
+    if (!(online || str("pages") || str("crawl")) || ((online || site) && !web)) throw new Fail(USAGE);
     warnProxy();
     const r = await oldUrlList({
       site,
       google: !!a.google,
       days: a.days ?? 480,
+      ga4: str("ga4"),
       sitemap: a.sitemap ?? null,
       pages: str("pages"),
       logs,
       crawl: str("crawl"),
+      commonCrawl: !!a["common-crawl"],
       suggest: str("suggest"),
     });
     const out = resolve(str("out") || "seo-audit/old-urls.csv");
@@ -276,10 +364,12 @@ if (isMain(import.meta.url))
     writeFileSync(out, csvOf(r.rows));
     const from = [
       a.google && `Search Console ${r.counts.google}`,
+      str("ga4") && `GA4 ${r.counts.ga4}`,
       str("pages") && `the Pages export ${r.counts.pages}`,
       logs.length && `the server logs ${r.counts.logs}`,
       str("crawl") && `the old crawl ${r.counts.crawl}${r.counts.files ? `, ${r.counts.files} of them files` : ""}`,
       a.sitemap && `the sitemaps ${r.counts.sitemap}${r.incomplete ? "" : ", every sitemap file loaded"}`,
+      a["common-crawl"] && `Common Crawl ${r.counts.commoncrawl}`,
     ].filter(Boolean);
     const sug = str("suggest") ? `, ${r.rows.filter(x => x.suggested).length} with a suggested new URL` : "";
     console.log(`old-urls: ${r.rows.length} old URLs (${from.join("; ")})${sug} · wrote ${out}`);

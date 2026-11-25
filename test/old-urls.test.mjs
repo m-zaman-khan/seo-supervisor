@@ -6,15 +6,16 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { serve } from "./serve.mjs";
 import { SCRIPTS, node, tmp } from "./helpers.mjs";
-import { oldUrlList } from "../skills/seo-supervisor/scripts/old-urls.mjs";
+import { csvOf, oldUrlList } from "../skills/seo-supervisor/scripts/old-urls.mjs";
 import { parseCsv } from "../skills/seo-supervisor/scripts/lib/csv.mjs";
 
 const CLI = join(SCRIPTS, "old-urls.mjs"),
   SITE = "https://www.example.com";
 const day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
 
-// A local fake Search Console answering the page rows given, in pages of rowLimit.
-async function fakeGoogle(rows) {
+// A local fake Search Console answering the page rows given, in pages of rowLimit; ga4 rows are GA4's
+// [host, landing page, sessions] for property 123.
+async function fakeGoogle(rows, ga4 = []) {
   const hits = [];
   const routes = {
     "POST /token": () => [200, { access_token: "fresh", expires_in: 3599 }],
@@ -25,6 +26,16 @@ async function fakeGoogle(rows) {
     "POST /webmasters/v3/sites/sc-domain:example.com/searchAnalytics/query": ({ body }) => [
       200,
       { rows: rows.slice(body.startRow, body.startRow + body.rowLimit) },
+    ],
+    "POST /v1beta/properties/123:runReport": () => [
+      200,
+      {
+        rowCount: ga4.length,
+        rows: ga4.map(([h, p, n]) => ({
+          dimensionValues: [{ value: h }, { value: p }],
+          metricValues: [{ value: String(n) }],
+        })),
+      },
     ],
   };
   const server = createServer((req, res) => {
@@ -45,7 +56,7 @@ async function fakeGoogle(rows) {
   const base = `http://127.0.0.1:${/** @type {any} */ (server.address()).port}`;
   return {
     hits,
-    endpoints: { token: base + "/token", searchConsole: base + "/webmasters/v3" },
+    endpoints: { token: base + "/token", searchConsole: base + "/webmasters/v3", analyticsData: base + "/v1beta" },
     close: () =>
       new Promise(c => {
         server.closeAllConnections();
@@ -53,7 +64,9 @@ async function fakeGoogle(rows) {
       }),
   };
 }
-function signedIn() {
+const GA_SCOPE =
+  "https://www.googleapis.com/auth/webmasters.readonly https://www.googleapis.com/auth/analytics.readonly";
+function signedIn(scope = "https://www.googleapis.com/auth/webmasters.readonly") {
   const home = tmp();
   mkdirSync(join(home, ".seo-supervisor"), { recursive: true });
   writeFileSync(
@@ -64,7 +77,7 @@ function signedIn() {
       access_token: "fresh",
       refresh_token: "r1",
       expires_at: Date.now() + 3600e3,
-      scope: "https://www.googleapis.com/auth/webmasters.readonly",
+      scope,
     }),
   );
   return home;
@@ -384,6 +397,117 @@ test("--crawl adds the old site's crawled pages and the files they load or link,
   );
 });
 
+test("--ga4 adds the old host's GA4 landing pages from every channel, by sessions after the clicked pages", async () => {
+  const g = await fakeGoogle(
+    [row("https://www.example.com/a/", 5)],
+    [
+      ["www.example.com", "/b/?utm_source=x", 40],
+      ["example.com", "/a/", 9],
+      ["new.example", "/c/", 99],
+      ["www.example.com", "(not set)", 3],
+    ],
+  );
+  try {
+    const r = await oldUrlList({
+      site: SITE,
+      google: true,
+      ga4: "123",
+      home: signedIn(GA_SCOPE),
+      endpoints: g.endpoints,
+    });
+    assert.deepEqual(
+      r.rows.map(x => [x.url, x.clicks, x.sessions]),
+      [
+        ["https://www.example.com/a/", 5, 9],
+        ["https://www.example.com/b/", null, 40],
+      ],
+    );
+    const body = g.hits.find(h => h.path.endsWith(":runReport")).body;
+    assert.deepEqual(
+      [
+        body.dimensions.map(d => d.name),
+        body.metrics.map(m => m.name),
+        body.dimensionFilter,
+        body.dateRanges[0].endDate,
+      ],
+      [["hostName", "landingPagePlusQueryString"], ["sessions"], undefined, day(1)],
+      "every channel, to yesterday",
+    );
+    assert.equal(r.counts.ga4, 1);
+    assert.match(csvOf(r.rows), /^old,new,clicks,sessions\nhttps:\/\/www\.example\.com\/a\/,,5,9\n/);
+    await assert.rejects(
+      oldUrlList({ site: SITE, ga4: "123", home: signedIn(), endpoints: g.endpoints }),
+      /Google Analytics wasn't included when you signed in/,
+    );
+  } finally {
+    await g.close();
+  }
+  assert.doesNotMatch(csvOf([{ url: SITE + "/a/", clicks: 2 }]), /sessions/, "no GA4, no sessions column");
+});
+
+// A local Common Crawl index: three crawls, newest first; index answers by crawl id (404: no captures).
+async function fakeCommonCrawl(index) {
+  const hits = [];
+  const server = createServer((req, res) => {
+    const u = new URL(req.url, "http://x");
+    hits.push(u.pathname + u.search);
+    if (u.pathname === "/collinfo.json")
+      return res.writeHead(200, { "content-type": "application/json" }).end(
+        JSON.stringify(
+          ["CC-MAIN-2026-47", "CC-MAIN-2026-43", "CC-MAIN-2026-39"].map(id => ({
+            id,
+            name: id.slice(8),
+            "cdx-api": `${base}/${id}-index`,
+          })),
+        ),
+      );
+    const lines = index[u.pathname.slice(1, -6)];
+    if (!lines) return res.writeHead(404).end();
+    res.writeHead(200, { "content-type": "text/x-ndjson" }).end(lines.map(l => JSON.stringify(l)).join("\n") + "\n");
+  });
+  await new Promise(ok => server.listen(0, "127.0.0.1", () => ok(undefined)));
+  const base = `http://127.0.0.1:${/** @type {any} */ (server.address()).port}`;
+  return { hits, cc: { collinfo: base + "/collinfo.json", pause: 0 }, close: () => new Promise(c => server.close(c)) };
+}
+
+test("--common-crawl is a last resort: asked only when the other sources found nothing, newest crawl first", async () => {
+  const s = await fakeCommonCrawl({
+    "CC-MAIN-2026-43": [
+      { url: "https://www.example.com/a/", status: "200" },
+      { url: "https://example.com/docs/b.pdf", status: "301" },
+      { url: "https://www.example.com/x", status: "404" },
+      { url: "https://blog.example.com/c", status: "200" },
+    ],
+  });
+  try {
+    const r = await oldUrlList({ site: SITE, commonCrawl: true, cc: s.cc });
+    assert.deepEqual(
+      r.rows.map(x => x.url),
+      ["https://www.example.com/a/", "https://example.com/docs/b.pdf"],
+    );
+    assert.deepEqual(
+      s.hits.map(h => h.split("?")[0]),
+      ["/collinfo.json", "/CC-MAIN-2026-47-index", "/CC-MAIN-2026-43-index"],
+      "stops at the first crawl with captures",
+    );
+    const q = new URLSearchParams(s.hits[1].split("?")[1]);
+    assert.deepEqual([q.get("url"), q.get("matchType"), q.get("output")], ["example.com", "domain", "json"]);
+    assert.ok(
+      r.notes.some(n => /Common Crawl's 2026-43/.test(n) && /isn't the whole old site/.test(n)),
+      r.notes.join("\n"),
+    );
+
+    const dir = tmp();
+    writeFileSync(join(dir, "Pages.csv"), "Top pages,Clicks\nhttps://www.example.com/kept/,3\n");
+    const asked = s.hits.length,
+      other = await oldUrlList({ site: SITE, pages: join(dir, "Pages.csv"), commonCrawl: true, cc: s.cc });
+    assert.equal(s.hits.length, asked, "not asked");
+    assert.ok(other.notes.some(n => /Common Crawl wasn't asked/.test(n)));
+  } finally {
+    await s.close();
+  }
+});
+
 test("old-urls needs a source, and --site for Search Console, the sitemaps and the logs", async () => {
   for (const args of [
     [],
@@ -391,6 +515,8 @@ test("old-urls needs a source, and --site for Search Console, the sitemaps and t
     ["--google"],
     ["--sitemap"],
     ["--logs", "access.log"],
+    ["--ga4", "123"],
+    ["--common-crawl"],
     ["--site", "example.com", "--google"],
   ])
     await assert.rejects(

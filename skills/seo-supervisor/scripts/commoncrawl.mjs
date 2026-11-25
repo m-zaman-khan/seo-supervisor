@@ -203,6 +203,62 @@ export async function domainRank(site, { graphinfo = GRAPHINFO, graph = GRAPH, c
   return { release: g.id, domain, checked, found: false, capped, scanned, domains, readMB: Math.round(bytes / MB) };
 }
 
+// The site's addresses in Common Crawl's newest crawls, for old-urls.mjs: up to `crawls` crawls, newest first, one
+// request at a time, 1 s apart, stopping at the first that has any or at a busy answer. Pages and files that answered
+// 200, 301 or 308 when they were saved, `limit` index lines at most.
+export async function siteUrls(site, { collinfo = COLLINFO, crawls = 3, limit = 5000, pause = 1000 } = {}) {
+  const host = bare(new URL(site).hostname),
+    notes = [],
+    tried = [];
+  let list;
+  try {
+    const r = await get(collinfo, CAP.list);
+    list = r.status === 200 && r.body ? JSON.parse(/** @type {any} */ (r.body)) : null;
+    if (!Array.isArray(list)) throw new Error(`its list of crawls answered ${r.status}`);
+  } catch (e) {
+    notes.push(`Couldn't read Common Crawl's list of crawls (${why(e)}), so it wasn't asked.`);
+    return { urls: [], crawl: null, capped: false, notes };
+  }
+  // The list could point the index anywhere; only collinfo.json's own host is trusted.
+  const own = new URL(collinfo).origin,
+    usable = list.filter(
+      c => typeof c?.["cdx-api"] === "string" && URL.canParse(c["cdx-api"]) && new URL(c["cdx-api"]).origin === own,
+    );
+  for (const c of usable.slice(0, crawls)) {
+    if (tried.length) await sleep(pause);
+    const name = typeof c.name === "string" ? c.name : String(c.id);
+    tried.push(name);
+    let r;
+    try {
+      const q = { url: host, matchType: "domain", fl: "url,status", limit: String(limit), output: "json" };
+      r = await get(`${c["cdx-api"]}?${new URLSearchParams(q)}`, 4 * MB);
+    } catch (e) {
+      notes.push(`Couldn't ask Common Crawl's index (${why(e)}).`);
+      break;
+    }
+    if (r.status === 404) continue; // no captures in this crawl
+    if (BUSY.has(r.status)) {
+      notes.push(
+        `Common Crawl's index server is busy (it answered ${r.status}), so it wasn't asked further. Try again later.`,
+      );
+      break;
+    }
+    if (r.status !== 200 || !r.body) {
+      notes.push(
+        `Common Crawl's index answered ${r.status}${r.status === 200 ? " with more than 4 MB" : ""} for ${name}.`,
+      );
+      break;
+    }
+    const lines = jsonLines(r.body),
+      urls = [
+        ...new Set(lines.filter(x => /^(200|301|308)$/.test(x.status) && typeof x.url === "string").map(x => x.url)),
+      ];
+    if (urls.length) return { urls, crawl: name, capped: lines.length >= limit, notes };
+  }
+  if (!notes.length) notes.push(`Common Crawl's newest crawls (${tried.join(", ")}) have none of ${host}'s addresses.`);
+  return { urls: [], crawl: null, capped: false, notes };
+}
+
 // pages are known linking pages. collinfo, data and pause are for tests.
 export async function commonCrawl(site, pages, { collinfo = COLLINFO, data = DATA, pause = 1000 } = {}) {
   const notes = [],

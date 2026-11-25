@@ -645,6 +645,9 @@ const OUTSIDE = {
   rdap: a => yes(a) && "This sends the domain names to IANA and to each domain's registry.",
   osm: a => yes(a) && "This sends the business's address to OpenStreetMap, and asks for similar businesses nearby.",
   commoncrawl: a => yes(a) && "This downloads data about links to the site from Common Crawl.",
+  "old-urls": a =>
+    a.includes("--common-crawl") &&
+    "This sends the old site's domain name to Common Crawl (index.commoncrawl.org), to list the addresses it saved.",
   backlinks: a => yes(a) && "This visits up to 100 pages on other people's websites. Those sites see the visits.",
   "rival-sitemap": a => yes(a) && "This reads a competitor's robots.txt and sitemaps. That site sees the visits.",
   "google-updates": a => yes(a) && "This reads Google's public Search Status Dashboard over the internet.",
