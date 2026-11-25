@@ -195,6 +195,7 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
       ua = UA,
       accept = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       max = PAGE_MAX,
+      lang = /** @type {string | undefined} */ (undefined),
     } = {},
   ) {
     if (!manual) return follow(url, ua);
@@ -206,7 +207,7 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
         const t = performance.now(); // time to the response headers, in ms
         const res = await request(url, {
           redirect: "manual",
-          headers: withSite(url, { "user-agent": ua, accept }),
+          headers: withSite(url, { "user-agent": ua, accept, ...(lang ? { "accept-language": lang } : {}) }),
           signal: AbortSignal.timeout(20000),
         });
         if ((res.status === 429 || (res.status === 503 && own)) && !waited) {
@@ -257,14 +258,14 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
   // for pages and 5 for robots.txt, so seo-crawl.mjs passes 5 there.
   // https://developers.google.com/search/docs/crawling-indexing/http-network-errors
   // https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt
-  async function follow(url, ua, hops = 10) {
+  async function follow(url, ua, hops = 10, lang = undefined) {
     const chain = [];
     let cur = url,
       why = await offLimits(cur),
       last = null;
     if (why) return { status: 0, error: why, chain, finalUrl: cur, headers: new Headers(), ct: "", body: "" };
     for (let i = 0; i <= hops; i++) {
-      const r = await get(cur, { ua });
+      const r = await get(cur, { ua, lang });
       if (r.refused) {
         blocked.set(cur, r.error);
         return last ? { ...last, chain, finalUrl: chain.at(-1).url } : { ...r, chain, finalUrl: cur };

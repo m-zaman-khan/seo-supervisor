@@ -104,6 +104,14 @@ export const CHECKS = {
     "The widget translates the page in the visitor's browser, on the same URL, after they pick a language. Google indexes the text the page shows and recommends a separate URL for each language version, so search engines see only the original language and the translations never appear in search.",
     "For languages that matter, publish translated pages on their own URLs (`/de/`, `de.example.com`) linked with hreflang. Keep the widget only as an extra for the other languages.",
   ],
+  // Raised by checks/bots.mjs compareLanguages.
+  "lang-redirect": [
+    "META-08",
+    "medium",
+    n => `${n} page(s) redirect or switch language by the visitor's browser language`,
+    "Asked twice with a different Accept-Language header, the language a browser says its user reads, these pages went to different addresses or answered in different languages. Google advises against redirecting by a guessed language: Googlebot sends no Accept-Language and usually crawls from the US, so it may only ever reach one version, and visitors can't get to the others. A page that changes its language on the same address shows Google only one of them.",
+    "Give every visitor the address they asked for, with each language on its own URL linked by hreflang. To help visitors find their language, show a banner or a language menu instead of redirecting. A home page that has to pick a language for the visitor can redirect if hreflang lists it as x-default.",
+  ],
   "inlanguage-mismatch": [
     "META-08",
     "low",

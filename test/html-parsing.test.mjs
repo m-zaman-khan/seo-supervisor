@@ -89,7 +89,7 @@ test("the page modules read attributes alike: decoded, the first one wins, a val
   assert.deepEqual(a.unnamedFields, ['<input type="text">'], "a title of only &nbsp; is no name");
 });
 
-test("readLight: the title, canonical, Google's robots rules, words and hreflang, as analyze reads them", () => {
+test("readLight: the title, lang, canonical, Google's robots rules, words and hreflang, as analyze reads them", () => {
   const html = page(
     `<title>Prices &ndash; Acme</title><link rel=canonical href="/prices/"><link rel="alternate" hreflang="de" href="https://site.example/de/preise/"><meta name="googlebot" content="nofollow">`,
     `<main><h1>Prices</h1><p>Fixed prices for every repair, agreed before the work starts.</p></main><script>var x = "not words";</script>`,
@@ -102,6 +102,7 @@ test("readLight: the title, canonical, Google's robots rules, words and hreflang
     full = read(html, "https://site.example/prices/?a=1", headers);
   assert.deepEqual(light, {
     title: "Prices – Acme",
+    lang: full.lang,
     canonical: "https://site.example/prices/",
     robots: ["nofollow", "noarchive"],
     words: full.words,

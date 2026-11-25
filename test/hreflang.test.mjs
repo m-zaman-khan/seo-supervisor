@@ -114,7 +114,7 @@ test("hreflang pointing at a noindex, non-canonical or broken URL is flagged", (
 // ---------- language checks over the crawl ----------
 // Pages ({ "/path/": html }) crawled as https://example.com; sitemap: the <url> entries of /sitemap.xml, listed in
 // robots.txt.
-async function crawl(pages, { sitemap, headers } = {}) {
+async function crawl(pages, { sitemap, headers, before } = {}) {
   const dir = tmp(),
     out = join(tmp(), "crawl.json");
   for (const [p, html] of Object.entries(pages)) {
@@ -135,7 +135,7 @@ async function crawl(pages, { sitemap, headers } = {}) {
         },
       }
     : {};
-  const site = await serve(dir, { files, headers });
+  const site = await serve(dir, { files, headers, before });
   try {
     await node([
       join(SCRIPTS, "seo-crawl.mjs"),
@@ -181,6 +181,7 @@ const NEW_CHECKS = [
   "lang-invalid",
   "translate-widget",
   "inlanguage-mismatch",
+  "lang-redirect",
 ];
 const evidence = (report, key) => report.findings.find(f => f.check === key)?.evidence || [];
 const paths = (report, key) => evidence(report, key).map(e => new URL(e.url).pathname);
@@ -453,6 +454,52 @@ test("untranslated copies, lang=auto, a Translate widget and inLanguage mismatch
     ["/"],
     "only the widget on the widget site",
   );
+});
+
+test("a language version that redirects or switches language by Accept-Language is flagged; an x-default home page that redirects isn't", async () => {
+  const set = tags(["x-default", "/"], ["en", "/en/"], ["de", "/de/"]);
+  const asked = [];
+  const r = await crawl(
+    {
+      "/": html(
+        "en",
+        "Heating engineers for the whole region",
+        '<a href="/en/">English</a> <a href="/de/">Deutsch</a>',
+        set,
+      ),
+      "/en/": html("en", "Boiler repair across the region", EN, set),
+      "/de/": html("de", "Heizungsreparatur in der Region", DE, set),
+    },
+    {
+      before(req, res) {
+        const lang = req.headers["accept-language"],
+          path = new URL(req.url, "http://x").pathname;
+        if (lang && lang !== "*") asked.push(`${path} ${lang}`);
+        if (lang === "de" && (path === "/" || path === "/en/")) return !!res.writeHead(302, { Location: "/de/" }).end();
+        if (lang === "en" && path === "/de/")
+          return !!res
+            .writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
+            .end(html("en", "Boiler repair across the region", EN, set));
+        return false;
+      },
+    },
+  );
+  // /de/ in de twice: once asked, once as /en/'s redirect.
+  assert.deepEqual(
+    asked.sort(),
+    ["/de/ de", "/de/ de", "/de/ en", "/en/ de", "/en/ en"],
+    "each version in two of its languages",
+  );
+  assert.deepEqual(paths(r, "lang-redirect").sort(), ["/de/", "/en/"]);
+  const [de, en] = evidence(r, "lang-redirect").sort((a, b) => (a.url < b.url ? -1 : 1));
+  assert.match(en.detail, /^asked in en it stays on \S+\/en\/, asked in de it goes to \S+\/de\/$/);
+  assert.match(
+    de.detail,
+    /^the same address answers in another language: “Boiler repair across the region” \(lang en\) when asked in en, “Heizungsreparatur in der Region” \(lang de\) in de$/,
+  );
+  const f = r.findings.find(f => f.check === "lang-redirect");
+  assert.deepEqual([f.rule, f.severity], ["META-08", "medium"]);
+  assert.match(f.why, /Googlebot .*Accept-Language/);
 });
 
 test("an untranslated copy is reported on the same page whichever order the crawl finished in", () => {

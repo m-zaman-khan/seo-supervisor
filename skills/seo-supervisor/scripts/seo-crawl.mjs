@@ -32,7 +32,7 @@ import {
   pageWords,
   otherSites,
 } from "./checks/links.mjs";
-import { compareGooglebot, aiBotProbe, readPage } from "./checks/bots.mjs";
+import { compareGooglebot, aiBotProbe, compareLanguages, readPage } from "./checks/bots.mjs";
 import { cookiesAndPolicies, securityHeaders } from "./checks/site-security.mjs";
 import { agentData, bingAiPrefs, landmarks } from "./checks/site-agents.mjs";
 import {
@@ -822,6 +822,7 @@ checkLanguages(
   htmlPages.filter(p => indexable(p) && !p.clientOnly),
   { add, origin: EXPECT_ORIGIN },
 );
+await compareLanguages(site, { page });
 
 imageList(site, { images, imageRows });
 

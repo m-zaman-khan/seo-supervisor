@@ -77,6 +77,7 @@ function canonicalsOf(headLinks, linkHeader, url, base) {
       null,
   };
 }
+const LANG_ATTR = /<html\b[^>]*\blang\s*=\s*["']?([\w-]+)/i;
 // A light read for pages fetched again (the bot comparisons, hreflang return links), each field read as analyze()
 // reads it.
 export function readLight(html, url, headers = new Headers()) {
@@ -95,6 +96,7 @@ export function readLight(html, url, headers = new Headers()) {
   ).list[0];
   return {
     title: titleM ? textOf(titleM[1]) : null,
+    lang: html.match(LANG_ATTR)?.[1] || null,
     canonical: canonical ? (urlOr(canonical, url)?.href ?? canonical) : null,
     robots: [
       ...tagsOf(html, "meta")
@@ -426,7 +428,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     refreshTo: (refresh.match(/url\s*=\s*['"]?([^'"\s;]+)/i) || [])[1] || null,
     robotsMeta,
     xRobots,
-    lang: (html.match(/<html\b[^>]*\blang\s*=\s*["']?([\w-]+)/i) || [])[1] || null,
+    lang: html.match(LANG_ATTR)?.[1] || null,
     noindex: directives.includes("noindex"),
     nofollow: directives.includes("nofollow"),
     metaRules,

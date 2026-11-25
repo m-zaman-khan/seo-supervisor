@@ -1,9 +1,11 @@
 // @ts-check
-// Sample pages asked again as Googlebot and as AI search crawlers, each compared with a phone visitor.
+// Sample pages asked again as Googlebot and as AI search crawlers, each compared with a phone visitor, and in two
+// languages, compared with each other.
 import { readLight } from "../crawl/page.mjs";
 import { stripNonContent, textOf, wordsOf } from "../lib/html.mjs";
-import { isLocal } from "../crawl/fetch.mjs";
+import { isLocal, urlOr } from "../crawl/fetch.mjs";
 import { sleep } from "./crawl.mjs";
+import { sampleUrls } from "./speed.mjs";
 import { BOTS } from "./agents.mjs";
 
 // ---------- what Googlebot gets ----------
@@ -98,6 +100,57 @@ export async function compareGooglebot(site, { page, botSample }) {
       }),
     );
   return botCompared;
+}
+
+// Up to 3 language versions (pages with hreflang) asked again in two of their own languages. Google advises against
+// redirecting by a guessed language, and Googlebot sends no Accept-Language. An x-default page is left out: Google
+// names auto-redirecting home pages as one of its uses.
+// https://developers.google.com/search/docs/specialty/international/managing-multi-regional-sites
+// https://developers.google.com/search/docs/specialty/international/locale-adaptive-pages
+// https://developers.google.com/search/docs/specialty/international/localized-versions
+export async function compareLanguages(site, { page }) {
+  const { add, pages, home, htmlPages, follow, conc: CONC, toCrawl, samePath } = site;
+  const pageOf = r => readPage(r, page),
+    ask = async (u, lang) => {
+      const r = await follow(u, undefined, 10, lang);
+      if (!busy(r)) return r;
+      await sleep(1000);
+      return follow(u, undefined, 10, lang);
+    };
+  const versions = [home, ...htmlPages].filter(
+    p =>
+      p?.html &&
+      p.hreflang.some(h => h.lang.toLowerCase() !== "x-default") &&
+      !p.hreflang.some(h => {
+        const x = h.lang.toLowerCase() === "x-default" && urlOr(h.href, p.finalUrl);
+        return x && samePath(toCrawl(x.href), p.url);
+      }),
+  );
+  const sample = sampleUrls([...new Set(versions.map(p => p.url))], 3);
+  for (let i = 0; i < sample.length; i += CONC)
+    await Promise.all(
+      sample.slice(i, i + CONC).map(async u => {
+        const codes = [...new Set(pages.get(u).hreflang.map(h => h.lang.toLowerCase()))].filter(c => c !== "x-default");
+        const [a] = codes,
+          b = codes.find(c => c.split("-")[0] !== a.split("-")[0]) ?? codes[1];
+        if (!b) return;
+        const [ra, rb] = await Promise.all([ask(u, a), ask(u, b)]);
+        if ([ra, rb].some(r => r.status === 0 || r.status >= 400)) return;
+        if (ra.finalUrl !== rb.finalUrl)
+          return add(
+            "lang-redirect",
+            u,
+            `asked in ${a} it ${ra.finalUrl === u ? "stays on" : "goes to"} ${ra.finalUrl}, asked in ${b} it ${rb.finalUrl === u ? "stays on" : "goes to"} ${rb.finalUrl}`,
+          );
+        const [pa, pb] = [pageOf(ra), pageOf(rb)];
+        if (pa && pb && (pa.lang !== pb.lang || pa.title !== pb.title))
+          add(
+            "lang-redirect",
+            u,
+            `the same address answers in another language: “${pa.title ?? "no title"}” (lang ${pa.lang ?? "none"}) when asked in ${a}, “${pb.title ?? "no title"}” (lang ${pb.lang ?? "none"}) in ${b}`,
+          );
+      }),
+    );
 }
 
 // The Googlebot comparison with AI search crawlers' user agents, on the home page and up to 2 more sample pages.
