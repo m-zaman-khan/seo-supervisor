@@ -19,6 +19,8 @@ import {
   invisibleChar,
   fakeContact,
   unrenderedMarkup,
+  pageDates,
+  dateProblems,
 } from "../skills/seo-supervisor/scripts/checks/content.mjs";
 
 const DAY = 864e5;
@@ -818,7 +820,7 @@ test("unrenderedMarkup: Markdown and shortcodes left as text; brackets in ordina
     assert.equal(unrenderedMarkup(s), null, s);
 });
 
-async function crawlPages(pages, origin) {
+async function crawlPages(pages, origin, files = {}) {
   const dir = tmp(),
     out = join(tmp(), "crawl.json");
   const links = Object.keys(pages)
@@ -829,6 +831,7 @@ async function crawlPages(pages, origin) {
     writeFileSync(join(dir, p, "index.html"), html.replace("</main>", `</main><nav>${links}</nav>`));
   }
   writeFileSync(join(dir, "robots.txt"), "User-agent: *\nAllow: /\n");
+  for (const [name, body] of Object.entries(files)) writeFileSync(join(dir, name), body);
   const site = await serve(dir);
   try {
     await node([join(SCRIPTS, "seo-crawl.mjs"), "--url", site.url, "--site-origin", origin, "--out", out]);
@@ -878,4 +881,133 @@ test("crawler: made-up contact details, placeholder images and unrendered markup
     "https://www.example.com",
   );
   assert.ok(!own.findings.some(f => f.check === "placeholder-contact"), "example.com's own address is real for it");
+});
+
+// ---------- dates that disagree ----------
+const post = (dates = {}) => ({ "@type": "BlogPosting", headline: "Bleeding a radiator", ...dates });
+test("dateProblems: a shown date that differs from the schema's, a date in the future, and a date only in the schema", () => {
+  const now = Date.parse("2026-11-25T12:00:00Z");
+  const check = (body, nodes) => dateProblems(pageDates(`<body>${body}</body>`, nodes), now);
+  assert.deepEqual(
+    check("<main><article><p>Published 3 March 2026 · Updated 12 March 2026</p></article></main>", [
+      post({ datePublished: "2026-03-03T09:00:00+00:00", dateModified: "2026-03-02" }),
+    ]),
+    [
+      {
+        check: "date-mismatch",
+        detail: "the page shows “Updated 12 March 2026”, the schema's dateModified is 2026-03-02",
+      },
+    ],
+  );
+  assert.deepEqual(
+    check("<article><p>Last updated: March 2026</p></article>", [post({ dateModified: "2026-05-01" })]),
+    [
+      {
+        check: "date-mismatch",
+        detail: "the page shows “updated: March 2026”, the schema's dateModified is 2026-05-01",
+      },
+    ],
+    "a month-only date is compared by month",
+  );
+  assert.deepEqual(
+    check("<article><p>Posted on 1 January 2027</p></article>", [post({ datePublished: "2027-01-01T08:00:00Z" })]),
+    [
+      {
+        check: "date-future",
+        detail: "the schema's datePublished is 2027-01-01; the page shows “Posted on 1 January 2027”",
+      },
+    ],
+  );
+  assert.deepEqual(
+    check("<article><h1>Bleeding a radiator</h1><p>Turn the key.</p></article>", [
+      post({ datePublished: "2026-03-02" }),
+    ]),
+    [{ check: "date-schema-only", detail: "the schema's datePublished is 2026-03-02, and no date shows on the page" }],
+  );
+  for (const [why, body, nodes] of [
+    [
+      "a day apart, for time zones",
+      "<article><p>Updated 12 March 2026</p></article>",
+      [post({ dateModified: "2026-03-11T23:30:00-05:00" })],
+    ],
+    ["the same month", "<article><p>Updated March 2026</p></article>", [post({ dateModified: "2026-03-20" })]],
+    [
+      "a <time> element shows the date",
+      '<article><time datetime="2026-03-02">2 Mar</time></article>',
+      [post({ datePublished: "2026-03-02" })],
+    ],
+    ["a numeric date shows", "<article><p>02/03/2026</p></article>", [post({ datePublished: "2026-03-02" })]],
+    ["a relative date shows", "<article><p>3 days ago</p></article>", [post({ datePublished: "2026-11-22" })]],
+    [
+      "a blog index with several posts",
+      "<main><p>Updated 1 May 2025</p></main>",
+      [post({ dateModified: "2026-03-02" }), post({ dateModified: "2026-02-01" })],
+    ],
+    [
+      "a service page's WebPage dates",
+      "<main><p>Boilers fixed fast.</p></main>",
+      [{ "@type": "WebPage", datePublished: "2024-01-01", dateModified: "2026-11-01" }],
+    ],
+    ["no schema dates", "<main><p>Updated 1 May 2025</p></main>", [post()]],
+  ])
+    assert.deepEqual(check(body, nodes), [], why);
+});
+
+test("crawler: dates that disagree with the schema or the sitemap, each on its page, low; matching dates stay quiet", async () => {
+  const ld = x =>
+    `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", ...x })}</script>`;
+  const O = "https://www.northwind.test";
+  const lastmods = {
+    "/": "2026-11-20",
+    "/guides/bleed/": "2026-03-12",
+    "/news/open/": "2026-11-01",
+    "/blog/valves/": "2026-03-02",
+    "/about/": "2026-10-01",
+  };
+  const r = await crawlPages(
+    {
+      "/": doc("Boiler repairs in Leeds", "<p>Updated 20 November 2026</p>", ld(post({ dateModified: "2026-11-20" }))),
+      "/guides/bleed/": doc(
+        "Bleeding a radiator",
+        "<p>Updated 12 March 2026</p>",
+        ld(post({ dateModified: "2026-03-02" })),
+      ),
+      "/news/open/": doc(
+        "Our new branch opens",
+        "<p>Published 2 February 2099</p>",
+        ld(post({ datePublished: "2099-02-02" })),
+      ),
+      "/blog/valves/": doc("Choosing radiator valves", "", ld(post({ datePublished: "2026-03-02" }))),
+      "/about/": doc("About Northwind", "", ld({ "@type": "AboutPage", dateModified: "2026-11-20" })),
+    },
+    O,
+    {
+      "sitemap.xml": `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${Object.entries(
+        lastmods,
+      )
+        .map(([p, d]) => `<url><loc>${O}${p}</loc><lastmod>${d}</lastmod></url>`)
+        .join("")}</urlset>`,
+    },
+  );
+  assert.deepEqual(evidenceOf(r, "date-mismatch"), {
+    "/guides/bleed/": "the page shows “Updated 12 March 2026”, the schema's dateModified is 2026-03-02",
+  });
+  assert.deepEqual(Object.keys(evidenceOf(r, "date-future")), ["/news/open/"]);
+  assert.deepEqual(Object.keys(evidenceOf(r, "date-schema-only")), ["/blog/valves/"]);
+  assert.deepEqual(evidenceOf(r, "sitemap-lastmod-behind"), {
+    "/about/": "the schema's dateModified is 2026-11-20, the sitemap's lastmod 2026-10-01",
+  });
+  for (const [check, rule] of [
+    ["date-mismatch", "CONTENT-12"],
+    ["date-future", "CONTENT-12"],
+    ["date-schema-only", "CONTENT-12"],
+    ["sitemap-lastmod-behind", "MAP-04"],
+  ]) {
+    const f = r.findings.find(x => x.check === check);
+    assert.deepEqual([f.rule, f.severity], [rule, "low"], check);
+  }
+  assert.ok(
+    !r.passed.some(p => p.rule === "CONTENT-12"),
+    "dates set at build time need a read of the code, so it never passes",
+  );
 });

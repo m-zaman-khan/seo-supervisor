@@ -19,7 +19,7 @@
 - **Fix:** generate the sitemap from the content source instead of a hand-kept list. A test comparing sitemap URLs with indexable routes keeps them in sync.
 
 ### MAP-04 · lastmod dates are real · low
-- **Check:** crawler `sitemap-lastmod-same` (90% or more of the dates on one day, our own line), `sitemap-lastmod-future` (a date after tomorrow), `sitemap-lastmod-invalid` (not a W3C date, or not a real calendar date such as 2026-02-30), each low and counted once per sitemap. `<priority>` and `<changefreq>` get a note only: Google ignores them. Code: is `lastModified` set to `new Date()` or the build time?
+- **Check:** crawler `sitemap-lastmod-same` (90% or more of the dates on one day, our own line), `sitemap-lastmod-future` (a date after tomorrow), `sitemap-lastmod-invalid` (not a W3C date, or not a real calendar date such as 2026-02-30), each low and counted once per sitemap. `sitemap-lastmod-behind` (low) is a page whose schema `dateModified` (on an article or a WebPage-type node) is more than a day after its sitemap lastmod: Google uses lastmod only when it's "consistently and verifiably" accurate, "for example by comparing to the last modification of the page" (developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap, read 25 Nov 2026). `<priority>` and `<changefreq>` get a note only: Google ignores them. Code: is `lastModified` set to `new Date()` or the build time?
 - **Pass:** each URL's lastmod is the record's real `updatedAt`, and a hub's is the newest among its items. Google uses lastmod only on sites where it proves accurate. Leave `priority` and `changefreq` out; Google and Bing ignore them.
 - **Fix:** use content dates, or drop lastmod rather than fake it.
 

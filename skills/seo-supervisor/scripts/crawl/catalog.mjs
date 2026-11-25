@@ -886,6 +886,13 @@ export const CHECKS = {
     "A page can't have changed after today. Google uses lastmod only on sites where it proves accurate, so impossible dates teach it to ignore the sitemap's dates.",
     "Use each record's real last-updated date, never a scheduled or generated one.",
   ],
+  "sitemap-lastmod-behind": [
+    "MAP-04",
+    "low",
+    n => `${n} page(s) changed after the lastmod date their sitemap gives`,
+    "The page's structured data says it was modified (dateModified) more than a day after the lastmod date in its sitemap entry (the day is our own margin, for time zones). Google uses lastmod only when it's consistently and verifiably accurate, and checks it against the page's own last change, so a lastmod that falls behind teaches Google to ignore the sitemap's dates and pick up changes later.",
+    "Write lastmod from the same last-modified date that fills dateModified, each time the sitemap is built.",
+  ],
   "sitemap-lastmod-invalid": [
     "MAP-04",
     "low",
@@ -1311,6 +1318,7 @@ RULES["REND-11"] = ["Phones get a working menu, and pages that aren't crowded wi
 Object.assign(CHECKS, RENDER_MORE_CHECKS);
 Object.assign(CHECKS, CONTENT_CHECKS);
 RULES["CONTENT-07"] ??= ["People and dates are behind the advice", "Headings & content"]; // stale-guide's rule; never passed here
+RULES["CONTENT-12"] ??= ["Dates change only with real edits", "Headings & content"]; // the date checks' rule; never passed here
 Object.assign(CHECKS, PAGE_CHECKS);
 RULES["CONTENT-11"] ??= ["Nothing breaks Google's spam policies", "Headings & content"]; // never passed: see NOT_CRAWLABLE
 Object.assign(CHECKS, CRAWL_CHECKS);

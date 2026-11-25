@@ -69,6 +69,11 @@
 ### CONTENT-12 · Dates change only with real edits · medium
 - **Check:** code: `dateModified`, visible "updated" dates and sitemap lastmod. Are they set at build time, on every deploy, or on a schedule?
 - **Pass:** they move only when the content changes substantively. Google treats freshening dates without real changes as a warning sign. Where readers would expect it, AI assistance in writing is disclosed.
+- **Crawler** (each low, on indexable pages; it never makes CONTENT-12 pass, since how dates are set needs a read of the code). Google asks for a visible date labelled "Published" or "Last updated", for it to match the structured date, and for no future dates (developers.google.com/search/docs/appearance/publication-dates, read 25 Nov 2026):
+  - `date-mismatch`: on a page with one Article, NewsArticle or BlogPosting, the first date shown after "Updated" or "Modified" (or "Published" or "Posted") in the first 3,000 characters of the article or main content is more than a day from the schema's `dateModified` (or `datePublished`). A date shown without its day ("March 2026") is compared by month. A page listing several articles isn't compared.
+  - `date-future`: an article's or page's `datePublished` or `dateModified`, or a labelled date shown, more than two days after today.
+  - `date-schema-only`: the one article's schema has a date, but the page shows none: no `<time>` element, no written date ("12 March 2026", "2026-03-12", "12/03/2026") and no "3 days ago".
+  - The one-day and two-day margins are our own, for time zones. `sitemap-lastmod-behind` (MAP-04) compares the schema with the sitemap.
 
 ### CONTENT-10 · Every claim is true and sourced · blocker
 - **Check:** content: years in business, certifications, guarantees, response times, prices, client logos, statistics.

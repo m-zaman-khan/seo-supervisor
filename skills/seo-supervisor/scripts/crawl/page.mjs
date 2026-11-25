@@ -52,6 +52,7 @@ import {
   keywordUse,
   isGuide,
   newestDate,
+  pageDates,
   fakeContact,
   PLACEHOLDER_IMG,
   unrenderedMarkup,
@@ -817,6 +818,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
   // Dates are read from the whole body, not the main text, since an article's <header> often holds them.
   rec.obsolete.push(...obsoleteMore(html, noScripts));
   rec.guideDate = isGuide(url, rec.title, types) ? newestDate(body, nodes) : null;
+  rec.dates = pageDates(body, nodes);
   rec.keywordUse = /^en(?![a-z])/i.test(rec.lang || "")
     ? keywordUse({ title: rec.title, headings, description: rec.description || "", text: mainText })
     : null;

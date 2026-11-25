@@ -40,6 +40,28 @@ export const CHECKS = {
     "CONTENT-07 asks for guides to be reviewed every 6 to 12 months, and this guide's newest date (schema dateModified or datePublished, a <time> tag, or a visible “updated” or “published” date) is older than that. Readers take an old date as a sign the advice may be out of date. The 12-month line is our own, not Google's.",
     "Review the guide. If it changed, update it and its date; if it's still right, add a “last reviewed” date. Never move a date without a real review (CONTENT-12).",
   ],
+  // Sources at pageDates.
+  "date-mismatch": [
+    "CONTENT-12",
+    "low",
+    n => `${n} page(s) show a different date from their structured data`,
+    "The date the article shows after “Updated” or “Published” and the matching date in its structured data (dateModified or datePublished) are more than a day apart (the day is our own margin, for time zones). Google asks for the visible and structured dates to match, and picks the date it shows in results from both, so it may show the wrong one or none. It usually means one of them is typed in or set when the site is built, while the other comes from the content.",
+    "Fill both from the same field of the content record: the “Updated” date and dateModified from its last real edit, the published date and datePublished from when it first went live.",
+  ],
+  "date-future": [
+    "CONTENT-12",
+    "low",
+    n => `${n} page(s) give a date in the future`,
+    "The page's structured data (datePublished or dateModified), or the date it shows after “Updated” or “Published”, is more than two days after today (two days is our own margin, for time zones). Google says not to give future dates: a page's date says when it was published or updated, not when something it describes happens. It's usually a scheduled post's planned date or a wrong time zone setting.",
+    "Use the real publish and last-edit dates. For an event or offer, put its date in the content, or in Event markup, not in datePublished.",
+  ],
+  "date-schema-only": [
+    "CONTENT-12",
+    "low",
+    n => `${n} article(s) have a date in their structured data but show none`,
+    "The article's structured data gives datePublished or dateModified, but no date shows on the page. Google asks for a date visitors can see, shown prominently and labelled “Published” or “Last updated”, as well as the structured one. Without it readers can't tell how current the article is, and nothing on the page backs up the date Google reads.",
+    "Show the date near the title or byline, labelled, from the same field that fills the structured data.",
+  ],
 };
 
 // ---------- titles ----------
@@ -249,9 +271,97 @@ export function newestDate(html, nodes = [], now = Date.now()) {
   return { time: best.time, date: new Date(best.time).toISOString().slice(0, 10), from: best.from };
 }
 
+// ---------- dates that disagree (CONTENT-12) ----------
+// Google asks for a visible, labelled date that matches the structured one, and no future dates. Only an article's
+// dates are compared, and only on a page with one article (a blog index lists many); the shown date is the first
+// labelled one in the first 3,000 characters of the article or main content. A day's gap is allowed for time zones,
+// and a date shown without its day is compared by month. Both margins are local choices.
+// https://developers.google.com/search/docs/appearance/publication-dates
+const ARTICLE = /(?:Article|BlogPosting)$/,
+  DOC = /(?:Article|BlogPosting|Page)$/;
+const LABELLED = new RegExp(String.raw`\b(updated|modified|published|posted)(?:\s+on)?\s*:?\s*${DATE}`, "gi");
+const SHOWS_DATE = new RegExp(
+  String.raw`${DATE}|\b\d{1,2}[/.]\d{1,2}[/.]\d{2,4}\b|\b\d+\s+(?:minutes?|hours?|days?|weeks?|months?|years?)\s+ago\b`,
+  "i",
+);
+const isA = (n, re) => [].concat(n?.["@type"] || []).some(t => typeof t === "string" && re.test(t));
+const dayOf = v => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
+const flatText = h =>
+  h
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/\s+/g, " ");
+/** One page's dates for dateProblems and the sitemap check: its article's schema dates (when it has one article), the
+ * schema dates of every article and page node, the newest dateModified among them, the first labelled date shown of
+ * each kind, and whether any date shows at all. */
+export function pageDates(body, nodes = []) {
+  const articles = nodes.filter(n => isA(n, ARTICLE)),
+    docs = nodes.filter(n => isA(n, DOC));
+  const zone =
+    body.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1] ??
+    body.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1] ??
+    body.replace(/<(nav|footer|aside)\b[\s\S]*?<\/\1>/gi, " ");
+  const shown = {};
+  for (const m of flatText(zone).slice(0, 3000).matchAll(LABELLED))
+    shown[/^(?:published|posted)$/i.test(m[1]) ? "published" : "updated"] ??= { text: m[0].trim(), date: m[2] };
+  const one = articles.length === 1 ? articles[0] : null;
+  return {
+    article: one && { datePublished: dayOf(one.datePublished), dateModified: dayOf(one.dateModified) },
+    schema: [
+      ...new Set(
+        docs.flatMap(n => ["datePublished", "dateModified"].filter(k => dayOf(n[k])).map(k => `${k} ${dayOf(n[k])}`)),
+      ),
+    ],
+    modified:
+      docs
+        .map(n => dayOf(n.dateModified))
+        .filter(Boolean)
+        .sort()
+        .at(-1) ?? null,
+    shown,
+    anyShown: /<time\b/i.test(body) || SHOWS_DATE.test(flatText(body)),
+  };
+}
+/** [{ check, detail }] for date-mismatch, date-future and date-schema-only, from pageDates. */
+export function dateProblems(d, now = Date.now()) {
+  const out = [],
+    a = d.article;
+  const off = [];
+  for (const [kind, key] of [
+    ["updated", "dateModified"],
+    ["published", "datePublished"],
+  ]) {
+    const s = d.shown[kind],
+      v = a?.[key],
+      t = s ? timeOf(s.date) : NaN;
+    if (!v || isNaN(t)) continue;
+    const differs = /^\d{4}-|\b\d{1,2}(?:st|nd|rd|th)?\b/.test(s.date)
+      ? Math.abs(t - Date.parse(v)) > 864e5
+      : new Date(t).toISOString().slice(0, 7) !== v.slice(0, 7);
+    if (differs) off.push(`the page shows “${s.text}”, the schema's ${key} is ${v}`);
+  }
+  if (off.length) out.push({ check: "date-mismatch", detail: off.join("; ") });
+  const ahead = now + 2 * 864e5;
+  const future = [
+    ...d.schema.filter(x => Date.parse(x.split(" ")[1]) > ahead).map(x => `the schema's ${x.replace(" ", " is ")}`),
+    ...Object.values(d.shown)
+      .filter(s => timeOf(s.date) > ahead)
+      .map(s => `the page shows “${s.text}”`),
+  ];
+  if (future.length) out.push({ check: "date-future", detail: future.join("; ") });
+  const given =
+    a && (a.datePublished ? ["datePublished", a.datePublished] : a.dateModified && ["dateModified", a.dateModified]);
+  if (given && !d.anyShown)
+    out.push({
+      check: "date-schema-only",
+      detail: `the schema's ${given[0]} is ${given[1]}, and no date shows on the page`,
+    });
+  return out;
+}
+
 // ---------- placeholders beyond placeholder-text (CONTENT-09) ----------
 // RFC 2606 reserves example.com, .net and .org and the .example TLD for examples, and NANPA keeps 555-0100 to 555-0199
-// for fiction and advertising. "123 Main St", the image hosts and the markup patterns are our own.
+// for fiction and advertising. "123 Main St", the image hosts and the markup patterns are a local list.
 // https://www.rfc-editor.org/rfc/rfc2606
 // https://nanpa.com/numbering/555-line-numbers
 const EXAMPLE_HOST = /(?:^|\.)example(?:\.(?:com|net|org))?$/i;

@@ -3,7 +3,7 @@ import { SHOP_FIELDS } from "../crawl/catalog.mjs";
 import { norm } from "../lib/html.mjs";
 import { clean } from "../crawl/fetch.mjs";
 import { identityDrift, identityNoId, undefinedIds } from "./page.mjs";
-import { brandTail, sectionOf, templatedDescs, templatedShare } from "./content.mjs";
+import { brandTail, dateProblems, sectionOf, templatedDescs, templatedShare } from "./content.mjs";
 import { quote } from "../lib/findings.mjs";
 
 export function pageMarkup(site) {
@@ -98,7 +98,7 @@ export function shopChecks(site) {
 // quarter on the page and the one-year guide age are local lines. titleWords, brandWords and acronyms come from
 // checkPages.
 export function contentChecks(site, { titleWords, brandWords, acronyms }) {
-  const { htmlPages, add, extra, indexable } = site;
+  const { htmlPages, add, extra, indexable, smSet } = site;
   const read = htmlPages.filter(p => indexable(p) && !p.clientOnly);
   for (const p of read) {
     const u = p.finalUrl;
@@ -115,6 +115,16 @@ export function contentChecks(site, { titleWords, brandWords, acronyms }) {
     }
     if (p.guideDate && Date.now() - p.guideDate.time > 365 * 864e5)
       add("stale-guide", u, `newest date ${p.guideDate.date}, from ${p.guideDate.from}`);
+    for (const x of dateProblems(p.dates)) add(x.check, u, x.detail);
+    // Google checks lastmod against the page's own last change; a day's gap is a local margin for time zones.
+    // https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap
+    const lastmod = (smSet.get(p.url) || smSet.get(u))?.lastmod?.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+    if (lastmod && p.dates.modified && Date.parse(p.dates.modified) - Date.parse(lastmod) > 864e5)
+      add(
+        "sitemap-lastmod-behind",
+        u,
+        `the schema's dateModified is ${p.dates.modified}, the sitemap's lastmod ${lastmod}`,
+      );
   }
   const descs = read
     .filter(p => p.description)
