@@ -994,6 +994,20 @@ export const CHECKS = {
     "Every element costs memory and makes each style and layout change slower, so very large pages react late to taps and clicks on phones. Lighthouse flagged pages over about 1,400 elements until version 13. This is counted from the HTML the server sends, so scripts may add more.",
     "Trim repeated markup: paginate or load long lists in parts, drop wrapper `<div>`s, keep inline SVG icons lean, and build menus and pop-ups only when they open.",
   ],
+  "html-uncompressed": [
+    "PERF-06",
+    "low",
+    n => `${n} page(s) send their HTML uncompressed`,
+    "The crawler asked for a compressed answer, as browsers and Google's crawlers do, but these pages came back as plain text. Compressed HTML is much smaller, so it arrives sooner on slow connections and costs the server and crawlers less. Only pages of 10 KB or more are flagged, our own floor.",
+    "Turn on gzip or Brotli for HTML in the server, host or CDN settings (`gzip on;` and `gzip_types` in nginx, mod_deflate in Apache; most CDNs have a switch). Then check that the page's response carries `Content-Encoding: gzip` or `br`.",
+  ],
+  "html-no-validators": [
+    "CRAWL-12",
+    "low",
+    n => `${n} page(s) send neither an ETag nor a Last-Modified header`,
+    "Google's crawlers can ask whether a page has changed since their last visit (with `If-None-Match` for an ETag, or `If-Modified-Since` for a Last-Modified date), and a server that answers `304 Not Modified` saves sending the page again. Without either header they download every page in full each time. It matters most on a large site whose pages rarely change; on a small site it's a cheap fix, not a priority.",
+    "Have the server or framework send an `ETag` (Google prefers it) or a `Last-Modified` date that changes only when the content does, and answer conditional requests with 304. Many hosts and CDNs do this once it's switched on.",
+  ],
   "sec-headers": [
     "TRUST-01",
     "low",
@@ -1156,6 +1170,7 @@ CHECKS["own-file-broken"] = [
   "Restore each file at its address, or change the pages to the file's new address (a hashed build file often moves on every deploy), and remove references to files you dropped.",
 ];
 RULES["LAUNCH-04"] ??= ["Measure what visitors do", "Launch & monitoring"]; // only failed here; passing needs a look at the analytics setup
+RULES["CRAWL-12"] ??= ["Crawl budget, only for large sites", "Crawling & indexing"]; // only failed here, by html-no-validators
 // Sitemap, soft-404 and old-URL checks. Severities are local choices, in line with their siblings.
 Object.assign(CHECKS, {
   "sitemap-url-invalid": [

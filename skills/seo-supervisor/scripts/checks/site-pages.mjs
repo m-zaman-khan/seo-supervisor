@@ -6,7 +6,7 @@ import { titleWidth, widthText } from "./content.mjs";
 import { judgeLocal } from "./local.mjs";
 import { isHtmlSitemap } from "./links.mjs";
 import { KEPT, RULES } from "../crawl/catalog.mjs";
-import { clean, urlOr } from "../crawl/fetch.mjs";
+import { clean, devServer, urlOr } from "../crawl/fetch.mjs";
 import { NOSPACE, capsOf, norm } from "../lib/html.mjs";
 
 // [i, j, dice] for pairs of 5-word chunk sets with Dice similarity over 0.6; an inverted index compares only pages that
@@ -52,6 +52,7 @@ export function checkPages(site) {
     notChecked,
     ignoreNoindex: IGNORE_NOINDEX,
     brand: BRAND,
+    start: START,
     startOrigin: START_ORIGIN,
     expectOrigin: EXPECT_ORIGIN,
     toCrawl,
@@ -196,6 +197,8 @@ export function checkPages(site) {
   // Judged once, from every page, when the address check or the site-wide block first asks.
   let localJudged;
   const localBusiness = () => (localJudged === undefined ? (localJudged = judgeLocal(htmlPages, shows)) : localJudged);
+  // A dev server often skips compression and cache validators that the host or CDN adds in production.
+  const live = !devServer(START);
   for (const p of htmlPages) {
     const u = p.finalUrl;
     if (!IGNORE_NOINDEX) {
@@ -326,6 +329,15 @@ export function checkPages(site) {
     if (p.bytes > 2 * 1024 * 1024) add("html-over-2mb", u, `${Math.round(p.bytes / 1024)} KB`);
     else if (p.bytes > 500 * 1024) add("html-size", u, `${Math.round(p.bytes / 1024)} KB`);
     if (p.elements > 1400) add("dom-size", u, `${p.elements.toLocaleString("en")} elements`);
+    // Google's crawlers ask for gzip, deflate and Brotli and revalidate with ETag or Last-Modified; the crawler's own
+    // fetch asks for gzip too. The 10 KB floor is a local choice.
+    // https://developers.google.com/crawling/docs/crawlers-fetchers/overview-google-crawlers
+    // https://developers.google.com/search/blog/2024/12/crawling-december-caching
+    if (live) {
+      if (p.bytes >= 10 * 1024 && /^(identity)?$/i.test((p.headers.get("content-encoding") || "").trim()))
+        add("html-uncompressed", u, `${Math.round(p.bytes / 1024)} KB, with no Content-Encoding`);
+      if (!p.headers.has("etag") && !p.headers.has("last-modified")) add("html-no-validators", u);
+    }
     if (p.nosnippet) add("nosnippet", u);
     if (p.nofollow && !p.noindex)
       add(

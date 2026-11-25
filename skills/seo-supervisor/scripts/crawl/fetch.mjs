@@ -36,6 +36,10 @@ export async function upTo(stream, max) {
 // A local dev server, for notes. Narrower than the private-address test on purpose: tests run a "staging" server on
 // 127.0.0.2.
 export const isLocal = o => /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?$/i.test(o);
+// A local build or a server on the local network: no CDN or firewall sits in front, so its headers often aren't
+// production's.
+export const devServer = start =>
+  isLocal(start.origin) || /^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(start.hostname);
 // Only a public host may be sent to an outside service.
 export { isPublic };
 export const urlOr = (u, base) => {

@@ -3,7 +3,7 @@
 // languages, compared with each other.
 import { readLight } from "../crawl/page.mjs";
 import { stripNonContent, textOf, wordsOf } from "../lib/html.mjs";
-import { isLocal, urlOr } from "../crawl/fetch.mjs";
+import { devServer, urlOr } from "../crawl/fetch.mjs";
 import { sleep } from "./crawl.mjs";
 import { sampleUrls } from "./speed.mjs";
 import { BOTS } from "./agents.mjs";
@@ -58,7 +58,7 @@ const muchShorter = (b, v) => v.words >= 50 && b.words < v.words / 2;
 // Runs last, since a firewall may ban the address that sent a fake Googlebot. Only the crawled site is asked.
 // botSample is the home page and up to 9 sample pages (sampleUrls). Returns how many pages were compared.
 export async function compareGooglebot(site, { page, botSample }) {
-  const { add, start: START, startOrigin: START_ORIGIN, conc: CONC, follow } = site;
+  const { add, start: START, conc: CONC, follow } = site;
   const pageOf = r => readPage(r, page),
     askAgain = async (u, ua) => {
       await sleep(1000);
@@ -66,7 +66,7 @@ export async function compareGooglebot(site, { page, botSample }) {
     };
   // A local build has no CDN or firewall in front, so a refusal there is the app's own (prerender middleware, bot
   // detection). CDN and firewall rules only show when a staging or live server is crawled.
-  const NO_FIREWALL = isLocal(START_ORIGIN) || /^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(START.hostname);
+  const NO_FIREWALL = devServer(START);
   let botCompared = 0;
   for (let i = 0; i < botSample.length; i += CONC)
     await Promise.all(
