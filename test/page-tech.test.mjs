@@ -7,6 +7,7 @@ import {
   changesHead,
   changesText,
   compareRendered,
+  renderFindings,
 } from "../skills/seo-supervisor/scripts/checks/render.mjs";
 import { labLcpElement } from "../skills/seo-supervisor/scripts/checks/speed.mjs";
 import { mediaData } from "../skills/seo-supervisor/scripts/checks/assets.mjs";
@@ -74,6 +75,32 @@ test("the render comparison names the schema types and words that appear only af
     [],
     "script text isn't page text",
   );
+});
+
+test("render-removes-text: the rendered page keeps under half the server HTML's words, and 100 or more fewer", () => {
+  const run = (raw, dom) => {
+    const found = [];
+    renderFindings("https://a.example/", raw, dom, { add: (k, u, d) => found.push([k, d]) });
+    return found;
+  };
+  assert.deepEqual(
+    run(
+      doc({ body: `<main><p>${words("w", 300)}</p></main>` }),
+      doc({ body: "<main><p>Something went wrong.</p></main>" }),
+    ),
+    [["render-removes-text", "300 words in the HTML, 3 after JavaScript runs"]],
+  );
+  assert.deepEqual(
+    run(doc({ body: `<p>${words("w", 300)}</p>` }), doc({ body: `<p>${words("w", 160)}</p>` })),
+    [],
+    "over half the words are left",
+  );
+  assert.deepEqual(
+    run(doc({ body: `<p>${words("w", 150)}</p>` }), doc({ body: `<p>${words("w", 60)}</p>` })),
+    [],
+    "under 100 words gone",
+  );
+  assert.deepEqual(RENDER_CHECKS["render-removes-text"].slice(0, 2), ["REND-06", "medium"]);
 });
 
 test("a title JavaScript sets or changes is the low render-changes-text; canonical and robots stay high", () => {

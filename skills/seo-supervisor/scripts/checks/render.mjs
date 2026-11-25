@@ -40,6 +40,15 @@ export const CHECKS = {
     "Crawlers that don't run JavaScript (most AI crawlers, and Google's first pass) miss whatever only appears after rendering.",
     "Render the H1, JSON-LD and navigation links on the server; keep client JavaScript for interactivity.",
   ],
+  // Google indexes the rendered HTML, so text a script takes away isn't indexed.
+  // https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics
+  "render-removes-text": [
+    "REND-06",
+    "medium",
+    n => `${n} page(s) lose most of their text when JavaScript runs`,
+    "The HTML the server sends holds more than twice the words the page has once its JavaScript has run, and at least 100 more (our own lines). Google indexes the page as rendered, and says that content which isn't in the rendered HTML can't be indexed, so the text a script removes or replaces counts for nothing. A framework that fails to hydrate and swaps the page for an error message or an empty shell is the usual cause. Crawlers that don't run JavaScript still read the server's text, so they and Google see different pages.",
+    "Open the page with JavaScript on and compare it with View Source. Fix the script error that clears the content (the browser console usually names it), and make the client render the same content as the server.",
+  ],
 };
 
 // A CHROME_PATH with no file there (a typo, or a Git Bash /c/... path on Windows) throws rather than quietly running a
@@ -462,6 +471,9 @@ function read(html) {
   const tags = name => [...html.matchAll(new RegExp(`<${name}\\b[^>]*>`, "gi"))].map(m => attrsOf(m[0]));
   const title = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
   const h1 = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
+  const words = norm(decode(stripNonContent(html.match(/<body\b[\s\S]*/i)?.[0] || "").replace(/<[^>]+>/g, " ")))
+    .split(" ")
+    .filter(Boolean);
   return {
     title: title ? decode(title[1]) : null,
     canonical: (c => (c == null ? null : decode(c)))(
@@ -478,11 +490,8 @@ function read(html) {
     h1: h1 ? decode(h1[1].replace(/<[^>]+>/g, " ")) : null,
     jsonld: (html.match(/<script\b[^>]*application\/ld\+json/gi) || []).length,
     types: [...new Set(jsonLdNodes(html).nodes.flatMap(typesOf).map(String))],
-    words: new Set(
-      norm(decode(stripNonContent(html.match(/<body\b[\s\S]*/i)?.[0] || "").replace(/<[^>]+>/g, " ")))
-        .split(" ")
-        .filter(Boolean),
-    ),
+    words: new Set(words),
+    count: words.length,
     links: (html.match(/<a\b[^>]*\bhref\s*=/gi) || []).length,
   };
 }
@@ -513,6 +522,9 @@ export function compareRendered(rawHtml, renderedHtml) {
   // At least 10 more, since a consent banner in a fresh profile adds a few.
   if (b.links > a.links * 1.5 && b.links - a.links >= 10)
     out.push({ field: "link-count", raw: a.links, rendered: b.links });
+  // Local lines, as for added words: under half the server's words, and 100 or more fewer.
+  if (b.count * 2 < a.count && a.count - b.count >= 100)
+    out.push({ field: "words-removed", raw: a.count, rendered: b.count });
   return out;
 }
 // An H1 only JavaScript adds is render-adds-content's, with the JSON-LD, words and link count.
@@ -525,9 +537,11 @@ export function renderFindings(url, rawHtml, renderedHtml, { add, clientRendered
     say = x => `${x.field}: “${x.raw ?? "none"}” → “${x.rendered ?? "none"}”`;
   const head = d.filter(changesHead),
     text = d.filter(changesText),
-    body = d.filter(x => !head.includes(x) && !text.includes(x));
+    gone = d.find(x => x.field === "words-removed"),
+    body = d.filter(x => !head.includes(x) && !text.includes(x) && x !== gone);
   if (head.length) add("render-changes-head", url, head.map(say).join("; "));
   if (text.length) add("render-changes-text", url, text.map(say).join("; "));
+  if (gone) add("render-removes-text", url, `${gone.raw} words in the HTML, ${gone.rendered} after JavaScript runs`);
   if (body.length && !clientRendered) add("render-adds-content", url, body.map(say).join("; "));
 }
 
