@@ -96,6 +96,7 @@ Scope
                              (the start page is still crawled, as the way in)
   --exclude <paths>          skip these sections, like /blog/tag/
   --include-query            crawl addresses with a ?query as pages of their own
+                             (a page number alone, like ?page=2, always is)
 
 Outside checks (each contacts more than the server being crawled, so each needs the owner's yes)
   --check-live               live site only: the certificate, the http-to-https and www/bare-domain

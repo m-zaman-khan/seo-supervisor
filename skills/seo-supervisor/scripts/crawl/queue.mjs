@@ -2,7 +2,7 @@
 // The crawl queue. seo-crawl.mjs runs it twice: the start page first, then the sitemap's URLs and every link found.
 import { FILE_EXT, tagsOf } from "../lib/html.mjs";
 import { quote } from "../lib/findings.mjs";
-import { PAGE_MAX, clean, urlOr } from "./fetch.mjs";
+import { PAGE_MAX, clean, pageOf, urlOr } from "./fetch.mjs";
 import { agentRule, analyze, productImages } from "./page.mjs";
 import { challengeOf } from "../checks/bots.mjs";
 
@@ -59,7 +59,9 @@ export function createCrawler({
     // Cloudflare serves its own endpoints under /cdn-cgi/ on every site it fronts; they aren't the site's pages.
     // https://developers.cloudflare.com/fundamentals/reference/cdn-cgi-endpoint/
     if (x.pathname.startsWith("/cdn-cgi/")) return;
-    if (x.search && !INCLUDE_QUERY) return;
+    // Google treats each page of a paginated list as a page of its own, so a page-number query alone is followed.
+    // https://developers.google.com/search/docs/specialty/ecommerce/pagination-and-incremental-page-loading
+    if (x.search && !INCLUDE_QUERY && new URL(pageOf(c)?.first ?? c).search) return;
     if (!inSection(x.pathname) && c !== clean(START.href)) return; // the start page is always the way in
     if (seen.has(c)) return;
     seen.add(c);

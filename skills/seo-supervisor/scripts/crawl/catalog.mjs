@@ -48,6 +48,7 @@ export const RULES = {
   "URL-04": ["Every indexable page has a self-referencing, absolute canonical", "URLs & canonicals"],
   "URL-05": ["Breadcrumbs are visible, match their schema, and every level is a real page", "URLs & canonicals"],
   "URL-07": ["Renames redirect automatically", "URLs & canonicals"],
+  "URL-08": ["Pagination is crawlable and self-canonical", "URLs & canonicals"],
   "REND-01": ["Content is in the server HTML, not only in JavaScript", "Rendering"],
   "REND-04": ["Navigation uses real `<a href>` links", "Rendering"],
   "CONTENT-09": ["No placeholder, test or broken text on live pages", "Headings & content"],
@@ -302,6 +303,21 @@ export const CHECKS = {
     n => `${n} indexable page(s) canonicalize to a different URL`,
     "That tells Google to rank another URL instead. Right for variants, wrong for pages meant to rank.",
     "Check each against the profile. Pages meant to rank need a canonical to themselves, with the same trailing-slash style.",
+  ],
+  // https://developers.google.com/search/docs/specialty/ecommerce/pagination-and-incremental-page-loading
+  "pagination-canonical-first": [
+    "URL-08",
+    "medium",
+    n => `${n} later page(s) of a paginated list name page 1 as their canonical`,
+    "Google treats each page of a paginated list as a page of its own. It says not to use the first page as the canonical for the others, and to give each page its own canonical URL. With page 1 as their canonical, pages 2 and on look like copies of it, so Google may leave them out of search.",
+    "Give each page its own canonical (`?page=2` names `?page=2`), built from the page's own URL, and keep real `<a href>` links from each page to the next.",
+  ],
+  "pagination-noindex": [
+    "URL-08",
+    "low",
+    n => `${n} later page(s) of a paginated list are noindex`,
+    "Google treats each page of a paginated list as a page of its own, with its own canonical, so pages 2 and on are meant to be indexable (inferred: Google's pagination guide doesn't mention noindex). A noindex is often added there to hide repeated titles, but Google says every page of a list can use the same title and description.",
+    "Drop the noindex from pages 2 and on unless they're meant to stay out of search, and give each its own canonical. Repeated titles and descriptions are fine on them.",
   ],
   "noindex-canonical": [
     "CRAWL-02",

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "./serve.mjs";
 import { SCRIPTS, node, tmp } from "./helpers.mjs";
+import { pageOf } from "../skills/seo-supervisor/scripts/crawl/fetch.mjs";
 
 const ORIGIN = "https://site.example";
 const COPY =
@@ -67,4 +68,51 @@ test("most pages naming one URL as their canonical is one site-wide blocker, not
   });
   assert.ok(!findingOf(some, "canonical-one-url-sitewide"));
   assert.deepEqual(pathsOf(some, "canonical-not-self"), ["/a/", "/b/", "/c/"]);
+});
+
+test("pageOf reads the page number from ?page=, ?p=, ?pg=, ?paged= or /page/N/, and the first page's URL", () => {
+  const O = "https://s.example";
+  assert.deepEqual(pageOf(`${O}/blog/?page=3`), { n: 3, first: `${O}/blog/` });
+  for (const k of ["p", "pg", "paged", "PAGE"]) assert.equal(pageOf(`${O}/list?${k}=2`)?.n, 2, k);
+  assert.deepEqual(pageOf(`${O}/news/page/4/`), { n: 4, first: `${O}/news/` });
+  assert.deepEqual(pageOf(`${O}/page/2`), { n: 2, first: `${O}/` });
+  assert.deepEqual(pageOf(`${O}/shop/?sort=new&page=2#top`), { n: 2, first: `${O}/shop/?sort=new` });
+  for (const u of [`${O}/blog/`, `${O}/list/?page=two`, `${O}/pages/2/`, `${O}/page/`, "not a url"])
+    assert.equal(pageOf(u), null, u);
+});
+
+const DESC =
+  "Plain advice from our Leeds heating engineers on boilers, radiators and hot water, written for homeowners.";
+const listing = (title, head, body = "") =>
+  page(title, { head: `<meta name="description" content="${title}. ${DESC}">${head}`, body });
+test("pagination: page-number links are followed, and pages 2 on aren't title or description copies; a canonical to page 1 and a noindex are URL-08's", async () => {
+  const blog = "Heating advice from our engineers",
+    shop = "Shop boilers and radiators";
+  const r = await crawlSite({
+    "/": page("Boiler repairs and servicing in Leeds", { head: canonical("/"), body: links(["/blog/", "/shop/"]) }),
+    "/blog/": listing(blog, canonical("/blog/"), links(["/blog/page/2/"])),
+    "/blog/page/2/": listing(blog, canonical("/blog/"), links(["/blog/page/3/"])),
+    "/blog/page/3/": listing(blog, canonical("/blog/page/3/") + '<meta name="robots" content="noindex">'),
+    "/shop/": listing(shop, canonical("/shop/"), links(["/shop/?page=2", "/shop/?sort=price"])),
+    "/shop/?page=2": listing(shop, canonical("/shop/?page=2"), links(["/shop/?page=3"])),
+    "/shop/?page=3": listing(shop, canonical("/shop/")),
+  });
+  const crawled = r.pages.map(where);
+  assert.ok(crawled.includes("/shop/?page=3"), crawled.join(" "));
+  assert.ok(!crawled.includes("/shop/?sort=price"), "other queries still need --include-query");
+  assert.deepEqual(pathsOf(r, "pagination-canonical-first"), ["/blog/page/2/", "/shop/?page=3"]);
+  assert.deepEqual(
+    ["pagination-canonical-first", "pagination-noindex"].map(k => [findingOf(r, k).rule, findingOf(r, k).severity]),
+    [
+      ["URL-08", "medium"],
+      ["URL-08", "low"],
+    ],
+  );
+  assert.deepEqual(pathsOf(r, "canonical-not-self"), []);
+  assert.deepEqual(pathsOf(r, "pagination-noindex"), ["/blog/page/3/"]);
+  assert.ok(!findingOf(r, "noindex-review"));
+  // A page-number query in a page's own canonical is how Google asks for it.
+  assert.ok(!findingOf(r, "canonical-query"));
+  // Google: "You can use the same titles and descriptions for all pages in the sequence".
+  assert.ok(!findingOf(r, "title-dup") && !findingOf(r, "desc-dup"));
 });

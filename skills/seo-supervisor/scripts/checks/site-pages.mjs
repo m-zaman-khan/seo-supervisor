@@ -6,7 +6,7 @@ import { titleWidth, widthText } from "./content.mjs";
 import { judgeLocal, napDrift } from "./local.mjs";
 import { isHtmlSitemap } from "./links.mjs";
 import { KEPT, RULES } from "../crawl/catalog.mjs";
-import { clean, devServer, pathKey, urlOr } from "../crawl/fetch.mjs";
+import { clean, devServer, pageOf, pathKey, slashOnly, urlOr } from "../crawl/fetch.mjs";
 import { NOSPACE, capsOf, norm } from "../lib/html.mjs";
 
 // [i, j, dice] for pairs of 5-word chunk sets with Dice similarity over 0.6; an inverted index compares only pages that
@@ -221,9 +221,11 @@ export function checkPages(site) {
   // A dev server often skips compression and cache validators that the host or CDN adds in production.
   const live = !devServer(START);
   for (const p of htmlPages) {
-    const u = p.finalUrl;
+    const u = p.finalUrl,
+      pg = pageOf(u);
     if (!IGNORE_NOINDEX) {
       if (isHome(p) && p.noindex) add("home-noindex", u);
+      else if (p.noindex && pg?.n > 1) add("pagination-noindex", u);
       else if (p.noindex && !smSet.has(p.url)) add("noindex-review", u);
       if (p.noindex && google && !allowedBy(google, pathKey(u))) add("noindex-blocked", u);
     }
@@ -257,9 +259,12 @@ export function checkPages(site) {
       const c = urlOr(p.canonicals[0], p.base);
       if (!c) add("canonical-bad-target", u, `not a valid URL: ${p.canonicals[0]}`);
       else {
-        if (c.search) add("canonical-query", u, c.href);
+        const cp = pageOf(toCrawl(c.href));
+        if (c.search && new URL(cp?.first ?? c.href).search) add("canonical-query", u, c.href);
         if (c.origin !== EXPECT_ORIGIN) add("canonical-origin", u, c.href);
         if (sitewide.oneUrl.has(p)) add("canonical-one-url-sitewide", u, `→ ${c.href}`);
+        else if (pg?.n > 1 && (cp?.n ?? 1) === 1 && slashOnly(cp?.first ?? toCrawl(c.href), pg.first))
+          add("pagination-canonical-first", u, `→ ${c.href}`);
         else if (!samePath(toCrawl(c.href), u)) add("canonical-not-self", u, `→ ${c.href}`);
         const t = pages.get(clean(toCrawl(c.href)));
         if (t && (t.status !== 200 || (t.chain && t.chain.length > 1)))
@@ -301,7 +306,7 @@ export function checkPages(site) {
       if (titleWidth(p.title) > 60)
         add("title-long", u, `${widthText(p.title)}: ${p.title}`); // CJK characters count as two
       else if (titleWidth(p.title) < 20) add("title-short", u, p.title);
-      (titleMap.get(p.title) || titleMap.set(p.title, []).get(p.title)).push(u);
+      if (!(pg?.n > 1)) (titleMap.get(p.title) || titleMap.set(p.title, []).get(p.title)).push(u);
       if (BRAND && p.title.split(BRAND).length > 2) add("title-brand-twice", u, p.title);
     }
     // Errs towards not flagging: a word counts when its stem is on the page ("pricing" finds "prices"), an acronym when
@@ -320,7 +325,7 @@ export function checkPages(site) {
     else {
       if (p.description.length < 120 || p.description.length > 160)
         add("desc-length", u, `${p.description.length} chars`);
-      (descMap.get(p.description) || descMap.set(p.description, []).get(p.description)).push(u);
+      if (!(pg?.n > 1)) (descMap.get(p.description) || descMap.set(p.description, []).get(p.description)).push(u);
     }
     // og:description is optional (https://ogp.me), but X falls back only to it and LinkedIn requires it. None says
     // whether the meta description stands in, so it's listed only when that's missing too, and only beside a missing
@@ -537,6 +542,7 @@ export function checkPages(site) {
   for (const [t, us] of titleMap) if (us.length > 1) for (const u of us) add("title-dup", u, t);
   for (const [d, us] of descMap) if (us.length > 1) for (const u of us) add("desc-dup", u, d.slice(0, 80));
   if (htmlPages.some(p => p.products?.length)) evalRules("SHOP-05");
+  if (htmlPages.some(p => pageOf(p.finalUrl))) evalRules("URL-08");
   evalRules("META-08");
   checkHreflang(htmlPages, {
     add,
