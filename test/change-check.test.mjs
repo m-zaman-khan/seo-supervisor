@@ -14,8 +14,8 @@ const day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
 const DATE = day(40); // the 28 days after it end 12 days ago, so Search Console's numbers are final
 
 // A local fake Search Console. pages: { url or path: [clicks before, clicks after] }, null where Search Console has no
-// row for that window. Impressions are clicks * 20 + 5.
-async function fakeGoogle(pages) {
+// row for that window. Impressions are clicks * 20 + 5. forQuery: the same, for requests filtered to one query.
+async function fakeGoogle(pages, forQuery = {}) {
   const hits = [];
   const routes = {
     "POST /token": () => [200, { access_token: "fresh", expires_in: 3599 }],
@@ -29,15 +29,16 @@ async function fakeGoogle(pages) {
       },
     ],
     "POST /webmasters/v3/sites/sc-domain:example.com/searchAnalytics/query": ({ body }) => {
-      const i = body.endDate < DATE ? 0 : 1;
-      const rows = Object.entries(pages)
+      const i = body.endDate < DATE ? 0 : 1,
+        filtered = body.dimensionFilterGroups?.[0]?.filters?.some(f => f.dimension === "query");
+      const rows = Object.entries(filtered ? forQuery : pages)
         .filter(([, v]) => v[i] != null)
         .map(([u, v]) => ({
           keys: [u.startsWith("http") ? u : SITE + u],
           clicks: v[i],
           impressions: v[i] * 20 + 5,
           ctr: 0.05,
-          position: 5,
+          position: v[2 + i] ?? 5,
         }));
       return [200, { rows: rows.slice(body.startRow, body.startRow + body.rowLimit) }];
     },
@@ -150,11 +151,11 @@ test("likely up: the changed pages doubled while similar pages held steady; the 
         to: new Date(Date.parse(DATE) - 864e5).toISOString().slice(0, 10),
       },
       after: {
-        from: new Date(Date.parse(DATE) + 864e5).toISOString().slice(0, 10),
-        to: new Date(Date.parse(DATE) + 28 * 864e5).toISOString().slice(0, 10),
+        from: new Date(Date.parse(DATE) + 8 * 864e5).toISOString().slice(0, 10),
+        to: new Date(Date.parse(DATE) + 35 * 864e5).toISOString().slice(0, 10),
       },
     },
-    "28 days each side, the change day left out",
+    "28 days each side; the change day and the 7 days after it left out",
   );
   assert.deepEqual(r.groups.changed, {
     pages: 3,
@@ -226,28 +227,28 @@ test("not enough days since the change: says how long to wait and reads nothing 
   const g = await fakeGoogle(controls(20)),
     home = signedIn();
   try {
-    const at = date => changeCheck({ site: SITE, date, pages: ["/c1/"], home, endpoints: g.endpoints });
+    const at = (date, extra = {}) =>
+      changeCheck({ site: SITE, date, pages: ["/c1/"], home, endpoints: g.endpoints, ...extra });
     await assert.rejects(
-      at(day(30)),
+      at(day(37)),
       e => /Wait 1 more day /.test(e.message) && /Nothing was read from Google/.test(e.message),
     );
     await assert.rejects(
-      at(day(20)),
+      at(day(27)),
       e => /Wait 11 more days /.test(e.message) && new RegExp(day(-11)).test(e.message),
     );
-    await assert.rejects(at(day(-5)), /Wait 36 more days/, "a date in the future too");
+    await assert.rejects(at(day(-5)), /Wait 43 more days/, "a date in the future too");
+    await assert.rejects(at(day(30), { gap: 0 }), /Wait 1 more day /, "no gap");
     assert.equal(g.hits.length, 0);
     await assert.rejects(at("2026-02-30"), /--date must be/);
-    await assert.rejects(
-      changeCheck({ site: SITE, date: DATE, pages: ["/c1/"], days: 3, home, endpoints: g.endpoints }),
-      /--days must be/,
-    );
-    await assert.rejects(
-      changeCheck({ site: SITE, date: day(470), pages: ["/c1/"], home, endpoints: g.endpoints }),
-      /16 months/,
-    );
-    const ok = await at(day(31));
+    await assert.rejects(at(DATE, { days: 3 }), /--days must be/);
+    await assert.rejects(at(DATE, { gap: -1 }), /--gap must be/);
+    await assert.rejects(at(DATE, { gap: "a week" }), /--gap must be/);
+    await assert.rejects(at(day(470)), /16 months/);
+    const ok = await at(day(38));
     assert.equal(ok.windows.after.to, day(3), "the window after may end 3 days ago");
+    assert.equal(ok.gap, 7);
+    assert.equal((await at(day(31), { gap: 0 })).windows.after.from, day(30));
   } finally {
     await g.close();
   }
@@ -290,6 +291,84 @@ test("Search Console addresses: www and the bare domain are one page, other subd
     run(controls(12), { pages: ["https://elsewhere.example.org/a/"] }),
     /none of the pages listed are on www\.example\.com/,
   );
+});
+
+test("controls come from the changed pages' own section first, and from the whole site when it has too few", async () => {
+  const blog = Object.fromEntries(Object.entries(changed(2, 2, 2)).map(([p, v]) => ["/blog" + p, v]));
+  const inBlog = n => Object.fromEntries(Object.entries(controls(n)).map(([p, v]) => ["/blog" + p, v]));
+  const { r } = await run({ ...blog, ...inBlog(12), ...controls(20) }, { pages: Object.keys(blog) });
+  assert.equal(r.groups.control.pages, 12, "the 12 unchanged /blog/ pages, not the 20 elsewhere");
+  assert.match(r.groups.control.rule, /in the same section \(\/blog\/\)/);
+  const { r: few } = await run({ ...blog, ...inBlog(5), ...controls(20) }, { pages: Object.keys(blog) });
+  assert.equal(few.groups.control.pages, 25, "too few in /blog/, so similar pages anywhere");
+  assert.match(few.groups.control.rule, /anywhere on the site/);
+});
+
+test("each changed page's own numbers, and Google's ranking updates in the dates compared as notes", async () => {
+  const pages = { ...changed(2, 2, 2), ...controls(20) };
+  pages["/c1/"] = [50, 100, 6.2, 3.1];
+  const updates = {
+    from: day(120),
+    to: day(0),
+    updates: [
+      { name: "Test core update", start: day(30), end: day(20), url: "https://status.example/core" },
+      { name: "Long ago", start: day(110), end: day(100), url: null },
+    ],
+  };
+  const { r } = await run(pages, { updates });
+  assert.deepEqual(r.pages[0], {
+    path: "/c1/",
+    before: { clicks: 50, impressions: 1005, position: 6.2 },
+    after: { clicks: 100, impressions: 2005, position: 3.1 },
+  });
+  assert.equal(r.pages.length, 3);
+  assert.deepEqual(
+    r.googleUpdates.map(u => u.name),
+    ["Test core update"],
+  );
+  assert.ok(
+    r.notes.some(n => /Test core update/.test(n) && /overlaps the dates compared/.test(n) && /status\.example/.test(n)),
+    r.notes.join("\n"),
+  );
+  const { r: none } = await run(pages);
+  assert.ok(
+    none.notes.some(n => /google-updates\.json/.test(n) && /weren't checked/.test(n)),
+    none.notes.join("\n"),
+  );
+  const { r: part } = await run(pages, { updates: { ...updates, from: day(40) } });
+  assert.ok(
+    part.notes.some(n => /covers/.test(n) && /not all of the dates/.test(n)),
+    part.notes.join("\n"),
+  );
+});
+
+test("--query measures the changed pages on one search, against how similar pages moved on all of theirs", async () => {
+  const pages = { ...changed(1, 1, 1), ...controls(20) };
+  const forQuery = { "/c1/": [10, 30], "/c2/": [5, 15], "/c3/": [8, 24], "/p1/": [400, 0] };
+  const g = await fakeGoogle(pages, forQuery),
+    home = signedIn();
+  try {
+    const r = await changeCheck({
+      site: SITE,
+      date: DATE,
+      pages: ["/c1/", "/c2/", "/c3/"],
+      query: "boiler repair",
+      home,
+      endpoints: g.endpoints,
+    });
+    assert.equal(r.query, "boiler repair");
+    assert.deepEqual(r.groups.changed.clicks, { before: 23, after: 69 });
+    assert.equal(r.groups.control.pages, 20, "/p1/'s numbers for the search don't make it a changed page");
+    assert.equal(r.verdict, "likely up");
+    const filtered = g.hits.filter(h => h.body.dimensionFilterGroups);
+    assert.ok(filtered.length >= 2);
+    assert.deepEqual(filtered[0].body.dimensionFilterGroups, [
+      { filters: [{ dimension: "query", operator: "equals", expression: "boiler repair" }] },
+    ]);
+    assert.match(r.groups.control.rule, /all their searches/);
+  } finally {
+    await g.close();
+  }
 });
 
 test("the CLI reads --pages and --from-diff, writes change-check.json and prints a short summary, with no --yes (like google.mjs fetch)", async () => {
@@ -354,6 +433,39 @@ test("the CLI reads --pages and --from-diff, writes change-check.json and prints
   }
 });
 
+test("the CLI takes --gap and --query, reads google-updates.json beside its output and prints each changed page", async () => {
+  const g = await fakeGoogle({ ...changed(2, 2, 2), ...controls(20) }, { "/c1/": [10, 30] }),
+    home = signedIn(),
+    dir = tmp();
+  try {
+    writeFileSync(join(dir, "pages.txt"), "/c1/\n/c2/\n");
+    writeFileSync(
+      join(dir, "google-updates.json"),
+      JSON.stringify({
+        googleUpdates: {
+          from: day(100),
+          to: day(0),
+          updates: [{ name: "Test core update", start: day(30), end: day(25), url: null }],
+        },
+      }),
+    );
+    const env = { env: { ...process.env, HOME: home, USERPROFILE: home, ...g.env } },
+      args = ["--site", SITE, "--date", DATE, "--pages", join(dir, "pages.txt"), "--out", join(dir, "c.json")];
+    const { stdout } = await node([CLI, ...args, "--gap", "3", "--query", "boiler repair"], env);
+    const r = JSON.parse(readFileSync(join(dir, "c.json"), "utf8"));
+    assert.equal(r.gap, 3);
+    assert.equal(r.query, "boiler repair");
+    assert.match(stdout, /^change-check: 1 changed page for the search “boiler repair”/);
+    assert.match(stdout, /with the 3 days after it left out/);
+    assert.match(stdout, /^ {2}\/c1\/: 10 → 30 clicks, position 5 → 5$/m);
+    assert.match(stdout, /note: .*for “boiler repair”.*\/c2\//);
+    assert.match(stdout, /note: Google's Test core update .* overlaps the dates compared/);
+    await assert.rejects(node([CLI, ...args, "--gap", "x"], env), e => e.code === 2 && /--gap must be/.test(e.stderr));
+  } finally {
+    await g.close();
+  }
+});
+
 // ---------- the report ----------
 const render = async extra => {
   const dir = tmp(),
@@ -399,6 +511,22 @@ test("the report shows one information-only line for changeCheck, escaped, and n
     "escaped",
   );
   assert.ok(!no.html.includes(xss));
+  const gapped = await render({
+    changeCheck: {
+      changeDate: "2026-10-01",
+      days: 28,
+      gap: 7,
+      query: "boiler <b>repair</b>",
+      groups: { changed: { pages: 1 }, control: { pages: 20 } },
+      clicks: { verdict: "likely up", percent: 18, low: 5, high: 33 },
+    },
+  });
+  assert.ok(
+    gapped.md.includes(
+      "Change check, 1 page changed on 1 Oct 2026, 28 days before and after, leaving out the 7 days after it: Google Search clicks for the search “boiler \\<b\\>repair\\</b\\>” likely up",
+    ),
+    gapped.md,
+  );
   const odd = await render({
     changeCheck: { changeDate: "2026-10-01", verdict: "likely up", clicks: { verdict: "likely up", percent: "18" } },
   });

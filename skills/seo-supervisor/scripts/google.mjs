@@ -15,6 +15,7 @@ import { SHARED_CLIENT } from "./lib/google-client.mjs";
 import { addTraffic, gscFindings } from "./gsc-import.mjs";
 import { hasBrand, withSiteName } from "./links-import.mjs";
 import { foundOn } from "./lib/findings.mjs";
+import { updatesIn } from "./google-updates.mjs";
 import {
   SC,
   GA,
@@ -411,9 +412,13 @@ export function dropNear(date, updates, crawlDates = []) {
   const from = shiftDay(date, -NEAR),
     to = shiftDay(date, NEAR);
   return [
-    ...(Array.isArray(updates?.updates) ? updates.updates : [])
-      .filter(u => typeof u?.name === "string" && u.start <= to && (u.end ?? "9999-12-31") >= from)
-      .map(u => ({ kind: "update", from: u.start, to: u.end ?? null, what: u.name, url: u.url ?? null })),
+    ...updatesIn(updates, from, to).updates.map(u => ({
+      kind: "update",
+      from: u.start,
+      to: u.end ?? null,
+      what: u.name,
+      url: u.url ?? null,
+    })),
     ...anomaliesIn(from, to).map(a => ({ kind: "anomaly", from: a.from, to: a.to, what: a.what, url: a.url })),
     ...[...new Set(crawlDates)]
       .filter(d => d >= from && d <= to)
@@ -438,10 +443,7 @@ async function readDropStart({ attempt, notes, sa, startDate, endDate }, days, p
     const drop = dropStartOf(series);
     if (!drop) return;
     const near = dropNear(drop.date, updates, crawlDates),
-      updatesChecked =
-        typeof updates?.from === "string" &&
-        updates.from <= shiftDay(drop.date, -NEAR) &&
-        updates.to >= shiftDay(drop.date, NEAR);
+      updatesChecked = updatesIn(updates, shiftDay(drop.date, -NEAR), shiftDay(drop.date, NEAR)).covered;
     dropStart = { ...drop, near, updatesChecked };
     notes.push(
       `Google Search clicks dropped from about ${drop.before.perDay} a day to about ${drop.after.perDay} a day, starting around ${drop.date} (where the daily clicks split into the two most different averages; our own rule). ${near.length ? `Within 3 days of it: ${near.map(x => `${x.kind === "anomaly" ? "Google's data anomaly: " : ""}${x.what} (${x.to === x.from ? x.from : `${x.from} to ${x.to ?? "still rolling out"}`})`).join("; ")}.` : "Nothing we know of happened within 3 days of it."}${updatesChecked ? "" : ` Google's ranking updates weren't compared: run node google-updates.mjs --from ${shiftDay(drop.date, -30)} --yes beside google.json, then fetch again.`} This is timing, not cause.`,

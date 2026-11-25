@@ -80,7 +80,15 @@ const MAX_WEEKS = 4,
   MIN_COMPARISONS = 4,
   TOP = 5;
 const shift = (d, n) => ymd(Date.parse(d) + n * 864e5);
-const folderOf = p => p.match(/^\/[^/?#]+\//)?.[0] ?? "/";
+/** A path's top folder ("/blog/" for /blog/post/), or "/" for a page at the top (/about, /pricing/). */
+export const sectionOf = p => p.match(/^(\/[^/?#]+\/)[^?#]/)?.[1] ?? "/";
+/** The updates in a googleUpdates that overlap from..to, and whether its window covers all of from..to. */
+export const updatesIn = (g, from, to) => ({
+  covered: typeof g?.from === "string" && typeof g.to === "string" && g.from <= from && g.to >= to,
+  updates: (Array.isArray(g?.updates) ? g.updates : []).filter(
+    u => typeof u?.name === "string" && u.start <= to && (u.end ?? "9999-12-31") >= from,
+  ),
+});
 // The keys that lost or gained the most clicks between two { key: clicks } maps.
 const moved = (b, a) => {
   const all = [...new Set([...Object.keys(b), ...Object.keys(a)])].map(key => ({
@@ -187,7 +195,7 @@ export async function updateImpact(updates, { site, home, endpoints, pageSize = 
     ];
     const folders = m => {
       const out = {};
-      for (const [p, c] of Object.entries(m)) out[folderOf(p)] = (out[folderOf(p)] || 0) + c;
+      for (const [p, c] of Object.entries(m)) out[sectionOf(p)] = (out[sectionOf(p)] || 0) + c;
       return out;
     };
     const f = moved(folders(pb), folders(pa)),

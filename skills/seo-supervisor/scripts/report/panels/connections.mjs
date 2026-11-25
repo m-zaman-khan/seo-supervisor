@@ -133,7 +133,9 @@ export function connectionPanels({ raw }) {
     const what = ranged
       ? `${m.verdict}, about ${signed(m.percent)} compared with ${isCount(control) ? plural(control, "similar unchanged page") : "similar unchanged pages"} (likely range ${signed(m.low)} to ${signed(m.high)}${m.verdict === "inconclusive" ? ", which includes no change" : ""})`
       : `inconclusive${isText(m.reason) ? `, ${m.reason}` : ""}`;
-    return `Change check, ${isCount(changed) ? plural(changed, "page") : "the pages"} changed on ${when}${isCount(c.days) ? `, ${c.days} days before and after` : ""}: Google Search clicks ${what}. This shows what happened to the numbers, not why. Information only.`;
+    const gap = isCount(c.gap) && c.gap > 0 ? `, leaving out the ${plural(c.gap, "day")} after it` : "",
+      search = isText(c.query) ? ` for the search “${c.query}”` : "";
+    return `Change check, ${isCount(changed) ? plural(changed, "page") : "the pages"} changed on ${when}${isCount(c.days) ? `, ${c.days} days before and after` : ""}${gap}: Google Search clicks${search} ${what}. This shows what happened to the numbers, not why. Information only.`;
   };
   const changeCheck = () => {
     const l = changeLine();
