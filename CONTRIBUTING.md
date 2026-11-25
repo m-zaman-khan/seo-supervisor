@@ -11,6 +11,7 @@ npm test               # Node 22+, no dependencies to install
 npm run typecheck      # needs `npm ci` once, for TypeScript (dev only)
 npm run test:browser   # the tests that launch Chrome or Edge (slow; Chrome must be installed)
 npm run test:slow      # npm test plus its slow cases (every shell with odd folder names); run it when you change the installer
+claude plugin eval .   # does the skill run on plain owner questions (evals/)? Calls the model on your own account
 ```
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains how the pieces fit together and where each one lives.

@@ -152,10 +152,6 @@ test("the modes table has ten rows, routes plain words, and points both ways", (
     assert.ok(cmd(b).includes(`/${a}`), `/${b} points to /${a}`);
   }
   assert.match(skill, /## Guard/);
-  const desc = skill.match(/^description: (.*)$/m)?.[1] || "";
-  assert.ok(desc.startsWith("Use when ") && desc.length <= 1536, `skill description: ${desc.length} characters`);
-  for (const q of ["did my change help?", "citing me?", "around town?", "setup"])
-    assert.ok(desc.includes(q), `the skill description names "${q}"`);
 });
 
 test("watch never writes over the audit's files, and connect keeps keys at the hidden prompt", () => {

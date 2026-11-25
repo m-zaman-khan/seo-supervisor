@@ -9,7 +9,7 @@
     {
       "name": "seo-supervisor",
       "source": "./",
-      "description": "SEO audit, safe fixes, PR review, a launch gate, setup from scratch, content briefs, plain-words rewrites, growth plans, watching what changed, and connecting your data. Crawls any site, scores it 0-100 and writes a polished offline report.",
+      "description": "SEO audit, safe fixes, PR review, a launch gate, setup from scratch, content briefs, plain-words rewrites, growth plans, watching what changed, and connecting your data. Crawls any site, covers AI search and local SEO, scores it 0-100 and writes a polished offline report.",
       "category": "development"
     }
   ]

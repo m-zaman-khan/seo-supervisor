@@ -1,5 +1,5 @@
 ---
-description: "Audit this site's SEO (read-only) and write the HTML report. Answers: what's wrong with my SEO?, why aren't my pages indexed or ranking?, what should I fix first? Given a page URL: what's wrong with this page? For a change or PR, use /seo-review; for fixing, use /seo-fix."
+description: "Audit this site's SEO (read-only) and write the HTML report. Answers: what's wrong with my SEO?, why aren't my pages indexed or ranking?, what should I fix first?, is ChatGPT or AI search citing me?, where do I rank locally? Given a page URL: what's wrong with this page? For a change or PR, use /seo-review; for fixing, use /seo-fix."
 argument-hint: "[site or page URL, or notes]"
 allowed-tools:
   - Bash(node ${CLAUDE_PLUGIN_ROOT}/skills/seo-supervisor/scripts/update-check.mjs)

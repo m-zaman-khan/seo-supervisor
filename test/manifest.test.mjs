@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, SKILL } from "./helpers.mjs";
+import { mainWords } from "../skills/seo-supervisor/scripts/keyword-ideas.mjs";
 
 const json = p => JSON.parse(readFileSync(join(ROOT, p), "utf8"));
 
@@ -18,6 +19,51 @@ test("package, plugin and marketplace agree on name and version", () => {
   assert.equal(market.plugins[0].name, plugin.name);
   assert.equal(market.plugins[0].source, "./");
   assert.ok(market.owner?.name);
+});
+
+// The Agent Skills spec allows 1,024 characters. Claude Code caps each listed description at 1,536 and the whole listing
+// at 1% of the context window, dropping the least-used skills' descriptions first; Codex keeps its list to 2% (8,000
+// characters when the window is unknown) and shortens descriptions first. Under 500 keeps this one whole in a crowded
+// install.
+// https://agentskills.io/specification#description-field
+// https://code.claude.com/docs/en/skills#skill-descriptions-are-cut-short
+// https://learn.chatgpt.com/docs/build-skills
+test("the skill's description fits every agent's listing and covers the plain questions owners ask", () => {
+  const desc = readFileSync(join(SKILL, "SKILL.md"), "utf8").match(/^description: (.*)$/m)?.[1] || "";
+  assert.ok(desc.length < 500, `${desc.length} characters`);
+  assert.doesNotMatch(desc, /[<>]/, "Claude Code shows angle brackets as &lt; and &gt;");
+  assert.match(desc, /AI search/);
+  assert.match(desc, /locally|Google Maps/);
+  // A question is covered when the description holds its main words, all but one from three on, as keyword-ideas
+  // matches a search to a page.
+  const words = mainWords(desc),
+    has = w =>
+      words.some(d => (d.length < w.length ? w.startsWith(d) : d.startsWith(w)) && Math.abs(d.length - w.length) <= 3),
+    covers = q => {
+      const w = mainWords(q);
+      return w.filter(has).length >= (w.length >= 3 ? w.length - 1 : w.length);
+    };
+  const cases = readdirSync(join(ROOT, "evals")).filter(d => d !== "results");
+  assert.ok(cases.length >= 10);
+  for (const c of cases) {
+    const yaml = readFileSync(join(ROOT, "evals", c, "case.yaml"), "utf8"),
+      prompt = yaml.match(/^ {2}prompt: "(.+)"$/m)?.[1],
+      never = /^ {4}max: 0$/m.test(yaml);
+    assert.ok(prompt, `${c}: a prompt`);
+    assert.match(yaml, /^ {4}tool: Skill$/m, `${c}: graded on whether the skill ran`);
+    assert.equal(covers(prompt), !never, `${c}: “${prompt}”`);
+  }
+  for (const d of [
+    json("package.json").description,
+    json(".claude-plugin/plugin.json").description,
+    json(".claude-plugin/marketplace.json").plugins[0].description,
+  ])
+    assert.match(d, /AI search and local SEO/, d.slice(0, 40));
+  assert.match(
+    readFileSync(join(ROOT, "commands", "seo-audit.md"), "utf8").match(/^description: (.*)$/m)?.[1] || "",
+    /ChatGPT or AI search citing me\?.*locally/,
+    "/seo-audit names the AI answer check and the local rank grid it offers",
+  );
 });
 
 test("the skill and every command are wired to the same skill name", () => {

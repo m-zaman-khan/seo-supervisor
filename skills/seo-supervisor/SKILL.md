@@ -1,6 +1,6 @@
 ---
 name: seo-supervisor
-description: Use when auditing, reviewing or fixing a website's SEO; before launching a site, page template, URL change or site move; after touching routing, metadata, sitemaps, robots.txt, canonicals, structured data or internal links; or when pages aren't indexed or ranking. Also answers what's wrong with my SEO, or with this one page? What changed since the last audit, and did my change help? Did a Google update hit my site? Is ChatGPT citing me? Where do I rank around town? How do I get more visitors? What should this page say? Is my setup OK, and how do I connect Search Console or a key? Works for any framework (Next.js, Rails, React/Vite SPAs and others) and any site type.
+description: Use when auditing, reviewing or fixing a website's SEO; before a launch, URL change or site move; after editing routes, metadata, sitemaps, robots.txt, canonicals, structured data or internal links. Answers: why isn't my site on Google? Why did traffic drop, and did a Google update hit me? Did my change help? Is ChatGPT or AI search citing me? Where do I rank locally, on Google Maps? How do I get more visitors? What's wrong with this page, and what should it say? Is my setup OK?
 ---
 
 # SEO Supervisor

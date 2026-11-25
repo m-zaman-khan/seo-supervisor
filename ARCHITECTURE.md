@@ -48,6 +48,7 @@ The skill itself. Agents copy it as one folder.
 - `agents/`: the `seo-auditor` and `seo-reviewer` subagents.
 - `hooks/hooks.json`: the guard and schema-check hooks for Claude Code.
 - `.claude-plugin/`: the plugin and marketplace manifests, and the icon.
+- `evals/`: plain owner questions for `claude plugin eval`, each checking that the skill runs (and one that it stays out of an unrelated request).
 
 ### `test/`
 

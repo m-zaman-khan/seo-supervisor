@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: change-hurt
+description: "A site owner asks a plain question SEO Supervisor answers."
+tags: [trigger]
+execution:
+  prompt: "Will this change hurt my SEO?"
+  allowed_tools: [Skill, Read, Glob, Grep]
+graders:
+  - name: skill-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:seo-supervisor:)?seo-[\w-]+"'

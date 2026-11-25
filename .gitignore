@@ -4,3 +4,4 @@ seo-audit/
 !test/fixtures/logs/*.log
 .DS_Store
 Thumbs.db
+evals/results/
