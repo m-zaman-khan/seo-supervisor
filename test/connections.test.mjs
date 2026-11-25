@@ -1009,6 +1009,8 @@ test("Google Analytics: organic users, sessions per day, by device and country, 
   assert.equal(outside.dimensionFilter.filter.stringFilter.matchType, "FULL_REGEXP");
   assert.ok(new RegExp(`^${outside.dimensionFilter.filter.stringFilter.value}$`).test("www.perplexity.ai"));
   assert.ok(!new RegExp(`^${outside.dimensionFilter.filter.stringFilter.value}$`).test("notclaude.ai"));
+  for (const h of JSON.parse(readFileSync(join(SCRIPTS, "data", "ai-referrers.json"), "utf8")))
+    assert.ok(new RegExp(`^${outside.dimensionFilter.filter.stringFilter.value}$`).test(h), `log-scan's list: ${h}`);
   assert.deepEqual(
     r.analyticsDetail.aiOutsideChannel,
     {

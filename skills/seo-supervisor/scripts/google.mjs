@@ -992,18 +992,7 @@ async function readAnalytics({ g, E, attempt, notes, h, startDate, endDate, runR
 }
 
 // AI assistants' addresses (and their subdomains), matched against GA4's session source as RE2 FULL_REGEXP.
-const AI_SOURCES = `(.*\\.)?(${[
-  "chatgpt.com",
-  "chat.openai.com",
-  "perplexity.ai",
-  "claude.ai",
-  "gemini.google.com",
-  "copilot.microsoft.com",
-  "chat.deepseek.com",
-  "grok.com",
-  "meta.ai",
-  "chat.mistral.ai",
-]
+const AI_SOURCES = `(.*\\.)?(${JSON.parse(readFileSync(new URL("./data/ai-referrers.json", import.meta.url), "utf8"))
   .map(h => h.replace(/\./g, "\\."))
   .join("|")})`;
 const DETAIL = {

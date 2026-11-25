@@ -321,6 +321,18 @@ test("logs without user agents say so instead of reporting no AI search visits",
   assert.ok(!r.notes.some(n => /no requests claiming to be an AI search/i.test(n)));
 });
 
+test("every AI assistant in the shared referrer list counts as an AI referral, its subdomains too", async () => {
+  const hosts = JSON.parse(readFileSync(join(SCRIPTS, "data", "ai-referrers.json"), "utf8"));
+  assert.ok(["chat.deepseek.com", "grok.com", "meta.ai", "chat.mistral.ai"].every(h => hosts.includes(h)));
+  const r = await scanLines(
+    hosts.map(
+      (h, i) =>
+        `203.0.113.5 - - [12/Nov/2026:15:00:0${i % 10} +0000] "GET /p${i}/ HTTP/1.1" 200 0 "https://www.${h}/c/1" "Mozilla/5.0 Chrome/141.0.0.0"`,
+    ),
+  );
+  assert.deepEqual(Object.keys(r.aiReferrals).sort(), [...hosts].sort());
+});
+
 test("AI referrals count only 2xx responses, so a redirect hop isn't a second visit", async () => {
   const ref = (path, status) =>
     `203.0.113.5 - - [12/Nov/2026:15:00:00 +0000] "GET ${path} HTTP/1.1" ${status} 0 "https://chatgpt.com/" "Mozilla/5.0 Chrome/141.0.0.0"`;

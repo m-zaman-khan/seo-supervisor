@@ -211,14 +211,8 @@ async function main(argv) {
       return e.code === "ENOTFOUND" || e.code === "ENODATA" ? false : null;
     }
   };
-  const AI_REFERRERS = [
-    "chatgpt.com",
-    "chat.openai.com",
-    "perplexity.ai",
-    "claude.ai",
-    "gemini.google.com",
-    "copilot.microsoft.com",
-  ];
+  // Shared with google.mjs's GA4 filter.
+  const AI_REFERRERS = JSON.parse(readFileSync(new URL("./data/ai-referrers.json", import.meta.url), "utf8"));
   // Google Search, Images and Discover send a Google domain or the Android app as Referer. Only landing pages count:
   // Google Images loads full-size files with the same Referer.
   // https://developers.google.com/search/docs/monitor-debug/identify-google-search-traffic
