@@ -172,6 +172,22 @@ export async function checkAssets(site, { images, shareImages }) {
   if (home && home.html) {
     if (![...home.types, ...home.schemaOther].some(isBusinessType)) add("org-missing", home.finalUrl);
     if (![...home.types, ...home.schemaOther].includes("WebSite")) add("website-missing", home.finalUrl);
+    // Google takes no site name for a subdirectory.
+    // https://developers.google.com/search/docs/appearance/site-names
+    const ws = home.pageChecks?.identity.site || [],
+      has = k => ws.map(n => n[k]).find(v => typeof v === "string" && v.trim()),
+      url = has("url"),
+      to = url && urlOr(url.trim(), home.base);
+    const gap = !ws.length
+      ? null
+      : !has("name")
+        ? "the WebSite node has no name"
+        : !url
+          ? "the WebSite node has no url"
+          : to?.pathname !== "/"
+            ? `url ${url.trim()} isn't the home page of a domain or subdomain`
+            : null;
+    if (gap) add("site-name-incomplete", home.finalUrl, gap);
   }
   // Google wants a square favicon of 48 px or more in BMP, GIF, ICO, PNG, JPEG, PPM or TIFF. A type whose size can't
   // be read (BMP, TIFF) passes. https://developers.google.com/search/docs/appearance/favicon-in-search

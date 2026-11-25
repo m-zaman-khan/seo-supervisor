@@ -309,3 +309,26 @@ test("crawler: a page lacking the schema type or byline most pages of its URL pa
   const content = readFileSync(join(SKILL, "rules", "content.md"), "utf8");
   assert.match(content.split("### CONTENT-07")[1].split("\n### ")[0], /`byline-template-gap`/);
 });
+
+test("crawler: the home page's WebSite node needs a name and the home page as its url, for Google's site name", async () => {
+  const home = website => ({ "/": at("/", { "@graph": [{ "@type": "Organization", name: "Acme" }, website] }) });
+  const [unnamed, noUrl, folder, good] = await Promise.all([
+    crawl(home({ "@type": "WebSite", url: "https://site.example/" })),
+    crawl(home({ "@type": "WebSite", name: "Acme" })),
+    crawl(home({ "@type": "WebSite", name: "Acme", url: "https://site.example/shop/" })),
+    crawl(home({ "@type": "WebSite", name: "Acme", alternateName: "Acme Ltd", url: "https://site.example/" })),
+  ]);
+  const f = findingOf(unnamed, "site-name-incomplete");
+  assert.deepEqual([f?.rule, f?.severity], ["SCHEMA-02", "low"]);
+  assert.deepEqual(pathsOf(unnamed, "site-name-incomplete"), ["/"]);
+  assert.equal(f.evidence[0].detail, "the WebSite node has no name");
+  assert.equal(findingOf(noUrl, "site-name-incomplete")?.evidence[0].detail, "the WebSite node has no url");
+  assert.equal(
+    findingOf(folder, "site-name-incomplete")?.evidence[0].detail,
+    "url https://site.example/shop/ isn't the home page of a domain or subdomain",
+  );
+  assert.ok(!findingOf(good, "site-name-incomplete"));
+  assert.ok(!findingOf(good, "website-missing"));
+  const md = readFileSync(join(SKILL, "rules", "structured-data.md"), "utf8");
+  assert.match(md.split("### SCHEMA-02")[1].split("\n### ")[0], /`site-name-incomplete`/);
+});

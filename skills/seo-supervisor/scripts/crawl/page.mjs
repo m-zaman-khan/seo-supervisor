@@ -657,7 +657,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
   const idNodes = pred =>
     nodes
       .filter(n => typesOf(n).some(pred))
-      .map(n => ({ id: n["@id"], name: n.name, telephone: n.telephone, logo: n.logo, sameAs: n.sameAs }));
+      .map(n => ({ id: n["@id"], name: n.name, url: n.url, telephone: n.telephone, logo: n.logo, sameAs: n.sameAs }));
   const late = lateHead(html, headStop.at);
   rec.pageChecks = {
     ugc: ugcLinks(body)

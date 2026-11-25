@@ -862,6 +862,13 @@ export const CHECKS = {
     "WebSite schema names the site and links pages to the organization.",
     "Add a WebSite node with a stable `@id` and `publisher` pointing at the organization.",
   ],
+  "site-name-incomplete": [
+    "SCHEMA-02",
+    "low",
+    () => "The home page's WebSite schema doesn't give Google the site's name and home page",
+    "Google shows a site name above each result. The WebSite structured data on the home page is how a site states the name it wants, and Google requires two properties there: `name`, and `url` set to the home page of the domain or subdomain, since Google doesn't support site names for a subdirectory. Without them Google picks a name from other signals, such as `og:site_name`, the title and the headings.",
+    'Give the home page\'s WebSite node `"name"` (the site\'s name as it should show, such as "Acme") and `"url"` set to the canonical home page (`https://www.example.com/`). Add `alternateName` for a second name Google may use.',
+  ],
   "jsonld-none": [
     "SCHEMA-03",
     "low",
