@@ -11,6 +11,7 @@ import {
   headEndOf,
   jsonLdNodes,
   norm,
+  sectionsOf,
   stripNonContent,
   tagsOf,
   textOf,
@@ -682,6 +683,14 @@ export function analyze(url, html, headers, xRobotsLines, site) {
       ns = (t.match(NOSPACE_RUN) || []).join("").length;
     rec.mainWordsText = pickMainWords(t.replace(NOSPACE_RUN, " ")).join(" ");
     rec.mainNoSpace = ns * 2 > (t.match(/\p{L}/gu) || []).length;
+  }
+  // The main text's sentences by heading, for the sentence a link idea could go in. Only the first 20,000 characters,
+  // to keep the words file small; raise it if long pages miss their best sentence.
+  {
+    let left = 20000;
+    rec.mainSections = sectionsOf(mainHtml)
+      .map(x => ({ ...x, sentences: x.sentences.filter(s => (left -= s.length) >= 0) }))
+      .filter(x => x.sentences.length);
   }
 
   // Bing's AI rules (AI-03), kept only on pages that have any.

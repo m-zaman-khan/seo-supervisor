@@ -12,6 +12,8 @@ import { pageRank, scale as strengthScale } from "./link-strength.mjs";
 import { quote } from "../lib/findings.mjs";
 import { parseCsv } from "../lib/csv.mjs";
 import { RETIRED } from "../seo-diff.mjs";
+import { redact } from "../lib/redact.mjs";
+import { maskKeys } from "./hygiene.mjs";
 
 // An HTML sitemap page, by its path, H1 or title. It's a page of links reached from the footer, so the menu-only and
 // too-many-links checks leave it alone.
@@ -408,9 +410,10 @@ export function linkStrength(site, { section: SECTION, capped }) {
   }
 }
 
-// Each indexable page's words and links (as indexes into the same list) for keyword-ideas.mjs. A file of its own, so
-// seo-crawl.json doesn't grow: a few KB a page, some 10–25 MB for 5,000 pages. Both files carry the crawl's start
-// time (t0), so keyword-ideas can tell a file left from another crawl. OUT is the crawl file.
+// Each indexable page's words, main-text sentences and links (as indexes into the same list) for keyword-ideas.mjs. A
+// file of its own, so seo-crawl.json doesn't grow: about the size of the main text, at most some 30 KB a page. Both
+// files carry the crawl's start time (t0), so keyword-ideas can tell a file left from another crawl. OUT is the crawl
+// file.
 export function pageWords(site, { out: OUT, stamp: t0 }) {
   const { htmlPages, extra, finalOf, indexable } = site;
   const kept = htmlPages.filter(p => indexable(p) && !p.clientOnly && typeof p.mainWordsText === "string"),
@@ -430,12 +433,22 @@ export function pageWords(site, { out: OUT, stamp: t0 }) {
         path: pathOf(p.finalUrl),
         words: p.mainWordsText,
         links: [...new Set(p.links.map(l => at.get(finalOf(l.url))).filter(i => i !== undefined))],
+        sections: scrubbed(p.mainSections || []),
         ...(p.mainNoSpace ? { nospace: true } : {}),
       })),
     }),
   );
   extra.pageWords = { file: basename(file), stamp: t0, pages: kept.length };
 }
+// Page text gets the scrub findings get, so no secret key or home folder reaches the words file. Checked once a page,
+// as most pages have neither.
+const scrub = s => redact(maskKeys(s), { emails: false });
+const scrubbed = sections => {
+  const all = sections.flatMap(x => [x.heading || "", ...x.sentences]).join("\n");
+  return scrub(all) === all
+    ? sections
+    : sections.map(x => ({ heading: x.heading && scrub(x.heading), sentences: x.sentences.map(scrub) }));
+};
 
 // Links to other sites, counted from the pages already read with no requests. pages: distinct addresses per page;
 // domains: distinct addresses per host (www left off), the 1,000 most linked, which links-import.mjs crosses with

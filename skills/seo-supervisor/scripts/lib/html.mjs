@@ -92,6 +92,27 @@ export const norm = s =>
     .replace(NOSPACE_RUN, " $& ")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
+// A block element ends a sentence even without a full stop; inline tags join the words around them, so a link inside
+// a sentence leaves no gap before its full stop.
+const BLOCK =
+    /<\/?(?:p|div|li|ul|ol|dl|dt|dd|td|th|tr|table|caption|blockquote|section|article|aside|figure|figcaption|pre|br|hr|form|details|summary|label|button)\b[^>]*>/gi,
+  INLINE =
+    /<\/?(?:a|abbr|b|bdi|bdo|cite|code|data|del|dfn|em|i|ins|kbd|mark|q|s|small|span|strong|sub|sup|time|u|var|wbr)\b[^>]*>/gi,
+  SENTENCES = new Intl.Segmenter(undefined, { granularity: "sentence" });
+/** The visible sentences of an HTML fragment, under the heading before them: [{ heading, sentences }], heading null
+ * before the first. */
+export const sectionsOf = h =>
+  h
+    .split(/(?=<h[1-6]\b)/i)
+    .map(part => {
+      const m = /^<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/i.exec(part);
+      const sentences = (m ? part.slice(m[0].length) : part)
+        .split(BLOCK)
+        .flatMap(b => [...SENTENCES.segment(textOf(b.replace(INLINE, "")))].map(s => s.segment.trim()))
+        .filter(Boolean);
+      return { heading: (m && textOf(m[2])) || null, sentences };
+    })
+    .filter(s => s.sentences.length);
 // Words written in capitals (FAQ, SEO, HVAC; a plural's s dropped), lowercased: the acronyms a text shows.
 export const capsOf = s =>
   new Set(

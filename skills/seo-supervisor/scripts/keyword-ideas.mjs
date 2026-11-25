@@ -11,7 +11,7 @@ import { addTraffic } from "./gsc-import.mjs";
 import { classify, withSiteName } from "./links-import.mjs";
 
 const USAGE =
-  'usage: node keyword-ideas.mjs --google seo-audit/google.json | --gsc seo-audit/gsc.json [--crawl seo-audit/seo-crawl.json] [--brand "Acme"] [--extra seo-audit/keyword-extra.json] [--out seo-audit/keyword-ideas.json]';
+  'usage: node keyword-ideas.mjs --google seo-audit/google.json | --gsc seo-audit/gsc.json [--crawl seo-audit/seo-crawl.json] [--brand "Acme"] [--extra seo-audit/keyword-extra.json] [--out seo-audit/keyword-ideas.json]\n       node keyword-ideas.mjs --crawl seo-audit/seo-crawl.json [--brand "Acme"] [--out seo-audit/keyword-ideas.json]   (no Search Console: internal link ideas from the crawl alone)';
 const MIN_IMPRESSIONS = 10; // as gsc-import's query-competition: under 10 is the long tail
 const MAX = 50; // ideas per group, most impressions first
 
@@ -58,6 +58,41 @@ const same = (a, b) => {
 // extra word is usually a place or a detail ("boiler servicing leeds" on a page titled "Boiler servicing").
 export const covers = (pageWords, words) =>
   words.filter(w => pageWords.some(p => same(w, p))).length >= (words.length >= 3 ? words.length - 1 : words.length);
+// Where a link about these words could go: the sentence holding the most of them side by side, as covers() counts
+// them, with at most one other word among them; the tightest run first, then the first sentence. The anchor is that run
+// as the page writes it. sections: [{ heading, sentences }] from the words file.
+const placeIn = (sections, words) => {
+  const need = words.length >= 3 ? words.length - 1 : words.length;
+  let best = null;
+  for (const { heading = null, sentences } of Array.isArray(sections) ? sections : [])
+    for (const sentence of Array.isArray(sentences) ? sentences : []) {
+      if (typeof sentence !== "string") continue;
+      const tokens = [...sentence.matchAll(/[\p{L}\p{N}\p{M}]+/gu)],
+        k = tokens.map(t => words.findIndex(w => same(w, norm(t[0]))));
+      for (let i = 0; i < k.length; i++) {
+        if (k[i] < 0) continue;
+        const got = new Set();
+        for (let j = i, other = 0; j < k.length; j++) {
+          if (k[j] < 0 || got.has(k[j])) {
+            if (++other > 1) break;
+            continue;
+          }
+          got.add(k[j]);
+          if (got.size >= need && (!best || got.size > best.n || (got.size === best.n && j - i < best.len)))
+            best = {
+              n: got.size,
+              len: j - i,
+              place: {
+                heading,
+                sentence,
+                anchor: sentence.slice(tokens[i].index, tokens[j].index + tokens[j][0].length),
+              },
+            };
+        }
+      }
+    }
+  return best?.place ?? null;
+};
 // English question words followed by at least two more words ("how much" alone isn't a question), or a question mark in
 // any language. "can", "do", "is" and the like start a question only before a pronoun or an article, so "can opener
 // electric" and "do it yourself bathroom" aren't questions.
@@ -79,9 +114,16 @@ const pathOf = u => {
 const valid = r =>
   r && typeof r.query === "string" && r.query.trim() && Number.isFinite(r.impressions) && Number.isFinite(r.position);
 
-// search is google.json or gsc.json; words is the page-words file that crawl.pageWords names, or null.
+// search is google.json or gsc.json, or null without Search Console; words is the page-words file that
+// crawl.pageWords names, or null.
 export function keywordIdeas({ search, crawl = null, brand, extra = [], words = null }) {
-  const notes = [];
+  const notes = [],
+    sc = !!search;
+  search ||= {};
+  if (!sc)
+    notes.push(
+      "There's no Search Console data (--google or --gsc), so there are no ideas from searches, only internal link ideas from the crawl.",
+    );
   const pageQueries = search.pageQueries && typeof search.pageQueries === "object" ? search.pageQueries : {};
   let rows = (Array.isArray(search.queries) ? search.queries : []).filter(valid);
   // Only per-page exports: the site's queries are their sum (position weighted by impressions, as for pages).
@@ -97,7 +139,7 @@ export function keywordIdeas({ search, crawl = null, brand, extra = [], words = 
         });
     rows = Object.entries(sum).map(([query, m]) => ({ query, ...m }));
   }
-  if (!rows.length) notes.push("The Search Console data has no queries, so only the --extra phrases are listed.");
+  if (sc && !rows.length) notes.push("The Search Console data has no queries, so only the --extra phrases are listed.");
   // The page that shows for each query: the one with most of its impressions.
   const top = new Map();
   for (const [path, list] of Object.entries(pageQueries))
@@ -117,11 +159,12 @@ export function keywordIdeas({ search, crawl = null, brand, extra = [], words = 
     })();
   const given = brand || crawl?.options?.brand,
     brandName = host ? withSiteName(given, host) : given || "";
-  notes.push(
-    brandName
-      ? `Brand queries are left out using “${brandName.split("|").join("” or “")}”${given ? ` (${brand ? "from --brand" : "the crawl's --brand"}${host ? " and the site's address" : ""})` : ", taken from the site's address. Pass --brand with the business name if it's different"}.`
-      : "No brand name was given or found, so brand queries weren't left out. Pass --brand with the business name.",
-  );
+  if (sc)
+    notes.push(
+      brandName
+        ? `Brand queries are left out using “${brandName.split("|").join("” or “")}”${given ? ` (${brand ? "from --brand" : "the crawl's --brand"}${host ? " and the site's address" : ""})` : ", taken from the site's address. Pass --brand with the business name if it's different"}.`
+        : "No brand name was given or found, so brand queries weren't left out. Pass --brand with the business name.",
+    );
 
   // Pages with a title or H1 to compare. A crawl that stopped at its page limit, or whose pages have neither (blocked,
   // or built in the browser), can't show that no page is about a query, so gaps aren't judged.
@@ -235,33 +278,54 @@ export function keywordIdeas({ search, crawl = null, brand, extra = [], words = 
       pw && words?.stamp === pw.stamp && Array.isArray(words.pages)
         ? words.pages.filter(p => typeof p?.path === "string" && typeof p.words === "string")
         : null;
-  const why = !Object.values(pageQueries).some(l => Array.isArray(l) && l.some(valid))
-    ? "the Search Console data has no per-page queries (google.mjs fetch reads them; with exports, use gsc-import.mjs --page-queries)"
-    : !crawl
-      ? "there's no --crawl"
-      : !pw
-        ? "the crawl has no page words, so an older crawler made it (run seo-crawl.mjs again)"
-        : !side
-          ? `${pw.file} is missing or from another crawl (run seo-crawl.mjs again)`
-          : null;
+  const noPageQueries = !Object.values(pageQueries).some(l => Array.isArray(l) && l.some(valid)),
+    noPageQueriesWhy =
+      "the Search Console data has no per-page queries (google.mjs fetch reads them; with exports, use gsc-import.mjs --page-queries)";
+  const why = !crawl
+    ? sc && noPageQueries
+      ? noPageQueriesWhy
+      : "there's no --crawl"
+    : !pw
+      ? "the crawl has no page words, so an older crawler made it (run seo-crawl.mjs again)"
+      : !side
+        ? `${pw.file} is missing or from another crawl (run seo-crawl.mjs again)`
+        : null;
   let linkIdeas = null,
     queryGaps = null;
   if (why) notes.push(`Internal link ideas and searches a page doesn't mention weren't checked: ${why}.`);
   else {
-    const pairs = Object.entries(pageQueries)
-      .flatMap(([path, list]) =>
-        (Array.isArray(list) ? list : [])
-          .filter(
-            r =>
-              valid(r) &&
-              r.impressions >= MIN_IMPRESSIONS &&
-              !NOSPACE.test(r.query) &&
-              classify(r.query, brandName || "") === "other",
+    // Without per-page searches, a page's H1 says what it's about. Brand words say nothing, and an H1 needs two words
+    // besides them, so "Contact us" or "Blog" make no ideas. Pages with the fewest links in come first.
+    const own = new Set(mainWords(brandName.split("|").join(" "))),
+      inbound = side.map(() => 0);
+    if (noPageQueries)
+      for (const p of side) for (const i of Array.isArray(p.links) ? p.links : []) if (i in inbound) inbound[i]++;
+    const h1s = new Map(
+      (noPageQueries && Array.isArray(crawl.pages) ? crawl.pages : [])
+        .filter(p => p?.url && typeof p.h1Text === "string")
+        .map(p => [pathOf(p.url), p.h1Text]),
+    );
+    const pairs = noPageQueries
+      ? side
+          .map((p, i) => ({ path: p.path, i, topic: h1s.get(p.path) }))
+          .filter(t => t.topic && !side[t.i].nospace && !NOSPACE.test(t.topic))
+          .map(t => ({ ...t, r: null, w: mainWords(t.topic).filter(s => !own.has(s)) }))
+          .filter(t => t.w.length >= 2)
+          .sort((a, b) => inbound[a.i] - inbound[b.i] || a.i - b.i)
+      : Object.entries(pageQueries)
+          .flatMap(([path, list]) =>
+            (Array.isArray(list) ? list : [])
+              .filter(
+                r =>
+                  valid(r) &&
+                  r.impressions >= MIN_IMPRESSIONS &&
+                  !NOSPACE.test(r.query) &&
+                  classify(r.query, brandName || "") === "other",
+              )
+              .map(r => ({ path, r, topic: null, w: mainWords(r.query) })),
           )
-          .map(r => ({ path, r, w: mainWords(r.query) })),
-      )
-      .filter(x => x.w.length)
-      .sort((a, b) => b.r.impressions - a.r.impressions);
+          .filter(x => x.w.length)
+          .sort((a, b) => b.r.impressions - a.r.impressions);
     // Each page's words are read once, against the searches' words only, and matched as same() matches them: a page
     // word holds a search word equal to it, one it starts with plus up to 3 letters, or one that starts with it plus up
     // to 3.
@@ -284,36 +348,66 @@ export function keywordIdeas({ search, crawl = null, brand, extra = [], words = 
     });
     const at = new Map(side.map((p, i) => [p.path, i])),
       enough = (n, w) => n >= (w.length >= 3 ? w.length - 1 : w.length); // covers()'s rule
-    const unread = new Set(),
+    // Pages holding every word first, then the crawl's order (roughly nearest the home page first).
+    const sources = (x, w) => {
+      const count = new Map();
+      for (const s of w) for (const a of withWord.get(s) || []) count.set(a, (count.get(a) || 0) + 1);
+      return [...count]
+        .filter(([a, n]) => a !== x && enough(n, w) && !(Array.isArray(side[a].links) && side[a].links.includes(x)))
+        .sort((a, b) => b[1] - a[1] || a[0] - b[0])
+        .map(([a]) => a);
+    };
+    const place = (a, w) => {
+        const p = placeIn(side[a].sections, w);
+        return p && { from: side[a].path, ...p };
+      },
+      unread = new Set(),
       spaceless = new Set(),
       pages = n => `${n} page${n === 1 ? "" : "s"}`;
     linkIdeas = [];
-    queryGaps = [];
-    for (const { path, r, w } of pairs) {
-      const x = at.get(path),
-        ev = { page: path, query: r.query, impressions: r.impressions, clicks: r.clicks ?? 0, position: r.position };
-      if (x === undefined) {
-        unread.add(path);
-        continue;
+    if (noPageQueries) {
+      // Every idea has a sentence to link from. Only 30 pages are tried per H1, so a site where hundreds share its
+      // words stays quick.
+      for (const { path, i: x, topic, w } of pairs) {
+        if (linkIdeas.length > MAX) break;
+        const places = sources(x, w)
+          .slice(0, 30)
+          .map(a => place(a, w))
+          .filter(Boolean)
+          .slice(0, 3);
+        if (places.length) linkIdeas.push({ page: path, topic, from: places.map(p => p.from), places });
       }
-      const missing = w.filter(s => !held[x].has(s));
-      if (side[x].nospace) spaceless.add(path);
-      else if (!enough(w.length - missing.length, w)) queryGaps.push({ ...ev, missing });
-      // One page to link to for each search; past MAX + 1 ideas, the rest aren't looked for (most impressions come
-      // first).
-      if (linkIdeas.length > MAX || top.get(r.query.toLowerCase())?.path !== path) continue;
-      const count = new Map();
-      for (const s of w) for (const a of withWord.get(s) || []) count.set(a, (count.get(a) || 0) + 1);
-      // Pages holding every word first, then the crawl's order (roughly nearest the home page first).
-      const from = [...count]
-        .filter(([a, n]) => a !== x && enough(n, w) && !(Array.isArray(side[a].links) && side[a].links.includes(x)))
-        .sort((a, b) => b[1] - a[1] || a[0] - b[0])
-        .slice(0, 3)
-        .map(([a]) => side[a].path);
-      if (from.length) linkIdeas.push({ ...ev, from });
+      notes.push(
+        `Internal link ideas come from the crawl alone, with no search data, so they're weaker: a page whose H1 words (two or more, brand words left out) sit side by side in a sentence of another page that doesn't link to it. Nothing shows people search for those words. That rule and its limits are our own.${sc ? ` Searches a page doesn't mention weren't checked: ${noPageQueriesWhy}.` : ""}`,
+      );
+    } else {
+      queryGaps = [];
+      for (const { path, r, w } of pairs) {
+        const x = at.get(path),
+          ev = { page: path, query: r.query, impressions: r.impressions, clicks: r.clicks ?? 0, position: r.position };
+        if (x === undefined) {
+          unread.add(path);
+          continue;
+        }
+        const missing = w.filter(s => !held[x].has(s));
+        if (side[x].nospace) spaceless.add(path);
+        else if (!enough(w.length - missing.length, w)) queryGaps.push({ ...ev, missing });
+        // One page to link to for each search; past MAX + 1 ideas, the rest aren't looked for (most impressions come
+        // first).
+        if (linkIdeas.length > MAX || top.get(r.query.toLowerCase())?.path !== path) continue;
+        const from = sources(x, w).slice(0, 3);
+        if (from.length)
+          linkIdeas.push({
+            ...ev,
+            from: from.map(a => side[a].path),
+            places: from.map(a => place(a, w)).filter(Boolean),
+          });
+      }
     }
     if (linkIdeas.length > MAX) {
-      notes.push(`Internal link ideas: only the ${MAX} with the most impressions are listed, and there are more.`);
+      notes.push(
+        `Internal link ideas: only the ${MAX} ${noPageQueries ? "for the pages with the fewest links in" : "with the most impressions"} are listed, and there are more.`,
+      );
       linkIdeas.length = MAX;
     }
     if (unread.size)
@@ -331,15 +425,17 @@ export function keywordIdeas({ search, crawl = null, brand, extra = [], words = 
       notes.push(`${name}: only the first ${MAX} of ${g.length} are listed, most impressions first.`);
     return g && g.slice(0, MAX);
   };
-  notes.push(
-    "Almost there is per query. Search Console's almost-page-one finding (INTENT-04) is per page: a page at position 8 to 20 overall. The two often overlap, but a page can rank well overall and still be almost there for one query. These ideas aren't findings and never change the score.",
-    // https://developers.google.com/search/blog/2022/10/performance-data-deep-dive
-    "Search Console hides rare queries to protect searchers' privacy (ones fewer than a few dozen people searched in two to three months), so some real searches aren't here.",
-    "There are no search volumes or difficulty scores: those need paid data, and none are guessed.",
-    "You pick which ideas become targets. Only the ones you pick go into the profile's Target phrases table, with their source.",
-  );
+  if (sc)
+    notes.push(
+      "Almost there is per query. Search Console's almost-page-one finding (INTENT-04) is per page: a page at position 8 to 20 overall. The two often overlap, but a page can rank well overall and still be almost there for one query. These ideas aren't findings and never change the score.",
+      // https://developers.google.com/search/blog/2022/10/performance-data-deep-dive
+      "Search Console hides rare queries to protect searchers' privacy (ones fewer than a few dozen people searched in two to three months), so some real searches aren't here.",
+      "There are no search volumes or difficulty scores: those need paid data, and none are guessed.",
+      "You pick which ideas become targets. Only the ones you pick go into the profile's Target phrases table, with their source.",
+    );
   return {
     tool: "seo-supervisor-keyword-ideas",
+    searchConsole: sc,
     period: search.period ?? null,
     brand: brandName || null,
     almostThere: cap("Almost there", almostThere),
@@ -380,9 +476,15 @@ const PAGE_GROUPS = /** @type {[string, string, string, string, (i: any) => stri
   [
     "linkIdeas",
     "Internal link ideas",
-    `A page shows in Google for a search, and other pages mention that search in their title, H1 or main text but don't link to it. Google uses links to find pages and to judge what they're about, and a link's words tell people and Google what the page is. So a link from those pages, in a sentence about the search, could help. ${LIMITS} Up to 3 pages each (our own limit), those using every word first.`,
+    `A page shows in Google for a search, and other pages mention that search in their title, H1 or main text but don't link to it. Google uses links to find pages and to judge what they're about, and a link's words tell people and Google what the page is. So a link from those pages, in a sentence about the search, could help. Where one sentence holds the search's words side by side, it's shown with its heading and the words to link. ${LIMITS} Up to 3 pages each (our own limit), those using every word first. Without Search Console, a page's H1 stands in for the search: those ideas come from the crawl only and are weaker, as nothing shows people search for those words.`,
     "Pages that mention it but don't link to it",
-    i => i.from,
+    i =>
+      i.from.map(p => {
+        const w = (i.places || []).find(x => x.from === p);
+        return w
+          ? `${p}: “${w.sentence}” (link the words “${w.anchor}”${w.heading ? `, under “${w.heading}”` : ""})`
+          : p;
+      }),
   ],
   [
     "queryGaps",
@@ -398,10 +500,12 @@ export function ideasMarkdown(r) {
   const L = [
     "# Keyword ideas",
     "",
-    `From Search Console${r.period ? ` (${md(r.period)})` : ""}. Information only: you pick which ideas become targets.`,
+    r.searchConsole === false
+      ? "From the crawl only. Information only: none of this changes the score."
+      : `From Search Console${r.period ? ` (${md(r.period)})` : ""}. Information only: you pick which ideas become targets.`,
     "",
   ];
-  for (const [key, title, what] of GROUPS) {
+  for (const [key, title, what] of r.searchConsole === false ? [] : GROUPS) {
     L.push(`## ${title}`, "", what, "");
     const g = r[key];
     if (!g) {
@@ -438,7 +542,11 @@ export function ideasMarkdown(r) {
       "| --- | --- | --- | --- |",
       ...g.map(
         i =>
-          `| ${md(i.page)} | ${md(i.query)} | ${n(i.impressions)} impressions on this page, ${n(i.clicks)} clicks, position ${i.position} | ${list(i).map(md).join(", ")} |`,
+          `| ${md(i.page)} | ${
+            i.topic
+              ? `none: the page's H1 is “${md(i.topic)}” | from the crawl only, no search data`
+              : `${md(i.query)} | ${n(i.impressions)} impressions on this page, ${n(i.clicks)} clicks, position ${i.position}`
+          } | ${list(i).map(md).join(", ")} |`,
       ),
       "",
     );
@@ -455,7 +563,7 @@ function main(argv) {
   });
   const str = k => (typeof args[k] === "string" ? args[k] : null);
   const file = str("google") || str("gsc");
-  if (!file || (str("google") && str("gsc"))) throw new Fail(USAGE);
+  if ((!file && !str("crawl")) || (str("google") && str("gsc"))) throw new Fail(USAGE);
   const read = f => {
     try {
       return JSON.parse(readFileSync(f, "utf8"));
@@ -465,17 +573,17 @@ function main(argv) {
       );
     }
   };
-  const search = read(file),
+  const search = file ? read(file) : null,
     crawl = str("crawl") ? read(args.crawl) : null,
     extra = str("extra") ? read(args.extra) : [];
-  if (!search || typeof search !== "object")
+  if (file && (!search || typeof search !== "object"))
     throw new Fail(`keyword-ideas: ${file} isn't google.mjs's or gsc-import.mjs's output.`);
   if (crawl && !Array.isArray(crawl.pages))
     throw new Fail(`keyword-ideas: ${args.crawl} isn't the crawler's seo-crawl.json (it has no pages list).`);
   if (!Array.isArray(extra))
     throw new Fail(`keyword-ideas: ${args.extra} must be a JSON list of { "phrase", "source" }.`);
   const any = l => Array.isArray(l) && l.some(valid);
-  if (!any(search.queries) && !Object.values(search.pageQueries || {}).some(any) && !extra.length)
+  if (search && !any(search.queries) && !Object.values(search.pageQueries || {}).some(any) && !extra.length)
     throw new Fail(
       `keyword-ideas: ${file} has no search queries. Import Search Console's Queries export with gsc-import.mjs --queries, or run google.mjs fetch, then try again.`,
     );
@@ -494,9 +602,15 @@ function main(argv) {
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, JSON.stringify(r, null, 2));
   writeFileSync(mdOut, ideasMarkdown(r));
-  console.log(
-    `keyword-ideas: ${r.almostThere.length} almost there, ${r.gaps ? `${r.gaps.length} with no page about them` : "pages not checked (no --crawl)"}, ${r.questions.length} questions, ${r.extra.length} from outside checks, ${r.linkIdeas ? `${r.linkIdeas.length} internal link ideas, ${r.queryGaps.length} searches a page doesn't mention` : "link ideas not checked (see the notes)"} · wrote ${out} and ${mdOut}`,
-  );
+  const links = !r.linkIdeas
+      ? "link ideas not checked (see the notes)"
+      : r.queryGaps
+        ? `${r.linkIdeas.length} internal link ideas, ${r.queryGaps.length} searches a page doesn't mention`
+        : `${r.linkIdeas.length} internal link idea${r.linkIdeas.length === 1 ? "" : "s"} from the crawl alone`,
+    found = search
+      ? `${r.almostThere.length} almost there, ${r.gaps ? `${r.gaps.length} with no page about them` : "pages not checked (no --crawl)"}, ${r.questions.length} questions, ${r.extra.length} from outside checks, ${links}`
+      : `${links} (no Search Console data)`;
+  console.log(`keyword-ideas: ${found} · wrote ${out} and ${mdOut}`);
   return 0;
 }
 

@@ -254,8 +254,7 @@ export function linkPanels({ raw }) {
       i =>
         obj(i) &&
         typeof i.page === "string" &&
-        typeof i.query === "string" &&
-        Number.isFinite(i.impressions) &&
+        ((typeof i.query === "string" && Number.isFinite(i.impressions)) || typeof i.topic === "string") &&
         Array.isArray(i[list]) &&
         i[list].length &&
         i[list].every(s => typeof s === "string"),
@@ -275,19 +274,31 @@ export function linkPanels({ raw }) {
         },
       ],
     };
-  const linkIdeas = () =>
-    ideaPanel(
+  // A crawl-only idea has a topic (the page's H1) instead of a search. A place is the sentence to link from.
+  const linkIdeas = () => {
+    const rows = ideaRows("linkIdeas", "from"),
+      at = (i, p) =>
+        (Array.isArray(i.places) ? i.places : []).find(
+          x => obj(x) && x.from === p && typeof x.sentence === "string" && typeof x.anchor === "string",
+        );
+    return ideaPanel(
       "linkideas",
       "Internal link ideas",
-      "Pages that mention a search another page shows for in Google, but don't link to that page. A link from them, in a sentence about the search, helps people and Google find the page that answers it. From Search Console and the crawl. Information only: none of this changes the score.",
-      ideaRows("linkIdeas", "from").map(i => [
+      `Pages that mention a search another page shows for in Google, but don't link to that page. A link from them, in a sentence about the search, helps people and Google find the page that answers it. From Search Console and the crawl.${rows.some(i => typeof i.topic === "string") ? " Ideas with no search data come from the crawl only, so they're weaker: nothing shows people search for those words." : ""} Information only: none of this changes the score.`,
+      rows.map(i => [
         { code: i.page },
         [
-          `gets ${plural(i.impressions, "impression")} for “${i.query}”. Pages that mention it but don't link to it: `,
-          i.from.map((p, n) => [n ? ", " : "", { code: p }]),
+          typeof i.topic === "string"
+            ? `has no search data. From the crawl only, pages that use the words of its H1 “${i.topic}” but don't link to it: `
+            : `gets ${plural(i.impressions, "impression")} for “${i.query}”. Pages that mention it but don't link to it: `,
+          i.from.map((p, n) => {
+            const w = at(i, p);
+            return [n ? ", " : "", { code: p }, w ? `: link “${w.anchor}” in “${w.sentence}”` : ""];
+          }),
         ],
       ]),
     );
+  };
   const queryGaps = () =>
     ideaPanel(
       "querygaps",

@@ -106,6 +106,17 @@ test("the crawl writes each indexable page's main-text words and links next to s
     by["/"].links.includes(at) && by["/blog/radiators/"].links.includes(at) && !by["/blog/costs/"].links.includes(at),
     "each page's links, as places in the list",
   );
+  assert.deepEqual(
+    by["/blog/costs/"].sections,
+    [
+      {
+        heading: "What a new boiler costs",
+        sentences: ["A boiler repair often costs far less than a new one.", "Our price list shows both."],
+      },
+    ],
+    "the main text's sentences, under their heading",
+  );
+  assert.deepEqual(by["/"].sections[0].sentences, ["We fix heating across the city.", "See our boiler repairs."]);
 
   const google = join(dir, "google.json"),
     ideas = join(dir, "ideas", "keyword-ideas.json");
@@ -123,10 +134,33 @@ test("the crawl writes each indexable page's main-text words and links next to s
   assert.deepEqual(
     r.linkIdeas,
     [
-      { page: "/boilers/", query: "boiler repairs", impressions: 500, clicks: 40, position: 4, from: ["/blog/costs/"] },
-      { page: "/boilers/", query: "boiler price", impressions: 300, clicks: 3, position: 6, from: ["/blog/costs/"] },
+      {
+        page: "/boilers/",
+        query: "boiler repairs",
+        impressions: 500,
+        clicks: 40,
+        position: 4,
+        from: ["/blog/costs/"],
+        places: [
+          {
+            from: "/blog/costs/",
+            heading: "What a new boiler costs",
+            sentence: "A boiler repair often costs far less than a new one.",
+            anchor: "boiler repair",
+          },
+        ],
+      },
+      {
+        page: "/boilers/",
+        query: "boiler price",
+        impressions: 300,
+        clicks: 3,
+        position: 6,
+        from: ["/blog/costs/"],
+        places: [],
+      },
     ],
-    "the home page and /blog/radiators/ already link to it; the noindex page isn't a source; brand, low and spaceless searches are skipped",
+    "the home page and /blog/radiators/ already link to it; the noindex page isn't a source; brand, low and spaceless searches are skipped; “boiler” and “price” are in different sentences, so no place is given",
   );
   assert.deepEqual(
     r.queryGaps,
@@ -154,7 +188,130 @@ test("the crawl writes each indexable page's main-text words and links next to s
     /## Searches a page doesn't mention[\s\S]*\| \/boilers\/ \| radiator bleeding \|[\s\S]*radiator, bleeding/,
   );
   assert.match(md, /our own/i, "the limits are labelled as ours");
+  assert.ok(
+    md.includes(
+      "/blog/costs/: “A boiler repair often costs far less than a new one.” (link the words “boiler repair”, under “What a new boiler costs”)",
+    ),
+    "the sentence, its anchor and its heading",
+  );
   assert.match(stdout, /2 internal link ideas, 2 searches a page doesn't mention/);
+
+  // No Search Console at all: link ideas from the crawl alone.
+  const only = join(dir, "ideas", "crawl-only.json"),
+    run = await node([join(SCRIPTS, "keyword-ideas.mjs"), "--crawl", out, "--out", only]);
+  const c = JSON.parse(readFileSync(only, "utf8"));
+  assert.deepEqual(
+    c.linkIdeas,
+    [
+      {
+        page: "/boilers/",
+        topic: "Boiler repairs",
+        from: ["/blog/costs/"],
+        places: [
+          {
+            from: "/blog/costs/",
+            heading: "What a new boiler costs",
+            sentence: "A boiler repair often costs far less than a new one.",
+            anchor: "boiler repair",
+          },
+        ],
+      },
+    ],
+    "the H1's words in one sentence of a page that doesn't link to it; the others are linked from the menu",
+  );
+  assert.equal(c.queryGaps, null);
+  assert.equal(c.searchConsole, false);
+  assert.ok(c.notes.some(n => /from the crawl alone/.test(n) && /weaker/.test(n)));
+  assert.match(
+    readFileSync(join(dir, "ideas", "crawl-only.md"), "utf8"),
+    /## Internal link ideas[\s\S]*\| \/boilers\/ \| none: the page's H1 is “Boiler repairs” \| from the crawl only, no search data \|/,
+  );
+  assert.match(run.stdout, /1 internal link idea from the crawl alone/);
+});
+
+test("the link's place: the sentence with the tightest run of the search's words, and its heading", () => {
+  const s = (heading, ...sentences) => ({ heading, sentences });
+  const words = {
+    stamp: 7,
+    pages: [
+      pw("/x/", "heat pump grants"),
+      pw("/a/", "heat pump grants scheme", [], {
+        sections: [
+          s(null, "Grants help: a heat source like a pump costs less."),
+          s("Help with costs", "Ask about Heat Pump grants today.", "Heat pump grants are open."),
+        ],
+      }),
+      pw("/b/", "heat pump grants", [], {
+        sections: [s("Intro", "Heat is lost through walls, so a good pump and the grants matter.")],
+      }),
+    ],
+  };
+  const r = keywordIdeas({
+    search: search({ "/x/": [q("heat pump grants", 90, 12)] }),
+    crawl: { pages: [], pageWords: PW },
+    words,
+  });
+  assert.deepEqual(r.linkIdeas[0].from, ["/a/", "/b/"]);
+  assert.deepEqual(
+    r.linkIdeas[0].places,
+    [
+      {
+        from: "/a/",
+        heading: "Help with costs",
+        sentence: "Ask about Heat Pump grants today.",
+        anchor: "Heat Pump grants",
+      },
+    ],
+    "the first sentence with all three words side by side, in the page's own case; words spread across a sentence give no place",
+  );
+});
+
+test("without Search Console: link ideas from H1s, weaker, with brand words and one-word H1s left out", () => {
+  const s = (...sentences) => [{ heading: null, sentences }];
+  const words = {
+    stamp: 7,
+    pages: [
+      pw("/", "acme"),
+      pw("/radiators/", "radiator bleeding", [0]),
+      pw("/services/", "services", [0]),
+      pw("/brand/", "acme boilers"),
+      pw("/a/", "bleeding radiator takes ten minutes", [], { sections: s("Bleeding a radiator takes ten minutes.") }),
+      pw("/b/", "radiator bleeding easy", [], { sections: s("Radiator bleeding is easy.") }),
+      pw("/c/", "radiator bleeding again", [1], { sections: s("Radiator bleeding again.") }),
+      pw("/d/", "services acme boilers", [], { sections: s("Our services and Acme boilers.") }),
+      pw("/e/", "radiator bleeding guide", [], { sections: s("A radiator guide.", "Bleeding takes time.") }),
+    ],
+  };
+  const page = (url, h1Text) => ({ url: `https://www.acme.com${url}`, h1Text, title: h1Text });
+  const crawl = {
+    siteOrigin: "https://www.acme.com",
+    pages: [
+      page("/", "Acme"),
+      page("/radiators/", "Radiator bleeding"),
+      page("/services/", "Our services"),
+      page("/brand/", "Acme boilers"),
+      page("/a/", "A"),
+      page("/b/", "B"),
+      page("/c/", "C"),
+      page("/d/", "D"),
+      page("/e/", "E"),
+    ],
+    pageWords: PW,
+  };
+  const r = keywordIdeas({ search: null, crawl, words });
+  assert.deepEqual(
+    r.linkIdeas.map(i => [i.page, i.topic, i.from, i.places.map(p => p.anchor)]),
+    [["/radiators/", "Radiator bleeding", ["/a/", "/b/"], ["Bleeding a radiator", "Radiator bleeding"]]],
+    "/c/ links to it already and /e/ has the words in two sentences; “Acme” is the brand, so /brand/'s H1 has one word left",
+  );
+  assert.equal(r.queryGaps, null);
+  assert.equal(r.searchConsole, false);
+  assert.deepEqual([r.almostThere, r.questions, r.extra], [[], [], []]);
+  assert.ok(r.notes.some(n => /from the crawl alone/.test(n) && /weaker/.test(n) && /our own/.test(n)));
+  assert.ok(!r.notes.some(n => /hides rare queries/.test(n)), "no Search Console notes without it");
+  const md = ideasMarkdown(r);
+  assert.match(md, /^From the crawl only\./m);
+  assert.doesNotMatch(md, /## Almost there/);
 });
 
 // ---------- keywordIdeas on given page words ----------
@@ -201,14 +358,7 @@ test("not checked, with the reason, when the data isn't there; never a finding",
   const words = { stamp: 7, pages: [pw("/x/", "boiler")] },
     pq = search({ "/x/": [q("boiler cost", 90, 12)] });
   const cases = [
-    [
-      {
-        search: { ...pq, pageQueries: {}, queries: [q("boiler cost", 90, 12)] },
-        crawl: { pages: [], pageWords: PW },
-        words,
-      },
-      /no per-page queries/,
-    ],
+    [{ search: { ...pq, pageQueries: {} } }, /no per-page queries/],
     [{ search: pq }, /no --crawl/],
     [{ search: pq, crawl: { pages: [] } }, /older crawler/],
     [
@@ -228,6 +378,13 @@ test("not checked, with the reason, when the data isn't there; never a finding",
     assert.equal(r.findings, undefined);
   }
   assert.match(ideasMarkdown(keywordIdeas(cases[1][0])), /## Internal link ideas\n\n[^\n]+\n\nNot checked/);
+  const site = keywordIdeas({
+    search: { ...pq, pageQueries: {}, queries: [q("boiler cost", 90, 12)] },
+    crawl: { pages: [], pageWords: PW },
+    words,
+  });
+  assert.deepEqual([site.linkIdeas, site.queryGaps], [[], null], "site-wide searches only: link ideas from the crawl");
+  assert.ok(site.notes.some(n => /from the crawl alone/.test(n) && /no per-page queries/.test(n)));
 });
 
 test("the lists stop at 50, most impressions first, with a note", () => {
@@ -285,8 +442,17 @@ test("the report shows both lists, escaped, from the audit's linkIdeas and query
         clicks: 40,
         position: 4,
         from: ["/blog/costs/", `/a/${EVIL}`],
+        places: [{ from: "/blog/costs/", heading: "Costs", sentence: `A boiler ${EVIL} repair.`, anchor: "boiler" }],
       },
-      ...Array.from({ length: 11 }, (_, i) => ({
+      {
+        page: "/radiators/",
+        topic: "Radiator bleeding",
+        from: ["/a/"],
+        places: [
+          { from: "/a/", heading: null, sentence: "Bleeding a radiator is easy.", anchor: "Bleeding a radiator" },
+        ],
+      },
+      ...Array.from({ length: 10 }, (_, i) => ({
         page: `/p${i}/`,
         query: `topic ${i}`,
         impressions: 100 - i,
@@ -312,6 +478,13 @@ test("the report shows both lists, escaped, from the audit's linkIdeas and query
     "Search Console and crawl text escaped",
   );
   assert.match(links, /500 impressions/);
+  assert.match(
+    links,
+    /link “boiler” in “A boiler &lt;img src=x onerror=alert\(1\)&gt; repair\.”/,
+    "the place, escaped",
+  );
+  assert.match(links, /<code>\/radiators\/<\/code><\/b><span>has no search data[^<]*H1 “Radiator bleeding”/);
+  assert.match(links, /from the crawl only[^.]*weaker/i);
   assert.equal((links.match(/<li>/g) || []).length, 10, "10 at most on the page");
   assert.match(links, /2 more in <code>seo-audit\/keyword-ideas\.md<\/code>/);
   assert.ok(!links.includes("no sources") && !html.includes("/malformed-gap/"), "malformed rows dropped");
@@ -324,7 +497,7 @@ test("the report shows both lists, escaped, from the audit's linkIdeas and query
     md.includes("boiler \\<img src=x onerror=alert(1)\\>") && md.includes("`/a/<img src=x onerror=alert(1)>`"),
     "in the Markdown, searches are escaped and paths sit in code spans",
   );
-  assert.match(md, /`\/p10\/`/, "the Markdown lists them all");
+  assert.match(md, /`\/p9\/`/, "the Markdown lists them all");
 
   const none = await render(() => {});
   assert.ok(
