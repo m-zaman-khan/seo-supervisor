@@ -665,6 +665,27 @@ export const CHECKS = {
     "Google says not to redirect old URLs to one irrelevant page, such as the home page: it can confuse visitors and may be treated as a soft 404, so what the old page ranked for isn't passed on.",
     "Point each old URL at its closest new page with one 301 or 308. If no new page comes close, let the old URL answer 404 or 410.",
   ],
+  "old-url-not-redirected": [
+    "URL-07",
+    "high",
+    n => `${n} old URL(s) still answer with their own page instead of redirecting`,
+    "The list pairs each of these old URLs with a new one, but the old URL still shows a page. Search engines keep both, and the old page's links and rankings don't move to the new one.",
+    "Add a 301 or 308 from each old URL to its new URL, in one hop, and keep it for at least a year.",
+  ],
+  "redirect-wrong-target": [
+    "URL-07",
+    "medium",
+    n => `${n} old URL(s) redirect somewhere other than their new URL`,
+    "The list pairs each of these old URLs with a new one, but the redirect lands on a different page, so visitors and search engines don't reach the page meant to replace the old one.",
+    "Point each redirect at the new URL in the list, in one hop. If the list is out of date, fix the list.",
+  ],
+  "moved-page-lost": [
+    "URL-07",
+    "medium",
+    n => `${n} new page(s) lost what their old page had`,
+    "Each of these pages replaces an old URL that redirects to it. In an earlier crawl the old page had a title, an H1, structured data or no noindex, and the new page has lost it, so it may not rank for what the old page did.",
+    "Carry the title, the H1 and the structured data across to the new page, and remove a noindex left from the build.",
+  ],
   "thin-page": [
     "CONTENT-05",
     "low",

@@ -6,7 +6,7 @@
 import { mkdirSync, writeFileSync, readFileSync, existsSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { createHash } from "node:crypto";
-import { fileCrawl } from "./seo-diff.mjs";
+import { fileCrawl, filed } from "./seo-diff.mjs";
 import { chromeProxyArgs } from "./lib/proxy.mjs";
 import { parseArgs } from "./lib/args.mjs";
 import { Fail, runMain, warnProxy } from "./lib/cli.mjs";
@@ -127,8 +127,9 @@ Outside checks (each contacts more than the server being crawled, so each needs 
   --crux-endpoint <address>  send the speed-trend requests here instead of to Google (for tests)
 
 Data inputs
-  --urls <file>              old addresses or redirect sources to test: one per line, a CSV's first
-                             column, or a JSON array
+  --urls <file>              old addresses or redirect sources to test: one per line, a CSV or a
+                             JSON array. An old,new pair (two CSV columns, or from and to in JSON)
+                             says where each old address must land
   --next-manifest <file>     test every fixed-path redirect in a Next.js build's
                              .next/routes-manifest.json
   --gsc-indexing <file>      Search Console's Page indexing export (its Chart.csv): Google's
@@ -517,7 +518,20 @@ const { inbound } = checkLinks(site);
 const style = await slashStyle(site, SLASH);
 
 // ---------- old URLs / redirect sources ----------
-const redirectSources = await oldUrls(site, { urlList: URL_LIST, nextManifest: NEXT_MANIFEST });
+// Earlier crawls, newest first: the one this crawl replaces, then the 10 newest in history/.
+const earlier = () => {
+  let last = null;
+  try {
+    last = JSON.parse(readFileSync(OUT, "utf8"));
+  } catch {}
+  return [
+    last,
+    ...filed(join(dirname(OUT), "history"))
+      .slice(-10)
+      .reverse(),
+  ];
+};
+const redirectSources = await oldUrls(site, { urlList: URL_LIST, nextManifest: NEXT_MANIFEST, earlier });
 
 // ---------- live origin: certificate, http→https and other-host redirects, HSTS ----------
 // One deeper page tests whether the other host's redirect keeps the path.

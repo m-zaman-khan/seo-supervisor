@@ -19,7 +19,7 @@ const pathOf = u => {
 const ok = s => s === 200;
 // Retired rich-result types not marked keep: taking one off a page is no loss. FAQPage is kept, since Bing and AI
 // engines still read it.
-const RETIRED = new Set(
+export const RETIRED = new Set(
   JSON.parse(readFileSync(new URL("./data/google-rich-results.json", import.meta.url), "utf8"))
     .retired.filter(r => !r.keep)
     .map(r => r.type),
@@ -503,7 +503,7 @@ export const timeline = crawls =>
 
 // One crawl per crawledAt, oldest first; an unreadable file is named and skipped. Holds every crawl in memory at
 // once; for hundreds of history files, keep only the newest ones.
-function filed(dir) {
+export function filed(dir) {
   const byTime = new Map();
   for (const f of existsSync(dir)
     ? readdirSync(dir)

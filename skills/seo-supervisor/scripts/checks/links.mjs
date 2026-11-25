@@ -9,6 +9,8 @@ import { checkOutbound } from "./outbound.mjs";
 import { hasName } from "./crawl.mjs";
 import { pageRank, scale as strengthScale } from "./link-strength.mjs";
 import { quote } from "../lib/findings.mjs";
+import { parseCsv } from "../lib/csv.mjs";
+import { RETIRED } from "../seo-diff.mjs";
 
 // An HTML sitemap page, by its path, H1 or title. It's a page of links reached from the footer, so the menu-only and
 // too-many-links checks leave it alone.
@@ -115,26 +117,37 @@ export async function slashStyle(site, SLASH) {
 }
 
 // Old URLs and redirect sources (URL-07), from --urls and --next-manifest, each tried with and without a trailing
-// slash; their records join site.all. Returns the sources read.
-export async function oldUrls(site, { urlList: URL_LIST, nextManifest: NEXT_MANIFEST }) {
-  const { pages, all, home, start, add, evalRules, notes, startOrigin: START_ORIGIN, conc: CONC, follow } = site;
-  const redirectSources = [];
+// slash; their records join site.all. An old,new pair names where the old URL must land. earlier() gives the earlier
+// crawls, newest first, whose pages the moved ones are compared with. Returns the sources read.
+export async function oldUrls(site, { urlList: URL_LIST, nextManifest: NEXT_MANIFEST, earlier = () => [] }) {
+  const { pages, all, byPage, home, start, add, evalRules, notes, follow, toCrawl, ignoreNoindex } = site;
+  const { startOrigin: START_ORIGIN, conc: CONC } = site;
+  const sources = []; // [old URL, its new URL or null]
+  // Only an address counts as the new URL, so a CSV of old URLs and their clicks reads as old URLs alone.
+  const newUrl = v => (typeof v === "string" && /^(https?:\/\/|\/)/i.test(v.trim()) ? v.trim() : null);
   if (URL_LIST) {
     try {
       const raw = readFileSync(URL_LIST, "utf8");
-      let items;
+      let j = null;
       try {
-        const j = JSON.parse(raw);
-        items = Array.isArray(j)
-          ? j.map(x => (typeof x === "string" ? x : x.source || x.url || x.from))
-          : Object.keys(j);
-      } catch {
-        items = raw
-          .split(/\r?\n/)
-          .map(l => l.split(",")[0].trim().replace(/^"|"$/g, ""))
-          .filter(l => l && !l.startsWith("#") && !/^(url|source|from)$/i.test(l));
-      }
-      redirectSources.push(...items.filter(Boolean));
+        j = JSON.parse(raw);
+      } catch {}
+      if (j && typeof j === "object")
+        sources.push(
+          ...(Array.isArray(j)
+            ? j.map(x =>
+                typeof x === "string"
+                  ? [x, null]
+                  : [x?.source || x?.url || x?.from || x?.old, newUrl(x?.destination ?? x?.to ?? x?.target ?? x?.new)],
+              )
+            : Object.entries(j).map(([k, v]) => [k, newUrl(v)])),
+        );
+      else
+        sources.push(
+          ...parseCsv("old,new\n" + raw.replace(/^﻿/, ""))
+            .map(r => [r.old, newUrl(r.new)])
+            .filter(([o]) => !o.startsWith("#") && !/^(url|source|from|old)$/i.test(o)),
+        );
     } catch (e) {
       notes.push("Could not read --urls: " + e.message);
     }
@@ -143,70 +156,83 @@ export async function oldUrls(site, { urlList: URL_LIST, nextManifest: NEXT_MANI
     try {
       const m = JSON.parse(readFileSync(NEXT_MANIFEST, "utf8"));
       for (const r of m.redirects || [])
-        if (!r.internal && r.source && !/[:(*]/.test(r.source)) redirectSources.push(r.source);
+        if (!r.internal && r.source && !/[:(*]/.test(r.source)) sources.push([r.source, null]);
     } catch (e) {
       notes.push("Could not read --next-manifest: " + e.message);
     }
   }
+  const valid = sources.filter(([o]) => typeof o === "string" && o),
+    redirectSources = valid.map(([o]) => o);
   if (redirectSources.length) {
     evalRules("URL-07");
     const seenR = new Set(),
-      list = [];
-    for (const src of redirectSources) {
+      list = []; // { url, key: the old path with no trailing slash, target }
+    for (const [src, to] of valid) {
       let x;
       try {
         x = new URL(src, START_ORIGIN);
       } catch {
         continue;
       }
+      const t = to && urlOr(to, START_ORIGIN),
+        target = t ? toCrawl(t.href) : null;
       const p0 = x.pathname,
-        alt = p0 === "/" ? p0 : p0.endsWith("/") ? p0.slice(0, -1) : p0 + "/";
+        alt = p0 === "/" ? p0 : p0.endsWith("/") ? p0.slice(0, -1) : p0 + "/",
+        key = p0.replace(/(.)\/$/, "$1") + x.search;
       for (const path of [p0, alt]) {
         const full = START_ORIGIN + path + x.search;
         if (!seenR.has(full)) {
           seenR.add(full);
-          list.push(full);
+          list.push({ url: full, key, target });
         }
       }
     }
-    const answers = await pool(list.slice(0, 2000), CONC, u => follow(u)); // the crawl's pool, read back in order
-    for (const [i, u] of list.slice(0, 2000).entries()) {
-      const r = answers[i];
-      // Kept with the crawl's records so the report lists it; links-import.mjs and seo-diff.mjs read it from there.
-      if (!pages.has(u))
-        all.push({ url: u, status: r.status, finalUrl: r.finalUrl, chain: r.chain, error: r.error || null });
-      const trail = r.chain.map(c => c.status).join(" → ") + ` → ${r.finalUrl}`;
-      if (r.status >= 400 || r.status === 0) add("redirect-broken", u, trail + (r.error ? ` (${r.error})` : ""));
-      else {
-        if (r.chain.length > 2) add("redirect-chain", u, trail);
-        if (r.chain.some((c, i) => TEMPORARY.has(c.status) && !slashOnly(c.url, r.chain[i + 1]?.url ?? r.finalUrl)))
-          add("old-url-temporary", u, trail);
-      }
-    }
-    notes.push(`Tested ${Math.min(list.length, 2000)} old/redirect URLs, each with and without a trailing slash.`);
+    const tested = list.slice(0, 2000),
+      answers = await pool(tested, CONC, e => follow(e.url)); // the crawl's pool, read back in order
     // Google may treat old URLs redirected to one irrelevant page, such as the home page, as soft 404s. Each old URL
     // landing on the home page is flagged, the home page's own addresses aside. Another page is flagged once 5 old
     // paths land there (a local threshold), since merging a few pages into one is fine.
     // https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes
     const homePath = home && start?.pathname === "/" ? new URL(home.finalUrl).pathname : "/",
       isHomePath = p => p === "/" || p === homePath;
-    const rec = new Map(all.map(p => [p.url, p])),
-      toHome = new Set(),
-      landed = new Map(); // final URL -> old paths
-    for (const u of list.slice(0, 2000)) {
-      const r = pages.get(u) || rec.get(u);
-      if (r?.status !== 200 || !(r.chain?.length > 1) || slashOnly(u, r.finalUrl)) continue;
-      const from = new URL(u).pathname,
-        key = from.replace(/(.)\/$/, "$1") + new URL(u).search;
-      if (new URL(r.finalUrl).origin === START_ORIGIN && isHomePath(new URL(r.finalUrl).pathname)) {
-        if (!isHomePath(from) && !homeAlias(from) && !toHome.has(key)) {
-          toHome.add(key);
-          add("old-url-to-home", u, r.chain.map(c => c.status).join(" → ") + ` → ${r.finalUrl}`);
-        }
+    const once = new Set(), // check and old path, so both slash forms are flagged once
+      first = (check, key) => !once.has(`${check} ${key}`) && !!once.add(`${check} ${key}`);
+    const landed = new Map(), // final URL -> old paths
+      moved = []; // [entry, final URL]
+    for (const [i, e] of tested.entries()) {
+      const r = answers[i],
+        u = e.url;
+      // Kept with the crawl's records so the report lists it; links-import.mjs and seo-diff.mjs read it from there.
+      if (!pages.has(u))
+        all.push({ url: u, status: r.status, finalUrl: r.finalUrl, chain: r.chain, error: r.error || null });
+      const trail = r.chain.map(c => c.status).join(" → ") + ` → ${r.finalUrl}`;
+      if (r.status >= 400 || r.status === 0) {
+        add("redirect-broken", u, trail + (r.error ? ` (${r.error})` : ""));
         continue;
       }
-      (landed.get(r.finalUrl) || landed.set(r.finalUrl, new Set()).get(r.finalUrl)).add(key);
+      if (r.chain.length > 2) add("redirect-chain", u, trail);
+      if (r.chain.some((c, i) => TEMPORARY.has(c.status) && !slashOnly(c.url, r.chain[i + 1]?.url ?? r.finalUrl)))
+        add("old-url-temporary", u, trail);
+      const fin = toCrawl(r.finalUrl);
+      if (r.status !== 200) continue;
+      if (slashOnly(u, fin)) {
+        if (e.target && !slashOnly(u, e.target) && first("old-url-not-redirected", e.key))
+          add("old-url-not-redirected", u, `answers ${r.status} itself; its new URL is ${e.target}`);
+        continue;
+      }
+      if (e.target && !slashOnly(fin, e.target)) {
+        if (first("redirect-wrong-target", e.key)) add("redirect-wrong-target", u, `${trail}, not ${e.target}`);
+        continue;
+      }
+      const from = new URL(u).pathname;
+      if (new URL(fin).origin === START_ORIGIN && isHomePath(new URL(fin).pathname)) {
+        if (!isHomePath(from) && !homeAlias(from) && first("old-url-to-home", e.key)) add("old-url-to-home", u, trail);
+        continue;
+      }
+      if (!e.target) (landed.get(fin) || landed.set(fin, new Set()).get(fin)).add(e.key);
+      moved.push([e, fin]);
     }
+    notes.push(`Tested ${tested.length} old/redirect URLs, each with and without a trailing slash.`);
     for (const [to, from] of landed)
       if (from.size >= 5)
         add(
@@ -214,8 +240,45 @@ export async function oldUrls(site, { urlList: URL_LIST, nextManifest: NEXT_MANI
           to,
           `${from.size} old URLs redirect here, e.g. ${[...from].slice(0, 3).join(", ")}`,
         );
+    if (moved.length) movedPagesLost(moved, { earlier, byPage, add, notes, ignoreNoindex, first });
   }
   return redirectSources;
+}
+
+// Each moved page against its old page, by path, from the newest earlier crawl that has it. Lost is a title or H1 the
+// old page had, a structured data type it had (retired ones aside), or indexing (expected before launch).
+function movedPagesLost(moved, { earlier, byPage, add, notes, ignoreNoindex, first }) {
+  const keyOf = u => {
+    const x = urlOr(u);
+    return x ? x.pathname.replace(/(.)\/$/, "$1") + x.search : null;
+  };
+  const crawls = earlier().map(c => new Map((c?.pages || []).map(p => [keyOf(p.url), p])));
+  let matched = 0;
+  for (const [e, fin] of moved) {
+    const o = crawls.map(m => m.get(e.key)).find(Boolean),
+      n = byPage.get(fin);
+    if (!o) continue;
+    matched++;
+    if (!n?.html || !first("moved-page-lost", e.key)) continue;
+    const types = new Set(n.types || []),
+      gone = (o.schema || []).filter(t => !types.has(t) && !RETIRED.has(t));
+    const lost = [
+        o.title && !n.title && "the title",
+        o.h1 > 0 && !(n.h1Count > 0) && "the H1",
+        gone.length && `${gone.join(", ")} structured data`,
+      ].filter(Boolean),
+      noindex = !o.noindex && n.noindex && !ignoreNoindex;
+    if (lost.length || noindex)
+      add(
+        "moved-page-lost",
+        n.finalUrl,
+        `replaces ${new URL(e.url).pathname + new URL(e.url).search}; ${lost.length ? `lost ${lost.join(", ")}${noindex ? ", and it's noindex now" : ""}` : "it's noindex now"}`,
+      );
+  }
+  if (!matched)
+    notes.push(
+      "None of the old URLs that redirect is in an earlier crawl, so the old and new pages weren't compared. Crawl the old site once before the move: the next crawl then compares each old page's title, H1, structured data and noindex with its new page.",
+    );
 }
 
 // Each page's distinct http(s) links to other sites, hash dropped, cached for outboundLinks and otherSites.
