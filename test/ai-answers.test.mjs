@@ -74,7 +74,7 @@ const ask = (home, srv, keys, extra = []) =>
 const output = home => JSON.parse(readFileSync(join(home, "ai.json"), "utf8"));
 
 // Perplexity's Agent API: the sources come back as a search_results output item.
-const pplxAnswer = urls => [
+const pplxAnswer = (urls, text = "An answer [1].") => [
   200,
   {
     id: "resp_1",
@@ -91,7 +91,7 @@ const pplxAnswer = urls => [
         type: "message",
         role: "assistant",
         status: "completed",
-        content: [{ type: "output_text", text: "An answer [1].", annotations: [] }],
+        content: [{ type: "output_text", text, annotations: [] }],
       },
     ],
   },
@@ -205,6 +205,7 @@ test("counts the answers that cite the site (www or not) and each rival, with re
         run: 1,
         model: "chat-latest-2026-11-01",
         cited: ["https://www.example.com/?utm_source=openai"],
+        text: "See https://rival.com for more.",
       },
     );
     assert.ok(
@@ -226,6 +227,39 @@ test("counts the answers that cite the site (www or not) and each rival, with re
     assert.match(r.stdout, /not a ranking/);
     assert.doesNotMatch(r.stdout + r.stderr, /pplx-key-0001|sk-key-0002/);
     assert.doesNotMatch(r.stdout, /score|\/100|position|sentiment/i);
+  } finally {
+    await srv.close();
+  }
+});
+
+test("counts the answers that name the brand without citing the site, and the other sites cited most", async () => {
+  const home = tmp(),
+    srv = await fake({
+      "/pplx": (hit, n) =>
+        pplxAnswer(
+          [
+            ["https://www.example.com/"],
+            ["https://reddit.com/r/x", "https://www.yelp.com/biz/a"],
+            ["https://reddit.com/r/y", "https://rival.com/"],
+          ][n % 3],
+          ["Acme Widgets is a good pick [1].", "Try AcmeWidgets or a local shop.", "Rival is cheaper."][n % 3],
+        ),
+      "/oai": (hit, n) =>
+        n % 2 ? oaiAnswer(["https://www.reddit.com/r/z"], "Acme Widgets Ltd fixes them.") : oaiAnswer([], "No idea."),
+    });
+  try {
+    const r = await ask(home, srv, BOTH, ["--brand", "Acme Widgets", "--rivals", "rival.com", "--yes"]);
+    const out = output(home),
+      { perplexity: pe, openai: oe } = out.engines;
+    assert.equal(out.brand, "Acme Widgets|example");
+    assert.deepEqual([pe.named, pe.namedNotCited], [4, 2], "run together still names it");
+    assert.deepEqual(pe.others, { "reddit.com": 4, "yelp.com": 2 }, "not the site or a listed rival");
+    assert.deepEqual([oe.named, oe.namedNotCited, oe.others], [3, 3, { "reddit.com": 3 }]);
+    assert.equal(out.answers.find(a => a.engine === "perplexity").text, "Acme Widgets is a good pick [1].");
+    assert.match(r.stdout, /Perplexity[^]*Your brand is named in 4 of 6 answers; 2 of them don't cite your site\./);
+    assert.match(r.stdout, /Other sites cited most: reddit\.com in 4 answers, yelp\.com in 2 answers/);
+    assert.match(r.stdout, /Brand names looked for in the answers' text: “Acme Widgets” or “example”/);
+    assert.doesNotMatch(r.stdout, /score|\/100|sentiment/i);
   } finally {
     await srv.close();
   }
@@ -423,6 +457,9 @@ const aiAnswers = {
       answers: 9,
       cited: 2,
       rivals: { "rival.com": 5, [XSS]: 1 },
+      named: 4,
+      namedNotCited: 2,
+      others: { "reddit.com": 4, [XSS]: 1 },
       pages: { "/pricing": 2, [`/${XSS}`]: 1 },
       neverCited: [Q2, XSS],
     },
@@ -471,6 +508,8 @@ test("the report's AI answer check: counts with the sample and date, rivals, pag
     );
     assert.match(s, /OpenAI[^\n]*cited in 0 of 4 answers/);
     assert.match(s, /rival\.com[^\n]*5 of 9/);
+    assert.match(s, /Your brand is named in 4 of 9 answers; 2 of them don't cite your site\./);
+    assert.match(s, /Other sites cited most[^]*reddit\.com[^\n]*4 of 9/);
     assert.match(s, /\/pricing/);
     assert.match(s, new RegExp(Q2));
     assert.match(s, /stopped/);

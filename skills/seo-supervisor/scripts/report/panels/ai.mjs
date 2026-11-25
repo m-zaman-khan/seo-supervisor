@@ -164,6 +164,9 @@ export function aiPanels({ raw, lighthouse }) {
           engines: engines.map(e => ({
             ...e,
             rivals: counts(e.rivals),
+            named: cnt(e.named),
+            namedNotCited: cnt(e.namedNotCited),
+            others: counts(e.others),
             pages: counts(e.pages),
             never: strs(e.neverCited),
           })),
@@ -178,9 +181,14 @@ export function aiPanels({ raw, lighthouse }) {
   const answersStop = e =>
     typeof e.error === "string" ? `${e.name} stopped after ${plural(e.answers, "answer")}: ${e.error}` : "";
   const citedIn = n => `cited in ${plural(n, "answer")}`;
+  const namedLine = e =>
+    e.named !== null && e.namedNotCited !== null
+      ? `Your brand is named in ${e.named} of ${plural(e.answers, "answer")}${e.named ? `; ${e.namedNotCited} of them ${e.namedNotCited === 1 ? "doesn't" : "don't"} cite your site` : ""}.`
+      : "";
   const answersLists = e =>
     [
       ["Rivals", e.rivals.map(([d, n]) => [d, `cited in ${n} of ${plural(e.answers, "answer")}`])],
+      ["Other sites cited most", e.others.map(([d, n]) => [d, `cited in ${n} of ${plural(e.answers, "answer")}`])],
       ["Your pages cited", e.pages.map(([p, n]) => [{ code: p }, citedIn(n)])],
       ["Questions whose answers never cited your site", e.never.map(q => [q])],
     ].filter(([, rows]) => rows.length);
@@ -203,6 +211,7 @@ export function aiPanels({ raw, lighthouse }) {
         { p: ANSWERS_INTRO },
         ...answers.engines.flatMap(e => [
           engineHead(e),
+          namedLine(e) && { p: namedLine(e) },
           ...answersLists(e).flatMap(([t, rows]) => [{ p: `${t}:` }, { rows }]),
         ]),
       ],

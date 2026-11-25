@@ -7,11 +7,28 @@ import { isMain } from "./lib/is-main.mjs";
 import { parseArgs } from "./lib/args.mjs";
 import { Fail, runMain, warnProxy } from "./lib/cli.mjs";
 import { SERVICES, activeKeys, keyFile, call, Refused, domainOf } from "./connect-keys.mjs";
+import { hasBrand, withSiteName } from "./links-import.mjs";
 
 // Answers vary from run to run, so each question is asked several times.
 const MAX_QUESTIONS = 20,
   MAX_REPEAT = 10,
-  REPEAT = 3; // local caps, not provider limits
+  REPEAT = 3,
+  MAX_OTHERS = 10; // local caps, not provider limits
+// Both APIs put the answer in the message item's output_text parts.
+// https://docs.perplexity.ai/docs/agent-api
+// https://developers.openai.com/api/docs/guides/tools-web-search
+const textOf = b =>
+  b.output
+    .filter(o => o?.type === "message")
+    .flatMap(o => (Array.isArray(o.content) ? o.content : []))
+    .filter(c => c?.type === "output_text" && typeof c.text === "string")
+    .map(c => c.text)
+    .join("\n");
+// hasBrand tries every run of words, so it gets one sentence at a time, never a whole answer.
+const sentences = s =>
+  String(s ?? "")
+    .split(/(?<=[.!?])\s+|\n+/)
+    .filter(x => x.trim());
 const ENGINES = {
   // Sonar is only reachable through the Agent API since Chat Completions support ended on 27 Sep 2026. Perplexity
   // names the search_results items the source of truth for citations. https://docs.perplexity.ai/docs/agent-api
@@ -48,7 +65,7 @@ const IDS = Object.keys(ENGINES);
 const CAVEAT =
   "These answers come from the providers' APIs. They can differ from what people see in the ChatGPT or Perplexity apps, which add personal settings and location. Answers also change from day to day. So this is a sample to compare over time, not a ranking.";
 const USAGE =
-  "usage: node ai-answers.mjs --site https://www.example.com --questions questions.txt [--rivals a.com,b.com] [--repeat 3] [--engines perplexity,openai] [--out seo-audit/ai-answers.json] [--yes]";
+  'usage: node ai-answers.mjs --site https://www.example.com --questions questions.txt [--rivals a.com,b.com] [--brand "Acme|Acme Widgets"] [--repeat 3] [--engines perplexity,openai] [--out seo-audit/ai-answers.json] [--yes]';
 const fail = msg => {
   throw new Fail("ai-answers: " + msg);
 };
@@ -65,6 +82,8 @@ const times = n => (n === 1 ? "once" : `${n} times`);
 const plural = (n, w) => `${n} ${n === 1 ? w : w + "s"}`;
 const sampleLine = (e, nQuestions, repeat, date) =>
   `cited in ${e.cited} of ${plural(e.answers, "answer")} (a sample: ${plural(nQuestions, "question")}, asked ${times(repeat)} each, on ${date})`;
+const namedLine = e =>
+  `Your brand is named in ${e.named} of ${plural(e.answers, "answer")}${e.named ? `; ${e.namedNotCited} of them ${e.namedNotCited === 1 ? "doesn't" : "don't"} cite your site` : ""}.`;
 
 // Engines run in parallel, each one request at a time. A refusal (bad key, no credit, rate limit) stops only that
 // engine and keeps its answers so far. Only the question is sent; citations are matched to the site locally.
@@ -95,6 +114,7 @@ async function askAll({ questions, repeat, engines, keys, endpoints, log }) {
               run,
               model: typeof b.model === "string" ? b.model : e.model,
               cited: [...new Set(e.cited(b).filter(u => typeof u === "string" && hostOf(u)))],
+              text: textOf(b),
             });
           }
           log(`${SERVICES[id].name}: question ${i + 1} of ${questions.length} asked`);
@@ -115,15 +135,21 @@ async function askAll({ questions, repeat, engines, keys, endpoints, log }) {
 }
 
 // An answer counts once per host or page, however many of its links point there.
-function summarize({ answers, questions, repeat, host, rivals, engines, errors = {}, unread = {} }) {
+function summarize({ answers, questions, repeat, host, rivals, brand = "", engines, errors = {}, unread = {} }) {
+  const byCount = (a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1),
+    named = a => sentences(a.text).some(s => hasBrand(s, brand));
   return Object.fromEntries(
     engines.map(id => {
       const mine = answers.filter(a => a.engine === id),
         cites = (a, h) => a.cited.some(u => hostOf(u) === h);
-      const pages = {};
-      for (const a of mine)
+      const pages = {},
+        others = {};
+      for (const a of mine) {
         for (const p of new Set(a.cited.filter(u => hostOf(u) === host).map(u => new URL(u).pathname)))
           pages[p] = (pages[p] || 0) + 1;
+        for (const h of new Set(a.cited.map(hostOf)))
+          if (h !== host && !rivals.includes(h)) others[h] = (others[h] || 0) + 1;
+      }
       const asked = q => mine.filter(a => a.question === q);
       return [
         id,
@@ -134,7 +160,12 @@ function summarize({ answers, questions, repeat, host, rivals, engines, errors =
           answers: mine.length,
           cited: mine.filter(a => cites(a, host)).length,
           rivals: Object.fromEntries(rivals.map(r => [r, mine.filter(a => cites(a, r)).length])),
-          pages: Object.fromEntries(Object.entries(pages).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))),
+          ...(brand && {
+            named: mine.filter(named).length,
+            namedNotCited: mine.filter(a => named(a) && !cites(a, host)).length,
+          }),
+          others: Object.fromEntries(Object.entries(others).sort(byCount).slice(0, MAX_OTHERS)),
+          pages: Object.fromEntries(Object.entries(pages).sort(byCount)),
           neverCited: questions.filter(q => asked(q).length && !asked(q).some(a => cites(a, host))),
           ...(unread[id] && { unread: unread[id] }),
           ...(errors[id] && { error: errors[id] }),
@@ -147,7 +178,7 @@ function summarize({ answers, questions, repeat, host, rivals, engines, errors =
 // --competitors is the name rdap.mjs and connect-keys.mjs use for --rivals.
 function main(argv) {
   const args = parseArgs(argv, {
-    flags: ["site", "questions", "rivals", "repeat", "engines", "out"],
+    flags: ["site", "questions", "rivals", "brand", "repeat", "engines", "out"],
     booleans: ["yes"],
     aliases: { competitors: "rivals" },
     positionals: 0,
@@ -205,6 +236,12 @@ function main(argv) {
     .filter(r => !domainOf(r))
     .map(r => `Skipped rival "${r}": it's not a domain name like rival.com.`);
   const rivals = [...new Set(listed.map(domainOf).filter(d => d && d !== host))];
+  const brand = withSiteName(str("brand"), host);
+  notes.push(
+    brand
+      ? `Brand names looked for in the answers' text: “${brand.split("|").join("” or “")}”${str("brand") ? " (from --brand and the site's address)" : ", taken from the site's address. Pass --brand with the business name if it's different"}.`
+      : "No brand name was given or found, so answers that name the brand weren't counted. Pass --brand with the business name.",
+  );
   const keys = activeKeys(),
     endpoints = Object.fromEntries(IDS.map(id => [id, process.env[SERVICES[id].endpointEnv] || SERVICES[id].endpoint]));
   const engines = chosen.filter(id => keys[id]);
@@ -244,6 +281,7 @@ function main(argv) {
     questions,
     repeat,
     rivals,
+    brand,
     engines,
     keys,
     endpoints,
@@ -253,7 +291,7 @@ function main(argv) {
   });
 }
 
-async function run({ siteUrl, host, questions, repeat, rivals, engines, keys, endpoints, notes, skipped, out }) {
+async function run({ siteUrl, host, questions, repeat, rivals, brand, engines, keys, endpoints, notes, skipped, out }) {
   const date = new Date().toISOString().slice(0, 10);
   const { answers, errors, unread } = await askAll({
     questions,
@@ -275,9 +313,10 @@ async function run({ siteUrl, host, questions, repeat, rivals, engines, keys, en
     site: siteUrl,
     host,
     rivals,
+    brand,
     questions,
     repeat,
-    engines: summarize({ answers, questions, repeat, host, rivals, engines, errors, unread }),
+    engines: summarize({ answers, questions, repeat, host, rivals, brand, engines, errors, unread }),
     answers,
     notes,
   };
@@ -292,6 +331,10 @@ async function run({ siteUrl, host, questions, repeat, rivals, engines, keys, en
     console.log(`ai-answers: ${e.name}: your site was ${sampleLine(e, questions.length, repeat, date)}.`);
     for (const [r, n] of Object.entries(e.rivals))
       console.log(`  ${r}: cited in ${n} of ${plural(e.answers, "answer")}`);
+    if (e.named !== undefined) console.log(`  ${namedLine(e)}`);
+    const others = Object.entries(e.others);
+    if (others.length)
+      console.log(`  Other sites cited most: ${others.map(([h, n]) => `${h} in ${plural(n, "answer")}`).join(", ")}`);
     const pages = Object.entries(e.pages);
     if (pages.length)
       console.log(

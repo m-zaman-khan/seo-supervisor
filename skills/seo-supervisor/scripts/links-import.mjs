@@ -137,7 +137,7 @@ const brandNames = brand =>
       return n.replace(/ /g, "");
     })
     .filter(Boolean);
-const hasBrand = (text, brand) => {
+export const hasBrand = (text, brand) => {
   const w = norm(text).split(" ");
   return brandNames(brand).some(b => w.some((_, i) => w.slice(i).some((_, j) => w.slice(i, i + j + 1).join("") === b)));
 };
