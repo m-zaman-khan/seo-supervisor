@@ -389,6 +389,30 @@ export function indexVerdictPanel({ raw }) {
   };
 }
 
+// neverShown: indexable sitemap pages with no Search Console row in the period, fewest links in first.
+export function neverShownPanel({ raw }) {
+  const n = obj(raw.neverShown),
+    pages = arr(n?.pages).filter(p => isText(p.path) && fin(p.linksIn));
+  if (!pages.length || !isCount(n.sitemapPages)) return null;
+  const period = periodOf(raw, "neverShown");
+  return {
+    tab: "search-ai",
+    cls: "nevershown",
+    title: "Pages Google didn't show",
+    blocks: [
+      {
+        p: `${fromLine(raw, "neverShown")} ${num(pages.length)}${pages.length >= 100 ? " or more" : ""} of the ${plural(n.sitemapPages, "page")} in the sitemap that are open to indexing had no impressions in Google Search${isText(period) ? ` (${period.charAt(0).toLowerCase()}${period.slice(1)})` : ""}. Google may not have indexed them yet, or doesn't show them for any search. A page few of the site's other pages link to is harder for Google to find and to judge, so linking to it from related pages is a good first step. This is a list to look at, not pages to delete. Information only.`.trim(),
+      },
+      {
+        head: ["Page", "Links in from the site"],
+        align: ["---", "---:"],
+        cap: 10,
+        rows: pages.slice(0, MD_MAX).map(p => [{ code: p.path }, num(p.linksIn)]),
+      },
+    ],
+  };
+}
+
 // searchAppearance: Google's type codes (REVIEW_SNIPPET and the like), shown as words; pages most clicks first.
 const appearanceName = k => (/^[A-Z0-9_]+$/.test(k) ? k.charAt(0) + k.slice(1).toLowerCase().replace(/_/g, " ") : k);
 export function appearancePanel({ raw }) {

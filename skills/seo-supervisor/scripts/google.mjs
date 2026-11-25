@@ -163,7 +163,7 @@ export async function fetchGoogle({
   // Shared by the sections below. They run in order, and later ones read what earlier ones returned.
   const c = { g, E, who, notes, attempt, origin, h, prop, scBase, startDate, endDate, pathOf, sa, rowsFor };
 
-  const { traffic, urls, pageQueries, queries, pagesRead, queriesRead } = await readPerformance(c);
+  const { traffic, urls, pageQueries, queries, pagesRead, pagesCut, queriesRead } = await readPerformance(c);
   const siteTotals = await readSiteTotals(c, queries, queriesRead);
   const { startDate: prevStart, endDate: prevEnd } = periodBefore(days);
   const trafficChange = await readTrafficChange(c, days, traffic, pagesRead, prevStart, prevEnd);
@@ -203,6 +203,7 @@ export async function fetchGoogle({
     lostQueries,
     searchTypes,
     searchAppearance,
+    neverShown: pagesNeverShown(crawl, traffic, pagesRead, pagesCut),
     byDevice,
     byCountry,
     brandSplit,
@@ -233,12 +234,14 @@ async function readPerformance({ attempt, prop, rowsFor, pathOf }) {
     pq = {};
   let queries = [],
     pagesRead = false,
+    pagesCut = false,
     queriesRead = false;
   await attempt(
     `${prop} in Search Console`,
     SC_API,
     async () => {
-      for (const r of await rowsFor(["page"])) {
+      const pageRows = await rowsFor(["page"]);
+      for (const r of pageRows) {
         const p = pathOf(r.keys[0]);
         if (p) {
           urls[p] ||= r.keys[0];
@@ -246,6 +249,7 @@ async function readPerformance({ attempt, prop, rowsFor, pathOf }) {
         }
       }
       pagesRead = true;
+      pagesCut = pageRows.length >= 25000;
       queries = (await rowsFor(["query"])).map(r => ({ query: r.keys[0], ...metrics(r) }));
       queriesRead = true;
       for (const r of await rowsFor(["page", "query"])) {
@@ -260,7 +264,39 @@ async function readPerformance({ attempt, prop, rowsFor, pathOf }) {
     },
     true,
   );
-  return { traffic, urls, pageQueries, queries, pagesRead, queriesRead };
+  return { traffic, urls, pageQueries, queries, pagesRead, pagesCut, queriesRead };
+}
+
+// Indexable pages the crawl found in the sitemap with no Search Console row: no row means no impressions. Not when the
+// rows stopped at 25,000, as the least-shown pages were left out.
+function pagesNeverShown(crawl, traffic, pagesRead, pagesCut) {
+  if (!pagesRead || pagesCut || !crawl?.pages?.length) return null;
+  const pathOnly = u => {
+    try {
+      const x = new URL(u);
+      return { path: x.pathname + x.search, pathname: x.pathname };
+    } catch {
+      return null;
+    }
+  };
+  const listed = crawl.pages.filter(p => {
+    const at = pathOnly(p.url);
+    return (
+      at &&
+      p.status === 200 &&
+      p.inSitemap &&
+      !p.noindex &&
+      (!p.canonical || pathOnly(p.canonical)?.pathname === at.pathname)
+    );
+  });
+  return {
+    sitemapPages: listed.length,
+    pages: listed
+      .map(p => ({ path: pathOnly(p.url).path, linksIn: p.linksIn || 0 }))
+      .filter(p => !traffic[p.path])
+      .sort((a, b) => a.linksIn - b.linksIn || a.path.localeCompare(b.path))
+      .slice(0, 100),
+  };
 }
 
 // A query with no dimensions gives the totals Search Console's chart shows, including the clicks of anonymized queries

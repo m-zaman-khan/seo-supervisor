@@ -32,6 +32,7 @@ import {
   keywordDataPanel,
   indexVerdictPanel,
   appearancePanel,
+  neverShownPanel,
 } from "./report/panels/data-search.mjs";
 import { schemaInventoryPanel } from "./report/panels/data-site.mjs";
 import { overviewHtml } from "./report/overview.mjs";
@@ -160,6 +161,7 @@ export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
     [S, "Search traffic", () => brandTrendPanel(m)],
     [S, "Search traffic", () => indexVerdictPanel(m)],
     [S, "Search traffic", () => appearancePanel(m)],
+    [S, "Search traffic", () => neverShownPanel(m)],
     [S, "Search traffic", newSearches],
     [S, "Search traffic", lostSearches],
     [S, "Search traffic", connections],

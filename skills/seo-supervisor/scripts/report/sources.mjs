@@ -47,6 +47,7 @@ const SOURCES = /** @type {[string, string, string[][]][]} */ ([
       ["newQueries"],
       ["lostQueries"],
       ["searchAppearance"],
+      ["neverShown"],
     ],
   ],
   [

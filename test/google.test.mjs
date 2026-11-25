@@ -1163,6 +1163,7 @@ test("fetch from the CLI writes seo-audit/google.json", async () => {
       "lostQueries",
       "searchTypes",
       "searchAppearance",
+      "neverShown",
       "byDevice",
       "byCountry",
       "brandSplit",
@@ -1260,6 +1261,65 @@ test("fetch: rich results by search appearance, read alone first, then each type
     assert.equal(filtered[0].body.type, "web");
   } finally {
     await g.close();
+  }
+});
+
+test("fetch: indexable sitemap pages with no impressions, fewest links in first, and none when the pages were cut at 25,000", async () => {
+  const page = (path, extra = {}) => ({
+    url: "http://localhost:3000" + path,
+    status: 200,
+    inSitemap: true,
+    noindex: false,
+    canonical: null,
+    linksIn: 3,
+    ...extra,
+  });
+  const crawl = {
+    pages: [
+      page("/docs/", { linksIn: 4 }),
+      page("/orphan/", { linksIn: 0 }),
+      page("/a", { canonical: "https://www.example.com/a" }), // Search Console's /a/ row is filed under it
+      page("/self/", { canonical: "https://www.example.com/self/" }),
+      page("/hidden/", { noindex: true }),
+      page("/dup/", { canonical: "https://www.example.com/a/" }),
+      page("/not-listed/", { inSitemap: false }),
+      page("/gone/", { status: 404 }),
+      { url: "not a url", status: 200, inSitemap: true },
+    ],
+  };
+  const g = await fakeGoogle(apiRoutes()),
+    home = tmp();
+  store(home);
+  try {
+    const r = await fetchWith(g, home, { crawl });
+    assert.deepEqual(r.neverShown, {
+      sitemapPages: 4,
+      pages: [
+        { path: "/orphan/", linksIn: 0 },
+        { path: "/self/", linksIn: 3 },
+        { path: "/docs/", linksIn: 4 },
+      ],
+    });
+    assert.equal((await fetchWith(g, home)).neverShown, null, "no crawl, no sitemap pages to check");
+  } finally {
+    await g.close();
+  }
+  const SITE = "/webmasters/v3/sites/sc-domain:example.com",
+    base = apiRoutes()[`POST ${SITE}/searchAnalytics/query`];
+  const full = Array.from({ length: 25000 }, (_, i) => PAGE(`https://www.example.com/p${i}/`, 0, 1, 50));
+  const g2 = await fakeGoogle(
+    apiRoutes({
+      [`POST ${SITE}/searchAnalytics/query`]: hit =>
+        hit.body.dimensions.join() === "page" && hit.body.type === "web" && !isBefore(hit.body)
+          ? [200, { rows: full.slice(hit.body.startRow, hit.body.startRow + hit.body.rowLimit) }]
+          : base(hit),
+    }),
+  );
+  try {
+    const r = await fetchWith(g2, home, { crawl, pageSize: 25000 });
+    assert.equal(r.neverShown, null, "the least-shown pages weren't read, so a missing one may still have impressions");
+  } finally {
+    await g2.close();
   }
 });
 

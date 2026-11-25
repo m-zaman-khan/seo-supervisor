@@ -258,6 +258,27 @@ test("the report shows rich results by search appearance with their top pages, e
   assert.doesNotMatch(plain.html + plain.md, /Rich results in Google Search/);
 });
 
+test("the report lists the sitemap pages Google didn't show with their links in, never as pages to delete", async () => {
+  const neverShown = {
+    sitemapPages: 40,
+    pages: [
+      { path: "/orphan/", linksIn: 0 },
+      { path: "/a<b>/", linksIn: 2 },
+      { path: 7, linksIn: 1 },
+    ],
+  };
+  const { html, md } = await render({ neverShown });
+  assert.ok(md.includes("## Pages Google didn't show"), md);
+  assert.ok(md.includes("2 of the 40 pages in the sitemap that are open to indexing had no impressions"), md);
+  assert.ok(md.includes("| `/orphan/` | 0 |"), md);
+  assert.ok(html.includes("/a&lt;b&gt;/") && !html.includes("/a<b>/"), "escaped");
+  for (const s of [html, md]) assert.match(s, /not pages to delete/);
+  const plain = await render({}),
+    score = h => h.match(/<span class="n">(\d+)<\/span>/)[1];
+  assert.equal(score(html), score(plain.html), "the score doesn't change");
+  assert.doesNotMatch((await render({ neverShown: { sitemapPages: 3, pages: [] } })).md, /didn't show/);
+});
+
 // ---------- seo-crawl.mjs: the Markdown version says the same as the page ----------
 const ORIGIN = "https://site.example";
 // 50+ distinct words of main text, so the page is long enough to compare.
