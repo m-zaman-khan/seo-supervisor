@@ -181,3 +181,14 @@ test("an internal link to a page whose canonical names another page is listed on
     [["/", "links to /old/, whose canonical is /new/"]],
   );
 });
+
+test("a canonical with a #fragment is flagged; the page still names itself", async () => {
+  const r = await crawlSite({
+    "/": page("Boiler repairs and servicing in Leeds", { head: canonical("/"), body: links(["/guide/"]) }),
+    "/guide/": page("Boiler servicing guide", { head: canonical("/guide/#top") }),
+  });
+  assert.deepEqual(pathsOf(r, "canonical-fragment"), ["/guide/"]);
+  const f = findingOf(r, "canonical-fragment");
+  assert.deepEqual([f.rule, f.severity, f.evidence[0].detail], ["URL-04", "low", `${ORIGIN}/guide/#top`]);
+  assert.ok(!findingOf(r, "canonical-not-self"));
+});

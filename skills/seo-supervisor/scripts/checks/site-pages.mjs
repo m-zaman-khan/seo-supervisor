@@ -269,6 +269,7 @@ export function checkPages(site) {
         const cp = pageOf(toCrawl(c.href));
         if (c.search && new URL(cp?.first ?? c.href).search) add("canonical-query", u, c.href);
         if (c.origin !== EXPECT_ORIGIN) add("canonical-origin", u, c.href);
+        if (c.hash) add("canonical-fragment", u, c.href);
         if (sitewide.oneUrl.has(p)) add("canonical-one-url-sitewide", u, `→ ${c.href}`);
         else if (pg?.n > 1 && (cp?.n ?? 1) === 1 && slashOnly(cp?.first ?? toCrawl(c.href), pg.first))
           add("pagination-canonical-first", u, `→ ${c.href}`);

@@ -348,6 +348,14 @@ export const CHECKS = {
     "Set the base URL (e.g. `metadataBase`) from one production origin setting.",
   ],
   // https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls
+  "canonical-fragment": [
+    "URL-04",
+    "low",
+    n => `${n} canonical(s) contain a #fragment`,
+    "Google says not to give a URL fragment (the part after `#`) as the canonical, since it generally doesn't support fragments. It reads the address without it, so the fragment does nothing at best, and a single-page app that tells pages apart by fragment names one URL for all of them.",
+    "Build the canonical from the page's path, with no `#` part.",
+  ],
+  // https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls
   "canonical-bad-target": [
     "URL-04",
     "high",
