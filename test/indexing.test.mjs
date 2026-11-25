@@ -361,6 +361,28 @@ test("a noindex page that robots.txt blocks for Googlebot is noindex-blocked, ju
   assert.deepEqual([f.rule, f.severity], ["CRAWL-02", "medium"]);
 });
 
+test("a page whose unavailable_after date has passed is unavailable-after-past; a future date or another crawler's isn't", async () => {
+  const r = await crawlSite(
+    {
+      "/": page(
+        "Boiler repairs in Leeds",
+        ["old", "header", "future", "other"].map(p => `<a href="/${p}/">${p}</a>`).join(" "),
+      ),
+      "/old/": page("Winter offer", "", '<meta name="robots" content="unavailable_after: 2020-09-21">'),
+      "/header/": page("Spring offer"),
+      "/future/": page("Summer offer", "", '<meta name="googlebot" content="unavailable_after: 2999-01-01">'),
+      "/other/": page("Autumn offer", "", '<meta name="bingbot" content="unavailable_after: 2020-09-21">'),
+    },
+    { headers: { "/header/": { "X-Robots-Tag": "unavailable_after: 25 Jun 2010 15:00:00 PST" } } },
+  );
+  const f = findingOf(r, "unavailable-after-past");
+  assert.deepEqual(f.evidence.map(e => [new URL(e.url).pathname, e.detail]).sort(), [
+    ["/header/", "unavailable_after: 25 jun 2010 15:00:00 pst"],
+    ["/old/", "unavailable_after: 2020-09-21"],
+  ]);
+  assert.deepEqual([f.rule, f.severity], ["CRAWL-02", "medium"]);
+});
+
 test("a canonical to a page that redirects, fails, is noindex or is blocked for Googlebot is canonical-bad-target", async () => {
   const to = p => `<link rel="canonical" href="${O}${p}">`;
   const r = await crawlSite(

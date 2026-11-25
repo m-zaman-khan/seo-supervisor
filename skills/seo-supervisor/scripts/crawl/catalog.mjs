@@ -168,6 +168,14 @@ export const CHECKS = {
     "These pages say noindex, but the robots.txt group Googlebot obeys doesn't let it crawl them, so Google never reads the noindex. Google can still index such a URL when other pages link to it, and show it in results without its content.",
     "If a page should stay out of search, remove the Disallow rule that covers it, so Googlebot can crawl it and see the noindex. If it mustn't be crawled at all, put it behind a login instead.",
   ],
+  // https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag
+  "unavailable-after-past": [
+    "CRAWL-02",
+    "medium",
+    n => `${n} page(s) have an unavailable_after date that has passed`,
+    "The robots meta tag or `X-Robots-Tag` header says `unavailable_after` with a date that's gone. Google doesn't show a page in search results after that date, so these pages drop out as if they were noindex. That's right for an event, offer or job that has ended, and wrong for a page meant to keep ranking.",
+    "If the page should still rank, remove `unavailable_after` or move the date on; a template or plugin often sets it for every page of a type. If it has ended, keep the date, or return 404 or 410 once the page is gone.",
+  ],
   // https://developers.google.com/search/blog/2019/07/a-note-on-unsupported-rules-in-robotstxt
   "robots-noindex": [
     "CRAWL-02",

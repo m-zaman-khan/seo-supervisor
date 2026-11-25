@@ -35,7 +35,8 @@ import { obsoleteMore, keywordUse, isGuide, newestDate } from "../checks/content
 import { localFeatures } from "../checks/local.mjs";
 
 // Google's rules from one robots meta content or X-Robots-Tag line. A "<crawler>:" prefix holds for the rules after it,
-// and only unprefixed and googlebot rules count. "none" is noindex plus nofollow.
+// and only unprefixed and googlebot rules count. "none" is noindex plus nofollow. A comma before a digit is inside an
+// unavailable_after date ("Wed, 03 Nov 2021"), so it doesn't split rules.
 // https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag
 export const agentRule = t => {
   const m = /^\s*([a-z][\w-]*)\s*:\s*(.*)$/.exec(t);
@@ -44,7 +45,7 @@ export const agentRule = t => {
 function googleRobots(s) {
   let agent = null;
   const out = [];
-  for (let t of (s || "").toLowerCase().split(",")) {
+  for (let t of (s || "").toLowerCase().split(/,(?!\s*\d)/)) {
     const m = agentRule(t);
     if (m) [, agent, t] = m;
     t = t.trim().replace(/\s*:\s*/, ":");
@@ -442,6 +443,13 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     products,
     amounts,
     nosnippet: directives.some(r => r === "nosnippet" || r === "max-snippet:0"),
+    // The earliest valid date, as the most restrictive rule applies; Google ignores the rule without a valid one.
+    unavailableAfter:
+      directives
+        .filter(r => r.startsWith("unavailable_after:"))
+        .map(r => r.slice(18).trim())
+        .filter(d => !Number.isNaN(Date.parse(d)))
+        .sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null,
     largePreview: directives.includes("max-image-preview:large"),
     headings,
     h1Count: headings.filter(h => h.level === 1).length,

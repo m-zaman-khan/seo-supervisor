@@ -80,6 +80,7 @@ const KINDS = /** @type {[(u: string) => string, string, string[]][]} */ ([
       "home-noindex",
       "noindex-in-sitemap",
       "noindex-review",
+      "unavailable-after-past",
       "robots-conflict",
       "page-nofollow",
       "nosnippet",

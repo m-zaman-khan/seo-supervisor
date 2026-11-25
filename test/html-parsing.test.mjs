@@ -211,6 +211,24 @@ test("hreflang is read from the head as Google reads it: one after an <img> in t
   );
 });
 
+test("unavailable_after is read in RFC 822, RFC 850 and ISO 8601 dates, commas and all; the earliest of Google's counts", () => {
+  const rec = read(
+    page(
+      '<meta name="robots" content="unavailable_after: Wednesday, 03-Nov-21 15:00:00 GMT, nofollow"><meta name="googlebot" content="unavailable_after: 2026-01-01">',
+    ),
+    undefined,
+    { "x-robots-tag": "otherbot: unavailable_after: Mon, 01 Jan 2001 00:00:00 GMT" },
+  );
+  assert.equal(rec.unavailableAfter, "wednesday, 03-nov-21 15:00:00 gmt");
+  assert.ok(rec.nofollow, "the rule after the date is still read");
+  assert.equal(read(page('<meta name="robots" content="unavailable_after: soon">')).unavailableAfter, null);
+  assert.equal(
+    read(page(""), undefined, { "x-robots-tag": "googlebot: unavailable_after: 25 Jun 2010 15:00:00 PST" })
+      .unavailableAfter,
+    "25 jun 2010 15:00:00 pst",
+  );
+});
+
 // rel=canonical counts only in the head, the Link header works too, both at once is error prone, and absolute URLs are
 // recommended. https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls
 test("canonicals: from the head as Google reads it and the HTTP Link header; one only in the body counts as missing", () => {

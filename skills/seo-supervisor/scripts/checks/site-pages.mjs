@@ -227,6 +227,8 @@ export function checkPages(site) {
       if (to && (to.origin !== at.origin || bare(to) !== bare(at))) add("noindex-canonical", u, `→ ${c}`);
       continue;
     }
+    if (p.unavailableAfter && Date.parse(p.unavailableAfter) < Date.now())
+      add("unavailable-after-past", u, `unavailable_after: ${p.unavailableAfter}`);
     if (sitewide.canonical.has(p)) add("canonical-missing-sitewide", u);
     else if (!p.canonicals.length) add("canonical-missing", u);
     else {
