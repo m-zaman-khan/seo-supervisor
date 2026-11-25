@@ -823,6 +823,14 @@ async function inspectPages({ g, E, who, notes, origin, prop }, crawl, inspect, 
   for (const e of crawl?.errors || []) put(e.url, { status: e.status });
   for (const x of crawl?.redirects || []) put(x.from, { status: x.status, redirected: true });
   const hadClicks = new Set([...lost, ...top.filter(p => traffic[p].clicks > 0)].map(slashKey));
+  // Only a crawl of the live site can say whether Google's reason still holds; for a local or staging crawl each
+  // not-indexed page stays a finding.
+  const crawledHost = crawl?.startUrl ? new URL(crawl.startUrl).host : null,
+    liveCrawl = !crawledHost || bare(new URL(crawl.startUrl).hostname) === bare(origin.hostname),
+    unjudged = {
+      label: "fix",
+      why: `The crawl is of ${crawledHost}, not the live site, so Google's reason wasn't checked against the site.`,
+    };
   if (inspect?.length) {
     const on = [],
       off = [];
@@ -896,7 +904,11 @@ async function inspectPages({ g, E, who, notes, origin, prop }, crawl, inspect, 
       out = rec.verdict === "FAIL" || rec.verdict === "NEUTRAL";
     inspection.push({
       ...rec,
-      ...(out ? indexLabel(rec, live.get(path) ?? null, hadClicks.has(path)) : { label: null, why: null }),
+      ...(!out
+        ? { label: null, why: null }
+        : liveCrawl
+          ? indexLabel(rec, live.get(path) ?? null, hadClicks.has(path))
+          : unjudged),
       link: r.inspectionResultLink ?? null,
       richResults: rr
         ? {

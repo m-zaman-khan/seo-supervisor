@@ -2645,3 +2645,26 @@ test("submit-sitemap explains a 403 (needs Owner or Full permission) and a 404 i
     await g.close();
   }
 });
+
+test("fetch: URL Inspection's reasons are judged against a crawl of the live site only", async () => {
+  const g = await fakeGoogle(apiRoutes()),
+    home = tmp();
+  store(home);
+  try {
+    const crawl = {
+      startUrl: "http://localhost:3000/",
+      pages: [{ url: "http://localhost:3000/b/", status: 200, depth: 1, linksIn: 4, inSitemap: true }],
+    };
+    const r = await fetchWith(g, home, { crawl });
+    const b = r.inspection.find(i => i.url === "https://www.example.com/b/");
+    assert.equal(b.label, "fix", b.why);
+    assert.match(b.why, /localhost:3000, not the live site/);
+    const f = r.findings.find(x => x.check === "gsc-not-indexed");
+    assert.ok(
+      f?.evidence.some(e => /\/b\/$/.test(e.url)),
+      JSON.stringify(f?.evidence),
+    );
+  } finally {
+    await g.close();
+  }
+});
