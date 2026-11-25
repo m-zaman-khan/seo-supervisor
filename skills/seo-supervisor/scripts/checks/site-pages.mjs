@@ -99,6 +99,14 @@ export function checkPages(site) {
     notes.push(
       `${Math.round(noindexShare * 100)}% of pages are noindex. If the site is pre-launch, re-run with --ignore-noindex; per-page checks skipped those pages.`,
     );
+  // The canonical when it names another page: another host or path, a trailing slash aside.
+  const canonicalElsewhere = p => {
+    const c = canonicalFor(p),
+      to = c && urlOr(toCrawl(c)),
+      at = new URL(p.finalUrl),
+      bare = x => x.pathname.replace(/\/$/, "");
+    return to && (to.origin !== at.origin || bare(to) !== bare(at)) ? c : null;
+  };
   // A basic missing on most pages is a site-wide blocker (the usual no-SEO site), reported once instead of per page.
   const sitewide = (() => {
     const idx = htmlPages.filter(
@@ -118,10 +126,22 @@ export function checkPages(site) {
     const starter = new Set(idx.filter(p => !p.title || STARTER.test(p.title.trim())));
     const starterSitewide =
       idx.some(p => p.title && STARTER.test(p.title.trim())) && starter.size >= 0.8 * idx.length ? starter : null;
+    const named = new Map(),
+      live = htmlPages.filter(
+        p => (IGNORE_NOINDEX || !p.noindex) && !(p.words < 30 && p.h1Count === 0 && (p.emptyRoot || p.scripts > 0)),
+      );
+    for (const p of live) {
+      const c = canonicalElsewhere(p),
+        k = c && clean(toCrawl(c));
+      if (k) (named.get(k) || named.set(k, new Set()).get(k)).add(p);
+    }
+    const [oneUrl, one = new Set()] = [...named].sort((a, b) => b[1].size - a[1].size)[0] || [];
+    const rest = live.filter(p => clean(p.finalUrl) !== oneUrl).length;
     return {
       title: starterSitewide || hits(p => !p.title || p.title === defaultTitle),
       h1: hits(p => p.h1Count === 0),
       canonical: hits(p => !p.canonicals.length),
+      oneUrl: one.size >= 3 && one.size >= 0.8 * rest ? one : new Set(),
     };
   })();
   const ownHosts = new Set(
@@ -239,7 +259,8 @@ export function checkPages(site) {
       else {
         if (c.search) add("canonical-query", u, c.href);
         if (c.origin !== EXPECT_ORIGIN) add("canonical-origin", u, c.href);
-        if (!samePath(toCrawl(c.href), u)) add("canonical-not-self", u, `→ ${c.href}`);
+        if (sitewide.oneUrl.has(p)) add("canonical-one-url-sitewide", u, `→ ${c.href}`);
+        else if (!samePath(toCrawl(c.href), u)) add("canonical-not-self", u, `→ ${c.href}`);
         const t = pages.get(clean(toCrawl(c.href)));
         if (t && (t.status !== 200 || (t.chain && t.chain.length > 1)))
           add("canonical-bad-target", u, `${c.href} → ${t.chain && t.chain.length > 1 ? "redirect" : t.status}`);

@@ -367,6 +367,14 @@ export const CHECKS = {
     "With no canonicals anywhere, search engines choose among the slash, parameter and tracking variants of every page themselves.",
     "Add a self-referencing absolute canonical to every indexable page through the shared metadata helper.",
   ],
+  // https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls
+  "canonical-one-url-sitewide": [
+    "URL-04",
+    "blocker",
+    n => `${n} pages name one other URL as their canonical`,
+    "A canonical tells Google which URL to show in search in place of the page. Almost every page here names the same other URL, often the home page, so Google may treat them all as copies of it and leave them out of search. It's usually a template or metadata setting that writes one fixed address instead of each page's own. It's flagged when 3 or more pages, and at least 80% of the others, name the same URL: that cut-off is our own.",
+    "Build each page's canonical from its own path plus one base-URL setting, so every page meant to rank names itself. Google asks for a self-referencing canonical on the canonical page itself.",
+  ],
   "title-multiple": [
     "META-01",
     "high",
