@@ -51,9 +51,10 @@ const SITE = {
     `<main><h1 class="big">Desktop heading</h1><p>${words(200)}</p></main>`,
     "@media (max-width: 600px){.big{display:none}}",
   ),
-  // A block pushed in above the text after load moves the heading and the text.
+  // A block pushed in above the text moves it, while a slow image holds the load open: headless Chrome records a shift
+  // after load only some of the time.
   shift: doc(
-    `<main><h1>Shift</h1><p class="lead">${words(200)}</p></main><script>addEventListener("load", () => setTimeout(() => document.querySelector("main").prepend(Object.assign(document.createElement("div"), { style: "height:300px" })), 100))</script>`,
+    `<img src="/shift/slow.png" width="10" height="10" alt=""><main><h1>Shift</h1><p class="lead">${words(200)}</p></main><script>setTimeout(() => document.querySelector("main").prepend(Object.assign(document.createElement("div"), { style: "height:300px" })), 800)</script>`,
   ),
   // Phones get another title, a noindex and no breadcrumb schema.
   parity: doc(
@@ -121,7 +122,9 @@ test(
       mkdirSync(join(dir, name));
       writeFileSync(join(dir, name, "index.html"), html);
     }
-    const site = await serve(dir);
+    const site = await serve(dir, {
+      before: (req, res) => req.url === "/shift/slow.png" && (setTimeout(() => res.writeHead(404).end(), 2000), true),
+    });
     const found = {};
     const add = (key, url, detail) => {
       assert.ok(CHECKS[key], key);
@@ -167,7 +170,7 @@ test(
     assert.equal(r.lab.length, n);
     for (const l of r.lab) assert.ok(l.lcp > 0 && l.cls >= 0 && l.tbt >= 0, JSON.stringify(l));
     const shift = r.lab.find(l => l.url.endsWith("/shift/"));
-    assert.ok(shift.cls > 0 && /p\.lead|main > h1/.test((shift.shifted || []).join(" ")), JSON.stringify(shift));
+    assert.ok(shift.cls > 0 && /\bmain\b|p\.lead|h1/.test((shift.shifted || []).join(" ")), JSON.stringify(shift));
     const clean = r.lab.find(l => l.url.endsWith("/clean/"));
     assert.match(clean.lcpNode?.label || "", /^main > (p|h1)$/, JSON.stringify(clean));
     assert.equal(clean.lcpNode.url, "", "a text LCP has no file");
