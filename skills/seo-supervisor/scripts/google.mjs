@@ -11,7 +11,6 @@ import { isMain } from "./lib/is-main.mjs";
 import { isHelp, parseArgs } from "./lib/args.mjs";
 import { runMain, warnProxy } from "./lib/cli.mjs";
 import { loginDir, privacyOf } from "./lib/settings-dir.mjs";
-import { SHARED_CLIENT } from "./lib/google-client.mjs";
 import { addTraffic, gscFindings } from "./gsc-import.mjs";
 import { hasBrand, withSiteName } from "./links-import.mjs";
 import { foundOn } from "./lib/findings.mjs";
@@ -1368,8 +1367,7 @@ function anomalyNotes(notes, trafficChange, searchTypes, startDate, endDate, pre
 }
 
 // ---------- connect ----------
-const SHARED_MISSING = `google: Sign in with Google isn't set up yet in this copy of SEO Supervisor (the project's shared Google sign-in hasn't been added).
-You can set it up yourself instead, in about 10 minutes:
+const SHARED_MISSING = `google: SEO Supervisor has no built-in Google sign-in, since Google doesn't allow publishing one. Make your own once, in about 10 minutes:
   1. Run: node google.mjs guide
   2. Follow its steps to make your own Google sign-in file.
   3. Run: node google.mjs connect --client-file <the file you downloaded>`;
@@ -1595,12 +1593,10 @@ async function connect(args) {
     client = { id: c.client_id, secret: c.client_secret, file: resolve(clientFile) };
     method = "own-client";
   } else {
-    // The env vars override the shared client; empty means none.
+    // A shared client comes only from the environment: Google's OAuth policy says client credentials must never be
+    // committed to a public repository. https://developers.google.com/identity/protocols/oauth2/policies
     const env = process.env;
-    client = {
-      id: env.SEO_GOOGLE_SHARED_CLIENT_ID ?? SHARED_CLIENT.id,
-      secret: env.SEO_GOOGLE_SHARED_CLIENT_SECRET ?? SHARED_CLIENT.secret,
-    };
+    client = { id: env.SEO_GOOGLE_SHARED_CLIENT_ID, secret: env.SEO_GOOGLE_SHARED_CLIENT_SECRET };
     if (!client.id || !client.secret) fail(SHARED_MISSING);
     method = "shared";
   }
@@ -1620,7 +1616,7 @@ async function status() {
     s = load(file);
   if (!s) {
     console.log(
-      "google: Not connected. Run node google.mjs connect to sign in with Google, or node google.mjs guide to set it up yourself.",
+      "google: Not connected. Run node google.mjs guide to make your Google sign-in file, then node google.mjs connect --client-file <file>.",
     );
     return 1;
   }
@@ -1630,7 +1626,7 @@ async function status() {
       ? `a service account (${s.client_email})`
       : s.method === "own-client"
         ? `your own Google Cloud client (${s.client.id}${s.client.file ? `, from ${s.client.file}` : ""})`
-        : `Sign in with Google (SEO Supervisor's shared sign-in, ${s.client.id})`;
+        : `a shared sign-in client (${s.client.id})`;
   const lines = [
     `Connected with: ${how}`,
     `Connected on: ${(s.connected_at || "unknown").slice(0, 10)}`,

@@ -4,6 +4,8 @@
 
 Site moves checked end to end, robots.txt read as Google and Bing read it, the data from Search Console, Google Analytics and Bing put to work, and the AI answer check showing what the engines searched and read. Everything still works with no keys, and nothing leaves the machine by default.
 
+**Google sign-in now uses your own client.** SEO Supervisor no longer ships a shared Google sign-in, since Google's OAuth policy doesn't allow publishing client credentials. Make your own sign-in file once with `node google.mjs guide` (about 10 minutes), then run `node google.mjs connect --client-file <file>`. A sign-in made with 2.0's shared client stops working: connect again this way.
+
 ### Site moves
 
 - **Old URLs sent to the home page.** `--urls` flags each old URL that redirects to the home page (`old-url-to-home`, URL-07), and a page taking the redirects of 5 or more old URLs (`old-urls-same-target`, our own line).

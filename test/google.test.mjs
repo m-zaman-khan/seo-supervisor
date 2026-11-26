@@ -108,7 +108,7 @@ function store(home, extra = {}) {
   );
 }
 const tokenRoute = { "POST /token": () => [200, { access_token: "fresh", expires_in: 3599, token_type: "Bearer" }] };
-// No shared client unless a test sets one, whatever lib/google-client.mjs holds.
+// No shared client unless a test sets one.
 const noShared = { SEO_GOOGLE_SHARED_CLIENT_ID: "", SEO_GOOGLE_SHARED_CLIENT_SECRET: "" };
 const pendingPath = home => join(home, ".seo-supervisor", "pending-signin.txt");
 const ownClientFile = (
@@ -164,13 +164,36 @@ test("PKCE: the S256 challenge is the base64url SHA-256 of the verifier (RFC 763
   assert.notEqual(pkce().verifier, verifier, "a new verifier every time");
 });
 
+test("no Google client secret ships with the skill", () => {
+  const hits = readdirSync(SKILL, { recursive: true })
+    .map(String)
+    .filter(f => /\.(mjs|js|json|md)$/.test(f))
+    .filter(f => /GOCSPX-[\w-]{20,}/.test(readFileSync(join(SKILL, f), "utf8")));
+  assert.deepEqual(hits, []);
+});
+
+test("sign in with no client of the owner's own points to setting one up, the shared env vars unset too", async () => {
+  const home = tmp(),
+    env = { ...homeEnv(home) };
+  delete env.SEO_GOOGLE_SHARED_CLIENT_ID;
+  delete env.SEO_GOOGLE_SHARED_CLIENT_SECRET;
+  for (const e of [env, { ...env, ...noShared }])
+    await assert.rejects(node([CLI, "connect", "--no-browser"], { env: e, timeout: 20000 }), x => {
+      assert.equal(x.code, 2, x.stderr);
+      assert.match(x.stderr, /no built-in Google sign-in/);
+      assert.match(x.stderr, /node google\.mjs guide/);
+      return true;
+    });
+  assert.equal(existsSync(tokenPath(home)), false);
+});
+
 test("sign in without the shared client explains it isn't set up yet and points to the do-it-yourself option", async () => {
   const home = tmp();
   await assert.rejects(
     node([CLI, "connect", "--no-browser"], { env: { ...homeEnv(home), ...noShared }, timeout: 20000 }),
     e => {
       assert.equal(e.code, 2);
-      assert.match(e.stderr, /isn't set up yet/);
+      assert.match(e.stderr, /no built-in Google sign-in/);
       assert.match(e.stderr, /node google\.mjs guide/);
       assert.match(e.stderr, /--client-file/);
       return true;
@@ -192,7 +215,7 @@ test("guide prints numbered steps for a Desktop client and for a service account
   assert.match(stdout, /7 days/);
 });
 
-test("sign in with the shared client (SEO_GOOGLE_SHARED_CLIENT_ID/_SECRET override the built-in one) and withdraw the login it replaces", async () => {
+test("sign in with a shared client from SEO_GOOGLE_SHARED_CLIENT_ID/_SECRET and withdraw the login it replaces", async () => {
   const g = await fakeGoogle({
     "POST /token": () => [200, { access_token: "at2", refresh_token: "rt2", expires_in: 3599, scope: `${SC} ${GA}` }],
     "POST /revoke": () => [200, {}],

@@ -78,8 +78,7 @@ test("change-check.mjs and deploy-check.mjs reach Search Console without the sig
   for (const script of ["change-check.mjs", "deploy-check.mjs"]) {
     const got = rel(reached(join(SCRIPTS, script)));
     assert.ok(got.includes("google/search-console.mjs"), script);
-    for (const no of ["google.mjs", "lib/google-client.mjs", "gsc-import.mjs"])
-      assert.ok(!got.includes(no), `${script} loads ${no}`);
+    for (const no of ["google.mjs", "gsc-import.mjs"]) assert.ok(!got.includes(no), `${script} loads ${no}`);
   }
   // The modules they load start no browser, no local web server and no prompt.
   for (const f of ["google/search-console.mjs", "google/session.mjs"])

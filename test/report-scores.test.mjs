@@ -278,7 +278,7 @@ test("doctor checks Node, the browser, the add-ons, the settings folder, the con
     /Lighthouse/,
     /Image add-on/,
     /Settings folder: .*\.seo-supervisor/,
-    /Google: connected with SEO Supervisor's shared sign-in on 2026-11-01/,
+    /Google: connected with a shared sign-in client on 2026-11-01/,
     /Bing Webmaster Tools/,
     /PSI_API_KEY/,
     /write/i,

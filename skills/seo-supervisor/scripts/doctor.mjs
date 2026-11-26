@@ -101,7 +101,7 @@ export function doctor({ env = process.env, cwd = process.cwd(), version = proce
     } catch {}
     const how =
       {
-        shared: "SEO Supervisor's shared sign-in",
+        shared: "a shared sign-in client",
         "own-client": "your own Google Cloud client",
         "service-account": "a service account",
       }[g?.method] || "a saved sign-in";
