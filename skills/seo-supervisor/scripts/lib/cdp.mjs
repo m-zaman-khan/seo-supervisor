@@ -58,11 +58,15 @@ export function ownProxyArgs(env = process.env) {
 }
 // A throwaway profile whose Local State turns metrics reporting off (pref names from Chromium's metrics_pref_names.h).
 // Where Chrome was installed with usage statistics on, a fresh profile otherwise uploads metrics
-// (clientservices.googleapis.com/uma/v2). Every launch site uses it.
+// (clientservices.googleapis.com/uma/v2). Secure DNS is off too (dns_over_https.mode, Chromium's pref_names.h): on a
+// machine using Google Public DNS, Chrome otherwise upgrades its lookups to dns.google. Every launch site uses it.
 /** @param {string} dir */
 export function quietProfile(dir) {
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "Local State"), JSON.stringify({ user_experience_metrics: { reporting_enabled: false } }));
+  writeFileSync(
+    join(dir, "Local State"),
+    JSON.stringify({ user_experience_metrics: { reporting_enabled: false }, dns_over_https: { mode: "off" } }),
+  );
   return dir;
 }
 

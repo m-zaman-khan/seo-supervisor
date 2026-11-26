@@ -254,8 +254,8 @@ writeFileSync(args.find(a => a.startsWith("--output-path=")).slice(14), JSON.str
     hasAll(s.args, s.site);
     assert.deepEqual(
       s.state,
-      { user_experience_metrics: { reporting_enabled: false } },
-      `${s.site}: metrics reporting off in the profile`,
+      { user_experience_metrics: { reporting_enabled: false }, dns_over_https: { mode: "off" } },
+      `${s.site}: metrics reporting and secure DNS off in the profile`,
     );
   }
   hasAll(
