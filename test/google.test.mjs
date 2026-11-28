@@ -2736,3 +2736,33 @@ test("fetch: a different Google canonical names Google's last crawl, and says wh
     await g.close();
   }
 });
+
+test("fetch: 40% fewer pages with impressions than the week before, from 50 or more, is search-pages-fell", async () => {
+  const SITE = "/webmasters/v3/sites/sc-domain:example.com",
+    base = apiRoutes()[`POST ${SITE}/searchAnalytics/query`];
+  const rows = n =>
+    Array.from({ length: n }, (_, i) => ({ keys: [`https://www.example.com/p${i}/`], clicks: 1, impressions: 9 }));
+  const g = await fakeGoogle(
+    apiRoutes({
+      [`POST ${SITE}/searchAnalytics/query`]: hit => {
+        const b = hit.body,
+          week = Date.parse(b.endDate) - Date.parse(b.startDate) === 6 * 864e5;
+        if (b.dimensions.join() !== "page" || !week) return base(hit);
+        const all = b.endDate >= daysAgo(4) ? rows(20) : rows(60);
+        return [200, { rows: all.slice(b.startRow || 0, (b.startRow || 0) + b.rowLimit) }];
+      },
+    }),
+  );
+  const home = tmp();
+  store(home);
+  try {
+    const r = await fetchWith(g, home);
+    const f = r.findings.find(x => x.check === "search-pages-fell");
+    assert.ok(f, JSON.stringify(r.findings.map(x => x.check)));
+    assert.deepEqual([f.rule, f.severity], ["CRAWL-02", "high"]);
+    assert.match(f.evidence[0].detail, /60 → 20 pages with impressions/);
+    assert.match(f.why, /our own/);
+  } finally {
+    await g.close();
+  }
+});

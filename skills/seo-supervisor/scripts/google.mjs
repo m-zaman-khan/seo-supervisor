@@ -178,6 +178,7 @@ export async function fetchGoogle({
   const { startDate: prevStart, endDate: prevEnd } = periodBefore(days);
   const trafficChange = await readTrafficChange(c, days, traffic, pagesRead, prevStart, prevEnd);
   const dropStart = await readDropStart(c, days, prevStart, updates, crawlDates);
+  const pagesWeekly = await readPagesWeekly(c);
   const { newQueries, lostQueries, before } = await readQueryChanges(c, days, queries, queriesRead, prevStart, prevEnd);
   const was = 2 * days + 2 <= 482 ? { startDate: prevStart, endDate: prevEnd } : null;
   const { searchTypes, typeChange } = await readSearchTypes(c, was, siteTotals?.clicks);
@@ -193,7 +194,10 @@ export async function fetchGoogle({
   const keyEventNames = await readKeyEvents(c, gaProp, gaRead);
   const missingVisits = pagesWithoutVisits(notes, traffic, analytics, gaRead, gaCut);
   notes.push(...analyticsQuality(gaReports));
-  const findings = googleFindings(notes, inspection, sitemaps, traffic, pageQueries, urls, crawl, names);
+  const findings = googleFindings(notes, inspection, sitemaps, traffic, pageQueries, urls, crawl, names, {
+    pagesWeekly,
+    site: origin.origin + "/",
+  });
   const anomalies = anomalyNotes(notes, trafficChange, searchTypes, startDate, endDate, prevStart);
 
   return {
@@ -457,6 +461,20 @@ export function dropNear(date, updates, crawlDates = []) {
       .sort()
       .map(d => ({ kind: "crawl", from: d, to: d, what: "a crawl of this site", url: null })),
   ];
+}
+// Pages with impressions in the last full week and the week before: a site-wide noindex or robots.txt block shows here
+// before clicks fall.
+async function readPagesWeekly({ attempt, rowsFor, endDate }) {
+  let weeks = null;
+  await attempt("the pages with impressions in the last two weeks in Search Console", SC_API, async () => {
+    const count = async (from, to) =>
+      (await rowsFor(["page"], { startDate: from, endDate: to })).filter(r => Number(r.impressions) > 0).length;
+    weeks = {
+      before: await count(shiftDay(endDate, -13), shiftDay(endDate, -7)),
+      now: await count(shiftDay(endDate, -6), endDate),
+    };
+  });
+  return weeks;
 }
 // Days with no row had no impressions, so they count as 0 clicks.
 // https://developers.google.com/webmaster-tools/v1/searchanalytics/query
@@ -1289,7 +1307,17 @@ function analyticsQuality(reports) {
 
 // ---------- findings ----------
 // These stay in this file: lib/score.mjs knownChecks() reads check names from scripts/ and scripts/checks/ only.
-function googleFindings(notes, inspection, sitemaps, traffic, pageQueries, urls, crawl, names) {
+function googleFindings(
+  notes,
+  inspection,
+  sitemaps,
+  traffic,
+  pageQueries,
+  urls,
+  crawl,
+  names,
+  /** @type {{ pagesWeekly?: { before: number, now: number } | null, site?: string }} */ { pagesWeekly, site } = {},
+) {
   const own = [];
   const finding = (check, rule, severity, category, title, why, fix, evidence) => {
     if (!evidence.length) return;
@@ -1336,6 +1364,25 @@ function googleFindings(notes, inspection, sitemaps, traffic, pageQueries, urls,
     "Search Console's URL Inspection says Google hasn't indexed these pages, so they can't appear in search at all.",
     "Open each page in Search Console's URL Inspection to see the reason. Fix what it names (a noindex, a robots.txt block, a redirect, thin or duplicate content), link to the page from related pages, then click Request indexing.",
     notIndexed,
+  );
+  // 40% fewer pages with impressions, from 50 or more, week on week: a local line for an early warning.
+  const w = pagesWeekly;
+  finding(
+    "search-pages-fell",
+    "CRAWL-02",
+    "high",
+    "Crawling & indexing",
+    "Far fewer pages showed in Google Search last week than the week before",
+    "The number of the site's pages with any impressions in Google Search fell sharply from one week to the next. That's often the first sign of a change that keeps pages out of Google: a noindex or robots.txt block that shipped site-wide, a broken template, or pages that started answering errors. The 40% and 50-page lines are our own.",
+    "Check what shipped in the last two weeks: the robots meta tags and X-Robots-Tag, robots.txt, canonicals and status codes on the pages that dropped out. Search Console's Page indexing report and URL Inspection show Google's view. If nothing changed on the site, compare with Google's Search Status Dashboard for an update.",
+    w && site && w.before >= 50 && w.now <= 0.6 * w.before
+      ? [
+          {
+            url: site,
+            detail: `${w.before} → ${w.now} pages with impressions, the last full week against the one before`,
+          },
+        ]
+      : [],
   );
   const canon = inspection
     .filter(i => i.googleCanonical && i.userCanonical && i.googleCanonical !== i.userCanonical)
