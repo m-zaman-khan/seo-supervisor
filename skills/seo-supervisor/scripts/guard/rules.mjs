@@ -635,7 +635,7 @@ const OUTSIDE = {
     "This files GitHub issues in the repository with the owner's own gh login. Everyone who can see the repository sees them.",
   "ai-answers": a =>
     yes(a) &&
-    "This asks Perplexity or OpenAI the owner's questions with the owner's keys, and each question costs money.",
+    "This asks Perplexity, OpenAI or Gemini the owner's questions with the owner's keys, and each question costs money.",
   "geo-grid": a =>
     yes(a) &&
     "This sends the business's search phrases and map points to Google Places with the owner's key. It can cost money.",

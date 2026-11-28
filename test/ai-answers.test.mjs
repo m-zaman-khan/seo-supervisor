@@ -58,7 +58,14 @@ const envFor = (home, srv, extra = {}) => ({
   USERPROFILE: home,
   PERPLEXITY_API_KEY: "",
   OPENAI_API_KEY: "",
-  ...(srv ? { PERPLEXITY_ENDPOINT: srv.url + "/pplx/v1/agent", OPENAI_ENDPOINT: srv.url + "/oai/v1/responses" } : {}),
+  GEMINI_API_KEY: "",
+  ...(srv
+    ? {
+        PERPLEXITY_ENDPOINT: srv.url + "/pplx/v1/agent",
+        OPENAI_ENDPOINT: srv.url + "/oai/v1/responses",
+        GEMINI_ENDPOINT: srv.url + "/gem/v1beta/models/gemini-flash-latest:generateContent",
+      }
+    : {}),
   ...extra,
 });
 const BOTH = { PERPLEXITY_API_KEY: "pplx-key-0001", OPENAI_API_KEY: "sk-key-0002" };
@@ -225,7 +232,7 @@ test("counts the answers that cite the site (www or not) and each rival, with re
     assert.match(r.stdout, /rival\.com: cited in 5 of 6/);
     assert.equal(pe.range, null);
     assert.match(r.stdout, /Too few questions for a likely range \(fewer than 5, our own cut-off\)/);
-    assert.match(r.stdout, /ChatGPT or Perplexity apps/);
+    assert.match(r.stdout, /ChatGPT, Perplexity or Gemini apps/);
     assert.match(r.stdout, /personal settings and location/);
     assert.match(r.stdout, /day to day/);
     assert.match(r.stdout, /not a ranking/);
@@ -759,8 +766,8 @@ test("checks its input: at most 20 questions, --repeat from 1 to 10, known engin
     e => e.code === 2 && /--repeat/.test(e.stderr),
   );
   await assert.rejects(
-    node([ANSWERS, ...base, "--questions", two, "--engines", "gemini"], { env }),
-    e => e.code === 2 && /perplexity or openai/.test(e.stderr),
+    node([ANSWERS, ...base, "--questions", two, "--engines", "copilot"], { env }),
+    e => e.code === 2 && /perplexity, openai or gemini/.test(e.stderr),
   );
   await assert.rejects(
     node([ANSWERS, ...base, "--questions", join(home, "none.txt")], { env }),
@@ -927,7 +934,7 @@ test("the report's AI answer check: counts with the sample and date, rivals, pag
     assert.match(s, new RegExp(`Searches it ran, per question:[^]*${Q1}[^]{0,30}“widget repair near me”`));
     assert.match(s, /Perplexity doesn't say which pages it read/);
     assert.match(s, /stopped/);
-    assert.match(s, /ChatGPT or Perplexity apps/);
+    assert.match(s, /ChatGPT, Perplexity or Gemini apps/);
     assert.match(s, /day to day/);
     assert.match(s, /not a ranking/);
     assert.match(s, /[Ii]nformation only/);
@@ -935,4 +942,64 @@ test("the report's AI answer check: counts with the sample and date, rivals, pag
   assert.doesNotMatch(html + md, /\/100|position|sentiment/i);
   const none = await renderReport({ ...base, aiAnswers: { engines: {} } });
   assert.doesNotMatch(none.html, /aianswers/, "nothing to show: no panel");
+});
+
+test("Gemini answers with Google Search grounding: its searches, and its sources counted by domain", async () => {
+  const home = tmp(),
+    srv = await fake({
+      "/gem": ({ body }) => [
+        200,
+        {
+          modelVersion: "gemini-flash-latest",
+          candidates: [
+            {
+              content: {
+                parts: [{ text: body.contents[0].parts[0].text === Q1 ? "Try Example Widgets." : "Ask around." }],
+              },
+              groundingMetadata: {
+                webSearchQueries: body.contents[0].parts[0].text === Q1 ? ["widget repair near me"] : ["widget cost"],
+                groundingChunks:
+                  body.contents[0].parts[0].text === Q1
+                    ? [
+                        {
+                          web: {
+                            uri: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AbC1",
+                            title: "example.com",
+                          },
+                        },
+                        {
+                          web: {
+                            uri: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AbC2",
+                            title: "rival.com",
+                          },
+                        },
+                        {
+                          web: {
+                            uri: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AbC3",
+                            title: "A page title, not a domain",
+                          },
+                        },
+                      ]
+                    : [],
+              },
+            },
+          ],
+        },
+      ],
+    });
+  try {
+    await ask(home, srv, { GEMINI_API_KEY: "gem-key-0003" }, ["--engines", "gemini", "--repeat", "1", "--yes"]);
+    const hit = srv.hits.find(h => h.seg === "/gem");
+    assert.equal(hit.headers["x-goog-api-key"], "gem-key-0003");
+    assert.equal(hit.headers.authorization, undefined, "the key goes in Google's own header only");
+    assert.deepEqual(hit.body.tools, [{ google_search: {} }]);
+    const a = output(home).answers.filter(x => x.engine === "gemini");
+    assert.equal(a.length, 2);
+    assert.deepEqual(a[0].cited, ["https://example.com/", "https://rival.com/"]);
+    assert.deepEqual(a[0].searches, ["widget repair near me"]);
+    assert.equal(a[0].text, "Try Example Widgets.");
+    assert.equal(a[0].model, "gemini-flash-latest");
+  } finally {
+    await srv.close();
+  }
 });

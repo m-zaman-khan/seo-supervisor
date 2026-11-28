@@ -91,7 +91,7 @@ function wrongFacts(answer, claims, brand) {
 }
 const listOf = x => (Array.isArray(x) ? x : []);
 const searchCalls = b => b.output.filter(o => o?.type === "web_search_call" && o.action).map(o => o.action);
-/** @type {Record<string, { model: string, body: (q: string) => object, cited: (b: any) => any[], searches: (b: any) => any[], read?: (b: any) => any[] | undefined }>} */
+/** @type {Record<string, { model: string, body: (q: string) => object, cited: (b: any) => any[], searches: (b: any) => any[], read?: (b: any) => any[] | undefined, auth?: (key: string) => Record<string, string>, ok?: (b: any) => boolean, text?: (b: any) => string, modelOf?: (b: any) => any }>} */
 const ENGINES = {
   // Sonar is only reachable through the Agent API since Chat Completions support ended on 27 Sep 2026. Perplexity
   // names the search_results items the source of truth for citations, so it has no separate list of pages read.
@@ -137,10 +137,30 @@ const ENGINES = {
         : undefined;
     },
   },
+  // Grounded in Google Search. Each source is a Google redirect link titled with the source's domain, so Gemini's
+  // citations count by domain, not by page.
+  // https://ai.google.dev/gemini-api/docs/google-search
+  gemini: {
+    model: "gemini-flash-latest",
+    auth: key => ({ "x-goog-api-key": key }),
+    body: q => ({ contents: [{ parts: [{ text: q }] }], tools: [{ google_search: {} }] }),
+    ok: b => Array.isArray(b?.candidates) && b.candidates.length > 0,
+    text: b =>
+      listOf(b.candidates[0].content?.parts)
+        .map(p => (typeof p?.text === "string" ? p.text : ""))
+        .join(""),
+    modelOf: b => b.modelVersion,
+    cited: b =>
+      listOf(b.candidates[0].groundingMetadata?.groundingChunks)
+        .map(c => c?.web?.title)
+        .filter(t => typeof t === "string" && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(t.trim()))
+        .map(t => `https://${t.trim().toLowerCase()}/`),
+    searches: b => listOf(b.candidates[0].groundingMetadata?.webSearchQueries),
+  },
 };
 const IDS = Object.keys(ENGINES);
 const CAVEAT =
-  "These answers come from the providers' APIs. They can differ from what people see in the ChatGPT or Perplexity apps, which add personal settings and location. Answers also change from day to day. So this is a sample to compare over time, not a ranking.";
+  "These answers come from the providers' APIs. They can differ from what people see in the ChatGPT, Perplexity or Gemini apps, which add personal settings and location. Answers also change from day to day. So this is a sample to compare over time, not a ranking.";
 const USAGE =
   'usage: node ai-answers.mjs --site https://www.example.com --questions questions.txt [--from-ideas seo-audit/keyword-ideas.json] [--rivals a.com,b.com] [--brand "Acme|Acme Widgets"] [--crawl seo-audit/seo-crawl.json] [--claims "Founded in 2008|Boiler service from £79"] [--repeat 3] [--engines perplexity,openai] [--out seo-audit/ai-answers.json] [--yes]';
 const fail = msg => {
@@ -183,21 +203,25 @@ async function askAll({ questions, repeat, engines, keys, endpoints, log }) {
             const b = await call(id, url, {
               method: "POST",
               redirect: "manual",
-              headers: { authorization: `Bearer ${keys[id].key}`, "content-type": "application/json" },
+              headers: {
+                ...(e.auth ? e.auth(keys[id].key) : { authorization: `Bearer ${keys[id].key}` }),
+                "content-type": "application/json",
+              },
               body: JSON.stringify(e.body(question)),
             });
-            if (!Array.isArray(b?.output) || b.status === "failed") {
+            if (!(e.ok ? e.ok(b) : Array.isArray(b?.output) && b.status !== "failed")) {
               unread[id] = (unread[id] || 0) + 1;
               continue;
             }
-            const read = e.read?.(b);
+            const read = e.read?.(b),
+              model = e.modelOf ? e.modelOf(b) : b.model;
             answers.push({
               engine: id,
               question,
               run,
-              model: typeof b.model === "string" ? b.model : e.model,
+              model: typeof model === "string" ? model : e.model,
               cited: [...new Set(e.cited(b).filter(u => typeof u === "string" && hostOf(u)))],
-              text: textOf(b),
+              text: e.text ? e.text(b) : textOf(b),
               searches: [...new Set(e.searches(b).filter(s => typeof s === "string" && s.trim()))],
               ...(read && { read: [...new Set(read.filter(u => typeof u === "string" && hostOf(u)))] }),
             });
@@ -475,7 +499,7 @@ function main(argv) {
     : IDS;
   for (const id of chosen)
     if (!IDS.includes(id))
-      fail(`there's no "${id}" engine. Use perplexity or openai, or both: --engines perplexity,openai`);
+      fail(`there's no "${id}" engine. Use perplexity, openai or gemini, or several: --engines perplexity,openai`);
 
   const listed = (str("rivals") || "")
     .split(",")
@@ -540,7 +564,8 @@ function main(argv) {
         ...notes,
         // Prices as of 22 Nov 2026: https://docs.perplexity.ai/docs/getting-started/pricing and
         // https://developers.openai.com/api/docs/pricing
-        "Each provider bills its own account for every answer: the text it reads and writes, at the model's rates, plus a fee for each web search (one answer can search more than once). On 22 Nov 2026 their pricing pages listed $2.50 per 1,000 searches for Perplexity and $10 per 1,000 for OpenAI. See docs.perplexity.ai/docs/getting-started/pricing and developers.openai.com/api/docs/pricing.",
+        // https://ai.google.dev/gemini-api/docs/pricing
+        "Each provider bills its own account for every answer: the text it reads and writes, at the model's rates, plus a fee for each web search (one answer can search more than once). On 22 Nov 2026 their pricing pages listed $2.50 per 1,000 searches for Perplexity and $10 per 1,000 for OpenAI; on 29 Nov 2026 Google listed 5,000 free Google searches a month for Gemini, then $14 per 1,000. See docs.perplexity.ai/docs/getting-started/pricing, developers.openai.com/api/docs/pricing and ai.google.dev/gemini-api/docs/pricing.",
         "Your questions may name your brand, and they go to these providers at your cost, so re-run with --yes once the owner agrees.",
         ...(args.yes
           ? [

@@ -56,6 +56,7 @@ test("every name other scripts and the tests import from connect-keys.mjs and go
       "clarity",
       "perplexity",
       "openai",
+      "gemini",
       "googleplaces",
       "dataforseo",
       "semrush",
