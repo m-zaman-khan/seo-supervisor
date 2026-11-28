@@ -150,7 +150,9 @@ export function templatedDescs(items, { titleRepeat = false } = {}) {
       shared = x.end ? endings.get(norm(x.end)) : 0,
       t = String(x.title ?? "").trim();
     if (cta) hits.push([x.url, `ends with “${cta[0].trim()}”`]);
-    else if (shared >= 3) hits.push([x.url, `ends with “${x.end}”, like ${shared - 1} other description(s)`]);
+    // A shared ending under a third of the description (a phone number, say) leaves it mostly the page's own: a local rule.
+    else if (shared >= 3 && x.end.length * 3 >= x.d.length)
+      hits.push([x.url, `ends with “${x.end}”, like ${shared - 1} other description(s)`]);
     else if (
       titleRepeat &&
       t.length >= 10 &&

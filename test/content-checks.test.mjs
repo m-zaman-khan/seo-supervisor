@@ -90,6 +90,15 @@ test("stock calls to action, more of them, and an ending shared across pages", (
     cta.map(h => h[1]),
     ["ends with “Call us today.”", "ends with “Book now!”", "ends with “Discover more…”"],
   );
+  assert.deepEqual(
+    templatedDescs([
+      d("/a", "Fast towing in Dallas with flatbeds and wreckers ready day and night for cars. Call (972) 442-9940."),
+      d("/b", "Roadside help in Plano for flat tyres, lockouts and dead batteries, any hour. Call (972) 442-9940."),
+      d("/c", "Heavy-duty towing in Frisco for trucks, buses and RVs, with trained drivers. Call (972) 442-9940."),
+    ]),
+    [],
+    "a short shared ending, a small part of each description, doesn't make them templated",
+  );
   const shared = templatedDescs([
     d("/a", "Copper pipes cut to length. Free delivery on every UK order."),
     d("/b", "Brass taps for old sinks. Free delivery on every UK order."),
@@ -417,7 +426,7 @@ test("CJK titles, shared endings with their share, hidden bidi controls, stale d
     slug,
     group,
     title: `${what} for older homes`,
-    description: `${what} in brass and chrome, cut and tested in our Leeds workshop before they ship. Free delivery on every UK order.`,
+    description: `${what}, cut and tested in Leeds. Free delivery on every UK order, and free returns within 30 days.`,
     body: `${what}.`,
     updatedAt: "2019-01-01",
   });
