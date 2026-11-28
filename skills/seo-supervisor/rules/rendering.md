@@ -19,7 +19,7 @@ Google renders JavaScript, but later and not always. OpenAI, Anthropic, Perplexi
 - **Fix:** move live calls behind the user action, and give the widget its own error state.
 
 ### REND-04 · Navigation uses real `<a href>` links · low
-- **Check:** crawler `href-hash`. Code: `onClick` navigation, `href="#"`, `javascript:` links, links rendered only after JavaScript.
+- **Check:** crawler `href-hash` (low): elements that navigate by script, an `onclick` naming an address, `routerLink`, `data-href` or `data-url`, or a `javascript:` link naming one (a toggle, a jump target or a handler naming no address isn't counted), and `script-only-link` (medium, LINK-02): an on-site page those reach that no page links to with `<a href>` (Google follows only `<a href>` URLs: developers.google.com/search/docs/crawling-indexing/links-crawlable; the first 20). Code: `onClick` navigation, `href="#"`, `javascript:` links, links rendered only after JavaScript.
 - **Fix:** use real links for navigation and `<button>` for actions.
 
 ### REND-06 · JavaScript doesn't fight the HTML · blocker

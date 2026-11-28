@@ -381,7 +381,7 @@ export function checkPages(site) {
     if (p.placeholderImgs.length)
       add("placeholder-image", u, `${p.placeholderImgs.length} image(s), e.g. ${p.placeholderImgs[0]}`);
     if (p.markup) add("unrendered-markup", u, `“${p.markup}”`);
-    if (p.hashLinks) add("href-hash", u, `${p.hashLinks} link(s)`);
+    if (p.scriptLinks.length) add("href-hash", u, `${p.scriptLinks.length} link(s)`);
     if (!p.lang) add("lang-missing", u);
     if (sitewide.title.has(p)) add("title-missing-sitewide", u, p.title ? `“${p.title}”` : undefined);
     else if (!p.title) add("title-missing", u);
@@ -605,6 +605,22 @@ export function checkPages(site) {
       if (t && t.status !== 200 && !rateLimited(t)) add("breadcrumb-dead-level", u, `${b} → ${t.status}`);
     }
   }
+  // On-site pages reached only through a script, each once with the first page pointing at it, 20 at most (a local
+  // cap). A capped or one-section crawl doesn't know every link, so coverage.mjs drops these there with LINK-02.
+  const real = new Set(htmlPages.flatMap(p => p.links.map(l => finalOf(l.url)))),
+    scriptOnly = new Map();
+  for (const p of htmlPages)
+    for (const h of p.scriptLinks) {
+      if (!selfHosts.has(bareHost(new URL(h).host))) continue;
+      const t = finalOf(clean(toCrawl(h)));
+      if (!real.has(t) && t !== home?.finalUrl && !scriptOnly.has(t)) scriptOnly.set(t, p.finalUrl);
+    }
+  for (const [t, from] of [...scriptOnly].slice(0, 20))
+    add(
+      "script-only-link",
+      from,
+      `${new URL(t).pathname} is reached only through a script; no page links to it with <a href>`,
+    );
   for (const [u, d] of napDrift(
     htmlPages.filter(p => indexable(p) && !p.clientOnly),
     streetForm,

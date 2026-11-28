@@ -623,3 +623,33 @@ test("a rate-limited canonical, breadcrumb or hreflang target isn't called broke
   for (const id of ["canonical-bad-target", "breadcrumb-dead-level", "hreflang-bad-target"])
     assert.ok(!findingOf(r, id), `${id}: ${JSON.stringify(findingOf(r, id)?.evidence)}`);
 });
+
+test("links only a script follows: href-hash counts them, script-only-link names the pages no <a href> reaches", async () => {
+  const r = await crawlSite({
+    "/": page(
+      "Boiler repairs in Leeds",
+      `<a href="#" class="toggle">Menu</a> <a name="top"></a> <a id="faq"></a>
+       <span onclick="location.href='/hidden/'">Hidden offers</span>
+       <a routerLink="/router/">Router page</a>
+       <button onclick="window.location='/about/'">About</button> <a href="/about/">About us</a>
+       <a href="javascript:void(0)">Open chat</a>`,
+    ),
+    "/about/": page("About our Leeds engineers"),
+    "/hidden/": page("Hidden offers on boilers"),
+    "/router/": page("Router page about radiators"),
+  });
+  assert.deepEqual(
+    findingOf(r, "href-hash")?.evidence.map(e => [new URL(e.url).pathname, e.detail]),
+    [["/", "3 link(s)"]],
+    "a toggle, jump targets and a javascript: link with no address don't count",
+  );
+  assert.deepEqual(
+    findingOf(r, "script-only-link")
+      ?.evidence.map(e => e.detail.replace(/http:\/\/127\.0\.0\.1:\d+/g, ""))
+      .sort(),
+    [
+      "/hidden/ is reached only through a script; no page links to it with <a href>",
+      "/router/ is reached only through a script; no page links to it with <a href>",
+    ],
+  );
+});

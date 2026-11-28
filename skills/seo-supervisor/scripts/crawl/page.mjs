@@ -129,6 +129,30 @@ export function readLight(html, url, headers = new Headers()) {
     ],
   };
 }
+// Navigation only a script performs: routerLink, data-href or data-url, an onclick naming an address, or a javascript:
+// href naming one. Google follows only <a href> URLs, so these addresses aren't crawled from here. A toggle, a jump
+// target (<a name>, <a id>) or a handler that names no address isn't navigation.
+// https://developers.google.com/search/docs/crawling-indexing/links-crawlable
+const SCRIPT_NAV =
+    /<([a-z][\w-]*)\b([^>]*\b(?:onclick|routerlink|data-href|data-url)\b[^>]*|[^>]*\bhref\s*=\s*["']?\s*javascript:[^>]*)>/gi,
+  ADDRESS = /['"`]((?:https?:\/\/|\/)[^'"`\s<>]*)['"`]/;
+/** The http(s) addresses a page's script-only links point at, one per element. */
+function scriptLinksOf(body, base) {
+  const out = [];
+  for (const m of body.matchAll(SCRIPT_NAV)) {
+    const a = attrs(`<${m[1]} ${m[2]}>`);
+    if (m[1].toLowerCase() === "a" && a.href && !/^\s*(?:#|javascript:)/i.test(a.href)) continue; // a real link
+    const to =
+      a.routerlink ??
+      a["data-href"] ??
+      a["data-url"] ??
+      ADDRESS.exec(a.onclick || "")?.[1] ??
+      (/^\s*javascript:/i.test(a.href || "") ? ADDRESS.exec(a.href)?.[1] : undefined);
+    const x = typeof to === "string" && to.trim() ? urlOr(to.trim(), base) : null;
+    if (x && /^https?:$/.test(x.protocol)) out.push(x.href);
+  }
+  return out;
+}
 // Consent managers have to run before anything else, so a blocking script from one is fine.
 const CONSENT_HOST =
   /(^|\.)(cookiebot\.(com|eu)|cookielaw\.org|onetrust\.com|usercentrics\.eu|privacy-center\.org|iubenda\.com|cookieyes\.com|termly\.io|osano\.com)$/i;
@@ -559,7 +583,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
       ),
     ],
     markup: unrenderedMarkup(prose),
-    hashLinks: anchors.filter(l => !l.href || l.href === "#" || /^javascript:/i.test(l.href)).length,
+    scriptLinks: scriptLinksOf(body, base),
     scripts: (html.match(/<script\b[^>]*\bsrc=/gi) || []).length,
     bytes: Buffer.byteLength(html),
     noStore: /\bno-store\b/i.test(headers.get("cache-control") || ""),

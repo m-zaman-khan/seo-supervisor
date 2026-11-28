@@ -484,11 +484,19 @@ export const CHECKS = {
     "Two titles usually mean a hard-coded layout title plus a page title, or two SEO plugins. Search engines may pick the wrong one.",
     "Emit the title from one place only.",
   ],
+  // https://developers.google.com/search/docs/crawling-indexing/links-crawlable
+  "script-only-link": [
+    "LINK-02",
+    "medium",
+    n => `${n} page(s) on the site are reached only through a script, not a link`,
+    "Something on these pages opens another page of the site with a script (an onclick, routerLink, data-href or javascript: link), and no page links to it with a real <a href>. Google follows only <a> elements with an href, so it can find that page only through the sitemap, and the page gets no link signals.",
+    'Make each one a real link: `<a href="/the/page/">` (a framework\'s link component renders one). Keep the script for extras such as tracking.',
+  ],
   "href-hash": [
     "REND-04",
     "low",
-    n => `${n} page(s) have links without a real destination (href="#", javascript:, or no href)`,
-    "Crawlers only follow real URLs. Click-handler navigation hides pages from search engines.",
+    n => `${n} page(s) navigate with scripts instead of links (onclick, routerLink, data-href or javascript:)`,
+    "Crawlers only follow real URLs in <a href>. Navigation done by a click handler hides the page it opens from search engines. Toggles and jump targets aren't counted.",
     "Use real `<a href>` links for navigation and `<button>` for actions.",
   ],
   "placeholder-text": [

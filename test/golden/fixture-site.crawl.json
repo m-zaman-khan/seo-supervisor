@@ -1367,26 +1367,6 @@
       "id": "C-049"
     },
     {
-      "check": "href-hash",
-      "rule": "REND-04",
-      "severity": "low",
-      "category": "Rendering",
-      "title": "1 page(s) have links without a real destination (href=\"#\", javascript:, or no href)",
-      "what": "Found on `http://127.0.0.1:<port>/` (1 link(s)).",
-      "why": "Crawlers only follow real URLs. Click-handler navigation hides pages from search engines.",
-      "fix": "Use real `<a href>` links for navigation and `<button>` for actions.",
-      "count": 1,
-      "evidence": [
-        {
-          "url": "http://127.0.0.1:<port>/",
-          "detail": "1 link(s)"
-        }
-      ],
-      "source": "crawler",
-      "status": "open",
-      "id": "C-050"
-    },
-    {
       "check": "generic-anchor",
       "rule": "LINK-05",
       "severity": "low",
@@ -1404,7 +1384,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-051"
+      "id": "C-050"
     },
     {
       "check": "title-short",
@@ -1424,7 +1404,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-052"
+      "id": "C-051"
     },
     {
       "check": "h1-multiple",
@@ -1444,7 +1424,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-053"
+      "id": "C-052"
     },
     {
       "check": "heading-skip",
@@ -1464,7 +1444,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-054"
+      "id": "C-053"
     },
     {
       "check": "img-alt",
@@ -1484,7 +1464,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-055"
+      "id": "C-054"
     },
     {
       "check": "img-dimensions",
@@ -1504,7 +1484,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-056"
+      "id": "C-055"
     },
     {
       "check": "lazy-lcp",
@@ -1524,7 +1504,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-057"
+      "id": "C-056"
     },
     {
       "check": "og-url-mismatch",
@@ -1544,7 +1524,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-058"
+      "id": "C-057"
     },
     {
       "check": "deprecated-schema",
@@ -1564,7 +1544,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-059"
+      "id": "C-058"
     },
     {
       "check": "product-no-shipping",
@@ -1584,7 +1564,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-060"
+      "id": "C-059"
     },
     {
       "check": "product-no-returns",
@@ -1604,7 +1584,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-061"
+      "id": "C-060"
     },
     {
       "check": "hreflang-no-xdefault",
@@ -1623,7 +1603,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-062"
+      "id": "C-061"
     },
     {
       "check": "no-speculation-rules",
@@ -1643,7 +1623,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-063"
+      "id": "C-062"
     },
     {
       "check": "link-to-redirect",
@@ -1663,7 +1643,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-064"
+      "id": "C-063"
     },
     {
       "check": "img-no-srcset",
@@ -1683,7 +1663,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-065"
+      "id": "C-064"
     },
     {
       "check": "hreflang-missing-version",
@@ -1703,7 +1683,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-066"
+      "id": "C-065"
     },
     {
       "check": "head-tags-late",
@@ -1723,7 +1703,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-067"
+      "id": "C-066"
     }
   ],
   "passed": [
@@ -1776,6 +1756,11 @@
       "rule": "PERF-06",
       "title": "Documents and third parties stay light",
       "category": "Performance"
+    },
+    {
+      "rule": "REND-04",
+      "title": "Navigation uses real `<a href>` links",
+      "category": "Rendering"
     },
     {
       "rule": "REND-10",
