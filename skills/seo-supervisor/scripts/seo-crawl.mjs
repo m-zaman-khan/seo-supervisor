@@ -532,6 +532,12 @@ for (const p of all) if (p.finalUrl) byFinal.set(p.finalUrl, p);
 const byPage = new Map();
 for (const p of all) if (p.html && (!byPage.has(p.finalUrl) || p.url === p.finalUrl)) byPage.set(p.finalUrl, p);
 const htmlPages = [...byPage.values()];
+// One page read and no other known: everything below judges that page alone.
+// https://developers.google.com/search/docs/crawling-indexing/links-crawlable
+if (htmlPages.length === 1 && !sm.entries.length && MAX > 1)
+  notes.push(
+    "The crawl reached only the start page: it has no links the crawler can follow, and no sitemap lists other pages, so every result here is about that one page. If the site has more pages, its links are probably built by JavaScript (Google follows only <a href> links); real links or a sitemap would let crawlers, Google's included, find them.",
+  );
 const finalOf = u => pages.get(u)?.finalUrl || u;
 const isHome = p => new URL(p.finalUrl).pathname === "/";
 

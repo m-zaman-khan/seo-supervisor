@@ -102,3 +102,19 @@ test("a noindex page drawn by JavaScript isn't client-rendered: it isn't meant f
   });
   assert.ok(!r.findings.some(f => f.check === "client-rendered"), JSON.stringify(r.findings.map(f => f.check)));
 });
+
+test("a crawl that reaches only its start page, with no sitemap, says every result is about that page", async () => {
+  const r = await crawl({
+    "robots.txt": ROBOTS,
+    "index.html": page("Boiler repairs", "<div onclick=\"location.href='/about/'\">About us</div>"),
+  });
+  const note = r.notes.find(n => /reached only the start page/.test(n)) || "";
+  assert.match(note, /no sitemap/);
+  assert.match(note, /JavaScript/);
+  const two = await crawl({
+    "robots.txt": ROBOTS,
+    "index.html": page("Boiler repairs", '<a href="/about/">About</a>'),
+    "about/index.html": page("About us"),
+  });
+  assert.ok(!two.notes.some(n => /reached only the start page/.test(n)));
+});
