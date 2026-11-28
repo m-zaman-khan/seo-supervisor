@@ -14,6 +14,19 @@ import { rateLimited } from "./crawl.mjs";
 // [i, j, dice] for pairs of 5-word chunk sets with Dice similarity over 0.6; an inverted index compares only pages that
 // share a chunk. A chunk on every page (boilerplate) still costs pages² steps; index only each page's rarest chunks
 // (prefix filtering) if that ever shows in a profile.
+/** Each page's shingles less the site's template: those on at least 80% of pages (and 3 or more), such as a shared FAQ,
+ * reviews or a call to action inside <main>. A page left with under 50 words of its own keeps all of them, so pages
+ * that are mostly the shared text still pair up. A local rule.
+ * @param {Set<string>[]} sets */
+export function ownShingles(sets) {
+  const seen = new Map();
+  for (const s of sets) for (const x of s) seen.set(x, (seen.get(x) || 0) + 1);
+  const cut = Math.max(3, Math.ceil(sets.length * 0.8));
+  return sets.map(s => {
+    const own = new Set([...s].filter(x => seen.get(x) < cut));
+    return own.size >= 46 ? own : s;
+  });
+}
 export function nearPairs(sets) {
   const index = new Map(),
     shared = new Int32Array(sets.length),
@@ -264,7 +277,7 @@ export function checkPages(site) {
     if (p.unconfirmed) add("unconfirmed-claim", u, `“${p.unconfirmed.match}” in: ${p.unconfirmed.snippet}`);
     if (robotsBlocked(u)) continue;
     if (p.words < 30 && p.h1Count === 0 && (p.emptyRoot || p.scripts > 0)) {
-      add("client-rendered", u, `${p.words} words in server HTML`);
+      if (!p.noindex) add("client-rendered", u, `${p.words} words in server HTML`);
       p.clientOnly = true;
       drawnByJs++;
       continue;
@@ -589,7 +602,7 @@ export function checkPages(site) {
   }
   const versions = alternatesOf(htmlPages, EXPECT_ORIGIN);
   const cand = htmlPages.filter(p => p.shingles && !p.clientOnly && indexable(p));
-  for (const [i, j, dice] of nearPairs(cand.map(p => p.shingles)))
+  for (const [i, j, dice] of nearPairs(ownShingles(cand.map(p => p.shingles))))
     if (!versions(cand[i].finalUrl, cand[j].finalUrl))
       add("near-duplicate", cand[i].finalUrl, `${Math.round(dice * 100)}% shared with ${cand[j].finalUrl}`);
   for (const { q, pages: ps } of faqMap.values())

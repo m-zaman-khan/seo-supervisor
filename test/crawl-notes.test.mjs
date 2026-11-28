@@ -91,3 +91,14 @@ test("when every page is drawn by JavaScript, the per-page checks say why they d
   assert.match(reason, /JavaScript/);
   assert.doesNotMatch(reason, /--ignore-noindex/);
 });
+
+test("a noindex page drawn by JavaScript isn't client-rendered: it isn't meant for search", async () => {
+  const r = await crawl({
+    "robots.txt": ROBOTS,
+    "index.html": page("Boiler repairs", '<a href="/app/">App</a>'),
+    "app/index.html":
+      '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>App</title><meta name="robots" content="noindex"></head><body><div id="root"></div><script type="module" src="/app.js"></script></body></html>',
+    "app.js": "document.getElementById('root').textContent = 'Hello';",
+  });
+  assert.ok(!r.findings.some(f => f.check === "client-rendered"), JSON.stringify(r.findings.map(f => f.check)));
+});

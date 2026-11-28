@@ -3,7 +3,7 @@
 Google renders JavaScript, but later and not always. OpenAI, Anthropic, Perplexity and Meta don't say whether their crawlers run JavaScript (their crawler pages, read 22 Nov 2026, don't mention it), so don't count on it. Judge pages by the HTML the server sends.
 
 ### REND-01 · Content is in the server HTML, not only in JavaScript · blocker
-- **Check:** crawler `client-rendered`, plus words per page in `seo-crawl.json`. Spot-check the H1, H2s, JSON-LD and an FAQ answer with the curl commands in `examples/snippets.md`.
+- **Check:** crawler `client-rendered` (not on noindex pages, such as an app behind a login), plus words per page in `seo-crawl.json`. Spot-check the H1, H2s, JSON-LD and an FAQ answer with the curl commands in `examples/snippets.md`.
 - **Pass:** the H1, intro, main copy, FAQ, links and JSON-LD are all in the HTML response. Only interactive widgets need client JavaScript.
 - **Fix:** use server rendering or static generation (see the framework file). Never disable SSR for components that contain text.
 - **Crawler (outside checks):** `render-adds-text` (medium) flags a sample page whose rendered text has at least twice the words of its server HTML and at least 200 more (our own lines; a consent banner or a small widget adds less). Consent tools and chat widgets aren't counted, and pages already flagged `client-rendered` are left to that check. So is `render-adds-content`: a page the crawler reports `client-rendered` gets that one REND-01 finding.

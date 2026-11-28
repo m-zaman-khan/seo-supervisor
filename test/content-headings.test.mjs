@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { serve } from "./serve.mjs";
 import { SCRIPTS, SKILL, node, tmp } from "./helpers.mjs";
 import { CHECKS, ID_ALIASES, currentIds } from "../skills/seo-supervisor/scripts/crawl/catalog.mjs";
-import { nearPairs } from "../skills/seo-supervisor/scripts/checks/site-pages.mjs";
+import { nearPairs, ownShingles } from "../skills/seo-supervisor/scripts/checks/site-pages.mjs";
 import { applyChecks } from "../skills/seo-supervisor/scripts/lib/score.mjs";
 
 const ORIGIN = "https://site.example";
@@ -249,4 +249,25 @@ test("every rule area has a 'how to tell it worked' line, and each grow-plan ite
     );
   for (const l of rows) assert.equal(l.split("|").length, 7, `five cells: area, number, where, which way, when: ${l}`);
   assert.match(grow, /- \*\*Watch:\*\* \{/);
+});
+
+test("ownShingles leaves out text on 80% of pages, so a shared FAQ doesn't make every page a near-duplicate", () => {
+  const block = (p, n) => Array.from({ length: n }, (_, k) => `${p}${k}`);
+  const sets = Array.from(
+    { length: 10 },
+    (_, i) => new Set([...block("faq", 100), ...block(`own${i}-`, 60), ...(i < 2 ? block("city", 100) : [])]),
+  );
+  assert.ok(nearPairs(sets).length > 1, "with the FAQ, unrelated pages pair up");
+  const own = ownShingles(sets);
+  assert.deepEqual(
+    nearPairs(own.filter(Boolean)).map(([i, j]) => [i, j]),
+    [[0, 1]],
+    "two city pages sharing their own template still do",
+  );
+  sets.push(new Set([...block("faq", 100), ...block("tiny", 20)]));
+  assert.equal(
+    ownShingles(sets).at(-1).size,
+    120,
+    "a page left with under 50 words of its own is compared on all its text",
+  );
 });
