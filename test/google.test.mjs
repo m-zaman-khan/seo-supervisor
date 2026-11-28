@@ -2717,3 +2717,22 @@ test("dropReason: gone, a position fall, fewer impressions, or the same impressi
     "impressions held, click rate 4.5% → 2.1%: the snippet or the results around it",
   );
 });
+
+test("fetch: a different Google canonical names Google's last crawl, and says when the live site already redirects it", async () => {
+  const g = await fakeGoogle(apiRoutes()),
+    home = tmp();
+  store(home);
+  try {
+    const crawl = {
+      pages: [{ url: "http://localhost:3000/pricing/", status: 200, depth: 1, linksIn: 3 }],
+      redirects: [{ from: "http://localhost:3000/plans/", to: "http://localhost:3000/pricing/", status: 301 }],
+    };
+    const r = await fetchWith(g, home, { crawl });
+    const d = r.findings.find(f => f.check === "gsc-canonical-differs").evidence[0].detail;
+    assert.match(d, /Google chose \S+\/plans\/, the page declares \S+\/pricing\//);
+    assert.match(d, /Google last crawled it on 2026-11-12/);
+    assert.match(d, /redirects to the declared canonical on the live site now, so request indexing/);
+  } finally {
+    await g.close();
+  }
+});

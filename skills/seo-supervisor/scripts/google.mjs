@@ -922,8 +922,20 @@ async function inspectPages({ g, E, who, notes, origin, prop }, crawl, inspect, 
     };
     const path = slashKey(pathOnly(url) || ""),
       out = rec.verdict === "FAIL" || rec.verdict === "NEUTRAL";
+    // Google's pick, where it differs, already redirecting to the declared canonical on the live site: Google's data
+    // is older than the fix. https://support.google.com/webmasters/answer/9012289
+    const key = u => (u ? slashKey(pathOnly(u) || "") : null),
+      fixed =
+        liveCrawl &&
+        rec.googleCanonical &&
+        rec.userCanonical &&
+        rec.googleCanonical !== rec.userCanonical &&
+        (crawl?.redirects || []).some(
+          x => key(x.from) === key(rec.googleCanonical) && key(x.to) === key(rec.userCanonical),
+        );
     inspection.push({
       ...rec,
+      ...(fixed ? { canonicalFixed: true } : {}),
       ...(!out
         ? { label: null, why: null }
         : liveCrawl
@@ -1327,7 +1339,10 @@ function googleFindings(notes, inspection, sitemaps, traffic, pageQueries, urls,
   );
   const canon = inspection
     .filter(i => i.googleCanonical && i.userCanonical && i.googleCanonical !== i.userCanonical)
-    .map(i => ({ url: i.url, detail: `Google chose ${i.googleCanonical}, the page declares ${i.userCanonical}` }));
+    .map(i => ({
+      url: i.url,
+      detail: `Google chose ${i.googleCanonical}, the page declares ${i.userCanonical}${i.lastCrawlTime ? `; Google last crawled it on ${String(i.lastCrawlTime).slice(0, 10)}` : ""}${i.canonicalFixed ? `; Google's choice redirects to the declared canonical on the live site now, so request indexing in URL Inspection` : ""}`,
+    }));
   finding(
     "gsc-canonical-differs",
     "URL-04",
