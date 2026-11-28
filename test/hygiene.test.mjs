@@ -369,6 +369,20 @@ test("the crawl flags a file on disk as a dev leftover, notes other local server
   );
 });
 
+test("previewLeftovers: a plain link to another project's app on a preview host isn't a leftover", () => {
+  const html = `<body><a href="https://swr.vercel.app/">SWR</a><a href="https://docs-site.netlify.app/">Docs</a><a href="https://tools.pages.dev/">Tools</a><a href="https://northwind.vercel.app/">Old copy</a><a href="https://shop-7xk2p9q1m-acme.vercel.app/">Build</a><a href="https://5f2e1a.tools.pages.dev/">Preview</a><img src="https://cdn-assets.vercel.app/van.jpg" alt=""></body>`;
+  const found = previewAddresses(html, at("https://northwind.co.uk/"));
+  assert.deepEqual(
+    previewLeftovers(found, new URL("https://northwind.co.uk/"), new Set(["northwind.co.uk"])).map(d => d.url),
+    [
+      "https://northwind.vercel.app/",
+      "https://shop-7xk2p9q1m-acme.vercel.app/",
+      "https://5f2e1a.tools.pages.dev/",
+      "https://cdn-assets.vercel.app/van.jpg",
+    ],
+  );
+});
+
 test("previewAddresses and previewLeftovers: preview hosts, and staging. or dev. only on the site's own domain", () => {
   const html = `<body><a href="https://northwind-git-main-acme.vercel.app/prices/">Prices</a><img src="https://deploy-preview-42--northwind.netlify.app/van.jpg" alt=""><script src="https://abc123.northwind.pages.dev/app.js"></script><a href="https://quiet-fox.ngrok-free.app/">Demo</a><a href="https://staging.site.example/about/">About</a><a href="https://dev.site.example/">Dev</a><a href="https://dev.to/northwind">Our blog</a><a href="https://staging.other.example/">Other</a><a href="https://www.site.example/">Home</a><a href="https://vercel.com/docs">Vercel</a></body>`;
   const found = previewAddresses(html, at("https://site.example/"));

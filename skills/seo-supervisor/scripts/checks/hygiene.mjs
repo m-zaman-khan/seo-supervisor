@@ -312,16 +312,29 @@ export const previewAddresses = (html, resolve) =>
   pointsAt(html, resolve, x => /^https?:$/.test(x.protocol) && (previewHost(x.hostname) || STAGING.test(x.hostname)));
 /** A page's preview addresses less the crawled host's, keeping staging. and dev. only on the site's own domain.
  * selfHosts are hosts without www. */
-export const previewLeftovers = (addrs, start, selfHosts) =>
-  addrs.filter(d => {
-    const x = new URL(d.url),
-      bare = h => h.replace(/^www\./, "");
+export const previewLeftovers = (addrs, start, selfHosts) => {
+  const bare = h => h.replace(/^www\./, ""),
+    names = [...selfHosts].map(h => h.split(".")[0]).filter(n => n.length >= 3);
+  return addrs.filter(d => {
+    const x = new URL(d.url);
     return (
       x.host !== start.host &&
       !selfHosts.has(bare(x.host)) &&
-      (previewHost(x.hostname) || selfHosts.has(bare(x.host.replace(STAGING, ""))))
+      ((previewHost(x.hostname) && (d.kind !== "link" || previewBuild(x.hostname, names))) ||
+        selfHosts.has(bare(x.host.replace(STAGING, ""))))
     );
   });
+};
+// Many projects run their real site on these hosts, so a plain link counts only when it's a tunnel, carries the site's
+// own name, or has a preview build's shape: Vercel's -git- or hashed part, Netlify's "--" prefix, a Cloudflare Pages
+// branch or hash subdomain. Our own reading of the hosts' address formats.
+// https://vercel.com/docs/deployments/generated-urls
+// https://docs.netlify.com/site-deploys/overview/
+// https://developers.cloudflare.com/pages/configuration/preview-deployments/
+const previewBuild = (h, names) =>
+  /ngrok/i.test(h) ||
+  names.some(n => h.toLowerCase().includes(n.toLowerCase())) ||
+  /-git-|-(?=[a-z]*\d)[a-z0-9]{9}-[^.]+\.vercel\.app$|--[^.]+\.netlify\.app$|^[^.]+\.[^.]+\.pages\.dev$/i.test(h);
 /** @param {string} html @param {(s: string) => URL | null} resolve @param {(x: URL) => boolean} keep */
 function pointsAt(html, resolve, keep) {
   const h = noComments(html).replace(/<(script|style)\b([^>]*)>[\s\S]*?<\/\1\s*>/gi, "<$1$2>");
