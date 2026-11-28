@@ -467,6 +467,17 @@ test("sameAs profiles: 404 or 410 is a dead profile; 401, 403 or 429 is a note; 
     assert.match(why, /our own/);
     const r = await checkOutbound([u("/login")], anyAddress);
     assert.equal(r.unreachable[0].status, 403, "a refusal keeps its status");
+    const gone = [];
+    await sameAsProfiles(
+      { ...site, add: (check, url, detail) => gone.push(detail) },
+      {
+        urls: new Set(),
+        broken: [{ url: u("/gone"), status: null, reason: "its host name has no DNS record" }],
+        unreachable: [],
+      },
+      { check: async () => ({ broken: [], unreachable: [] }) },
+    );
+    assert.ok(gone.includes(`${u("/gone")}: its host name has no DNS record`), gone.join("\n"));
   } finally {
     await other.close();
   }

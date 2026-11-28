@@ -666,7 +666,7 @@ export async function sameAsProfiles(site, checked, { check = checkOutbound } = 
     blocked = [];
   for (const [u, page] of profiles) {
     const b = broken.find(x => x.url === u);
-    if (b) add("sameas-dead", page, `${u}: status ${b.status}`);
+    if (b) add("sameas-dead", page, `${u}: ${b.reason ?? `status ${b.status}`}`);
     else if (away.some(x => x.url === u && [401, 403, 429].includes(x.status))) blocked.push(u);
   }
   if (blocked.length)
