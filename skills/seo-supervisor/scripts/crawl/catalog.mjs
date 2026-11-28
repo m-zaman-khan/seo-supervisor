@@ -766,9 +766,9 @@ export const CHECKS = {
   "share-crawler-blocked": [
     "META-04",
     "low",
-    () => "robots.txt blocks facebookexternalhit, the crawler behind link previews in Meta's apps",
-    "facebookexternalhit fetches a page when someone shares its link in one of Meta's apps, such as Facebook, and shows its title, description and picture. Meta's crawler page says the content must be reachable by this crawler, or Facebook will be unable to display it, so with it blocked, links to the site may be shared without a preview (inferred: Meta's page doesn't say what a robots.txt block does). Meta also says it may skip robots.txt for security checks, so the block doesn't keep it out entirely.",
-    "Unless keeping Meta's apps from showing previews is deliberate, remove the `Disallow` lines from the `User-agent: facebookexternalhit` group, or the whole group. Meta says robots.txt changes can take up to 24 hours to apply.",
+    () => "robots.txt blocks a crawler that builds link previews (Meta's apps, X or LinkedIn)",
+    "When someone shares a link, facebookexternalhit (Meta's apps, such as Facebook), Twitterbot (X) or LinkedIn's crawler (LinkedInBot) fetches the page to show its title, description and picture. Meta's crawler page says the content must be reachable by this crawler, or Facebook will be unable to display it; X's card guide says Twitterbot follows robots.txt and names it for an exception there; LinkedIn's help says a site may be blocking it from pulling the image. So with one blocked, links to the site may be shared there without a preview (inferred: none of them spells out what a robots.txt block does). Meta also says it may skip robots.txt for security checks.",
+    "Unless keeping that app from showing previews is deliberate, remove the `Disallow` lines from the crawler's `User-agent` group, or the whole group. Meta says robots.txt changes can take up to 24 hours to apply.",
   ],
   "twitter-card-missing": [
     "META-04",

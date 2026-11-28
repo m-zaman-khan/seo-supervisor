@@ -36,5 +36,8 @@
   { "name": "Googlebot", "vendor": "Google", "group": "search", "purpose": "Crawls for Google Search, including AI Overviews and AI Mode", "ips": ["https://developers.google.com/static/crawling/ipranges/common-crawlers.json"] },
   { "name": "Bingbot", "vendor": "Microsoft", "group": "search", "purpose": "Crawls for Bing; Copilot answers are grounded in Bing's index", "ips": ["https://www.bing.com/toolbox/bingbot.json"] },
   { "name": "DuckDuckBot", "vendor": "DuckDuckGo", "group": "search", "purpose": "Crawls for DuckDuckGo search" },
-  { "name": "YandexBot", "vendor": "Yandex", "group": "search", "purpose": "Crawls for Yandex search" }
+  { "name": "YandexBot", "vendor": "Yandex", "group": "search", "purpose": "Crawls for Yandex search" },
+  { "name": "PetalBot", "vendor": "Huawei", "group": "search", "purpose": "Crawls for Petal Search, Huawei Assistant and AI Search" },
+  { "name": "Twitterbot", "vendor": "X", "group": "other", "purpose": "Builds link previews (cards) for links shared on X" },
+  { "name": "LinkedInBot", "vendor": "LinkedIn", "group": "other", "purpose": "Builds link previews for links shared on LinkedIn" }
 ]

@@ -135,6 +135,28 @@ test("YouBot is a search crawler, and robots.txt blocking Meta's link preview cr
   assert.match(why, /inferred/);
 });
 
+test("robots.txt blocking X's or LinkedIn's link preview crawler is flagged too, and PetalBot is a search crawler", () => {
+  const share = f => f.found.filter(x => x.check === "share-crawler-blocked").map(x => x.detail);
+  assert.deepEqual(share(readRobots("User-agent: Twitterbot\nDisallow: /\n\nUser-agent: LinkedInBot\nDisallow: /\n")), [
+    "User-agent: Twitterbot disallows /",
+    "User-agent: LinkedInBot disallows /",
+  ]);
+  assert.deepEqual(share(readRobots("User-agent: *\nDisallow: /\n")), [], "a site-wide block is robots-blocks-all's");
+  const [, , title, why] = CHECKS["share-crawler-blocked"];
+  assert.match(title(), /link preview/);
+  assert.match(why, /Twitterbot/);
+  assert.match(why, /LinkedIn/);
+  for (const [name, vendor, group] of [
+    ["PetalBot", "Huawei", "search"],
+    ["Twitterbot", "X", "other"],
+    ["LinkedInBot", "LinkedIn", "other"],
+  ]) {
+    const b = DATA.find(x => x.name === name);
+    assert.deepEqual([b?.vendor, b?.group], [vendor, group], name);
+    assert.ok(b.purpose, name);
+  }
+});
+
 test("log-scan's bots are the data file's bots that visit, with their vendor, group and purpose", async () => {
   const visiting = DATA.filter(b => b.group),
     dir = tmp(),

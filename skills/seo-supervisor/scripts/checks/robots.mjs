@@ -78,11 +78,15 @@ export function checkRobots(robotsRes, { add, evalRules, startOrigin: START_ORIG
         START_ORIGIN + "/robots.txt",
         `User-agent: ${old.join(", ")}, and no group names ClaudeBot`,
       );
-    // Meta's share previews come from facebookexternalhit, which must be able to crawl the page.
+    // Link previews in Meta's apps, X and LinkedIn come from these crawlers, which must be able to fetch the page.
     // https://developers.facebook.com/docs/sharing/webmasters/web-crawlers
-    const fb = groupFor(robots, "facebookexternalhit");
-    if (fb && !allowedBy(fb, "/"))
-      add("share-crawler-blocked", START_ORIGIN + "/robots.txt", "User-agent: facebookexternalhit disallows /");
+    // https://developer.x.com/en/docs/x-for-websites/cards/guides/troubleshooting-cards
+    // https://www.linkedin.com/help/linkedin/answer/a521928
+    for (const bot of ["facebookexternalhit", "Twitterbot", "LinkedInBot"]) {
+      const g = groupFor(robots, bot);
+      if (g && !allowedBy(g, "/"))
+        add("share-crawler-blocked", START_ORIGIN + "/robots.txt", `User-agent: ${bot} disallows /`);
+    }
     if (!robots.sitemaps.length) add("sitemap-not-in-robots", START_ORIGIN + "/robots.txt");
     for (const [id, d] of robotsLint(robotsRes.body)) add(id, START_ORIGIN + "/robots.txt", d);
     // A line may start with the path it applies to: `Content-Signal: /blog/ search=yes`. https://contentsignals.org
