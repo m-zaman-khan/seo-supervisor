@@ -74,6 +74,10 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **Share image format and absolute URLs.** SVG and AVIF og:images, which X doesn't show (`og-image-format`), and relative og:image or og:url (`og-not-absolute`).
 - **More bot walls.** Cloudflare's Error 1020 and Vercel's firewall deny and Security Checkpoint are noted as not checked, never as broken pages.
 - **Host variants.** The www or bare host answering with an error instead of redirecting (`host-error`), and a deeper http:// page that skips the https redirect.
+- **Shopify secrets.** `secret-key-exposed` also catches Shopify custom-app tokens (`shpca_`) and app secrets (`shpss_`).
+- **Link preview crawlers and PetalBot.** `share-crawler-blocked` covers X's Twitterbot and LinkedIn's LinkedInBot beside Meta's crawler, and the bot table knows PetalBot (Petal Search, Huawei Assistant and AI Search).
+- **Preview links.** A plain link to another project's real site on `vercel.app`, `netlify.app` or `pages.dev` is no longer a `preview-address`; a link counts when it's a tunnel, carries the site's own name or has a preview build's shape.
+- **Chrome stays on the machine.** Chrome's secure DNS is off in the throwaway profile, so on a machine using Google Public DNS it no longer looks names up through dns.google.
 
 ### Content
 
@@ -92,6 +96,9 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **WordPress starter content.** New `wordpress-starter-content` (CONTENT-09, medium): the "Hello world!" post, "Sample Page" and the "Just another WordPress site" tagline.
 - **Soft 404 pages.** `soft-404-page` reads every part of the title ("Acme | Page not found") and flags a Next.js error page (`<html id="__next_error__">`) that answers 200.
 - **Empty H1s.** An empty `<h1>` no longer counts as the page's H1: `h1-missing` names it, and it isn't a second H1.
+- **Every Ofcom drama range.** `placeholder-contact` also flags a UK number from the ranges Ofcom keeps for TV and radio drama in 16 area codes (0113 496 0xxx, 020 7946 0xxx and the rest), and the 01632, freephone, premium-rate and UK-wide blocks, not only the mobile one.
+- **Fewer false near-duplicates.** Text on at least 80% of pages (a FAQ, reviews or a call to action inside `<main>`) is left out before pages are compared, unless that leaves a page under 50 words of its own, so a site's shared blocks no longer make unrelated pages look alike. Found crawling real sites.
+- **Templated descriptions.** A shared last sentence makes descriptions `templated-desc` only when it's at least a third of the description, so a closing phone number doesn't.
 
 ### Structured data
 
@@ -122,6 +129,7 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **Pages hidden for A/B tests.** `anti-flicker-hide` flags snippets that hide the whole page; `anti-flicker-optimize` flags a leftover Google Optimize snippet.
 - **Font preloads.** `font-preload-no-crossorigin` flags a font preload the browser may not use.
 - **Reserved space.** `img-dimensions` accepts an inline `aspect-ratio` (and aspect classes, as a labelled guess); `embed-dimensions` flags iframes, videos and embeds with no space kept.
+- **Fewer false alarms.** A noindex page drawn by JavaScript (an app behind a login) isn't `client-rendered`, and an image with an `absolute` or `fixed` utility class counts as sized, like an inline absolute one.
 
 ### Languages, URLs and links
 
@@ -173,6 +181,7 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **Bot table.** YouBot is listed; a robots.txt that blocks Meta's link-preview crawler (`share-crawler-blocked`) or names only Anthropic's old bot names (`anthropic-old-names`) is flagged; and `--ai-bot-probe` lists ChatGPT-User and Claude-User refusals as information.
 - **llms.txt.** Links that are broken, redirect or are noindex are flagged (`llms-txt-links`), and a 403, a 406 or a bot challenge at /llms.txt is reported as not checked instead of missing.
 - **Markdown copies.** A Markdown copy of a page with no rel="canonical" Link header and no noindex is flagged as a possible duplicate (`markdown-copy-duplicate`), and one still holding template tags or shortcodes is flagged too (`markdown-template-leftovers`).
+- **Gemini in the AI answer check.** `--engines gemini` asks Gemini, grounded in Google Search, with the owner's own key (`connect-keys.mjs set gemini`). It keeps the searches Gemini ran and counts its sources by domain, as Google gives each one as a redirect link titled with its domain.
 
 ### Server logs
 
