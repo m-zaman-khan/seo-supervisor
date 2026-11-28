@@ -209,7 +209,7 @@ export function searchTraffic({ raw }, { linked }) {
         days > 0 &&
         `Search clicks: ${move("clicks")} · impressions: ${move("impressions")} vs the previous ${days} days`,
       drops.length &&
-        `Biggest drops in search clicks: ${drops.map(d => `${d.path} ${num(n(d, "before"))} → ${num(n(d, "after"))}`).join(" · ")}`,
+        `Biggest drops in search clicks: ${drops.map(d => `${d.path} ${num(n(d, "before"))} → ${num(n(d, "after"))}${typeof d.reason === "string" && d.reason ? ` (${d.reason})` : ""}`).join(" · ")}`,
       types.length &&
         `Clicks from other Google results: ${types.map(([k, v]) => `${GTYPE[k]} ${num(n(v, "clicks"))}`).join(" · ")}${per}`,
       devices.length &&

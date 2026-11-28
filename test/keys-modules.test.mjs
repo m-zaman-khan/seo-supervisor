@@ -30,6 +30,7 @@ test("every name other scripts and the tests import from connect-keys.mjs and go
     "anomaliesIn",
     "challengeFor",
     "dropNear",
+    "dropReason",
     "dropStartOf",
     "fetchGoogle",
     "indexLabel",

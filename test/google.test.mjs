@@ -16,6 +16,7 @@ import {
   indexLabel,
   dropStartOf,
   dropNear,
+  dropReason,
 } from "../skills/seo-supervisor/scripts/google.mjs";
 
 const CLI = join(SCRIPTS, "google.mjs");
@@ -2141,11 +2142,16 @@ test("fetch: compares with the period before, same length, and lists pages that 
     assert.deepEqual(
       drops,
       [
-        { path: "/pricing/", before: 45, after: 12 },
-        { path: "/gone/", before: 31, after: 0 },
-        { path: "/b/", before: 70, after: 40 },
+        {
+          path: "/pricing/",
+          before: 45,
+          after: 12,
+          reason: "impressions held, click rate 2% → 0.4%: the snippet or the results around it",
+        },
+        { path: "/gone/", before: 31, after: 0, reason: "gone from the results" },
+        { path: "/b/", before: 70, after: 40, reason: "impressions 1,400 → 800: fewer searches" },
       ],
-      "biggest loss first",
+      "biggest loss first, each with why",
     );
     const long = await fetchWith(g, home, { ga4Property: "222", days: 300 });
     assert.equal(long.trafficChange, null);
@@ -2293,7 +2299,7 @@ test("the Overview shows the change from the period before, the biggest drops, o
       previous: { from: "2026-05-21", to: "2026-08-18", clicks: 1240, impressions: 30100 },
       current: { from: "2026-08-19", to: "2026-11-16", clicks: 980, impressions: 31000 },
       drops: [
-        { path: "/pricing/", before: 300, after: 120 },
+        { path: "/pricing/", before: 300, after: 120, reason: "position 2.1 → 6.4" },
         { path: "/a_b/*x*<b>", before: 90, after: 0 },
       ],
     },
@@ -2329,11 +2335,15 @@ test("the Overview shows the change from the period before, the biggest drops, o
     assert.ok(md.includes(l), l);
   }
   assert.ok(
-    html.includes("Biggest drops in search clicks: /pricing/ 300 → 120 · /a_b/*x*&lt;b&gt; 90 → 0"),
+    html.includes(
+      "Biggest drops in search clicks: /pricing/ 300 → 120 (position 2.1 → 6.4) · /a_b/*x*&lt;b&gt; 90 → 0",
+    ),
     "escaped in the HTML",
   );
   assert.ok(
-    md.includes("Biggest drops in search clicks: /pricing/ 300 → 120 · /a\\_b/\\*x\\*\\<b\\> 90 → 0"),
+    md.includes(
+      "Biggest drops in search clicks: /pricing/ 300 → 120 (position 2.1 → 6.4) · /a\\_b/\\*x\\*\\<b\\> 90 → 0",
+    ),
     "escaped in the Markdown",
   );
   assert.doesNotMatch(
@@ -2690,4 +2700,20 @@ test("fetch: URL Inspection's reasons are judged against a crawl of the live sit
   } finally {
     await g.close();
   }
+});
+
+test("dropReason: gone, a position fall, fewer impressions, or the same impressions clicked less", () => {
+  const row = (clicks, impressions, position) => ({
+    clicks,
+    impressions,
+    ctr: impressions ? clicks / impressions : 0,
+    position,
+  });
+  assert.equal(dropReason(row(90, 2000, 4), undefined), "gone from the results");
+  assert.equal(dropReason(row(90, 2000, 2.1), row(20, 1800, 6.4)), "position 2.1 → 6.4");
+  assert.equal(dropReason(row(90, 2000, 4), row(40, 900, 4.4)), "impressions 2,000 → 900: fewer searches");
+  assert.equal(
+    dropReason(row(90, 2000, 4), row(40, 1900, 4.2)),
+    "impressions held, click rate 4.5% → 2.1%: the snippet or the results around it",
+  );
 });

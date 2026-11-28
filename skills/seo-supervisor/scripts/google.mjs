@@ -360,7 +360,12 @@ async function readTrafficChange(
         if (p) addTraffic(before, p, metrics(r));
       }
       const drops = Object.entries(before)
-        .map(([path, b]) => ({ path, before: b.clicks, after: traffic[path]?.clicks || 0 }))
+        .map(([path, b]) => ({
+          path,
+          before: b.clicks,
+          after: traffic[path]?.clicks || 0,
+          reason: dropReason(b, traffic[path]),
+        }))
         .filter(d => dropped(d.before, d.after))
         .sort((a, b) => b.before - b.after - (a.before - a.after))
         .slice(0, 10);
@@ -413,6 +418,22 @@ export function dropStartOf(days) {
   };
 }
 const shiftDay = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+/**
+ * Why a page's clicks fell, from its rows before and after ({ clicks, impressions, position }). Google's guide reads a
+ * large position fall as ranking, fewer impressions as less demand, and steady impressions clicked less as how the
+ * result looks (title, snippet) or rich results around it. 3 places and 30% are local lines.
+ * https://developers.google.com/search/docs/monitor-debug/debugging-search-traffic-drops
+ * @param {any} b @param {any} a
+ */
+export function dropReason(b, a) {
+  if (!a?.impressions) return "gone from the results";
+  if (b.position && a.position && a.position - b.position >= 3) return `position ${b.position} → ${a.position}`;
+  const fmt = x => Math.round(x).toLocaleString("en-US"),
+    rate = r => `${Math.round((1000 * r.clicks) / r.impressions) / 10}%`;
+  if (a.impressions <= 0.7 * b.impressions)
+    return `impressions ${fmt(b.impressions)} → ${fmt(a.impressions)}: fewer searches`;
+  return `impressions held, click rate ${rate(b)} → ${rate(a)}: the snippet or the results around it`;
+}
 /**
  * What happened within 3 days of a date: Google's ranking updates (google-updates.mjs's googleUpdates), Google's data
  * anomalies for web search, and crawls of the site (YYYY-MM-DD).
