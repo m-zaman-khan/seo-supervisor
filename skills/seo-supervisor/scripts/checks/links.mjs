@@ -633,6 +633,8 @@ export async function outboundLinks(site, OUTBOUND) {
     const r = await checkOutbound([...outbound.keys()], { limit: 100 });
     for (const b of r.broken)
       add("outbound-broken", outbound.get(b.url), `links to ${b.url}: ${b.reason ?? `status ${b.status}`}`);
+    for (const t of r.toHome || [])
+      add("outbound-to-home", outbound.get(t.url), `links to ${t.url}, which now redirects to ${t.finalUrl}`);
     extra.outboundLinks = { checked: Math.min(outbound.size, 100), ...r };
     if (r.unreachable.length)
       notes.push(

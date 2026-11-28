@@ -17,16 +17,33 @@ export const CHECKS = {
     "These links point at pages on other sites that answer 404 or 410, or at a host name that no longer exists: the page is gone. Visitors who follow them hit a dead end, and a page full of dead links looks neglected.",
     "Update each link to the page's new address, link to another source, or remove it. Links that couldn't be checked (the site turned the visit away or didn't answer) aren't counted here; the notes list them.",
   ],
+  "outbound-to-home": [
+    "CRAWL-07",
+    "low",
+    n => `${n} link(s) to pages on other sites now land on that site's home page`,
+    "These links point at a page deeper in another site, which now redirects to that site's home page. The page was most likely removed (our own reading), so visitors land somewhere that doesn't match the link.",
+    "Find the page's new address on that site, or link to another source, or remove the link.",
+  ],
 };
 
 const ok = s => s >= 200 && s < 300;
 // GET only when HEAD gets no 2xx, since some servers refuse HEAD. The body is never read, and a link that couldn't be
 // reached isn't tried again.
+const landed = (r, u) => (r.destroy(), { status: r.statusCode, finalUrl: u });
 async function probe(url, o) {
-  const head = await pinnedGet(url, { method: "HEAD", ...o });
+  const head = await pinnedGet(url, { method: "HEAD", read: landed, ...o });
   if (head.reason || ok(head.status)) return head;
-  return pinnedGet(url, { method: "GET", ...o });
+  return pinnedGet(url, { method: "GET", read: landed, ...o });
 }
+// A link to a page deeper than the home page that now lands on its site's home page: the page was probably removed
+// and redirected there. Our own reading.
+const bareOf = h => h.toLowerCase().replace(/^www\./, "");
+const toHomeOf = r => {
+  if (!ok(r.status) || !r.finalUrl) return false;
+  const a = new URL(r.url),
+    b = new URL(r.finalUrl);
+  return a.pathname !== "/" && b.pathname === "/" && !b.search && bareOf(a.hostname) === bareOf(b.hostname);
+};
 
 // Private, local and reserved addresses are never visited: allow checks the address each connection uses, on every
 // redirect, and dns (dns.lookup's signature) gives the answer that's checked and used.
@@ -62,5 +79,6 @@ export async function checkOutbound(urls, { limit = 100, timeout = 15000, allow 
         ...(reason ? {} : { status }),
         reason: reason || `the site answered ${status}`,
       })),
+    toHome: results.filter(toHomeOf).map(r => ({ url: r.url, finalUrl: r.finalUrl })),
   };
 }

@@ -377,6 +377,14 @@ test("outbound links: 404 and 410 are broken; a HEAD refused but a GET answered 
       res.writeHead(301, { Location: "/fine" }).end();
       return true;
     }
+    if (path === "/old-article") {
+      res.writeHead(301, { Location: "/" }).end();
+      return true;
+    }
+    if (path === "/") {
+      res.writeHead(200, { "Content-Type": "text/html" }).end("<p>home</p>");
+      return true;
+    }
     if (path === "/fine") {
       res.writeHead(200, { "Content-Type": "text/html" }).end("<p>hi</p>");
       return true;
@@ -385,10 +393,13 @@ test("outbound links: 404 and 410 are broken; a HEAD refused but a GET answered 
   });
   try {
     const u = p => other.url + p;
-    const r = await checkOutbound(["/gone", "/removed", "/no-head", "/moved", "/blocked", "/error", "/slow"].map(u), {
-      ...anyAddress,
-      timeout: 500,
-    });
+    const r = await checkOutbound(
+      ["/gone", "/removed", "/no-head", "/moved", "/old-article", "/blocked", "/error", "/slow"].map(u),
+      {
+        ...anyAddress,
+        timeout: 500,
+      },
+    );
     assert.deepEqual(r.broken, [
       { url: u("/gone"), status: 404 },
       { url: u("/removed"), status: 410 },
@@ -398,6 +409,11 @@ test("outbound links: 404 and 410 are broken; a HEAD refused but a GET answered 
       [u("/blocked"), u("/error"), u("/slow")],
     );
     assert.match(r.unreachable[0].reason, /answered 403/);
+    assert.deepEqual(
+      r.toHome,
+      [{ url: u("/old-article"), finalUrl: u("/") }],
+      "a deep link that now lands on the home page",
+    );
     assert.match(r.unreachable[2].reason, /no answer within 0\.5 seconds/);
     assert.ok(
       other.hits.includes("HEAD /gone") && other.hits.includes("GET /gone"),
