@@ -1173,6 +1173,23 @@ export const CHECKS = {
     "Crawlers read only the fields they know (`User-agent`, `Allow`, `Disallow` and `Sitemap`), each followed by a colon, and an `Allow` or `Disallow` rule only inside a group that starts with a `User-agent:` line. They skip any other line without a word, so a misspelt `Disallow` quietly lets them crawl what it was meant to block. Google's own parser forgives a missing colon and a few common misspellings, such as `Disalow`, and this audit reads Googlebot's rules the same way, but other crawlers that follow the robots.txt standard (RFC 9309) don't. Lines other crawlers use on purpose, such as `Crawl-delay`, `Host`, `Clean-param` and `Content-Signal`, aren't counted.",
     "Fix each line listed: spell the field `User-agent`, `Allow`, `Disallow` or `Sitemap`, put a colon after it, and move each rule under the `User-agent:` line it's for. Search Console's robots.txt report shows how Google read the file.",
   ],
+  // https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt#order-of-precedence-for-rules
+  "robots-allow-disallow": [
+    "MAP-05",
+    "low",
+    n => `robots.txt both allows and disallows the same path ${n} time(s)`,
+    "One group has an `Allow` and a `Disallow` line for exactly the same path. Google uses the least restrictive rule when rules conflict, so the path stays crawlable: whoever added the `Disallow` may think it's blocked.",
+    "Keep the one you mean: delete the `Allow` line if the path should be blocked, or the `Disallow` line if it shouldn't. Search Console's robots.txt report shows how Google reads the file.",
+  ],
+  // An AI search crawler blocked from part of the site, not all of it, which ai-bots-blocked covers.
+  // https://developers.openai.com/api/docs/bots
+  "ai-search-path-blocked": [
+    "MAP-06",
+    "needs-decision",
+    n => `robots.txt keeps ${n} AI search crawler(s) out of pages Googlebot can crawl`,
+    "These AI search crawlers may crawl the site, but their robots.txt group blocks sections that Googlebot is allowed into, so those pages can't appear in that assistant's answers. OpenAI says sites opted out of OAI-SearchBot aren't shown in ChatGPT's search answers. It may be deliberate, such as keeping a members' area out, or a leftover rule.",
+    "Confirm each section should stay out of AI answers. If not, remove the `Disallow` lines for it from the crawler's group (or from `User-agent: *`, if the crawler has no group of its own).",
+  ],
   // OpenAI: a site blocking OAI-SearchBot can still show as a navigational link, and ChatGPT search takes ~24 hours to
   // follow a robots.txt change; Perplexity up to 24 hours.
   // https://developers.openai.com/api/docs/bots

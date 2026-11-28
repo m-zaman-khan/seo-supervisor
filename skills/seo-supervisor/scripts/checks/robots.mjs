@@ -209,7 +209,9 @@ const OTHER_FIELDS = new Set([
 export function robotsLint(txt) {
   /** @type {[string, string][]} */
   const out = [];
-  let grouped = false;
+  let grouped = false,
+    afterRule = false,
+    paths = new Map(); // a group's rule paths -> [allow, the line]
   txt.split(/\r\n|\r|\n/).forEach((raw, i) => {
     const line = raw.replace(/#.*/, "").trim();
     if (!line) return;
@@ -225,10 +227,24 @@ export function robotsLint(txt) {
     // Google still starts a group at a forgiven User-agent line, which is reported on its own.
     if (forgiven && googleField(key) === "user-agent") grouped = true;
     if (c < 0) skipped("has no colon");
-    else if (key === "user-agent") grouped = true;
-    else if (key === "allow" || key === "disallow") {
+    else if (key === "user-agent") {
+      grouped = true;
+      if (afterRule) [paths, afterRule] = [new Map(), false];
+    } else if (key === "allow" || key === "disallow") {
       if (!grouped)
         out.push(["robots-line-ignored", `${at} comes before any User-agent line, so it belongs to no group`]);
+      // The same path allowed and disallowed: Google uses the least restrictive rule.
+      // https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt#order-of-precedence-for-rules
+      const v = line.slice(c + 1).trim(),
+        allow = key === "allow",
+        seen = v && paths.get(v);
+      afterRule = true;
+      if (seen && seen[0] !== allow)
+        out.push([
+          "robots-allow-disallow",
+          `${seen[1]} and ${at} in one group: Google uses the least restrictive rule, so ${v} stays crawlable`,
+        ]);
+      else if (v && !seen) paths.set(v, [allow, at]);
     } else if (key === "sitemap") {
       const v = line.slice(c + 1).trim();
       if (v && !/^https?:\/\//i.test(v)) out.push(["robots-sitemap-relative", at]);

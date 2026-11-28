@@ -1,6 +1,7 @@
 // @ts-check
 // Per-page checks over every crawled HTML page, plus the site-wide ones that need the same pass.
-import { allowedBy, endlessRedirect, groupOf } from "./robots.mjs";
+import { allowedBy, endlessRedirect, groupFor, groupOf } from "./robots.mjs";
+import { AI_BOTS } from "./agents.mjs";
 import { alternatesOf, checkHreflang } from "./hreflang.mjs";
 import { titleWidth, widthText } from "./content.mjs";
 import { judgeLocal, napDrift } from "./local.mjs";
@@ -95,6 +96,23 @@ export function checkPages(site) {
     add("empty-page", u, "status 200, no content");
   const google = robots && groupOf(robots.google, "googlebot"),
     bing = robots && groupOf(robots, "bingbot");
+  // An AI search crawler allowed in but kept out of indexable pages Googlebot can crawl. One that falls back to
+  // Googlebot's group follows Google's rules, and a whole-site block is ai-bots-blocked's.
+  if (robots)
+    for (const [bot, , kind, , { alias, fallback } = {}] of AI_BOTS) {
+      const own = groupFor(robots, bot) || (alias ? groupFor(robots, alias) : null),
+        g = own || (fallback ? null : star);
+      if (kind !== "search" || !g || !allowedBy(g, "/")) continue;
+      const out = htmlPages.filter(
+        p => indexable(p) && !robotsBlocked(p.finalUrl) && !allowedBy(g, pathKey(p.finalUrl)),
+      );
+      if (out.length)
+        add(
+          "ai-search-path-blocked",
+          START_ORIGIN + "/robots.txt",
+          `${bot} can't crawl ${out.length} indexable page${out.length === 1 ? "" : "s"} that Googlebot can, e.g. ${new URL(out[0].finalUrl).pathname}`,
+        );
+    }
   for (const [u, e] of smSet) {
     const p = pages.get(u);
     if (!p) continue;

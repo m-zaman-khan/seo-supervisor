@@ -343,3 +343,34 @@ test("a Content-Signals: line is told the field is Content-Signal, singular", as
     ],
   ]);
 });
+
+test("a path both disallowed and allowed in one group is flagged: Google applies the Allow", async () => {
+  const { robotsLint } = await import("../skills/seo-supervisor/scripts/checks/robots.mjs");
+  const hits = robotsLint(
+    "User-agent: *\nDisallow: /cart/\nAllow: /cart/\n\nUser-agent: Googlebot\nDisallow: /cart/\n\nUser-agent: Bingbot\nAllow: /cart/\n",
+  ).filter(([id]) => id === "robots-allow-disallow");
+  assert.deepEqual(hits, [
+    [
+      "robots-allow-disallow",
+      'line 2: "Disallow: /cart/" and line 3: "Allow: /cart/" in one group: Google uses the least restrictive rule, so /cart/ stays crawlable',
+    ],
+  ]);
+});
+
+test("an AI search crawler kept out of a section Googlebot can crawl is a needs-decision, listing the pages", async () => {
+  const r = await crawlSite(
+    {
+      "/": page("Boiler repairs in Leeds", '<a href="/blog/a/">Guide</a> <a href="/shop/">Shop</a>'),
+      "/blog/a/": page("How to bleed a radiator"),
+      "/shop/": page("Boiler parts"),
+    },
+    { robots: "User-agent: *\nAllow: /\n\nUser-agent: OAI-SearchBot\nDisallow: /blog/\n" },
+  );
+  const f = findingOf(r, "ai-search-path-blocked");
+  assert.ok(f, JSON.stringify(r.findings.map(x => x.check)));
+  assert.equal(f.severity, "needs-decision");
+  assert.deepEqual(
+    f.evidence.map(e => e.detail),
+    ["OAI-SearchBot can't crawl 1 indexable page that Googlebot can, e.g. /blog/a/"],
+  );
+});
