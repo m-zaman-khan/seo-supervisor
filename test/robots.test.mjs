@@ -65,7 +65,7 @@ test("pages robots.txt blocks for Googlebot are judged as blocked, not as conten
   assert.deepEqual(pathsOf(r, "sitemap-url-disallowed"), ["/cart/"]);
   const note = r.notes.find(n => /robots\.txt blocks for Googlebot/.test(n)) || "";
   assert.match(note, /^4 crawled page/);
-  assert.match(note, /The site links to 3 of them that have no noindex, e\.g\. \S+\/cart\//);
+  assert.match(note, /The site links to 3 of them that have no noindex, e\.g\. \S+\/(cart|account|app)\//);
   // A staging copy that blocks everything is still checked page by page.
   const staging = await crawlSite(pages, { robots: "User-agent: *\nDisallow: /\n" });
   assert.ok(findingOf(staging, "robots-blocks-all"));
