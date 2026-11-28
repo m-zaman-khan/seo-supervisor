@@ -11,6 +11,7 @@ import { altProblem, cameraName, cdnOf, uncached } from "./media.mjs";
 import { medianScores } from "./lighthouse.mjs";
 import { estSaving } from "../images.mjs";
 import { SUPERSEDED } from "./schema.mjs";
+import { allowedBy, groupOf } from "./robots.mjs";
 import { chromeLcpElement } from "./visual.mjs";
 
 // Still 429 or 503 after firstBytes' retry means rate-limited, not broken, so the broken-file checks skip it.
@@ -83,6 +84,13 @@ export async function checkAssets(site, { images, shareImages }) {
     for (const [src, page] of list) {
       const r = await firstBytes(src);
       if (r && r.status >= 400 && !busy(r)) add("own-file-broken", page, `${kind} ${src} → ${r.status}`);
+      // An HTML page in its place, such as a redirect to the home page or a soft 404, is broken too.
+      else if (r && r.status >= 200 && r.status < 300 && /html/i.test(r.type || ""))
+        add(
+          "own-file-broken",
+          page,
+          `${kind} ${src} → an HTML page, not ${kind === "image" ? "an image" : "a stylesheet"}`,
+        );
     }
   const imageRows = [];
   const imageInfo = new Map(); // caching, CDN and creator data per weighed image
@@ -189,12 +197,30 @@ export async function checkAssets(site, { images, shareImages }) {
             ? `url ${url.trim()} isn't the home page of a domain or subdomain`
             : null;
     if (gap) add("site-name-incomplete", home.finalUrl, gap);
+    // Google reads the name from the WebSite markup, og:site_name, the title and headings, and asks for one name
+    // throughout. An alternateName counts as the same name.
+    const key = s =>
+        s
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}]+/gu, " ")
+          .trim(),
+      names = ws
+        .flatMap(n => [n.name, ...[].concat(n.alternateName || [])])
+        .filter(v => typeof v === "string" && key(v)),
+      og = typeof home.ogSiteName === "string" ? home.ogSiteName.trim() : "";
+    if (names.length && key(og) && !names.some(n => key(n) === key(og)))
+      add("site-name-differs", home.finalUrl, `the WebSite markup names it “${names[0].trim()}”, og:site_name “${og}”`);
   }
   // Google wants a square favicon of 48 px or more in BMP, GIF, ICO, PNG, JPEG, PPM or TIFF. A type whose size can't
   // be read (BMP, TIFF) passes. https://developers.google.com/search/docs/appearance/favicon-in-search
   if (home && home.html) {
     const away = declared.some(d => !onSite(clean(toCrawl(d))));
     const tried = await Promise.all(icons.map(async c => ({ path: new URL(c).pathname, r: await firstBytes(c) })));
+    // Googlebot-Image must be allowed to crawl the favicon; it obeys its own group, else User-agent: *.
+    const imageBot = site.robots && groupOf(site.robots.google, "googlebot-image");
+    for (const t of tried)
+      if (imageBot && !allowedBy(imageBot, t.path))
+        add("favicon-blocked", home.finalUrl, `${t.path}: robots.txt blocks it for Googlebot-Image`);
     const loaded = tried.filter(
       t => t.r && (t.r.status === 200 || t.r.status === 206) && t.r.bytes.length && !/html/i.test(t.r.type),
     );

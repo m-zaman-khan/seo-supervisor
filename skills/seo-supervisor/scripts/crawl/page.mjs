@@ -469,6 +469,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     ogTitle: meta("og:title") ?? null,
     ogImage: meta("og:image") ?? null,
     ogUrl: meta("og:url") ?? null,
+    ogSiteName: meta("og:site_name") ?? null,
     ogDescription: meta("og:description") ?? null,
     shortlink: short ? (resolve(short)?.href ?? null) : null,
     ogImageSized: !!(meta("og:image:width") && meta("og:image:height")),
@@ -707,7 +708,15 @@ export function analyze(url, html, headers, xRobotsLines, site) {
   const idNodes = pred =>
     nodes
       .filter(n => typesOf(n).some(pred))
-      .map(n => ({ id: n["@id"], name: n.name, url: n.url, telephone: n.telephone, logo: n.logo, sameAs: n.sameAs }));
+      .map(n => ({
+        id: n["@id"],
+        name: n.name,
+        alternateName: n.alternateName,
+        url: n.url,
+        telephone: n.telephone,
+        logo: n.logo,
+        sameAs: n.sameAs,
+      }));
   const late = lateHead(html, headStop.at);
   rec.pageChecks = {
     ugc: ugcLinks(body)

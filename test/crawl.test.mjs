@@ -1390,6 +1390,37 @@ suite("crawler", { concurrency: 4 }, () => {
     assert.match(cdn.notChecked.find(n => n.rule === "META-10")?.reason || "", /another host/);
   });
 
+  test("a favicon Googlebot-Image may not crawl, an image that is an HTML page, and a site name that differs", async () => {
+    const site = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: "Northwind Plumbing",
+      alternateName: "Northwind",
+      url: "https://site.example/",
+    });
+    const head = name =>
+      `<link rel="icon" href="/brand/icon.png"><meta property="og:site_name" content="${name}"><script type="application/ld+json">${site}</script>`;
+    const files = {
+      "/brand/icon.png": { type: "image/png", body: png(96, 96) },
+      "/photos/van.jpg": file("text/html; charset=utf-8", "<!doctype html><html><body>Home</body></html>"),
+      "/robots.txt": file("text/plain", "User-agent: *\nAllow: /\n\nUser-agent: Googlebot-Image\nDisallow: /brand/\n"),
+    };
+    const [r, same] = await Promise.all([
+      crawlSite(two(head("Northwind Heating"), '<img src="/photos/van.jpg" alt="Our van" width="400" height="300">'), {
+        files,
+      }),
+      crawlSite(two(head("northwind")), { files: { "/brand/icon.png": files["/brand/icon.png"] } }),
+    ]);
+    const by = (x, id) => x.findings.find(f => f.check === id)?.evidence.map(e => e.detail);
+    assert.deepEqual(by(r, "favicon-blocked"), ["/brand/icon.png: robots.txt blocks it for Googlebot-Image"]);
+    assert.match(by(r, "own-file-broken")?.join() || "", /image \S+\/photos\/van\.jpg → an HTML page, not an image/);
+    assert.deepEqual(by(r, "site-name-differs"), [
+      "the WebSite markup names it “Northwind Plumbing”, og:site_name “Northwind Heating”",
+    ]);
+    assert.equal(by(same, "site-name-differs"), undefined, "an alternateName, in any case, matches");
+    assert.equal(by(same, "favicon-blocked"), undefined);
+  });
+
   test("favicon: an icon link streamed into the body counts, and a /favicon.ico that redirects to another host isn't checked", async () => {
     const [body, moved] = await Promise.all([
       // Next.js 15.2+ streams metadata into the body for visitors that aren't bots.

@@ -798,6 +798,22 @@ export const CHECKS = {
     "`<html lang>` helps search engines and screen readers.",
     "Set `lang` on the `<html>` element in the root layout.",
   ],
+  // https://developers.google.com/search/docs/appearance/favicon-in-search
+  "favicon-blocked": [
+    "META-10",
+    "medium",
+    () => "robots.txt keeps Googlebot-Image away from the favicon",
+    "Google shows a site's favicon next to its results only if Googlebot-Image can crawl the file, and its guide says a robots.txt rule must not block it. Googlebot-Image obeys its own `User-agent` group, else `User-agent: *`.",
+    "Allow the favicon's path for Googlebot-Image, for example `Allow: /favicon.ico` in the group it obeys, or remove the `Disallow` that covers it.",
+  ],
+  // https://developers.google.com/search/docs/appearance/site-names
+  "site-name-differs": [
+    "SCHEMA-02",
+    "low",
+    () => "The home page gives the site two different names",
+    "Google picks the name it shows above results from the home page's WebSite markup, og:site_name, title and headings, and asks for one name used consistently across them. Here the WebSite markup and og:site_name disagree, so Google may show either.",
+    "Use one name in both: change og:site_name to the WebSite `name`, or add the other form to the WebSite markup as `alternateName`.",
+  ],
   "favicon-missing": [
     "META-10",
     "medium",
