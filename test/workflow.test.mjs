@@ -444,6 +444,17 @@ test("deploy-check never visits a private address off the site, and reads the ce
     connect: async () => ({
       ...(await cert(60)()),
       authorized: false,
+      authorizationError: "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+    }),
+    now,
+  });
+  assert.equal(r.checks.find(c => c.id === "certificate").state, "warning", "a missing intermediate isn't a blocker");
+  assert.match(r.checks.find(c => c.id === "certificate").text, /full chain/);
+  r = await deployCheck("https://www.example.com", {
+    fetchFn,
+    connect: async () => ({
+      ...(await cert(60)()),
+      authorized: false,
       authorizationError: "SELF_SIGNED_CERT_IN_CHAIN",
     }),
     now,

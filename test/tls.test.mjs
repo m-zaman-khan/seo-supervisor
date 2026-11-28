@@ -10,9 +10,15 @@ import { SCRIPTS, tmp } from "./helpers.mjs";
 
 const DAY = 864e5,
   NOW = Date.parse("2026-11-18T12:00:00Z");
-const cert = ({ lifetime = 90, left = 60, san = "DNS:example.com, DNS:www.example.com", authorized = true } = {}) => ({
+const cert = ({
+  lifetime = 90,
+  left = 60,
+  san = "DNS:example.com, DNS:www.example.com",
+  authorized = true,
+  error = "SELF_SIGNED_CERT_IN_CHAIN",
+} = {}) => ({
   authorized,
-  authorizationError: authorized ? null : "SELF_SIGNED_CERT_IN_CHAIN",
+  authorizationError: authorized ? null : error,
   valid_from: new Date(NOW + (left - lifetime) * DAY).toUTCString(),
   valid_to: new Date(NOW + left * DAY).toUTCString(),
   subjectaltname: san,
@@ -328,3 +334,8 @@ test(
     assert.match(crawler, /=\s*CHECK_LIVE\s*&&[\s\S]*?await checkLive\(/);
   },
 );
+
+test("a chain missing its intermediate certificate is high, not an untrusted-certificate blocker", async () => {
+  for (const error of ["UNABLE_TO_VERIFY_LEAF_SIGNATURE", "UNABLE_TO_GET_ISSUER_CERT_LOCALLY"])
+    assert.deepEqual(await run(cert({ authorized: false, error })), ["cert-chain-incomplete"], error);
+});

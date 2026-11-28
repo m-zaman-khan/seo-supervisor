@@ -400,7 +400,13 @@ export async function deployCheck(
       from = Date.parse(c.valid_from),
       left = to - now,
       days = Math.floor(left / DAY);
-    if (!c.authorized && c.authorizationError !== "CERT_HAS_EXPIRED")
+    if (!c.authorized && /^UNABLE_TO_(?:VERIFY_LEAF_SIGNATURE|GET_ISSUER_CERT_LOCALLY)$/.test(c.authorizationError))
+      put(
+        "certificate",
+        "warning",
+        `The server doesn't send the certificate's intermediate (${c.authorizationError}). Browsers usually fill the gap, but apps, link previews and some crawlers refuse the connection: send the full chain.`,
+      );
+    else if (!c.authorized && c.authorizationError !== "CERT_HAS_EXPIRED")
       put(
         "certificate",
         "blocker",

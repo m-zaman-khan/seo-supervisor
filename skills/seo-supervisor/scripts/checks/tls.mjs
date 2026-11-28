@@ -10,6 +10,15 @@ export const CHECKS = {
     "Browsers show a full-page security warning and search engines may not crawl the site over HTTPS.",
     "Install a certificate from a trusted authority with its full chain (most hosts and CDNs do this automatically).",
   ],
+  // Firefox preloads intermediate certificates and Chrome fetches a missing one, so browsers usually still connect.
+  // https://blog.mozilla.org/security/2020/11/13/preloading-intermediate-ca-certificates-into-firefox/
+  "cert-chain-incomplete": [
+    "TRUST-07",
+    "high",
+    () => "The server doesn't send the certificate's full chain",
+    "The server sends its certificate without the intermediate certificate that links it to a trusted authority. Browsers usually fill the gap (Firefox keeps the common intermediates, Chrome fetches a missing one), so visitors may see nothing wrong, but other clients that don't (apps, feed readers, link previews, monitoring and some crawlers) refuse the connection.",
+    "Configure the server or CDN to send the full chain: the certificate followed by its intermediate certificates (often a file named fullchain.pem). SSL Labs or `openssl s_client -showcerts` shows what's sent.",
+  ],
   "cert-expired": [
     "TRUST-07",
     "blocker",
@@ -227,7 +236,9 @@ export async function checkLive(
   }
   if (c) {
     // Node also calls an expired certificate untrusted; it's reported once, as expired.
-    if (!c.authorized && c.authorizationError !== "CERT_HAS_EXPIRED")
+    if (!c.authorized && /^UNABLE_TO_(?:VERIFY_LEAF_SIGNATURE|GET_ISSUER_CERT_LOCALLY)$/.test(c.authorizationError))
+      add("cert-chain-incomplete", origin, c.authorizationError);
+    else if (!c.authorized && c.authorizationError !== "CERT_HAS_EXPIRED")
       add("cert-untrusted", origin, c.authorizationError || "not trusted");
     const to = Date.parse(c.valid_to),
       from = Date.parse(c.valid_from),
