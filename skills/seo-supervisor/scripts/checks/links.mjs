@@ -30,6 +30,10 @@ export const isHtmlSitemap = p =>
 // Google generally doesn't follow nofollow, ugc or sponsored links; a page-wide nofollow covers all of a page's links.
 // https://developers.google.com/search/docs/crawling-indexing/qualify-outbound-links
 const unfollowed = (p, l) => p.nofollow || /\b(nofollow|ugc|sponsored)\b/i.test(l.rel || "");
+// A link that lands on a sign-in page (an account link, as on Shopify) has to redirect, so it isn't link-to-redirect.
+// The path list is our own.
+const LOGIN =
+  /(?:^|\/)(?:log-?in|sign-?in|signon|auth|sso|session\/new|users\/sign_in|wp-login\.php|account\/(?:login|register))(?:[/.]|$)/i;
 
 // Returns inbound (final URL -> followed links to it, the pages list's linksIn) and sets each page's depth. A bad
 // link's evidence, here and for other sites below, is the page holding it, the one to fix; the detail names the target.
@@ -61,7 +65,7 @@ export function checkLinks(site) {
       if ((t.status >= 400 || t.status === 0) && !brokenSeen.has(l.url)) {
         brokenSeen.add(l.url);
         add("broken-internal-link", p.finalUrl, `links to ${l.url}: status ${t.status}`);
-      } else if (t.chain && t.chain.length > 1 && !redirSeen.has(l.url)) {
+      } else if (t.chain && t.chain.length > 1 && !redirSeen.has(l.url) && !LOGIN.test(new URL(t.finalUrl).pathname)) {
         redirSeen.add(l.url);
         add("link-to-redirect", p.finalUrl, `links to ${l.url}, which redirects to ${t.finalUrl}`);
       }

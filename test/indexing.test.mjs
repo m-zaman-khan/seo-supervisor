@@ -653,3 +653,23 @@ test("links only a script follows: href-hash counts them, script-only-link names
     ],
   );
 });
+
+test("a link that redirects to a login page, as an account link does, isn't link-to-redirect", async () => {
+  const r = await crawlSite(
+    {
+      "/": page("Boiler shop", '<a href="/account/">My account</a> <a href="/old/">Old offer</a>'),
+      "/account/login/": page("Sign in to your account"),
+      "/new/": page("New offer on boilers"),
+    },
+    {
+      before: (req, res) => {
+        const to = { "/account/": "/account/login/", "/old/": "/new/" }[req.url];
+        return !!to && (res.writeHead(302, { Location: to }).end(), true);
+      },
+    },
+  );
+  assert.deepEqual(
+    (findingOf(r, "link-to-redirect")?.evidence || []).map(e => e.detail.replace(/http:\/\/127\.0\.0\.1:\d+/g, "")),
+    ["links to /old/, which redirects to /new/"],
+  );
+});
