@@ -466,10 +466,13 @@ const EMAIL = /[\w.+-]+@((?:[\w-]+\.)+[\w-]+)/g;
 const US_PHONE = /(?<![\d+])(?:\+?1[\s.-]?)?\(?[2-9]\d{2}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)/g;
 const fictional = s => /^\d{3}55501\d\d$/.test(s.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""));
 const MAIN_ST = /\b123\s+Main\s+St(?:reet)?\b/i;
-// Ofcom keeps 07700 900000 to 07700 900999 for TV and radio drama.
+// Ofcom keeps 1,000 numbers in each of 16 area codes, and blocks of mobile, freephone, premium-rate and UK-wide numbers,
+// for TV and radio drama. Matched on the number without its 0 or +44.
 // https://www.ofcom.org.uk/phones-and-broadband/phone-numbers/numbers-for-drama
-const UK_DRAMA = /(?<![\d+])(?:\+44\s?(?:\(0\)\s?)?|0)7700[\s.-]?900[\s.-]?\d{3}(?!\d)/g;
-const drama = s => /^(?:44|0)7700900\d{3}$/.test(s.replace(/\D/g, "").replace(/^440/, "44"));
+const UK_PHONE = /(?<![\d+])(?:\+44[\s.-]?(?:\(0\)[\s.-]?)?\(?|\(?0)\d{2,4}\)?(?:[\s.-]?\d){6,8}(?!\d)/g;
+const DRAMA =
+  /^(?:1(?:1[3-8]|[2-6]1)4960|2079460|1914980|2896496|2920180|1632960|7700900|8081570|9098790|3069990)\d{3}$/;
+const drama = s => DRAMA.test(s.replace(/\D/g, "").replace(/^440?|^0/, ""));
 // A theme's sample social links: a network's home page, or a profile named like "yourpage" or "username".
 const HANDLE = /(?<![\w@])@(?:your|my)[-_.]?(?:handle|username|user|name|page|account|company|brand|business)\b/gi;
 const SOCIAL = /(?:^|\.)(?:facebook|fb|twitter|x|instagram|linkedin|youtube|tiktok|pinterest|threads)\.(?:com|net)$/i,
@@ -483,7 +486,8 @@ export function fakeContact(text, hrefs = []) {
   for (const [m] of text.matchAll(US_PHONE)) if (fictional(m)) out.push({ text: m, host: null });
   const st = text.match(MAIN_ST);
   if (st) out.push({ text: st[0], host: null });
-  for (const re of [UK_DRAMA, HANDLE]) for (const [m] of text.matchAll(re)) out.push({ text: m, host: null });
+  for (const [m] of text.matchAll(UK_PHONE)) if (drama(m)) out.push({ text: m, host: null });
+  for (const [m] of text.matchAll(HANDLE)) out.push({ text: m, host: null });
   for (const h of hrefs.map(h => (h || "").trim())) {
     const mail = /^mailto:([^?]+)/i.exec(h)?.[1],
       web = !mail && /^https?:\/\//i.test(h) && URL.canParse(h) ? new URL(h) : null,

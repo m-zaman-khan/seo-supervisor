@@ -795,11 +795,36 @@ test("fakeContact: RFC 2606 example addresses, 555-01xx numbers and 123 Main St,
   );
   assert.deepEqual(
     fakeContact("Call 0113 555 0123 or (212) 555-0200, write to hello@examples.com or 12 Main St.", [
-      "tel:+442079460123",
+      "tel:+442079461234",
       "mailto:jo@counterexample.com",
     ]),
     [],
     "a UK number, a 555 number outside the fictional block, and look-alike domains",
+  );
+});
+
+test("fakeContact: every Ofcom drama range, in text and tel: links; the numbers either side don't count", () => {
+  const found = t => fakeContact(t).map(x => x.text);
+  assert.deepEqual(found("Call 0113 496 0123, (0161) 496 0999 or +44 20 7946 0000."), [
+    "0113 496 0123",
+    "(0161) 496 0999",
+    "+44 20 7946 0000",
+  ]);
+  assert.deepEqual(found("Belfast 028 9649 6500, Cardiff 029 2018 0010, Tyneside 0191 498 0001."), [
+    "028 9649 6500",
+    "029 2018 0010",
+    "0191 498 0001",
+  ]);
+  assert.deepEqual(found("01632 960123, 0808 157 0500, 0909 879 0001 and 0306 999 0123."), [
+    "01632 960123",
+    "0808 157 0500",
+    "0909 879 0001",
+    "0306 999 0123",
+  ]);
+  assert.deepEqual(found("0113 496 1000, 020 7946 1234, 028 9649 0000 and 0113 496 00001."), []);
+  assert.deepEqual(
+    fakeContact("", ["tel:+441134960555", "tel:01134961555"]).map(x => x.text),
+    ["tel:+441134960555"],
   );
 });
 
