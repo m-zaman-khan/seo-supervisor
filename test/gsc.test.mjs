@@ -377,6 +377,7 @@ test("a crawled page whose canonical names another URL but that shows in Search 
   });
   const t = {
     "/dup/": { clicks: 0, impressions: 120, ctr: 0, position: 9 },
+    "/quiet-dup/": { clicks: 0, impressions: 12, ctr: 0, position: 31 },
     "/live/": T(9),
     "/hidden/": T(1),
     "/plain/": T(2),
@@ -392,7 +393,7 @@ test("a crawled page whose canonical names another URL but that shows in Search 
         detail: "canonical names https://example.com/main/ · 120 impressions in Search Console under this URL",
       },
     ],
-    "the same path on another host or with a slash isn't another URL; a noindex page is left to its own finding",
+    "the same path on another host or with a slash isn't another URL; a noindex page is left to its own finding; 12 impressions is under the floor",
   );
   assert.deepEqual([f.rule, f.severity, f.category], ["URL-04", "low", "URLs & canonicals"]);
   assert.match(f.why, /our own reading/);

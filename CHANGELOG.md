@@ -158,7 +158,7 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **AI assistants GA4 misses.** Visits from AI assistants that GA4 files under Referral or other channels are counted by source, without counting the AI Assistant channel twice.
 - **Google vs Bing, and how real visits arrive.** A list of pages one engine sends clicks to and the other doesn't show, and CrUX's share of page views served from the back/forward cache or prerendered.
 - **Where clicks changed.** Compare Google Search clicks by device, country and search type with the period before, in a "Where search clicks changed" panel.
-- **Canonicals Google ignores.** Flag a crawled page whose canonical names another URL but that Search Console still shows under its own URL (`canonical-ignored`, URL-04).
+- **Canonicals Google ignores.** Flag a crawled page whose canonical names another URL but that Search Console still shows under its own URL, with 50 or more impressions (`canonical-ignored`, URL-04).
 - **noindex pages with clicks.** Ask for a decision on a noindex page that still gets clicks from Google Search, with its clicks (`search-page-noindex`, CRAWL-02).
 - **Competing pages.** Competing pages (INTENT-02) leave out brand searches (`gsc-import.mjs --brand`), hreflang language versions, double listings in the top 2 and pages at position 20 or worse.
 - **Unreached pages.** `search-page-unreached` also counts pages with impressions but no clicks. Its fix no longer says to link every page: an unknown one may be injected, so it points to a `site:` search and URL Inspection.

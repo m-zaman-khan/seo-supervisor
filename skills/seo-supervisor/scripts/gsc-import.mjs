@@ -237,9 +237,10 @@ function crawlStatus(traffic, urls, crawl, notes, finding, fmtN) {
         impressions: t.impressions,
         detail: `${n(t.clicks, "click")} and ${n(t.impressions, "impression")} in Search Console`,
       });
-    // Search Console files a page's data under the canonical Google picked.
+    // Search Console files a page's data under the canonical Google picked. A few stray impressions, or a canonical
+    // added mid-period, don't show Google's choice, so 50 in the period is a local floor.
     // https://support.google.com/webmasters/answer/17011259
-    if (p && !p.noindex && p.canonical && keyOf(p.canonical) !== keyOf(path) && t.impressions > 0)
+    if (p && !p.noindex && p.canonical && keyOf(p.canonical) !== keyOf(path) && t.impressions >= 50)
       ignored.push({
         url: urls[path] || path,
         impressions: t.impressions,
