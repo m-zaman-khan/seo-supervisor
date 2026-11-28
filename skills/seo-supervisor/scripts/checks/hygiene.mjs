@@ -31,6 +31,8 @@ export const CHECKS = {
   // https://www.twilio.com/docs/sendgrid/ui/account-and-settings/api-keys
   // https://github.blog/changelog/2021-09-23-npm-has-a-new-access-token-format
   // https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens
+  // https://shopify.dev/changelog/length-of-the-shopify-access-token-is-increasing (shpca_ for custom apps)
+  // https://shopify.dev/changelog/app-secret-key-length-has-increased (shpss_)
   // https://supabase.com/docs/guides/api/api-keys
   // https://www.rfc-editor.org/rfc/rfc7468
   // https://www.rfc-editor.org/rfc/rfc3986#section-3.2.1
@@ -147,7 +149,8 @@ const KEYS = [
   ["an Anthropic API key", ANTHROPIC_KEY, true],
   ["a SendGrid API key", /\bSG\.[\w-]{16,32}\.[\w-]{30,64}/g, true],
   ["an npm access token", /\bnpm_[A-Za-z0-9]{36}\b/g],
-  ["a Shopify access token", /\bshp(?:at|pa)_[A-Za-z0-9]{32,}\b/g],
+  ["a Shopify access token", /\bshp(?:at|ca|pa)_[A-Za-z0-9]{32,}\b/g],
+  ["a Shopify app secret", /\bshpss_[A-Za-z0-9]{32,}\b/g],
   ["a Supabase secret key", /\bsb_secret_[\w-]{20,}/g],
   ["a Supabase service-role key", /\beyJ[\w-]{10,}\.(eyJ[\w-]{10,})\.[\w-]{20,}/g],
   [
@@ -156,7 +159,7 @@ const KEYS = [
   ],
 ];
 const PREFIX =
-  /^(?:[sr]k_live_|gh[pousr]_|github_pat_|xoxe\.(?:xox[bp]|xapp)-|xox[bp]-|xapp-|xwfp-|sk-(?:proj-|admin-|ant-api03-)?|SG\.|npm_|shp(?:at|pa)_|sb_secret_)/;
+  /^(?:[sr]k_live_|gh[pousr]_|github_pat_|xoxe\.(?:xox[bp]|xapp)-|xox[bp]-|xapp-|xwfp-|sk-(?:proj-|admin-|ant-api03-)?|SG\.|npm_|shp(?:at|ca|pa|ss)_|sb_secret_)/;
 // A tutorial's database address: a sample password, or a host only the author's machine can reach.
 const SAMPLE_PASSWORD =
   /^(?:[x*.…_-]+|<[^>]*>|\[[^\]]*\]|\{\{?[^}]*\}?\}|\$\{?\w+\}?|%\w+%)$|pass(?:word)?|secret|changeme|your|example|^(?:admin|root|test|postgres|mysql|mongo|redis)\d*$/i;
