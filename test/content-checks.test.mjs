@@ -1300,3 +1300,14 @@ test("crawler: dates that disagree with the schema or the sitemap, each on its p
     "dates set at build time need a read of the code, so it never passes",
   );
 });
+
+test("placeholderText: a bracketed template field is a placeholder, a short bracketed acronym isn't", () => {
+  for (const [t, hit] of [
+    ["Call us at [PHONE NUMBER] today.", "“[PHONE NUMBER]”"],
+    ["Serving [CITY] and nearby.", "“[CITY]”"],
+    ["Written by [INSERT_NAME].", "“[INSERT_NAME]”"],
+  ])
+    assert.equal(placeholderText([], t, `<p>${t}</p>`), hit, t);
+  for (const t of ["Download the guide [PDF] here.", "NYSE Euronext [NYX] shares rose.", "Read the notes [FAQ]."])
+    assert.equal(placeholderText([], t, `<p>${t}</p>`), null, t);
+});

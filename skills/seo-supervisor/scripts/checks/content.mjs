@@ -410,7 +410,9 @@ export function dateProblems(d, now = Date.now()) {
 // https://developers.google.com/search/docs/appearance/title-link
 const PH = new RegExp(
   [
-    String.raw`\b[Ll]orem [Ii]psum\b|\bTODO\b|\bTBD\b|\bFIXME\b|\[(?:[A-Z][A-Z _]{2,29})\]`,
+    // A bracketed field is two or more capitalised words ([PHONE NUMBER]) or one a template names; a lone short one
+    // ([PDF], a ticker) is ordinary text.
+    String.raw`\b[Ll]orem [Ii]psum\b|\bTODO\b|\bTBD\b|\bFIXME\b|\[(?:[A-Z]+(?:[ _][A-Z]+){1,4}|NAME|CITY|TOWN|STATE|PHONE|EMAIL|ADDRESS|DATE|PRICE|KEYWORD|BRAND|COMPANY|BUSINESS|LOCATION|PLACEHOLDER|TITLE|URL|LINK)\]`,
     String.raw`\{\{[^{}]{1,80}\}\}|\{%[^%]{0,80}%\}|\$\{[^{}]{1,80}\}|\[object [A-Z]\w*\]|[$€£¥]\s?NaN\b`,
     String.raw`�|\b(?:We|You|They|It|Don|Can|Isn|Won|Doesn|Didn|That|There)\?(?:ve|re|s|t|ll|d)\b`,
     // UTF-8 read as Windows-1252 or Latin-1 (’ shows as â€™, é as Ã©, © as Â©), and entities encoded twice
