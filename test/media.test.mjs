@@ -128,6 +128,9 @@ test("an image reserves its space with width and height, an inline aspect-ratio,
   assert.equal(unsized({ src: "/a.jpg", class: "w-full aspect-video" }), false);
   assert.equal(unsized({ src: "/a.jpg", class: "aspect-[4/3] object-cover" }), false);
   assert.equal(unsized({ src: "/a.jpg", class: "aspect-3/2" }), false);
+  assert.equal(unsized({ src: "/a.jpg", class: "absolute inset-0 size-full object-cover" }), false, "out of the flow");
+  assert.equal(unsized({ src: "/a.jpg", class: "position-fixed top-0" }), false);
+  assert.equal(unsized({ src: "/a.jpg", class: "md:absolute w-full" }), true, "absolute only on wider screens");
   assert.equal(unsized({ src: "/a.jpg", class: "aspect-auto" }), true, "aspect-auto reserves nothing");
   assert.equal(unsized({ src: "/a.jpg", style: "max-width:100%" }), true);
   assert.equal(unsized({ src: "/a.jpg", "data-nimg": "fill" }), false, "Next.js fill sits in a sized box");

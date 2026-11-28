@@ -95,9 +95,11 @@ export function lazySrc(i) {
 }
 
 // web.dev names width and height, or CSS aspect-ratio. Inline styles are all the crawler reads, so a Tailwind aspect
-// class counting as one is a guess. Next.js fill images and absolute ones sit in a box sized by their parent.
+// class counting as one is a guess. Next.js fill images and absolute ones sit in a box sized by their parent; an
+// absolute or fixed utility class (Tailwind, Bootstrap) counts the same, also a guess.
 // https://web.dev/articles/optimize-cls
-const ASPECT_CLASS = /(?:^|\s)aspect-(?:square|video|\d+\/\d+|\[[^\]\s]+\])(?=\s|$)/;
+const ASPECT_CLASS =
+  /(?:^|\s)(?:aspect-(?:square|video|\d+\/\d+|\[[^\]\s]+\])|absolute|fixed|position-(?:absolute|fixed))(?=\s|$)/;
 /** @param {any} i an <img> or embed's attributes */
 export const unsized = i =>
   !(i.width && i.height) &&
