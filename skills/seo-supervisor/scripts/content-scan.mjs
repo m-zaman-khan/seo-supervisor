@@ -15,7 +15,7 @@ import {
   invisibleChar,
 } from "./checks/content.mjs";
 import { isMain } from "./lib/is-main.mjs";
-import { parseArgs } from "./lib/args.mjs";
+import { parseArgs, profileArgs } from "./lib/args.mjs";
 import { Fail, runMain } from "./lib/cli.mjs";
 import { createFindings } from "./lib/findings.mjs";
 
@@ -67,8 +67,11 @@ function main(argv) {
     }
   };
   const STRIP = typeof args.strip === "string" ? regex("strip", `\\b(${args.strip})\\b`, "gi") : null;
-  const BANNED = typeof args.banned === "string" ? regex("banned", args.banned, "i") : null;
-  const VERIFY = typeof args.verify === "string" ? regex("verify", args.verify, "i") : null;
+  // The profile in settings.json, beside the output, fills --banned and --verify when they're left out.
+  const fromProfile = profileArgs(dirname(OUT)),
+    flag = k => (typeof args[k] === "string" ? args[k] : fromProfile[k]);
+  const BANNED = flag("banned") ? regex("banned", flag("banned"), "i") : null;
+  const VERIFY = flag("verify") ? regex("verify", flag("verify"), "i") : null;
   const MAX_AGE = Number(args["max-age"] || 12); // months: the far end of CONTENT-07's 6–12 month review cycle
   const FAIL_ON = list(args["fail-on"]);
   // Placeholders, plus mojibake: U+FFFD and curly apostrophes turned into "?" (We?re, Don?t).

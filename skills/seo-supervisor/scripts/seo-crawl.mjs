@@ -8,7 +8,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { fileCrawl, filed } from "./seo-diff.mjs";
 import { chromeProxyArgs } from "./lib/proxy.mjs";
-import { parseArgs } from "./lib/args.mjs";
+import { parseArgs, profileArgs } from "./lib/args.mjs";
 import { Fail, runMain, warnProxy } from "./lib/cli.mjs";
 import { loopback } from "./lib/net.mjs";
 import { redact, hideSecrets } from "./lib/redact.mjs";
@@ -75,7 +75,7 @@ import { checkLanguages, otherSiteTargets, linksBack } from "./checks/hreflang.m
 import { checkLive } from "./checks/tls.mjs";
 import { sampleUrls, speedTrend, labLcpBreakdown } from "./checks/speed.mjs";
 import { findBrowser } from "./checks/render.mjs";
-import { trustSignals } from "./checks/trust.mjs";
+import { siteTrust } from "./checks/trust.mjs";
 import { checkBusinessType, detectBusinessType } from "./checks/business-type.mjs";
 import { rateLimited, slowNote } from "./checks/crawl.mjs";
 import { maskKeys } from "./checks/hygiene.mjs";
@@ -161,6 +161,9 @@ await runMain(() => {
 });
 if (!options) process.exit(); // runMain said why and set the exit code; nothing has been asked of the site yet
 const { args, browser, headers: HEADERS } = options;
+// What the command line leaves out comes from the profile in settings.json, beside the crawl file.
+const fromProfile = profileArgs(dirname(resolve(typeof args.out === "string" ? args.out : "seo-audit/seo-crawl.json")));
+const flag = k => (typeof args[k] === "string" ? args[k] : fromProfile[k]);
 const DIR = typeof args.dir === "string" ? args.dir : null;
 const folder = DIR ? await serveFolder(DIR) : null; // up until the crawl file is written
 const GIVEN = new URL(folder ? folder.origin + "/" : args.url);
@@ -170,16 +173,16 @@ const START = LANDED && sameSite(GIVEN, LANDED) ? new URL(GIVEN.pathname + GIVEN
 const START_ORIGIN = START.origin;
 const MAX = Number(args.max || 1000);
 const IGNORE_NOINDEX = !!args["ignore-noindex"];
-const BANNED = typeof args.banned === "string" ? new RegExp(args.banned, "i") : null;
-const VERIFY = typeof args.verify === "string" ? new RegExp(args.verify, "i") : null;
+const BANNED = flag("banned") ? new RegExp(flag("banned"), "i") : null;
+const VERIFY = flag("verify") ? new RegExp(flag("verify"), "i") : null;
 const URL_LIST = typeof args.urls === "string" ? args.urls : null;
 const NEXT_MANIFEST = typeof args["next-manifest"] === "string" ? args["next-manifest"] : null;
 const REDIRECT_RULES = typeof args["redirect-rules"] === "string" ? args["redirect-rules"] : null;
 const OLD_ORIGIN = typeof args["old-origin"] === "string" ? new URL(args["old-origin"]).origin : null;
 // Locally the server's own speed is the limit, so 8 at once; 4 against any other server.
 const CONC = Number(args.concurrency || (loopback(START.hostname) ? 8 : 4));
-const SLASH = ["always", "never"].includes(args["trailing-slash"]) ? args["trailing-slash"] : "auto";
-const BRAND = typeof args.brand === "string" ? args.brand : "";
+const SLASH = ["always", "never"].includes(flag("trailing-slash")) ? flag("trailing-slash") : "auto";
+const BRAND = flag("brand") || "";
 const INCLUDE_QUERY = !!args["include-query"];
 const CHECK_LIVE = !!args["check-live"];
 const OUTSIDE = !!args.outside; // nothing leaves the machine without it
@@ -199,6 +202,11 @@ const { get, follow, firstBytes, fetchSitemap, xRobotsLines, blocked, slow, with
   headers: HEADERS || {},
 });
 const notes = [];
+const profileUsed = Object.keys(fromProfile).filter(k => typeof args[k] !== "string");
+if (profileUsed.length)
+  notes.push(
+    `From the profile in settings.json: ${profileUsed.map(k => `--${k}`).join(", ")}. A flag on the command line wins.`,
+  );
 if (LANDED)
   notes.push(
     START === GIVEN
@@ -853,22 +861,7 @@ localData(site, localBusiness);
 otherSites(site, outbound);
 siteFiles(site);
 
-// E-E-A-T signals for the trust view, never findings or scored; last, so the security findings are in. HTTPS counts
-// with no open TRUST-01 or TRUST-07 finding, and is unknown without a public origin. Locally a missing security header
-// is often one a CDN adds in production, so it doesn't count against HTTPS; a header sent but wrong still does.
-const localHeaders = isLocal(START_ORIGIN) && findings.has("sec-headers");
-extra.trustSignals = trustSignals(htmlPages, {
-  origin: EXPECT_ORIGIN,
-  localHeaders,
-  https: !isPublic(EXPECT_ORIGIN)
-    ? null
-    : EXPECT_ORIGIN.startsWith("https:") &&
-      ![...findings.keys()].some(
-        k => !(localHeaders && k === "sec-headers") && ["TRUST-01", "TRUST-07"].includes(CHECKS[k][0]),
-      ),
-  orgSchema: (home?.html && home.trust.org) || htmlPages.find(p => p.trust.org)?.trust.org || null,
-  unsourcedStats: htmlPages.filter(p => p.trust.unsourcedStat).length,
-});
+extra.trustSignals = siteTrust(htmlPages, { findings, home, EXPECT_ORIGIN, START_ORIGIN });
 
 // ---------- what the crawler cannot check ----------
 markNotChecked({

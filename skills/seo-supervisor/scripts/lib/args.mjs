@@ -2,6 +2,8 @@
 // The scripts' one argument parser: --name value, --name=value and --name alone (true). A word not starting with --
 // is the previous flag's value, else a positional in _; a value never starts with --, so "--out --yes" sets both true.
 // A repeated flag keeps its last value unless it's in lists. --help or -h anywhere prints usage and exits 0 (runMain).
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { Fail } from "./cli.mjs";
 
 export const isHelp = a => a === "--help" || a === "-h";
@@ -53,4 +55,34 @@ export function parseArgs(
     else out[k] = v;
   }
   return out;
+}
+
+// The SEO profile's lists kept as data in seo-audit/settings.json fill the flags a command leaves out:
+// { "profile": { "banned": ["since 1990"], "verify": ["24/7"], "trailingSlash": "always", "brand": "Acme" } }.
+// A list's phrases match as written; a string is a regular expression, as on the command line.
+/** @param {string} dir the folder settings.json is in @returns {Record<string, string>} */
+export function profileArgs(dir) {
+  let p;
+  try {
+    p = JSON.parse(readFileSync(join(dir, "settings.json"), "utf8")).profile;
+  } catch {
+    return {};
+  }
+  if (!p || typeof p !== "object") return {};
+  const phrases = v =>
+    Array.isArray(v)
+      ? v
+          .filter(s => typeof s === "string" && s.trim())
+          .map(s => s.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+          .join("|")
+      : typeof v === "string"
+        ? v
+        : "";
+  const out = {
+    banned: phrases(p.banned),
+    verify: phrases(p.verify),
+    "trailing-slash": ["always", "never"].includes(p.trailingSlash) ? p.trailingSlash : "",
+    brand: typeof p.brand === "string" ? p.brand.trim() : "",
+  };
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v));
 }

@@ -57,6 +57,7 @@ Asked once, in setup or grow mode, in the owner's own words. Never guessed; "not
 ## Claims
 - **Confirmed (may be published):** {…}
 - **Banned (never publish):** {…}
+- **As data:** the banned and unconfirmed lists, the slash style and the brand also go in `seo-audit/settings.json` as `"profile"`, so the scripts and a pre-commit check read one copy (SKILL.md step 2).
 
 ## Accepted exceptions
 | Rule | Where | Why accepted | Until |
