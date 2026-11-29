@@ -56,7 +56,7 @@ test("a level below every open finding passes, and says so", async () => {
 
 test("a rule or check named in --fail-on fails when it's open or couldn't be checked", async () => {
   const notChecked = [{ rule: "TRUST-07", area: "TRUST-07 Certificate", reason: "Pass --check-live." }],
-    passed = [{ rule: "CRAWL-07", category: "Crawling & indexing" }];
+    passed = [{ rule: "CRAWL-07", category: "Crawling & indexing", source: "crawler" }];
   for (const gate of ["TRUST-07", "cert-expired", "trust-07"]) {
     const r = await run({ findings: [], passed, notChecked }, ["--fail-on", gate]);
     assert.equal(r.code, 1, gate);

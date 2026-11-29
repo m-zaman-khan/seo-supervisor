@@ -201,7 +201,10 @@ test("LOCAL-05 is a Local business rule, so the Local SEO score view shows", () 
   const { html } = draw(
     audit({
       trustSignals,
-      passed: [...passing(5), { rule: "LOCAL-05", title: RULES["LOCAL-05"][0], category: RULES["LOCAL-05"][1] }],
+      passed: [
+        ...passing(5),
+        { rule: "LOCAL-05", title: RULES["LOCAL-05"][0], category: RULES["LOCAL-05"][1], source: "crawler" },
+      ],
     }),
   );
   assert.match(html, /<b>Local SEO<\/b>/);

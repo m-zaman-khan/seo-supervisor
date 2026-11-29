@@ -30,15 +30,16 @@ export function buildRules(findings, passed = [], { fixedCountsAsOpen = false, a
   const rules = new Map();
   for (const f of findings) {
     const key = f.rule || f.id;
-    const r = rules.get(key) || { key, area: f.category, worst: null, todo: false };
+    const r = rules.get(key) || { key, area: f.category, worst: null, todo: false, highTodo: false };
     const counts = !assume(f) && (fixedCountsAsOpen || isOpen(f));
     if (counts && (r.worst === null || SEV.indexOf(f.severity) < SEV.indexOf(r.worst))) r.worst = f.severity;
     if (counts && f.status !== "wont-fix") r.todo = true;
+    if (counts && f.status !== "wont-fix" && f.severity === "high") r.highTodo = true;
     rules.set(key, r);
   }
   for (const p of Array.isArray(passed) ? passed : [])
     if (typeof p?.rule === "string" && !rules.has(p.rule))
-      rules.set(p.rule, { key: p.rule, area: p.category || "Other", worst: null, todo: false });
+      rules.set(p.rule, { key: p.rule, area: p.category || "Other", worst: null, todo: false, highTodo: false });
   return [...rules.values()];
 }
 export function score(rules) {
@@ -52,7 +53,7 @@ export function score(rules) {
     raw: rawScore,
     cap: blockers ? cap : null,
     blockers,
-    highs: rules.filter(r => r.worst === "high").length,
+    highs: rules.filter(r => r.highTodo).length,
     rules: rules.length,
     passing: rules.filter(r => !r.worst).length,
   };
@@ -236,13 +237,17 @@ export function scoreSummary(raw, dir) {
       SEV.indexOf(a.severity) - SEV.indexOf(b.severity) ||
       (b.count || 0) - (a.count || 0),
   );
-  // A pass counts with its proof: a rule the crawler measures on every run, the script that measured it (source), or
-  // a detail such as a file:line. Only a pass the agent judged with nothing to show for it is left out.
+  // A pass counts with its proof: the script that measured it (source), a detail such as a file:line, or, in an audit
+  // that holds the crawl's own output, a rule the crawler measures on every run (older audits copied those passes
+  // without a source). Only a pass the agent judged with nothing to show for it is left out.
   const all = Array.isArray(raw?.passed) ? raw.passed : [],
+    crawled =
+      raw?.tool === "seo-supervisor-crawler" ||
+      [...(Array.isArray(raw?.findings) ? raw.findings : []), ...all].some(x => x?.source === "crawler"),
     proven = p =>
       raw?.tool === "seo-supervisor-crawler" ||
       !!p?.source ||
-      Object.hasOwn(RULES, p?.rule) ||
+      (crawled && Object.hasOwn(RULES, p?.rule)) ||
       (typeof p?.detail === "string" && !!p.detail.trim()),
     passed = all.filter(proven),
     unproven = all.filter(p => !proven(p)),

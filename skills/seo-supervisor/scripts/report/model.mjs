@@ -16,20 +16,33 @@ const ruleIdsOf = () =>
       .flatMap(f =>
         [...readFileSync(new URL(`${d}/${f}`, SKILL_DIR), "utf8").matchAll(/^### ([A-Z]+-\d+) ·/gm)].map(m => ({
           id: m[1],
-          core: d === "rules",
+          type: d === "rules" ? null : f.slice(0, -3),
         })),
       ),
   ));
-/** The rules that apply but appear nowhere in passed, findings or notChecked. @param {any} raw */
+// "SHOP-01–SHOP-09" or "SHOP-01 to 09" names every rule in between.
+const idsIn = s =>
+  (s.match(/\b[A-Z]+-\d+(?:\s*(?:–|-|to)\s*(?:[A-Z]+-)?\d+)?/g) || []).flatMap(m => {
+    const [, p, a, b] = /^([A-Z]+)-(\d+)(?:\s*(?:–|-|to)\s*(?:[A-Z]+-)?(\d+))?/.exec(m) || [];
+    if (!b || Number(b) < Number(a) || Number(b) - Number(a) > 50) return [`${p}-${a}`];
+    return Array.from(
+      { length: Number(b) - Number(a) + 1 },
+      (_, i) => `${p}-${String(Number(a) + i).padStart(a.length, "0")}`,
+    );
+  });
+/**
+ * The rules that apply but appear nowhere in passed, findings or notChecked: every rule in rules/, and those of the
+ * site types the audit names in site.siteTypes. @param {any} raw
+ */
 export function unreported(raw) {
+  const arr = v => (Array.isArray(v) ? v : []);
   const said = new Set(
-    [...(raw.passed || []), ...(raw.findings || []), ...(raw.notChecked || [])]
+    [...arr(raw.passed), ...arr(raw.findings), ...arr(raw.notChecked)]
       .flatMap(x => [x?.rule, x?.area].filter(v => typeof v === "string"))
-      .flatMap(s => s.match(/\b[A-Z]+-\d+\b/g) || []),
+      .flatMap(idsIn),
   );
-  const prefix = id => id.replace(/-\d+$/, ""),
-    types = new Set([...said].map(prefix));
-  const apply = ruleIdsOf().filter(r => r.core || types.has(prefix(r.id)));
+  const types = new Set(arr(raw.site?.siteTypes));
+  const apply = ruleIdsOf().filter(r => !r.type || types.has(r.type));
   const ids = apply.filter(r => !said.has(r.id)).map(r => r.id);
   return { ids: ids.sort((a, b) => a.localeCompare(b, "en", { numeric: true })), total: apply.length };
 }

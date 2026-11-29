@@ -84,6 +84,7 @@ const PAGES_AUDIT = {
     rule,
     title: rule,
     category: "URLs & canonicals",
+    source: "crawler",
   })),
 };
 const renderAudit = async (data, extra = []) => {
@@ -130,6 +131,8 @@ test("an open high keeps the band below Excellent, whatever the number", async (
   assert.equal(bandOf(s.value, s.highs)[1], "Good");
   assert.equal(bandOf(s.value)[1], "Excellent", "the number alone");
   assert.equal(bandOf(80, 1)[1], "Good", "only Excellent is held back");
+  const decided = score(buildRules([{ id: "F-1", rule: "R-H", severity: "high", status: "wont-fix" }], rules));
+  assert.equal(decided.highs, 0, "a won't-fix high is decided, so it doesn't hold the band");
 });
 
 // ---------- page scores ----------
@@ -595,6 +598,13 @@ test("a pass the agent judged with no proof doesn't count; a crawler rule's pass
   );
   assert.equal(model.overall.rules, 4, "META-01 and the three proven passes");
   assert.match(md, /TRUST-03 Privacy and terms are linked:\*\* Marked passed with no proof/);
+  // Without the crawl's own output in the audit, a crawler rule's pass needs its proof like any other.
+  const noCrawl = { ...raw, passed: raw.passed.filter(p => p.rule !== "LOCAL-02") };
+  assert.deepEqual(
+    render(noCrawl, { dir: tmp() }).model.passed.map(p => p.rule),
+    ["TRUST-04"],
+    "URL-02 with no crawl in the audit",
+  );
 });
 
 test("a crawl alone says it's crawler checks only, beside its score, in the report, the Markdown and the receipt", async () => {
@@ -613,7 +623,7 @@ test("a crawl alone says it's crawler checks only, beside its score, in the repo
 test("the receipt names the rules an audit never reported, and only a full audit is asked for them", async () => {
   const { render } = await import("../skills/seo-supervisor/scripts/render-report.mjs");
   const raw = mode => ({
-    site: { name: "S", url: "https://s.example" },
+    site: { name: "S", url: "https://s.example", siteTypes: ["local-business"] },
     run: { mode, date: "2026-11-29" },
     findings: [],
     passed: [{ rule: "LOCAL-01", title: "NAP", category: "Local", detail: "src/data/nap.ts" }],
@@ -622,7 +632,7 @@ test("the receipt names the rules an audit never reported, and only a full audit
   const line = render(raw("audit"), { dir: tmp() }).receipt.find(l => l.startsWith("Not reported"));
   assert.ok(line, "listed");
   assert.match(line, /AI-01, AI-02/, "sorted");
-  assert.match(line, /LOCAL-02/, "a site type's rules apply once one of them is reported");
+  assert.match(line, /LOCAL-02/, "the site types site.siteTypes names");
   assert.doesNotMatch(line, /\bSHOP-\d|\bCRAWL-09\b|\bLOCAL-01\b/, "not other site types, nor what was reported");
   assert.ok(!render(raw("review"), { dir: tmp() }).receipt.some(l => l.startsWith("Not reported")), "review");
 });

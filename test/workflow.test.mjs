@@ -186,7 +186,7 @@ test("the settings file next to the audit is the one place: report, score, dashb
   const audit = {
     site: { name: "Example", url: "https://www.example.com" },
     findings: [HSTS, F("title-long", "high", { id: "F-002", rule: "META-02" })],
-    passed: [{ rule: "MAP-01", category: "Sitemaps & robots" }],
+    passed: [{ rule: "MAP-01", category: "Sitemaps & robots", source: "crawler" }],
   };
   writeFileSync(file, JSON.stringify(audit));
   const before = await node([join(SCRIPTS, "render-report.mjs"), file]);
@@ -283,7 +283,7 @@ test("each page's failed Lighthouse accessibility audits show as information, la
     JSON.stringify({
       site: { name: "Example", url: "https://www.example.com" },
       findings: [],
-      passed: [{ rule: "MAP-01", category: "Sitemaps & robots" }],
+      passed: [{ rule: "MAP-01", category: "Sitemaps & robots", source: "crawler" }],
       lighthouse,
     }),
   );
