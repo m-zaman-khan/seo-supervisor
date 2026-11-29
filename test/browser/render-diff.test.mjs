@@ -99,7 +99,12 @@ test(
     const session = await openSession(/** @type {string} */ (browser), `${site.url}/`);
     try {
       const html = await renderPage(/** @type {string} */ (browser), `${site.url}/page/`, {}, session);
-      assert.doesNotMatch(html, /onetrust-consent-sdk/, "the consent block is left out");
+      // The page's own inline script names the block, so scripts are left out before looking for it.
+      assert.doesNotMatch(
+        html.replace(/<script\b[\s\S]*?<\/script>/gi, ""),
+        /onetrust-consent-sdk/,
+        "the consent block is left out",
+      );
       assert.match(html, /class="cookie-recipes"/, "a page about cookies keeps its own content");
       assert.deepEqual(compareRendered(`${raw}</body></html>`, html), [], "nothing to report");
     } finally {

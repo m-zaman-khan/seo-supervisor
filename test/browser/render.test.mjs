@@ -41,9 +41,10 @@ test(
       mkdirSync(join(dir, p), { recursive: true });
       writeFileSync(join(dir, p, "index.html"), html);
     }
-    // The server hangs up on headless Chrome, as a bot blocker might; the crawler itself gets the pages.
+    // The server hangs up on Chrome (its page loads send Sec-Fetch-Dest: document), as a bot blocker might; the crawler
+    // itself gets the pages.
     const site = await serve(dir, {
-      before: req => /HeadlessChrome/.test(req.headers["user-agent"] || "") && (req.socket.destroy(), true),
+      before: req => req.headers["sec-fetch-dest"] === "document" && (req.socket.destroy(), true),
     });
     try {
       await node([
@@ -106,7 +107,7 @@ test(
       // --dump-dom loads pages with headless Chrome's own user agent; the phone and desktop loads set their own.
       const site = await serve(dir, {
         before: req => {
-          if (/HeadlessChrome/.test(req.headers["user-agent"] || "") && req.url.endsWith("/")) rendered.add(req.url);
+          if (req.headers["sec-fetch-dest"] === "document" && req.url.endsWith("/")) rendered.add(req.url);
           return false;
         },
       });
