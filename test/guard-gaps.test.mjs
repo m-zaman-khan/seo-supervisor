@@ -414,3 +414,28 @@ test("the tool's own review and a post's code samples don't trip the noindex rul
   );
   assert.equal(check(edit("content/blog/hide.md", "", "---\nrobots: noindex\n---\nText"))?.decision, "ask");
 });
+
+test("globs, wrapper option values, rimraf and trash, find -delete and piped deletes are read; an API route isn't a page", () => {
+  for (const f of ["app/blog/a/page.tsx", "app/api/hook/route.ts", "content/posts/x.md", "public/robots.txt"]) {
+    mkdirSync(join(dir, f, ".."), { recursive: true });
+    writeFileSync(join(dir, f), "");
+  }
+  for (const c of [
+    "rm -rf content/posts/*",
+    "rm app/blog/*/page.tsx",
+    "rm public/*.txt",
+    "sudo -u www rm public/robots.txt",
+    "env -u FOO rm public/robots.txt",
+    "npx rimraf public/robots.txt",
+    "trash public/robots.txt",
+    "find public -name robots.txt -delete",
+    'find . -name "*.md" -exec rm {} +',
+    "find public -name robots.txt | xargs rm",
+    "Get-ChildItem public/robots.txt | Remove-Item",
+  ])
+    assert.equal(check(bash(c)).decision, "ask", c);
+  assert.equal(check(bash("rm app/api/hook/route.ts")).decision, "allow", "an API route has no page at its address");
+  assert.equal(check(bash("find public -name notes.txt -delete")).decision, "allow");
+  assert.equal(check(bash("sudo -u www ls")).decision, "allow");
+  assert.match(check(bash("git rm --cached -r .")).reason, /moves the whole project, so the pages in it leave/);
+});

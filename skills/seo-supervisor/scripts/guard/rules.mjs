@@ -3,12 +3,12 @@
 // their payloads into { kind: "bash", command } (Bash or PowerShell), { kind: "edit", file, before, after } (whole
 // texts; a new file's before is ""), { kind: "delete", file } (removed or moved) or { kind: "prompt", text }.
 // No network access; the disk is read only to look inside a folder about to be deleted.
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, globSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { hideSecrets } from "../lib/redact.mjs";
 import { allowedBy, groupFor, groupOf, parseRobots } from "../lib/robots.mjs";
 import { modeOf } from "./mode.mjs";
+import { HEX, KEY_HINT, keyPiece, promptHit } from "./prompt.mjs";
 
 const ALLOW = Object.freeze({ decision: "allow" });
 const SCRIPTS = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -73,9 +73,9 @@ const BUILT = /(^|\/)(node_modules|\.git|\.next|\.nuxt|\.svelte-kit|\.astro|dist
 const PAGE_EXT =
   "(?:[cm]?[jt]sx?|mdx?|markdown|vue|svelte|astro|html?|php|erb|liquid|njk|hbs|ejs|twig|pug|jinja|j2|cshtml|tmpl)";
 // Page and route files (a hand-picked list): Next.js app/…/page and route; pages/ or routes/ folders minus pages/api/
-// and _app-style files; Markdown in a content folder; any .html file.
+// and _app-style files (app/…/api/ routes too); Markdown in a content folder; any .html file.
 const PAGE_RES = [
-  new RegExp(`(^|/)app/(.+/)?(page|route)\\.${PAGE_EXT}$`),
+  new RegExp(`(^|/)app/(?!(?:[^/]+/)*api/)(.+/)?(page|route)\\.${PAGE_EXT}$`),
   new RegExp(`(^|/)(pages|routes)/(?!api/)(.+/)?[^_/][^/]*\\.${PAGE_EXT}$`),
   /(^|\/)(content|_posts|posts|blog|articles|docs)\/.+\.(mdx?|markdown|html?)$/,
   /\.html?$/,
@@ -408,7 +408,7 @@ function deleteHit(file, cwd) {
   if (folder ? folderHasPage(full, cwd) : isPageFile(full, cwd))
     return {
       rule: "page-remove",
-      reason: `This removes or moves ${posix(rel(full, cwd))}, so that page leaves its address. Anyone following a link or a Google result to it would get a missing page, unless a 301 redirect sends them on.`,
+      reason: `This removes or moves ${posix(rel(full, cwd)) || "the whole project"}, so ${folder ? "the pages in it leave their addresses" : "that page leaves its address"}. Anyone following a link or a Google result to ${folder ? "one" : "it"} would get a missing page, unless a 301 redirect sends them on.`,
     };
   return null;
 }
@@ -490,6 +490,7 @@ function subcommands(cmd, depth = 0) {
   return out;
 }
 // Also the words that open a { } group or a control-flow body (if, then, do, else), so the command after them is read.
+const VALUED = { sudo: /^-[ugCDhpUrtT]$/, env: /^-[uCS]$/, nice: /^-n$/ };
 const WRAPPERS = new Set([
   "sudo",
   "time",
@@ -514,7 +515,7 @@ const WRAPPERS = new Set([
   "until",
 ]);
 // A rename (Rename-Item and its aliases rni and ren, cmd's rename) moves a page off its address like mv does.
-const DELETE = new Set(["rm", "del", "erase", "rmdir", "rd", "remove-item", "ri", "unlink"]),
+const DELETE = new Set(["rm", "del", "erase", "rmdir", "rd", "remove-item", "ri", "unlink", "rimraf", "trash"]),
   MOVE = new Set(["mv", "move", "move-item", "mi", "rename-item", "rni", "ren", "rename"]);
 const NAMED = /^-(path|literalpath|lp|destination|dest|newname|include|exclude|filter)$/i;
 // Non-option words; a PowerShell -Destination or -NewName value, and mv's -t or --target-directory, come back as dest.
@@ -687,7 +688,6 @@ const OUTSIDE = {
   "schema-check": a =>
     a.includes("--allow-remote") && "This lets the structured data check download pages from other websites.",
 };
-const KEY_HINT = key => `node "${join(SCRIPTS, "connect-keys.mjs")}" set ${key}`;
 // Where --yes could hide in an argument: $X, ${X}, $(…), cmd's %X% (not a %-escape like %E2%) and PowerShell's @splat.
 const VARIABLE = /\$[\w{(]|%(?![0-9a-f]{2})[a-z_]\w*%|^@\w+$/i;
 const SHELL = /^(bash|sh|zsh|dash|ksh)$/;
@@ -794,12 +794,16 @@ function bashHit(command, settings, cwd, dir = cwd, depth = 0) {
   for (let words of subcommands(command)) {
     const from = PIPED.get(words);
     // Wrappers that run the rest: sudo, env and the like; timeout with its options and duration; stdbuf with its modes.
-    for (let w; (w = words[0]?.toLowerCase()) !== undefined;) {
+    for (let w, takes = null; (w = words[0]?.toLowerCase()) !== undefined;) {
       if (w === "timeout" || w === "stdbuf") {
         words = words.slice(1);
         while (words[0]?.startsWith("-")) words = words.slice(/^-[skioe]$/.test(words[0]) ? 2 : 1);
         if (w === "timeout") words = words.slice(1);
-      } else if (/^\w+=/.test(w) || WRAPPERS.has(w) || w.startsWith("-")) words = words.slice(1);
+      } else if (WRAPPERS.has(w)) {
+        takes = VALUED[w] ?? null;
+        words = words.slice(1);
+      } else if (w.startsWith("-")) words = words.slice(takes?.test(w) ? 2 : 1);
+      else if (/^\w+=/.test(w)) words = words.slice(1);
       else break;
     }
     if (!words.length) continue;
@@ -896,7 +900,16 @@ function bashHit(command, settings, cwd, dir = cwd, depth = 0) {
     // Removing or moving files: rm, git rm, del, Remove-Item; mv, git mv, Move-Item (the last word is where it goes).
     let paths = [],
       base = dir;
-    if (DELETE.has(cmd)) paths = positional(words.slice(1)).out;
+    if (DELETE.has(cmd)) {
+      paths = positional(words.slice(1)).out;
+      // Fed from a pipe (Get-ChildItem x | Remove-Item, find … | xargs rm): what the command before it lists.
+      if (!paths.length && from) {
+        const src = nameOf(from[0] ?? "")
+          .replace(/\.exe$/, "")
+          .toLowerCase();
+        paths = src === "find" ? findPaths(from) : positional(from.slice(1)).out;
+      }
+    } else if (cmd === "find" && words.some(w => w === "-delete" || /^-exec(dir)?$/.test(w))) paths = findPaths(words);
     else if (MOVE.has(cmd)) {
       const p = positional(words.slice(1));
       paths = p.dest ? p.out : p.out.slice(0, -1);
@@ -910,45 +923,33 @@ function bashHit(command, settings, cwd, dir = cwd, depth = 0) {
       if (words[i] === "rm") paths = p.out;
       else if (words[i] === "mv") paths = p.out.slice(0, -1);
     }
-    for (const f of paths) {
-      const hit = deleteHit(shellPath(base, f), cwd);
+    for (const f of paths.flatMap(p => expand(base, p))) {
+      const hit = deleteHit(f, cwd);
       if (hit) return hit;
     }
   }
   return null;
 }
-
-// ---------- prompts ----------
-// redact.mjs's token patterns, tried on each piece between spaces, quotes, brackets and = ? & # ; @, so a key is found
-// inside other text while the patterns that need those characters never fire: "a Bearer token" or ?key=blue in a
-// message isn't a key. Its sk- pattern skips a key right after / or a letter, so /blog/sk-guide-… isn't one either.
-/** @type {[RegExp, string][]} */
-const SERVICE_BY_PREFIX = [
-  [/^sk-ant-/, ""],
-  [/^sk-/, "openai"],
-  [/^pplx-/, "perplexity"],
-  [/^phx_/, "posthog"],
-  [/^AIza/, "googleplaces"],
-];
-const keyPiece = text => text.split(/[\s"'`()<>{}[\],=?&#;@|]+/).find(p => p.length > 15 && hideSecrets(p) !== p);
-// A bare 32-character hex key (Bing, Matomo) has no prefix, and commit hashes and MD5s look the same, so in a message
-// it counts only within 20 characters of a key word (a heuristic); in a connect-keys set command, anywhere.
-const HEX = /(?<![0-9a-z])[0-9a-f]{32}(?![0-9a-z])/i,
-  HEX_KEY = new RegExp(`\\b(key|api|token|secret|bing|matomo|password|auth)\\w{0,20}[^]{0,20}?${HEX.source}`, "i");
-function promptHit(text) {
-  const piece = keyPiece(text),
-    hex = piece ? null : HEX_KEY.exec(text);
-  if (!piece && !hex) return null;
-  const found = !piece
-    ? `a 32-character code after "${hex[1]}"`
-    : `it starts "${piece.match(/(?:sk-|pplx-|phx_|AIza|gh[pousr]_|github_pat_|xox|ya29|GOCSPX|eyJ|AKIA|ASIA|[sr]k_)[\w-]{0,4}/)?.[0] || piece.slice(0, 4)}…"`;
-  const service = piece
-    ? SERVICE_BY_PREFIX.find(([re]) => re.test(piece.replace(/^.*?(?=sk-|pplx-|phx_|AIza)/, "")))?.[1]
-    : /bing|matomo/i.exec(hex[0])?.[0].toLowerCase();
-  return {
-    rule: "key",
-    reason: `Your message looks like it holds an API key (${found}), so the SEO Supervisor guard stopped it before the AI saw it. Keys in chat stay in the conversation's history. To save a key for SEO Supervisor, run ${KEY_HINT(service || "<service>")} in your own terminal: it asks for the key and hides it as you type. Then send your message again without the key. The message may still be in this computer's prompt history, so if that matters, replace the key.`,
-  };
+// A glob is read as the files it matches now (rm app/blog/*); with none, as written.
+function expand(base, p) {
+  const full = shellPath(base, p);
+  if (!/[*?[]/.test(p)) return [full];
+  let hits = [];
+  try {
+    hits = globSync(posix(p), { cwd: base })
+      .slice(0, 500)
+      .map(h => resolve(base, h));
+  } catch {}
+  return hits.length ? hits : [full];
+}
+// find <folders> [-name pattern]: each folder, or each -name match under it.
+function findPaths(words) {
+  const args = words.slice(1),
+    at = args.findIndex(a => a.startsWith("-") || a === "(" || a === "!"),
+    roots = (at < 0 ? args : args.slice(0, at)).filter(Boolean),
+    names = args.flatMap((a, i) => (/^-i?name$/.test(a) && args[i + 1] ? [args[i + 1]] : []));
+  const from = roots.length ? roots : ["."];
+  return names.length ? from.flatMap(r => names.map(n => `${r.replace(/\/$/, "")}/**/${n}`)) : from;
 }
 
 // ---------- the Stop note's test ----------
