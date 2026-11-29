@@ -38,6 +38,15 @@ The skill itself. Agents copy it as one folder.
     - `guard/adapters/` translates each agent's hook format.
     - `guard.mjs` is what the hooks run.
   - **`keys/` and `google/`:** the optional connections (Search Console, Analytics, Bing and others).
+    - `keys/` has one module per service, and `connect-keys.mjs` is their command line.
+    - `google.mjs` is the Google command line and the order of a fetch. `google/` holds the parts:
+      - `session.mjs`: the saved sign-in and its calls;
+      - `connect.mjs`: sign-in, status and submit-sitemap;
+      - `search-console.mjs`: Search Console paging and periods;
+      - `search-reads.mjs`: the Search Console reads;
+      - `inspection.mjs`: URL Inspection;
+      - `analytics.mjs`: the GA4 reads;
+      - `findings.mjs`: the findings.
   - **`lib/`:** shared helpers: arguments, HTTP, the private-address guard, HTML reading and findings.
   - **The other top-level scripts** are single tools: the content scan, the schema check, the log scan, comparing two audits, and so on. Each prints its usage with `--help`.
 - **`examples/`:** a sample audit and its rendered report, plus opt-in hook examples.

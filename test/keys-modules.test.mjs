@@ -91,12 +91,21 @@ test("change-check.mjs and deploy-check.mjs reach Search Console without the sig
     );
 });
 
-test("keys/ and google/ hold no check names or rule IDs, which only scripts/ and scripts/checks/ are read for", () => {
-  // lib/score.mjs knownChecks() and the rule-ID test in manifest.test.mjs scan those two folders, so a finding built in
-  // keys/ or google/ would read as unknown in settings.json. Findings stay in connect-keys.mjs and google.mjs.
-  for (const dir of ["keys", "google"])
-    for (const f of readdirSync(join(SCRIPTS, dir))) {
-      const text = readFileSync(join(SCRIPTS, dir, f), "utf8");
-      assert.doesNotMatch(text, /\bcheck: "|\bfinding\("|"[A-Z]+-\d{2}"/, `${dir}/${f}`);
-    }
+test("keys/ holds no check names or rule IDs, and every finding google/ writes is one knownChecks() reads", async () => {
+  // lib/score.mjs knownChecks() and the rule-ID test in manifest.test.mjs scan scripts/, checks/, crawl/ and google/, so
+  // a finding built in keys/ would read as unknown in settings.json.
+  for (const f of readdirSync(join(SCRIPTS, "keys"))) {
+    const text = readFileSync(join(SCRIPTS, "keys", f), "utf8");
+    assert.doesNotMatch(text, /\bcheck: "|\bfinding\("|"[A-Z]+-\d{2}"/, `keys/${f}`);
+  }
+  const { knownChecks } = await import("../skills/seo-supervisor/scripts/lib/score.mjs");
+  const known = knownChecks(),
+    written = readdirSync(join(SCRIPTS, "google")).flatMap(f =>
+      [...readFileSync(join(SCRIPTS, "google", f), "utf8").matchAll(/\bfinding\(\s*"([a-z0-9-]+)"/g)].map(m => m[1]),
+    );
+  assert.ok(written.includes("search-pages-fell"), written.join(", "));
+  assert.deepEqual(
+    written.filter(id => !known.has(id)),
+    [],
+  );
 });
