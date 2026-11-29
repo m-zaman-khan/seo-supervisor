@@ -2,6 +2,7 @@
 // Reads one crawled page into the record the checks use. site.toCrawl and site.sitemapHreflang are functions because
 // the public origin can change mid-crawl.
 import {
+  blankComments,
   CLIENT_ROUTER,
   NOSPACE_RUN,
   attrs,
@@ -127,6 +128,9 @@ export function ownWordsOf(mainCount, mainHtml, body) {
 // xRobotsLines: the X-Robots-Tag lines kept apart, when crawlOne (crawl/queue.mjs) read them raw.
 export function analyze(url, html, headers, xRobotsLines, site) {
   const { start: START, startOrigin: START_ORIGIN, banned: BANNED, verify: VERIFY, toCrawl, sitemapHreflang } = site;
+  // Google ignores comments: blanked (same length) for every read but the secret and AI-text scans, which read raw.
+  const raw = html;
+  html = blankComments(html);
   const headEnd = html.search(/<\/head>/i);
   const head = headEnd > 0 ? html.slice(0, headEnd) : html;
   const headStop = headEndOf(html); // where Google stops reading the head
@@ -769,7 +773,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
   // Inputs for checks/hygiene.mjs. A secret key leaves analyze only as its type and first characters; its words are
   // kept just to scrub them from the words file.
   {
-    const keys = secretsIn(html),
+    const keys = secretsIn(raw),
       navHrefs = [...body.matchAll(/<nav\b[\s\S]*?<\/nav>/gi)].flatMap(m => tagsOf(m[0], "a").map(a => a.href));
     // An own-site link's crawl URL and whether it's a PDF, memoized; null off the site.
     const owned = new Map(),
@@ -793,7 +797,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
       keys: keys.map(k => `${k.label} (${k.shown})`),
       scrub: keys.flatMap(k => pickMainWords(k.raw)),
       hidden: hiddenLinks(body),
-      ai: aiInstructions(html),
+      ai: aiInstructions(raw),
       dev: localAddresses(html, resolve),
       preview: previewAddresses(html, resolve),
       app: appPromo(html),

@@ -554,3 +554,21 @@ test("outbound links: private and local addresses are refused, also after a redi
     await other.close();
   }
 });
+
+test("commented-out tags are ignored as Google ignores them: no noindex, no staging canonical, no old title", () => {
+  const html =
+    `<!doctype html><html lang="en"><head><meta charset="utf-8">` +
+    `<!-- <meta name="robots" content="noindex, nofollow"> -->` +
+    `<!-- <link rel="canonical" href="https://staging.site.example/"> --><link rel="canonical" href="https://site.example/">` +
+    `<!-- <title>Old title</title> --><title>Plumbers in Leeds</title></head><body><h1>Plumbers</h1></body></html>`;
+  const rec = analyze("https://site.example/", html, new Headers({ "content-type": "text/html" }), null, {
+    start: new URL("https://site.example/"),
+    startOrigin: "https://site.example",
+    toCrawl: x => x,
+    sitemapHreflang: () => [],
+  });
+  assert.equal(rec.noindex, false, "the commented robots tag");
+  assert.equal(rec.nofollow, false);
+  assert.deepEqual(rec.canonicals, ["https://site.example/"], "only the live canonical");
+  assert.equal(rec.title, "Plumbers in Leeds");
+});

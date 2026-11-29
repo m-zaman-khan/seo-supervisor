@@ -78,6 +78,8 @@ export function headEndOf(html) {
   }
   return { at: -1, by: null };
 }
+/** HTML comments blanked to spaces of the same length: Google ignores them, and byte positions stay true. */
+export const blankComments = html => html.replace(/<!--[\s\S]*?-->/g, c => " ".repeat(c.length));
 export const tagsOf = (html, name) => [...html.matchAll(new RegExp(`<${name}\\b[^>]*>`, "gi"))].map(m => attrs(m[0]));
 /** A meta refresh's content as { delay, url }, url null for a reload, or null when it doesn't parse. The delay is in
  * whole seconds: browsers drop the fraction.

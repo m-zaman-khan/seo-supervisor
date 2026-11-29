@@ -1,6 +1,6 @@
 // @ts-check
 // The light read of a page fetched again, and the robots-tag rules it shares with analyze() in page.mjs.
-import { headEndOf, stripNonContent, tagsOf, textOf, wordsOf } from "../lib/html.mjs";
+import { blankComments, headEndOf, stripNonContent, tagsOf, textOf, wordsOf } from "../lib/html.mjs";
 import { urlOr } from "./fetch.mjs";
 import { canonicalsOf, relIs } from "./canonical.mjs";
 import { VALUED } from "../checks/agents.mjs";
@@ -33,6 +33,7 @@ export const LANG_ATTR = /<html\b[^>]*\blang\s*=\s*["']?([\w-]+)/i;
 // A light read for pages fetched again (the bot comparisons, hreflang return links), each field read as analyze()
 // reads it.
 export function readLight(html, url, headers = new Headers()) {
+  html = blankComments(html); // as analyze() reads it: Google ignores comments
   const headEnd = html.search(/<\/head>/i),
     head = headEnd > 0 ? html.slice(0, headEnd) : html,
     googleHead = headEndOf(html).at;
