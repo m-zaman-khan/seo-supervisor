@@ -74,3 +74,17 @@ test("batch file names: a non-ASCII slug isn't home.png, and names that differ o
     /two pages would both write/,
   );
 });
+
+test("an image already at the path is kept unless --replace, before any browser is needed", async () => {
+  const dir = tmp(),
+    out = join(dir, "home.png");
+  writeFileSync(out, "designed");
+  await assert.rejects(
+    node([CLI, "--title", "Home", "--out", out]),
+    e => e.code === 2 && /already exists\. Pass --replace/.test(e.stderr),
+  );
+  writeFileSync(join(dir, "pages.json"), JSON.stringify([{ slug: "/", title: "Home" }]));
+  const { stdout } = await node([CLI, "--pages", join(dir, "pages.json"), "--out-dir", dir]);
+  assert.match(stdout, /every card is already there, so none was written \(1 kept\)/);
+  assert.equal(readFileSync(out, "utf8"), "designed");
+});

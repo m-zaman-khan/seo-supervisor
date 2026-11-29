@@ -132,3 +132,14 @@ test("enforces Google's limits: 2,048-character URLs, 100,000 lines and 2 MB", a
     /2 MB/,
   );
 });
+
+test("won't write over a disavow file it wasn't given as --existing, since an upload replaces the whole list", async () => {
+  const files = { "disavow.txt": "domain:old-spam.example\n" };
+  await refused(
+    ["--domains", "new-spam.example"],
+    files,
+    /already exists\. If it's the list in Search Console, pass it as --existing/,
+  );
+  const { out } = await disavow(["--domains", "new-spam.example", "--existing", "disavow.txt"], files);
+  assert.match(out, /^domain:old-spam\.example\n[\s\S]*domain:new-spam\.example\n$/);
+});

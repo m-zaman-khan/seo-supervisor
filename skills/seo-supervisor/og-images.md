@@ -75,6 +75,7 @@ node <skill-dir>/scripts/og-card.mjs --pages seo-audit/og-pages.json --brand "Ex
 - Ask the owner where the images go (usually `public/og/`) before writing them. Then point each page's `og:image` at its file.
 - With no Chrome or Edge, it exits with code 2. `CHROME_PATH` picks a browser.
 - It checks every image is exactly 1200×630 and writes nothing when it isn't.
+- An image already at the path is kept: one card stops, and many skip those pages and say how many were kept. `--replace` writes over them, only once the owner says the old ones can go.
 
 ## AI images
 

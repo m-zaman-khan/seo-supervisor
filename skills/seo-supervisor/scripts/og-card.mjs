@@ -192,12 +192,14 @@ Makes 1200x630 share images on this computer with the installed Chrome or Edge
   --accent <#hex>         the colour of the bar and bottom edge (default #2459c9)
   --background <#hex>     the background colour (default #0b1220)
   --logo <file>           a .svg, .png, .jpg or .webp beside the brand name
+  --replace               write over an image already at that path (kept otherwise)
   --help, -h              show this help`;
 
 if (isMain(import.meta.url))
   await runMain(async () => {
     const args = parseArgs(process.argv.slice(2), {
       flags: ["title", "subtitle", "brand", "accent", "background", "logo", "out", "pages", "out-dir"],
+      booleans: ["replace"],
       positionals: 0,
       usage: USAGE,
     });
@@ -247,6 +249,17 @@ if (isMain(import.meta.url))
         seen.add(out.toLowerCase());
       }
     }
+    // An image already there may be a designed one: it's kept unless --replace says otherwise.
+    const kept = args.replace ? [] : jobs.filter(([, out]) => existsSync(out)).map(([, out]) => out);
+    if (single && kept.length)
+      fail(`og-card: ${kept[0]} already exists. Pass --replace to write over it, or pick another --out.`);
+    jobs = jobs.filter(([, out]) => !kept.includes(out));
+    if (!jobs.length) {
+      console.log(
+        `og-card: every card is already there, so none was written (${kept.length} kept). --replace writes over them.`,
+      );
+      return;
+    }
     try {
       for (const [opts] of jobs) cardHtml(opts);
     } catch (e) {
@@ -268,6 +281,6 @@ if (isMain(import.meta.url))
     console.log(
       single
         ? `og-card: wrote ${jobs[0][1]} (${W}x${H})`
-        : `og-card: wrote ${jobs.length} card(s) (${W}x${H}) to ${resolve(args["out-dir"])}`,
+        : `og-card: wrote ${jobs.length} card(s) (${W}x${H}) to ${resolve(args["out-dir"])}${kept.length ? `, kept the ${kept.length} already there (--replace writes over them)` : ""}`,
     );
   });
