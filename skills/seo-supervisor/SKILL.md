@@ -60,7 +60,7 @@ If the request matches none of these, run **audit**. Finish an audit by offering
 ### 1. Understand the project
 
 - **Framework:** read the matching file in `frameworks/` (`nextjs.md`, `rails.md`, `spa.md`). Other stacks: apply the rules directly.
-- **Site type(s):** read each matching file in `site-types/`: `tools.md`, `local-business.md`, `content.md`, `services.md`, `ecommerce.md`.
+- **Site type(s):** pick each that fits: `tools`, `local-business`, `content`, `services`, `ecommerce`. Their rules (`site-types/`) come in with the rule digest in step 3.
 - **SEO profile:** look for `docs/seo-profile.md` (or the project's docs folder). If missing, draft one from `profile-template.md` by reading routes, layouts and content data, and save it as `seo-audit/seo-profile.draft.md`. Put every guess you made in the report as a decision. It moves to `docs/` only in fix mode, or in setup mode once the plan is approved. `examples/security-tools-profile.md` shows a finished one.
 - **Launch state: check the real domain, don't infer it from local env.** Local `.env` values tell you how your build behaves, not what production serves. Find the public origin (profile, env files, README, deploy config) and fetch its `robots.txt`, `sitemap.xml` and the home page headers and robots meta with a few GET requests. Record one of three states:
   - **Not live:** DNS fails, or the domain shows a placeholder.
@@ -188,7 +188,7 @@ Merge its `traffic` and `period` into `seo-audit.json` as `traffic` and `traffic
 
 ### 3. Inspect the code
 
-Work through `rules/` in order, then the site-type files. For every rule, find the code that implements it and record pass or fail with `file:line`; rules that don't apply go in `notChecked` with the reason. Every rule that applies ends in `passed`, `findings` or `notChecked`: the renderer's receipt names any it can't find, and a pass with no `file:line` (or the crawler's `source`) doesn't count. Run the project's own SEO validators if it has them. If your agent runs subagents, inspect the rule files in parallel subagents while the crawl runs, then merge their findings yourself.
+Make the audit's rule file, then work through it in order: `node <skill-dir>/scripts/rules-digest.mjs --crawl seo-audit/seo-crawl.json --site-types tools,content --out seo-audit/rules.md` (without a crawl, leave out `--crawl`). It holds every rule from `rules/` and the site types given, but leaves out the notes on crawler checks that found nothing in this crawl and the detail of rules the crawl passed and checks in full, so it's about a third smaller than the files read whole. Each heading names its file and line, for the full text when a finding needs it. For every rule, find the code that implements it and record pass or fail with `file:line`; rules that don't apply go in `notChecked` with the reason. Every rule that applies ends in `passed`, `findings` or `notChecked`: the renderer's receipt names any it can't find, and a pass with no `file:line` (or the crawler's `source`) doesn't count. Run the project's own SEO validators if it has them. If your agent runs subagents, split the digest by rule file (each starts with an `<!-- rules/… -->` line) across parallel subagents, then merge their findings yourself.
 
 Most big problems live in the **content layer**: publish flags nobody checks, city- or product-swapped copy, reused FAQs, missing local proof, unconfirmed claims. The crawler only sees rendered pages, so scan the data too:
 
@@ -262,7 +262,7 @@ In chat, give: the score and band, and while blockers are open, the score fixing
 
 ### 5. Fix (fix mode only)
 
-1. Start from the latest `seo-audit.json`. Work blocker → high → medium → low, or only the IDs the user picked. Within each severity, pages with more Search Console clicks (`traffic`) go first. If the connections (step 2) haven't been offered on this project yet, offer them once before you re-audit.
+1. Start from the latest `seo-audit.json`, and read only the rules you'll fix: `node <skill-dir>/scripts/rules-digest.mjs --rules <their rule IDs> --out seo-audit/rules-fix.md`. Work blocker → high → medium → low, or only the IDs the user picked. Within each severity, pages with more Search Console clicks (`traffic`) go first. If the connections (step 2) haven't been offered on this project yet, offer them once before you re-audit.
 2. Fix the cause once, in the shared place: metadata helper, layout, sitemap generator, link helper, content data. Not page by page. Before a fix changes the title or H1 of a page in Search Console's top 3 for a search, warn the owner as "Defend the top 3" in `rewrite.md` says, and wait for their yes. Copy-ready code is in `frameworks/*.md` and `examples/snippets.md`.
 3. **Never do these without the owner's go-ahead in this conversation:**
    - editing or publishing content in a CMS or content database (Sanity, WordPress, Contentful, Shopify, Strapi and the like)
@@ -303,7 +303,7 @@ In chat, give: the score and band, and while blockers are open, the score fixing
 
 ### 6. Review mode
 
-List the changed routes, templates and content. Apply only the rules they touch. Crawl the changed pages if the site runs, with `--out seo-audit/review-crawl.json` so the branch's crawl stays out of the history. When there's an earlier crawl (a committed one, or the latest in `seo-audit/history/`), run `seo-diff.mjs` from it to the branch's crawl and include its regressions. When the change touches JSON-LD or a template that builds it, run `schema-check.mjs` on the built page or the running server's URL (fix step 8). Report regressions and new problems, nothing else.
+List the changed routes, templates and content. Apply only the rules they touch, read with `rules-digest.mjs --rules <IDs> --out seo-audit/rules-review.md`. Crawl the changed pages if the site runs, with `--out seo-audit/review-crawl.json` so the branch's crawl stays out of the history. When there's an earlier crawl (a committed one, or the latest in `seo-audit/history/`), run `seo-diff.mjs` from it to the branch's crawl and include its regressions. When the change touches JSON-LD or a template that builds it, run `schema-check.mjs` on the built page or the running server's URL (fix step 8). Report regressions and new problems, nothing else.
 
 In Claude Code, the plugin shows a one-time note suggesting `/seo-review` at the end of a session that changed SEO files and ran no review.
 

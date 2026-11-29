@@ -9,7 +9,7 @@ SEO Supervisor is a skill for coding agents: Markdown instructions the agent fol
 An audit has three steps:
 
 1. **Crawl.** `scripts/seo-crawl.mjs` fetches the site (a local dev server by default), reads each page and runs the checks. It writes `seo-audit/seo-crawl.json`, holding the pages, findings, passed rules and notes.
-2. **Judge.** The agent follows `SKILL.md` and the rule files to review what a crawler can't decide: the code behind each finding, content quality, and choices only the site owner can make.
+2. **Judge.** The agent follows `SKILL.md` and the rule files, read as one digest of the rules that apply (`scripts/rules-digest.mjs`), to review what a crawler can't decide: the code behind each finding, content quality, and choices only the site owner can make.
 3. **Report.** `scripts/render-report.mjs` turns the audit into one offline HTML file, plus a Markdown copy, in `seo-audit/`.
 
 The fix, review, launch and other modes reuse the same crawl and report.
