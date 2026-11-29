@@ -8,7 +8,7 @@ Not ready: two blockers hold the score down, the 80 town pages that only swap th
 
 2 open blockers hold the score at 49 until fixed.
 
-**Fix the 2 blockers and the score rises to 89/100 (Good).** The 2 fixes from this run earned **4** points. You'll see them once the blockers are fixed. F-001 needs you: the agent won't change it without your go-ahead.
+**Fix the 2 blockers and the score rises to 88/100 (Good).** The 2 fixes from this run earned **4** points. You'll see them once the blockers are fixed. F-001 needs you: the agent won't change it without your go-ahead.
 
 ## Fix first
 
@@ -33,9 +33,9 @@ All 5 are under Decisions needed, below.
 | Area | Score | Open findings | Top issue |
 | --- | ---: | ---: | --- |
 | Crawling & indexing | 50 | 1 | The home page is noindex |
+| Trust & security | 55 | 2 | HSTS max-age is one day |
 | Local business | 59 | 1 | 80 town pages differ only by the town name |
 | Performance | 65 | 1 | The combi-boiler page fails Core Web Vitals (LCP 4.6 s) |
-| Trust & security | 70 | 2 | HSTS max-age is one day |
 | Accessibility | 80 | 1 | The booking form's date field has no label |
 | AI search | 80 | 1 | robots.txt blocks OAI-SearchBot and PerplexityBot |
 | Images & media | 80 | 1 | Gallery images use “image1.jpg”-style names and empty alt text |
@@ -49,9 +49,9 @@ All 5 are under Decisions needed, below.
 | Sitemaps & robots | 100 | 0 | All checks pass |
 | URLs & canonicals | 100 | 0 | All checks pass |
 
-Checked 1,240 pages against 34 rules · 3 checks couldn't run: see Limits of this audit, below.
+Checked 1,240 pages against 33 rules · 4 checks couldn't run: see Limits of this audit, below.
 
-Open: 12 (2 blocker, 2 high, 1 decision, 3 medium, 4 low) · Fixed: 2 · Rules passing: 22 of 34
+Open: 12 (2 blocker, 2 high, 1 decision, 3 medium, 4 low) · Fixed: 2 · Rules passing: 21 of 33
 
 Clicks from Google: 1,240 (last 3 months) · Core Web Vitals (real visitors, mobile): pass
 
@@ -1353,7 +1353,7 @@ Change check, 3 pages changed on 1 Oct 2026, 28 days before and after: Google Se
 ## Passed checks
 
 - **REND-01** Content is in the server HTML, not only in JavaScript (src/app/\[slug\]/page.tsx is a server component)
-- **REND-02** Collapsed content stays in the HTML
+- **REND-02** Collapsed content stays in the HTML (src/components/Tabs.tsx renders every panel into the HTML)
 - **CONTENT-02** Heading levels are not skipped
 - **CONTENT-05** No thin pages
 - **SCHEMA-01** JSON-LD parses without errors
@@ -1364,20 +1364,20 @@ Change check, 3 pages changed on 1 Oct 2026, 28 days before and after: Google Se
 - **MAP-05** robots.txt answers 200 and names the sitemap
 - **CRAWL-07** No internal links to broken pages
 - **LINK-01** Every page is within 3 clicks of the home page
-- **LOCAL-01** Name, address & phone match across the site
-- **LOCAL-06** The address is in the LocalBusiness schema
+- **LOCAL-01** Name, address & phone match across the site (src/data/locations.ts gives each branch its own page)
+- **LOCAL-06** The address is in the LocalBusiness schema (src/lib/schema.ts builds LocalBusiness per branch)
 - **PERF-03** The first image is not lazy-loaded on most templates
 - **META-03** Every page has a meta description
 - **AI-01** An llms.txt is not required and none is served
-- **TRUST-03** Privacy and terms pages are linked from every page
-- **SHOP-01** Products have price and availability
-- **SVC-01** Each service has its own page
+- **SHOP-01** Products have price and availability (src/app/shop/\[slug\]/page.tsx reads price and stock live)
+- **SVC-01** Each service has its own page (src/app/services/\[slug\]/page.tsx: one page per service)
 
 ## Limits of this audit
 
 - **Core Web Vitals for the town pages:** Too few Chrome visits for field data; the lab numbers are on the Overview.
 - **SHOP-05:** Merchant Center feed: no access to the account.
 - **CDN/WAF behaviour toward search & AI crawlers:** Can't be seen from a crawl; check after launch with **URL Inspection**.
+- **TRUST-03 Privacy and terms pages are linked from every page:** Marked passed with no proof (a file:line, or the script that checked it), so it doesn't count toward the score.
 - Crawled `https://www.example.com` with `--outside --lighthouse all`, stopped at 1,240 pages (--max).
 - F-010 is won't fix: the owner has no review system yet, so there are no real ratings to mark up (accepted in the SEO profile).
 - Matomo & PostHog numbers cover 22 Aug to 19 Nov 2026; Clarity's cover the 3 days before 20 Nov.

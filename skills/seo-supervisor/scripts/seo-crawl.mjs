@@ -893,7 +893,7 @@ const failedRules = new Set(out.map(f => f.rule));
 const passed = [...evaluated]
   .filter(r => !failedRules.has(r))
   .sort()
-  .map(r => ({ rule: r, title: RULES[r][0], category: RULES[r][1] }));
+  .map(r => ({ rule: r, title: RULES[r][0], category: RULES[r][1], source: "crawler" }));
 // Every note and every notChecked reason, whichever check wrote it and whenever, through one scrub.
 const scrubText = s => redact(maskKeys(hideSent(String(s))));
 const noteList = notes.map(scrubText);

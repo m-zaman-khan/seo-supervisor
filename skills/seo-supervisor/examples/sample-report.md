@@ -336,7 +336,7 @@ Compared with the crawl of 3 Nov 2026.
 ## Passed checks
 
 - **REND-01** Content is in the server HTML, not only in JavaScript (src/app/tools/\[slug\]/page.tsx is a server component)
-- **REND-02** Collapsed content stays in the HTML
+- **REND-02** Collapsed content stays in the HTML (src/components/Accordion.tsx renders every answer into the HTML)
 - **CONTENT-01** Exactly one H1 per page
 - **CONTENT-02** Heading levels are not skipped
 - **SCHEMA-01** JSON-LD parses without errors

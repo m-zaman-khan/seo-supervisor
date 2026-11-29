@@ -235,22 +235,26 @@
     {
       "rule": "REND-02",
       "title": "Collapsed content stays in the HTML",
-      "category": "Rendering"
+      "category": "Rendering",
+      "detail": "src/components/Accordion.tsx renders every answer into the HTML"
     },
     {
       "rule": "CONTENT-01",
       "title": "Exactly one H1 per page",
-      "category": "Headings & content"
+      "category": "Headings & content",
+      "source": "crawler"
     },
     {
       "rule": "CONTENT-02",
       "title": "Heading levels are not skipped",
-      "category": "Headings & content"
+      "category": "Headings & content",
+      "source": "crawler"
     },
     {
       "rule": "SCHEMA-01",
       "title": "JSON-LD parses without errors",
-      "category": "Structured data"
+      "category": "Structured data",
+      "source": "crawler"
     },
     {
       "rule": "SCHEMA-02",
@@ -261,22 +265,26 @@
     {
       "rule": "SCHEMA-04",
       "title": "Schema matches what the page visibly shows",
-      "category": "Structured data"
+      "category": "Structured data",
+      "source": "crawler"
     },
     {
       "rule": "URL-02",
       "title": "One trailing-slash style, the other variant redirects",
-      "category": "URLs & canonicals"
+      "category": "URLs & canonicals",
+      "source": "crawler"
     },
     {
       "rule": "CRAWL-07",
       "title": "No internal links to broken pages",
-      "category": "Crawling & indexing"
+      "category": "Crawling & indexing",
+      "source": "crawler"
     },
     {
       "rule": "LINK-02",
       "title": "No orphan pages",
-      "category": "Internal linking"
+      "category": "Internal linking",
+      "source": "crawler"
     },
     {
       "rule": "TOOL-06",
@@ -287,7 +295,8 @@
     {
       "rule": "PERF-03",
       "title": "The first image is not lazy-loaded",
-      "category": "Performance"
+      "category": "Performance",
+      "source": "crawler"
     }
   ],
   "notChecked": [

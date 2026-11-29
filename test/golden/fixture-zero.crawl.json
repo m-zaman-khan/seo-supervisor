@@ -595,187 +595,224 @@
     {
       "rule": "AI-01",
       "title": "Key pages are eligible to be used in AI answers",
-      "category": "AI search"
+      "category": "AI search",
+      "source": "crawler"
     },
     {
       "rule": "AI-03",
       "title": "Bing/Copilot preferences use the new directives",
-      "category": "AI search"
+      "category": "AI search",
+      "source": "crawler"
     },
     {
       "rule": "CONTENT-02",
       "title": "Heading levels are never skipped",
-      "category": "Headings & content"
+      "category": "Headings & content",
+      "source": "crawler"
     },
     {
       "rule": "CONTENT-08",
       "title": "Images have alt text",
-      "category": "Headings & content"
+      "category": "Headings & content",
+      "source": "crawler"
     },
     {
       "rule": "CONTENT-09",
       "title": "No placeholder, test or broken text on live pages",
-      "category": "Headings & content"
+      "category": "Headings & content",
+      "source": "crawler"
     },
     {
       "rule": "CRAWL-01",
       "title": "robots.txt lets search engines crawl the site",
-      "category": "Crawling & indexing"
+      "category": "Crawling & indexing",
+      "source": "crawler"
     },
     {
       "rule": "CRAWL-02",
       "title": "Pages meant to rank are not set to noindex",
-      "category": "Crawling & indexing"
+      "category": "Crawling & indexing",
+      "source": "crawler"
     },
     {
       "rule": "CRAWL-05",
       "title": "Correct status codes, and no soft 404s",
-      "category": "Crawling & indexing"
+      "category": "Crawling & indexing",
+      "source": "crawler"
     },
     {
       "rule": "CRAWL-06",
       "title": "Sitemap URLs return 200",
-      "category": "Crawling & indexing"
+      "category": "Crawling & indexing",
+      "source": "crawler"
     },
     {
       "rule": "CRAWL-07",
       "title": "No internal links to broken pages",
-      "category": "Crawling & indexing"
+      "category": "Crawling & indexing",
+      "source": "crawler"
     },
     {
       "rule": "CRAWL-08",
       "title": "Redirects take one hop, and internal links skip them",
-      "category": "Crawling & indexing"
+      "category": "Crawling & indexing",
+      "source": "crawler"
     },
     {
       "rule": "LINK-01",
       "title": "Hubs exist, and every page is within three clicks of home",
-      "category": "Internal linking"
+      "category": "Internal linking",
+      "source": "crawler"
     },
     {
       "rule": "LINK-02",
       "title": "No orphan pages",
-      "category": "Internal linking"
+      "category": "Internal linking",
+      "source": "crawler"
     },
     {
       "rule": "LINK-05",
       "title": "Anchor text says what the target is",
-      "category": "Internal linking"
+      "category": "Internal linking",
+      "source": "crawler"
     },
     {
       "rule": "LINK-06",
       "title": "Link blocks stay focused",
-      "category": "Internal linking"
+      "category": "Internal linking",
+      "source": "crawler"
     },
     {
       "rule": "MAP-02",
       "title": "The sitemap lists only canonical, indexable URLs on the production host",
-      "category": "Sitemaps & robots"
+      "category": "Sitemaps & robots",
+      "source": "crawler"
     },
     {
       "rule": "MAP-03",
       "title": "Every indexable page is in the sitemap",
-      "category": "Sitemaps & robots"
+      "category": "Sitemaps & robots",
+      "source": "crawler"
     },
     {
       "rule": "MAP-04",
       "title": "lastmod dates are real",
-      "category": "Sitemaps & robots"
+      "category": "Sitemaps & robots",
+      "source": "crawler"
     },
     {
       "rule": "MAP-05",
       "title": "robots.txt blocks only junk, and never CSS or JS",
-      "category": "Sitemaps & robots"
+      "category": "Sitemaps & robots",
+      "source": "crawler"
     },
     {
       "rule": "MAP-06",
       "title": "The AI crawler policy is a deliberate, written decision",
-      "category": "Sitemaps & robots"
+      "category": "Sitemaps & robots",
+      "source": "crawler"
     },
     {
       "rule": "META-05",
       "title": "The page language is declared",
-      "category": "Metadata"
+      "category": "Metadata",
+      "source": "crawler"
     },
     {
       "rule": "META-06",
       "title": "Robots meta depends on page type, using the object form",
-      "category": "Metadata"
+      "category": "Metadata",
+      "source": "crawler"
     },
     {
       "rule": "META-08",
       "title": "hreflang only when there are real language or region versions",
-      "category": "Metadata"
+      "category": "Metadata",
+      "source": "crawler"
     },
     {
       "rule": "PERF-03",
       "title": "The LCP element loads first",
-      "category": "Performance"
+      "category": "Performance",
+      "source": "crawler"
     },
     {
       "rule": "PERF-04",
       "title": "Layout doesn't jump",
-      "category": "Performance"
+      "category": "Performance",
+      "source": "crawler"
     },
     {
       "rule": "PERF-06",
       "title": "Documents and third parties stay light",
-      "category": "Performance"
+      "category": "Performance",
+      "source": "crawler"
     },
     {
       "rule": "REND-01",
       "title": "Content is in the server HTML, not only in JavaScript",
-      "category": "Rendering"
+      "category": "Rendering",
+      "source": "crawler"
     },
     {
       "rule": "REND-04",
       "title": "Navigation uses real `<a href>` links",
-      "category": "Rendering"
+      "category": "Rendering",
+      "source": "crawler"
     },
     {
       "rule": "REND-08",
       "title": "HTML stays under Googlebot's 2 MB limit",
-      "category": "Rendering"
+      "category": "Rendering",
+      "source": "crawler"
     },
     {
       "rule": "REND-09",
       "title": "Pages declare a doctype, a charset and a mobile viewport",
-      "category": "Rendering"
+      "category": "Rendering",
+      "source": "crawler"
     },
     {
       "rule": "REND-10",
       "title": "No obsolete HTML tags",
-      "category": "Rendering"
+      "category": "Rendering",
+      "source": "crawler"
     },
     {
       "rule": "SCHEMA-01",
       "title": "JSON-LD parses and comes from data",
-      "category": "Structured data"
+      "category": "Structured data",
+      "source": "crawler"
     },
     {
       "rule": "SCHEMA-04",
       "title": "Schema matches what the page visibly shows",
-      "category": "Structured data"
+      "category": "Structured data",
+      "source": "crawler"
     },
     {
       "rule": "SCHEMA-05",
       "title": "No schema kept for rich results that no longer exist",
-      "category": "Structured data"
+      "category": "Structured data",
+      "source": "crawler"
     },
     {
       "rule": "URL-01",
       "title": "One clean URL pattern per content type",
-      "category": "URLs & canonicals"
+      "category": "URLs & canonicals",
+      "source": "crawler"
     },
     {
       "rule": "URL-02",
       "title": "One trailing-slash style, with the other variant redirecting",
-      "category": "URLs & canonicals"
+      "category": "URLs & canonicals",
+      "source": "crawler"
     },
     {
       "rule": "URL-05",
       "title": "Breadcrumbs are visible, match their schema, and every level is a real page",
-      "category": "URLs & canonicals"
+      "category": "URLs & canonicals",
+      "source": "crawler"
     }
   ],
   "notChecked": [

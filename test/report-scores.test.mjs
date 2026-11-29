@@ -572,3 +572,57 @@ test("the HSTS preload and Search Central lines sit under their own Markdown hea
   assert.match(md, /## HSTS preload\n\nHSTS preload: the header doesn't meet/);
   assert.match(md, /## Google Search Central\n\nGoogle Search Central announcements in this period/);
 });
+
+// ---------- what the score stands on ----------
+test("a pass the agent judged with no proof doesn't count; a crawler rule's pass, a source or a detail does", async () => {
+  const { render } = await import("../skills/seo-supervisor/scripts/render-report.mjs");
+  const raw = {
+    site: { name: "S", url: "https://s.example" },
+    run: { mode: "audit", date: "2026-11-29" },
+    findings: [{ id: "F-001", rule: "META-01", title: "t", severity: "low", status: "open", category: "Meta" }],
+    passed: [
+      { rule: "TRUST-03", title: "Privacy and terms are linked", category: "Trust" },
+      { rule: "TRUST-04", title: "About page", category: "Trust", detail: "src/app/about/page.tsx" },
+      { rule: "LOCAL-02", title: "Hours", category: "Local", source: "crawler" },
+      { rule: "URL-02", title: "One trailing-slash style", category: "URLs" },
+    ],
+  };
+  const { model, md } = render(raw, { dir: tmp(), mdFile: "seo-audit.md" });
+  assert.deepEqual(
+    model.passed.map(p => p.rule),
+    ["TRUST-04", "LOCAL-02", "URL-02"],
+    "URL-02 is the crawler's",
+  );
+  assert.equal(model.overall.rules, 4, "META-01 and the three proven passes");
+  assert.match(md, /TRUST-03 Privacy and terms are linked:\*\* Marked passed with no proof/);
+});
+
+test("a crawl alone says it's crawler checks only, beside its score, in the report, the Markdown and the receipt", async () => {
+  const { render } = await import("../skills/seo-supervisor/scripts/render-report.mjs");
+  const crawl = JSON.parse(readFileSync(join(ROOT, "test", "golden", "fixture-zero.crawl.json"), "utf8"));
+  const { html, md, receipt } = render(crawl, { dir: tmp(), mdFile: "seo-audit.md" });
+  for (const [name, text] of [
+    ["html", html],
+    ["md", md],
+    ["receipt", receipt.join("\n")],
+  ])
+    assert.match(text, /Crawler checks only: this isn(&#39;|')t the site(&#39;|')s full score/, name);
+  assert.ok(!receipt.some(l => l.startsWith("Not reported")), "a crawl isn't asked for every rule");
+});
+
+test("the receipt names the rules an audit never reported, and only a full audit is asked for them", async () => {
+  const { render } = await import("../skills/seo-supervisor/scripts/render-report.mjs");
+  const raw = mode => ({
+    site: { name: "S", url: "https://s.example" },
+    run: { mode, date: "2026-11-29" },
+    findings: [],
+    passed: [{ rule: "LOCAL-01", title: "NAP", category: "Local", detail: "src/data/nap.ts" }],
+    notChecked: [{ rule: "CRAWL-09", area: "Bot protection", reason: "local crawl" }],
+  });
+  const line = render(raw("audit"), { dir: tmp() }).receipt.find(l => l.startsWith("Not reported"));
+  assert.ok(line, "listed");
+  assert.match(line, /AI-01, AI-02/, "sorted");
+  assert.match(line, /LOCAL-02/, "a site type's rules apply once one of them is reported");
+  assert.doesNotMatch(line, /\bSHOP-\d|\bCRAWL-09\b|\bLOCAL-01\b/, "not other site types, nor what was reported");
+  assert.ok(!render(raw("review"), { dir: tmp() }).receipt.some(l => l.startsWith("Not reported")), "review");
+});

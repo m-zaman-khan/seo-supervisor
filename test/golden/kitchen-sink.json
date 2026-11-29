@@ -389,22 +389,26 @@
     {
       "rule": "REND-02",
       "title": "Collapsed content stays in the HTML",
-      "category": "Rendering"
+      "category": "Rendering",
+      "detail": "src/components/Tabs.tsx renders every panel into the HTML"
     },
     {
       "rule": "CONTENT-02",
       "title": "Heading levels are not skipped",
-      "category": "Headings & content"
+      "category": "Headings & content",
+      "source": "crawler"
     },
     {
       "rule": "CONTENT-05",
       "title": "No thin pages",
-      "category": "Headings & content"
+      "category": "Headings & content",
+      "source": "crawler"
     },
     {
       "rule": "SCHEMA-01",
       "title": "JSON-LD parses without errors",
-      "category": "Structured data"
+      "category": "Structured data",
+      "source": "crawler"
     },
     {
       "rule": "SCHEMA-02",
@@ -415,57 +419,68 @@
     {
       "rule": "URL-02",
       "title": "One trailing-slash style, the other variant redirects",
-      "category": "URLs & canonicals"
+      "category": "URLs & canonicals",
+      "source": "crawler"
     },
     {
       "rule": "URL-07",
       "title": "Old URLs 301 to their new address",
-      "category": "URLs & canonicals"
+      "category": "URLs & canonicals",
+      "source": "crawler"
     },
     {
       "rule": "MAP-01",
       "title": "The sitemap is valid XML",
-      "category": "Sitemaps & robots"
+      "category": "Sitemaps & robots",
+      "source": "crawler"
     },
     {
       "rule": "MAP-05",
       "title": "robots.txt answers 200 and names the sitemap",
-      "category": "Sitemaps & robots"
+      "category": "Sitemaps & robots",
+      "source": "crawler"
     },
     {
       "rule": "CRAWL-07",
       "title": "No internal links to broken pages",
-      "category": "Crawling & indexing"
+      "category": "Crawling & indexing",
+      "source": "crawler"
     },
     {
       "rule": "LINK-01",
       "title": "Every page is within 3 clicks of the home page",
-      "category": "Internal linking"
+      "category": "Internal linking",
+      "source": "crawler"
     },
     {
       "rule": "LOCAL-01",
       "title": "Name, address & phone match across the site",
-      "category": "Local business"
+      "category": "Local business",
+      "detail": "src/data/locations.ts gives each branch its own page"
     },
     {
       "rule": "LOCAL-06",
       "title": "The address is in the LocalBusiness schema",
-      "category": "Local business"
+      "category": "Local business",
+      "detail": "src/lib/schema.ts builds LocalBusiness per branch"
     },
     {
       "rule": "PERF-03",
       "title": "The first image is not lazy-loaded on most templates",
-      "category": "Performance"
+      "category": "Performance",
+      "source": "crawler"
     },
     {
       "rule": "META-03",
       "title": "Every page has a meta description",
-      "category": "Metadata"
+      "category": "Metadata",
+      "source": "crawler"
     },
     {
       "rule": "AI-01",
       "title": "An llms.txt is not required and none is served",
-      "category": "AI search"
+      "category": "AI search",
+      "source": "crawler"
     },
     {
       "rule": "TRUST-03",
@@ -475,12 +490,14 @@
     {
       "rule": "SHOP-01",
       "title": "Products have price and availability",
-      "category": "E-commerce"
+      "category": "E-commerce",
+      "detail": "src/app/shop/[slug]/page.tsx reads price and stock live"
     },
     {
       "rule": "SVC-01",
       "title": "Each service has its own page",
-      "category": "Services"
+      "category": "Services",
+      "detail": "src/app/services/[slug]/page.tsx: one page per service"
     }
   ],
   "notChecked": [

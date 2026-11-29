@@ -13,7 +13,13 @@ import { isHtmlSitemap } from "../skills/seo-supervisor/scripts/checks/links.mjs
 import { RULES } from "../skills/seo-supervisor/scripts/crawl/catalog.mjs";
 
 const SITE = { name: "Acme", url: "https://www.acme.example" };
-const passing = n => Array.from({ length: n }, (_, i) => ({ rule: `P-${i}`, title: `Rule ${i}`, category: "Other" }));
+const passing = n =>
+  Array.from({ length: n }, (_, i) => ({
+    rule: `P-${i}`,
+    title: `Rule ${i}`,
+    category: "Other",
+    detail: "src/p.ts:1",
+  }));
 const audit = (extra = {}) => ({
   site: SITE,
   run: { mode: "audit", date: "2026-11-23", pagesCrawled: 3 },

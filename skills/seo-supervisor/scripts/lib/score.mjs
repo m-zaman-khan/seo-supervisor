@@ -6,7 +6,7 @@
 // finding isn't won't-fix, it stops at 99, so 100 always means nothing is left to fix (rounding alone could reach 100).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { CHECKS, currentId, currentIds } from "../crawl/catalog.mjs";
+import { CHECKS, RULES, currentId, currentIds } from "../crawl/catalog.mjs";
 export const SEV = ["blocker", "high", "needs-decision", "medium", "low"];
 export const EARN = { blocker: 0, high: 3, "needs-decision": 6, medium: 6, low: 8 };
 export const isOpen = f => f.status !== "fixed";
@@ -236,7 +236,16 @@ export function scoreSummary(raw, dir) {
       SEV.indexOf(a.severity) - SEV.indexOf(b.severity) ||
       (b.count || 0) - (a.count || 0),
   );
-  const passed = Array.isArray(raw?.passed) ? raw.passed : [],
+  // A pass counts with its proof: a rule the crawler measures on every run, the script that measured it (source), or
+  // a detail such as a file:line. Only a pass the agent judged with nothing to show for it is left out.
+  const all = Array.isArray(raw?.passed) ? raw.passed : [],
+    proven = p =>
+      raw?.tool === "seo-supervisor-crawler" ||
+      !!p?.source ||
+      Object.hasOwn(RULES, p?.rule) ||
+      (typeof p?.detail === "string" && !!p.detail.trim()),
+    passed = all.filter(proven),
+    unproven = all.filter(p => !proven(p)),
     open = findings.filter(isOpen),
     rules = buildRules(findings, passed),
     overall = score(rules);
@@ -247,6 +256,7 @@ export function scoreSummary(raw, dir) {
     findings,
     checkSettings,
     passed,
+    unproven,
     open,
     rules,
     overall,

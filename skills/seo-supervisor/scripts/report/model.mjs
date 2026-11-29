@@ -1,9 +1,38 @@
 // @ts-check
 // The report's model: the audit read once, with check settings applied and the score worked out.
+import { readdirSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { EARN, isOpen, buildRules as rulesOf, score, scoreSummary } from "../lib/score.mjs";
 import { plural, obj, isText } from "./format.mjs";
 import { byStake, stakeOf } from "./traffic.mjs";
+
+// The rule IDs the skill's own rule files define. A site type's rules apply once the audit reports any of them.
+const SKILL_DIR = new URL("../../", import.meta.url);
+let ruleIds;
+const ruleIdsOf = () =>
+  (ruleIds ??= ["rules", "site-types"].flatMap(d =>
+    readdirSync(new URL(d + "/", SKILL_DIR))
+      .filter(f => f.endsWith(".md"))
+      .flatMap(f =>
+        [...readFileSync(new URL(`${d}/${f}`, SKILL_DIR), "utf8").matchAll(/^### ([A-Z]+-\d+) ·/gm)].map(m => ({
+          id: m[1],
+          core: d === "rules",
+        })),
+      ),
+  ));
+/** The rules that apply but appear nowhere in passed, findings or notChecked. @param {any} raw */
+export function unreported(raw) {
+  const said = new Set(
+    [...(raw.passed || []), ...(raw.findings || []), ...(raw.notChecked || [])]
+      .flatMap(x => [x?.rule, x?.area].filter(v => typeof v === "string"))
+      .flatMap(s => s.match(/\b[A-Z]+-\d+\b/g) || []),
+  );
+  const prefix = id => id.replace(/-\d+$/, ""),
+    types = new Set([...said].map(prefix));
+  const apply = ruleIdsOf().filter(r => r.core || types.has(prefix(r.id)));
+  const ids = apply.filter(r => !said.has(r.id)).map(r => r.id);
+  return { ids: ids.sort((a, b) => a.localeCompare(b, "en", { numeric: true })), total: apply.length };
+}
 
 export const needsYou = f => (f.fixBy === "owner" || f.fixBy === "host") && isOpen(f);
 export const ownLabel = f => (!needsYou(f) ? "" : f.fixBy === "host" ? "Host or CDN" : "Needs you");
@@ -36,7 +65,7 @@ export function buildModel(raw, dir) {
     });
   if (isScan) Object.assign(run, { mode: "content scan", date: raw.scannedAt, auditor: "content-scan.mjs" });
   // scoreSummary applies settings.json before scoring, the same way the dashboard does.
-  const { findings, checkSettings, passed, open, rules, overall, unlock, countSev } = scoreSummary(raw, dir);
+  const { findings, checkSettings, passed, unproven, open, rules, overall, unlock, countSev } = scoreSummary(raw, dir);
   // The pages with the most key events and clicks first; the sort is stable, so the rest keep the audit's order.
   if (raw.traffic || raw.analytics)
     for (const f of findings)
@@ -45,7 +74,26 @@ export function buildModel(raw, dir) {
           .map(e => ({ e, s: stakeOf(raw, [e]) }))
           .sort((a, b) => byStake(a.s, b.s))
           .map(x => x.e);
-  const notChecked = raw.notChecked || [];
+  const notChecked = [
+    ...(raw.notChecked || []),
+    ...unproven
+      .filter(p => typeof p?.rule === "string")
+      .map(p => ({
+        rule: p.rule,
+        area: `${p.rule} ${p.title || ""}`.trim(),
+        reason:
+          "Marked passed with no proof (a file:line, or the script that checked it), so it doesn't count toward the score.",
+      })),
+  ];
+  // For the agent, in the receipt: every rule that applies should end in passed, findings or notChecked. Review mode
+  // checks only the rules a change touches.
+  const notReported = !isCrawl && !isScan && run.mode !== "review" ? unreported(raw) : { ids: [], total: 0 };
+  // A crawl or a content scan alone scores only what that script checks.
+  const scoreNote = isCrawl
+    ? "Crawler checks only: this isn't the site's full score. A full audit adds the code and content checks."
+    : isScan
+      ? "Content scan only: this isn't the site's full score."
+      : "";
   const notes = raw.notes || [];
   // Lighthouse runs, validated once for every panel; each failed audit keeps up to 10 of the items it names.
   const lighthouse = (Array.isArray(raw.lighthouse) ? raw.lighthouse : [])
@@ -163,6 +211,8 @@ export function buildModel(raw, dir) {
     checkSettings,
     passed,
     notChecked,
+    scoreNote,
+    notReported,
     notes,
     lighthouse,
     decisions,

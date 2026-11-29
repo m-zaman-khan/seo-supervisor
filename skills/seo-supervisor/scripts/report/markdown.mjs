@@ -75,6 +75,7 @@ export function markdown(
   if (plan && proposed) L.push(...planMarkdown(plan));
   if (overall) {
     L.push(`**SEO health score: ${overall.value}/100 (${bandOf(overall.value, overall.highs)[1]}).** ${verdict}.`, "");
+    if (m.scoreNote) L.push(mdSafe(m.scoreNote), "");
     const delta = deltaOf(),
       md = h => h.replace(/<\/?b>/g, "**").replace(/<[^>]+>/g, "");
     if (overall.cap) {

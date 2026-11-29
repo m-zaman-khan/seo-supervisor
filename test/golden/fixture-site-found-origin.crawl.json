@@ -1553,102 +1553,122 @@
     {
       "rule": "AI-03",
       "title": "Bing/Copilot preferences use the new directives",
-      "category": "AI search"
+      "category": "AI search",
+      "source": "crawler"
     },
     {
       "rule": "CRAWL-01",
       "title": "robots.txt lets search engines crawl the site",
-      "category": "Crawling & indexing"
+      "category": "Crawling & indexing",
+      "source": "crawler"
     },
     {
       "rule": "CRAWL-05",
       "title": "Correct status codes, and no soft 404s",
-      "category": "Crawling & indexing"
+      "category": "Crawling & indexing",
+      "source": "crawler"
     },
     {
       "rule": "CRAWL-06",
       "title": "Sitemap URLs return 200",
-      "category": "Crawling & indexing"
+      "category": "Crawling & indexing",
+      "source": "crawler"
     },
     {
       "rule": "LINK-01",
       "title": "Hubs exist, and every page is within three clicks of home",
-      "category": "Internal linking"
+      "category": "Internal linking",
+      "source": "crawler"
     },
     {
       "rule": "LINK-02",
       "title": "No orphan pages",
-      "category": "Internal linking"
+      "category": "Internal linking",
+      "source": "crawler"
     },
     {
       "rule": "LINK-06",
       "title": "Link blocks stay focused",
-      "category": "Internal linking"
+      "category": "Internal linking",
+      "source": "crawler"
     },
     {
       "rule": "MAP-02",
       "title": "The sitemap lists only canonical, indexable URLs on the production host",
-      "category": "Sitemaps & robots"
+      "category": "Sitemaps & robots",
+      "source": "crawler"
     },
     {
       "rule": "MAP-03",
       "title": "Every indexable page is in the sitemap",
-      "category": "Sitemaps & robots"
+      "category": "Sitemaps & robots",
+      "source": "crawler"
     },
     {
       "rule": "MAP-04",
       "title": "lastmod dates are real",
-      "category": "Sitemaps & robots"
+      "category": "Sitemaps & robots",
+      "source": "crawler"
     },
     {
       "rule": "MAP-05",
       "title": "robots.txt blocks only junk, and never CSS or JS",
-      "category": "Sitemaps & robots"
+      "category": "Sitemaps & robots",
+      "source": "crawler"
     },
     {
       "rule": "META-05",
       "title": "The page language is declared",
-      "category": "Metadata"
+      "category": "Metadata",
+      "source": "crawler"
     },
     {
       "rule": "META-06",
       "title": "Robots meta depends on page type, using the object form",
-      "category": "Metadata"
+      "category": "Metadata",
+      "source": "crawler"
     },
     {
       "rule": "META-09",
       "title": "Each title matches what its page is about",
-      "category": "Metadata"
+      "category": "Metadata",
+      "source": "crawler"
     },
     {
       "rule": "PERF-06",
       "title": "Documents and third parties stay light",
-      "category": "Performance"
+      "category": "Performance",
+      "source": "crawler"
     },
     {
       "rule": "REND-04",
       "title": "Navigation uses real `<a href>` links",
-      "category": "Rendering"
+      "category": "Rendering",
+      "source": "crawler"
     },
     {
       "rule": "REND-10",
       "title": "No obsolete HTML tags",
-      "category": "Rendering"
+      "category": "Rendering",
+      "source": "crawler"
     },
     {
       "rule": "SCHEMA-02",
       "title": "Organization (or the right business subtype) and WebSite, once, with stable `@id`s",
-      "category": "Structured data"
+      "category": "Structured data",
+      "source": "crawler"
     },
     {
       "rule": "URL-01",
       "title": "One clean URL pattern per content type",
-      "category": "URLs & canonicals"
+      "category": "URLs & canonicals",
+      "source": "crawler"
     },
     {
       "rule": "URL-02",
       "title": "One trailing-slash style, with the other variant redirecting",
-      "category": "URLs & canonicals"
+      "category": "URLs & canonicals",
+      "source": "crawler"
     }
   ],
   "notChecked": [

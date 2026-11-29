@@ -188,7 +188,7 @@ Merge its `traffic` and `period` into `seo-audit.json` as `traffic` and `traffic
 
 ### 3. Inspect the code
 
-Work through `rules/` in order, then the site-type files. For every rule, find the code that implements it and record pass or fail with `file:line`; rules that don't apply go in `notChecked` with the reason. Run the project's own SEO validators if it has them. If your agent runs subagents, inspect the rule files in parallel subagents while the crawl runs, then merge their findings yourself.
+Work through `rules/` in order, then the site-type files. For every rule, find the code that implements it and record pass or fail with `file:line`; rules that don't apply go in `notChecked` with the reason. Every rule that applies ends in `passed`, `findings` or `notChecked`: the renderer's receipt names any it can't find, and a pass with no `file:line` (or the crawler's `source`) doesn't count. Run the project's own SEO validators if it has them. If your agent runs subagents, inspect the rule files in parallel subagents while the crawl runs, then merge their findings yourself.
 
 Most big problems live in the **content layer**: publish flags nobody checks, city- or product-swapped copy, reused FAQs, missing local proof, unconfirmed claims. The crawler only sees rendered pages, so scan the data too:
 

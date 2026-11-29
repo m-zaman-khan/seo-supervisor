@@ -131,6 +131,7 @@ export function overviewHtml(m) {
       <p class="band"><span class="chip ${bandCls}">${bandName}</span><span class="verdict">${esc(verdict)}</span></p>
       ${scoreScale(overall.value)}
       <p class="cap">${esc(capLine)}</p>
+      ${m.scoreNote ? `<p class="cap">${esc(m.scoreNote)}</p>` : ""}
       ${unlockHtml(m, delta)}
       ${delta && !delta.inUnlock ? `<p class="delta ${delta.dir}">${delta.html}</p>` : ""}
       <details class="how"><summary>How this score works</summary>

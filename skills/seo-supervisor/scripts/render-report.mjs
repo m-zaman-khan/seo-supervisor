@@ -258,12 +258,15 @@ export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
     overall
       ? `SEO health score: ${overall.value}/100 (${bandOf(overall.value, overall.highs)[1]}). ${verdict}.`
       : verdict,
+    m.scoreNote,
     unlock &&
       `Fixing the ${openBlockers.length === 1 ? "blocker" : `${openBlockers.length} blockers`} raises it to ${unlock.value}/100 (${bandOf(unlock.value, unlock.highs)[1]}).`,
     `Open: ${open.length} (${SEV.map(s => `${countSev(s)} ${SEV_LABEL[s].toLowerCase()}`).join(", ")}) · fixed: ${fixed.length}${overall ? ` · rules passing: ${overall.passing} of ${overall.rules}` : ""}`,
     settingRows().length &&
       `Check settings (settings.json): ${settingsSummary()}. The score leaves turned-off checks out.`,
     ...checkSettings.warnings.map(w => `Settings warning: ${w}`),
+    m.notReported.ids.length &&
+      `Not reported: ${m.notReported.ids.length} of the ${m.notReported.total} rules that apply aren't in passed, findings or notChecked, so the score leaves them out: ${m.notReported.ids.join(", ")}. Put each in one of the three and render again.`,
   ].filter(Boolean);
   return { html, md, receipt, model: m };
 }
