@@ -75,11 +75,12 @@ test("each check the fixture site doesn't plant fires on a page made for it", as
   assert.ok(at("sitemap-origin").includes("/old/"), "sitemap-origin");
 });
 
-test("every check in the catalog is named in a test, so none can break unnoticed", () => {
+test("every check in the catalog is named in a test's code, so none can break unnoticed", () => {
+  // Code only: a check named in a comment isn't tested.
   const tests = readdirSync(join(ROOT, "test"), { recursive: true })
     .map(String)
     .filter(f => f.endsWith(".test.mjs"))
-    .map(f => readFileSync(join(ROOT, "test", f), "utf8"))
+    .map(f => readFileSync(join(ROOT, "test", f), "utf8").replace(/^\s*\/\/.*$/gm, ""))
     .join("\n");
   const unnamed = Object.keys(CHECKS).filter(id => !new RegExp(`(^|[^a-z0-9-])${id}($|[^a-z0-9-])`, "m").test(tests));
   assert.deepEqual(unnamed, [], "add a test that makes each of these fire");
