@@ -1036,8 +1036,10 @@ test("lazy-lcp skips small icons: the likely LCP image is the first one not decl
   );
 });
 
-test("lazy-lcp skips images named as icons, whatever size they declare", async () => {
+test("lazy-lcp skips images named as icons or logos, whatever size they declare", async () => {
+  // A header logo comes first on most pages, and WordPress often lazy-loads it; it's rarely the largest element.
   const icon =
+    '<img src="/acme-logo.jpg" alt="Acme Plumbing" loading="lazy" width="360" height="146">' +
     '<a href="/eager/">Hire a plumber <img src="/btn-icon.svg" alt="Arrow Icon" loading="lazy" width="0" height="0"></a>';
   const r = await crawlSite(
     {
@@ -1053,6 +1055,7 @@ test("lazy-lcp skips images named as icons, whatever size they declare", async (
     {
       files: {
         "/hero.jpg": { type: "image/jpeg", body: jpeg(1200, 800) },
+        "/acme-logo.jpg": { type: "image/jpeg", body: jpeg(360, 146) },
         "/btn-icon.svg": { type: "image/svg+xml", body: "<svg xmlns='http://www.w3.org/2000/svg'/>" },
       },
     },

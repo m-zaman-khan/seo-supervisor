@@ -533,3 +533,20 @@ test("the Markdown probe never follows a redirect", async () => {
     "the probe asked the site only",
   );
 });
+
+test("page 2 and on of a list aren't missing from the sitemap; another page that's left out is", async () => {
+  const r = await crawlSite(
+    {
+      "/": page(
+        "Boiler repairs and servicing in Leeds",
+        '<a href="/blog/">Blog</a> <a href="/tag/boilers/">Boilers</a>',
+      ),
+      "/blog/": page("Plumbing advice from our Leeds engineers", '<a href="/blog/page/2/">Older posts</a>'),
+      "/blog/page/2/": page("Plumbing advice from our Leeds engineers, page 2"),
+      "/tag/boilers/": page("Every post about boilers and boiler repairs"),
+    },
+    { files: { "/sitemap.xml": urlset(["/", "/blog/"]) } },
+  );
+  const missing = (findingOf(r, "missing-from-sitemap")?.evidence || []).map(e => new URL(e.url).pathname);
+  assert.deepEqual(missing, ["/tag/boilers/"]);
+});

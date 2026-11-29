@@ -603,7 +603,8 @@ export function checkPages(site) {
         add("link-to-noncanonical", u, `links to ${l.url}, whose canonical is ${c}`);
       }
     }
-    if (smSet.size && !smSet.has(p.url) && !smSet.has(u)) add("missing-from-sitemap", u);
+    // Page 2 and on of a list is found through page 1, and sitemap tools leave it out by design.
+    if (smSet.size && !smSet.has(p.url) && !smSet.has(u) && !(pageOf(u)?.n > 1)) add("missing-from-sitemap", u);
     for (const b of p.crumbs.slice(0, -1)) {
       const t = pages.get(clean(toCrawl(b)));
       if (t && t.status !== 200 && !rateLimited(t)) add("breadcrumb-dead-level", u, `${b} → ${t.status}`);

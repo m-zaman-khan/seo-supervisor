@@ -953,11 +953,11 @@ export function analyze(url, html, headers, xRobotsLines, site) {
   }
 
   // A lazy-loading script's image (data-src behind a placeholder) is read as its real file, so it's weighed and named.
-  // The LCP guess is the fetchpriority="high" image, else the first not declared under 100 × 100 px or named an icon.
+  // The LCP guess is the fetchpriority="high" image, else the first not under 100 × 100 px or named an icon or logo.
   const lazy = imgs.map(lazySrc);
   const small = i => Number(i.width) > 0 && Number(i.height) > 0 && Number(i.width) < 100 && Number(i.height) < 100;
   const icon = (i, k) =>
-    /(?:^|[^a-z])icons?(?:[^a-z]|$)/i.test(
+    /(?:^|[^a-z])(?:icons?|logos?)(?:[^a-z]|$)/i.test(
       `${(lazy[k] || i.src || "").split(/[?#]/)[0].split("/").pop()} ${i.alt || ""}`,
     );
   const hinted = imgs.findIndex(i => (i.fetchpriority || "").toLowerCase() === "high");
