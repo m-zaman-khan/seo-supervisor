@@ -37,7 +37,7 @@ export function summaryOf(dir) {
   };
 }
 
-const scoreText = x => (x.score ? `${x.score.value}/100 (${bandOf(x.score.value)[1]})` : "not scored");
+const scoreText = x => (x.score ? `${x.score.value}/100 (${bandOf(x.score.value, x.score.highs)[1]})` : "not scored");
 const issuesText = x =>
   [x.blockers && plural(x.blockers, "blocker"), x.high && `${x.high} high`, `${x.open} open`]
     .filter(Boolean)
@@ -73,7 +73,7 @@ export function dashboardHtml(list, out) {
     .map(x =>
       x.problem
         ? `<tr><td colspan="5"><code>${esc(x.dir)}</code></td><td class="mute">${esc(x.problem)}</td></tr>`
-        : `<tr><td><b>${esc(x.name)}</b>${x.url ? `<br><span class="mute">${esc(x.url.replace(/^https?:\/\//, ""))}</span>` : ""}</td><td>${x.score ? `<span class="n ${bandOf(x.score.value)[2]}">${x.score.value}</span> ${esc(bandOf(x.score.value)[1])}${x.unlock ? `<br><span class="mute">${x.unlock.value} once the blockers are fixed</span>` : ""}` : "Not scored"}</td><td>${esc(issuesText(x))}</td><td>${x.regressions == null ? `<span class="mute">First audit</span>` : x.regressions ? esc(plural(x.regressions, "regression")) : "None"}</td><td>${esc(x.date)}</td><td>${link(x)}</td></tr>`,
+        : `<tr><td><b>${esc(x.name)}</b>${x.url ? `<br><span class="mute">${esc(x.url.replace(/^https?:\/\//, ""))}</span>` : ""}</td><td>${x.score ? `<span class="n ${bandOf(x.score.value, x.score.highs)[2]}">${x.score.value}</span> ${esc(bandOf(x.score.value, x.score.highs)[1])}${x.unlock ? `<br><span class="mute">${x.unlock.value} once the blockers are fixed</span>` : ""}` : "Not scored"}</td><td>${esc(issuesText(x))}</td><td>${x.regressions == null ? `<span class="mute">First audit</span>` : x.regressions ? esc(plural(x.regressions, "regression")) : "None"}</td><td>${esc(x.date)}</td><td>${link(x)}</td></tr>`,
     )
     .join("\n");
   return `<!doctype html>

@@ -52,6 +52,7 @@ export function score(rules) {
     raw: rawScore,
     cap: blockers ? cap : null,
     blockers,
+    highs: rules.filter(r => r.worst === "high").length,
     rules: rules.length,
     passing: rules.filter(r => !r.worst).length,
   };
@@ -261,6 +262,7 @@ export const BANDS = [
   [40, "Poor", "b2"],
   [0, "Critical", "b1"],
 ];
-export const bandOf = v => BANDS.find(([min]) => v >= min);
+// An open high keeps the word below Excellent, whatever the number: owners read the word first.
+export const bandOf = (v, highs = 0) => BANDS.find(([min]) => v >= min && !(highs && min === 90));
 // The same words in every report and tool that shows this score.
 export const OWN_SCORE = "SEO Supervisor's own score, not Google's";

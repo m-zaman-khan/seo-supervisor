@@ -8,7 +8,7 @@ Close to launch-ready: the tool pages are server-rendered and well structured, b
 
 2 open blockers hold the score at 49 until fixed.
 
-**Fix the 2 blockers and the score rises to 90/100 (Excellent).** The 2 fixes from this run earned **7** points. You'll see them once the blockers are fixed. F-002 needs you: the agent won't change it without your go-ahead.
+**Fix the 2 blockers and the score rises to 90/100 (Good).** The 2 fixes from this run earned **7** points. You'll see them once the blockers are fixed. F-002 needs you: the agent won't change it without your go-ahead.
 
 ## Fix first
 

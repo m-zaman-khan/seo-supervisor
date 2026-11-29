@@ -255,9 +255,11 @@ export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
     : null;
   const { overall, verdict, unlock, openBlockers, open, countSev, fixed, checkSettings } = m;
   const receipt = [
-    overall ? `SEO health score: ${overall.value}/100 (${bandOf(overall.value)[1]}). ${verdict}.` : verdict,
+    overall
+      ? `SEO health score: ${overall.value}/100 (${bandOf(overall.value, overall.highs)[1]}). ${verdict}.`
+      : verdict,
     unlock &&
-      `Fixing the ${openBlockers.length === 1 ? "blocker" : `${openBlockers.length} blockers`} raises it to ${unlock.value}/100 (${bandOf(unlock.value)[1]}).`,
+      `Fixing the ${openBlockers.length === 1 ? "blocker" : `${openBlockers.length} blockers`} raises it to ${unlock.value}/100 (${bandOf(unlock.value, unlock.highs)[1]}).`,
     `Open: ${open.length} (${SEV.map(s => `${countSev(s)} ${SEV_LABEL[s].toLowerCase()}`).join(", ")}) · fixed: ${fixed.length}${overall ? ` · rules passing: ${overall.passing} of ${overall.rules}` : ""}`,
     settingRows().length &&
       `Check settings (settings.json): ${settingsSummary()}. The score leaves turned-off checks out.`,

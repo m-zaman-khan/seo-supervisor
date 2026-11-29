@@ -81,7 +81,7 @@ function scoreScale(v) {
 export const hostLine = n => `need${n === 1 ? "s" : ""} a change in the host or CDN settings.`;
 function unlockHtml({ unlock, overall, openBlockers }, delta) {
   if (!unlock) return "";
-  const [, name, cls] = bandOf(unlock.value);
+  const [, name, cls] = bandOf(unlock.value, unlock.highs);
   const ids = list => list.map(f => `<a href="#${esc(f.id)}">${esc(f.id)}</a>`).join(", ");
   const host = openBlockers.filter(f => needsYou(f) && f.fixBy === "host"),
     owner = openBlockers.filter(f => needsYou(f) && f.fixBy !== "host"),
@@ -107,7 +107,7 @@ export function overviewHtml(m) {
   const { run, overall, deltaOf, countSev, open, fixed, findings, verdict, impact, areas } = m;
   if (!overall)
     return `<section class="panel empty-state"><h2>Nothing to score</h2><p>This file has no findings or passed rules. Run the audit to fill it.</p></section>`;
-  const [, bandName, bandCls] = bandOf(overall.value);
+  const [, bandName, bandCls] = bandOf(overall.value, overall.highs);
   const capLine = overall.cap
     ? `${plural(overall.blockers, "open blocker")} hold${overall.blockers === 1 ? "s" : ""} the score at ${overall.cap} until fixed.`
     : `${overall.passing} of ${overall.rules} checked rules pass in full.`;

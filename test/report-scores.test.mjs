@@ -117,9 +117,19 @@ test("How this score works says the score is SEO Supervisor's own, not Google's,
 test("the renderer ends with a receipt: the score and band, what fixing the blockers unlocks, the counts and the files", async () => {
   const { stdout } = await renderAudit(JSON.parse(readFileSync(SAMPLE, "utf8")));
   assert.match(stdout, /SEO health score: 49\/100 \(Poor\)\. Not ready: 2 blockers to fix first/);
-  assert.match(stdout, /Fixing the 2 blockers raises it to 90\/100 \(Excellent\)/);
+  assert.match(stdout, /Fixing the 2 blockers raises it to 90\/100 \(Good\)/, "a high is still open");
   assert.match(stdout, /Open: \d+ \(2 blocker, /);
   assert.match(stdout, /Wrote: .*seo-audit\.html, .*seo-audit\.md/);
+});
+
+test("an open high keeps the band below Excellent, whatever the number", async () => {
+  const { bandOf } = await import("../skills/seo-supervisor/scripts/lib/score.mjs");
+  const rules = [...Array(19)].map((_, i) => ({ rule: `R-${i}`, title: "t", category: "c" }));
+  const s = score(buildRules([{ id: "F-1", rule: "R-H", severity: "high", status: "open" }], rules));
+  assert.ok(s.value >= 90 && s.highs === 1, `${s.value}, ${s.highs}`);
+  assert.equal(bandOf(s.value, s.highs)[1], "Good");
+  assert.equal(bandOf(s.value)[1], "Excellent", "the number alone");
+  assert.equal(bandOf(80, 1)[1], "Good", "only Excellent is held back");
 });
 
 // ---------- page scores ----------

@@ -37,6 +37,8 @@ The renderer ends with a short receipt: the score and band, what fixing the bloc
 | 40–59 | Poor |
 | 0–39 | Critical |
 
+While a high finding is open, the band stops at Good, even at 90 or more: the owner reads the word first.
+
 Consequences for the JSON:
 - Give every finding a `rule` and a `category`; they drive the area scores.
 - Record passed rules with their `category`.

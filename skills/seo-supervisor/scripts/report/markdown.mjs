@@ -74,7 +74,7 @@ export function markdown(
   const proposed = plan?.status === "proposed";
   if (plan && proposed) L.push(...planMarkdown(plan));
   if (overall) {
-    L.push(`**SEO health score: ${overall.value}/100 (${bandOf(overall.value)[1]}).** ${verdict}.`, "");
+    L.push(`**SEO health score: ${overall.value}/100 (${bandOf(overall.value, overall.highs)[1]}).** ${verdict}.`, "");
     const delta = deltaOf(),
       md = h => h.replace(/<\/?b>/g, "**").replace(/<[^>]+>/g, "");
     if (overall.cap) {
@@ -85,7 +85,7 @@ export function markdown(
       const host = openBlockers.filter(f => needsYou(f) && f.fixBy === "host").map(f => noteMd(f.id)),
         owner = openBlockers.filter(f => needsYou(f) && f.fixBy !== "host").map(f => noteMd(f.id));
       L.push(
-        `**Fix ${openBlockers.length === 1 ? "the blocker" : `the ${openBlockers.length} blockers`} and the score rises to ${unlock.value}/100 (${bandOf(unlock.value)[1]}).**${delta?.inUnlock ? ` ${md(delta.html)}.` : ""}${host.length ? ` ${host.join(", ")} ${hostLine(host.length)}` : ""}${owner.length ? ` ${owner.join(", ")} need${owner.length === 1 ? "s" : ""} you: the agent won't change ${owner.length === 1 ? "it" : "them"} without your go-ahead.` : ""}`,
+        `**Fix ${openBlockers.length === 1 ? "the blocker" : `the ${openBlockers.length} blockers`} and the score rises to ${unlock.value}/100 (${bandOf(unlock.value, unlock.highs)[1]}).**${delta?.inUnlock ? ` ${md(delta.html)}.` : ""}${host.length ? ` ${host.join(", ")} ${hostLine(host.length)}` : ""}${owner.length ? ` ${owner.join(", ")} need${owner.length === 1 ? "s" : ""} you: the agent won't change ${owner.length === 1 ? "it" : "them"} without your go-ahead.` : ""}`,
         "",
       );
     }
