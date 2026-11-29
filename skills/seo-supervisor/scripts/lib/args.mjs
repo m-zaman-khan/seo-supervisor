@@ -2,8 +2,8 @@
 // The scripts' one argument parser: --name value, --name=value and --name alone (true). A word not starting with --
 // is the previous flag's value, else a positional in _; a value never starts with --, so "--out --yes" sets both true.
 // A repeated flag keeps its last value unless it's in lists. --help or -h anywhere prints usage and exits 0 (runMain).
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { Fail } from "./cli.mjs";
 
 export const isHelp = a => a === "--help" || a === "-h";
@@ -62,13 +62,25 @@ export function parseArgs(
 // A list's phrases match as written; a string is a regular expression, as on the command line.
 /** @param {string} dir the folder settings.json is in @returns {Record<string, string>} */
 export function profileArgs(dir) {
+  // A one-page crawl writes to seo-audit/page/, so the audit's own settings.json is the folder above.
+  const file = [
+    join(dir, "settings.json"),
+    ...(basename(dirname(dir)) === "seo-audit" ? [join(dirname(dir), "settings.json")] : []),
+  ].find(f => existsSync(f));
   let p;
   try {
-    p = JSON.parse(readFileSync(join(dir, "settings.json"), "utf8")).profile;
+    p = file && JSON.parse(readFileSync(file, "utf8")).profile;
   } catch {
     return {};
   }
   if (!p || typeof p !== "object") return {};
+  for (const k of ["banned", "verify"])
+    if (typeof p[k] === "string")
+      try {
+        new RegExp(p[k], "i");
+      } catch (e) {
+        throw new Fail(`${file}: profile.${k} isn't a valid pattern (${e.message}). Give a list of phrases instead.`);
+      }
   const phrases = v =>
     Array.isArray(v)
       ? v

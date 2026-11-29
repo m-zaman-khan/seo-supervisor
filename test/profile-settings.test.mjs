@@ -61,3 +61,20 @@ test("the crawler reads the profile beside its output, says so in a note, and a 
     await server.close();
   }
 });
+
+test("a one-page crawl in seo-audit/page/ reads the audit's settings.json; a bad pattern there stops with a clear message", async () => {
+  const root = tmp(),
+    audit = join(root, "seo-audit"),
+    page = join(audit, "page");
+  mkdirSync(page, { recursive: true });
+  writeFileSync(join(audit, "settings.json"), JSON.stringify({ profile: { banned: ["award-winning"] } }));
+  assert.equal(profileArgs(page).banned, "award-winning", "the folder above");
+  assert.deepEqual(profileArgs(join(root, "elsewhere")), {}, "only from inside seo-audit/");
+
+  writeFileSync(join(audit, "settings.json"), JSON.stringify({ profile: { banned: "since (1990" } }));
+  assert.throws(() => profileArgs(audit), /settings\.json: profile\.banned isn't a valid pattern/);
+  await assert.rejects(
+    node([join(SCRIPTS, "seo-crawl.mjs"), "--url", "http://127.0.0.1:9/", "--out", join(audit, "c.json")]),
+    e => e.code === 2 && /profile\.banned isn't a valid pattern/.test(e.stderr) && !/\n\s+at /.test(e.stderr),
+  );
+});

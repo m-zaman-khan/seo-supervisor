@@ -90,7 +90,7 @@ const UA = "seo-supervisor-crawler/" + VERSION;
 
 // ---------- args ----------
 // An unknown option or unusable value stops the crawl (exit 2) before anything is asked of the site.
-/** @type {{ args: ReturnType<typeof parseArgs>, browser: string | null, headers: Record<string, string> | null } | undefined} */
+/** @type {{ args: ReturnType<typeof parseArgs>, browser: string | null, headers: Record<string, string> | null, fromProfile: Record<string, string> } | undefined} */
 let options;
 await runMain(() => {
   const a = parseArgs(process.argv.slice(2), { flags: FLAGS, booleans: BOOLEANS, positionals: 0, usage: USAGE });
@@ -157,12 +157,12 @@ await runMain(() => {
     } catch (e) {
       throw new Fail(`seo-crawl: ${e.message}`);
     }
-  options = { args: a, browser, headers };
+  // What the command line leaves out comes from the profile in settings.json, beside the crawl file.
+  const fromProfile = profileArgs(dirname(resolve(typeof a.out === "string" ? a.out : "seo-audit/seo-crawl.json")));
+  options = { args: a, browser, headers, fromProfile };
 });
 if (!options) process.exit(); // runMain said why and set the exit code; nothing has been asked of the site yet
-const { args, browser, headers: HEADERS } = options;
-// What the command line leaves out comes from the profile in settings.json, beside the crawl file.
-const fromProfile = profileArgs(dirname(resolve(typeof args.out === "string" ? args.out : "seo-audit/seo-crawl.json")));
+const { args, browser, headers: HEADERS, fromProfile } = options;
 const flag = k => (typeof args[k] === "string" ? args[k] : fromProfile[k]);
 const DIR = typeof args.dir === "string" ? args.dir : null;
 const folder = DIR ? await serveFolder(DIR) : null; // up until the crawl file is written
