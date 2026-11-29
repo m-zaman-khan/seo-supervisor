@@ -2,6 +2,7 @@
 // Slash commands, subagents and the guard hook, each in the agent's own format (bin/agents.mjs). Every path an install
 // creates is recorded in the skill folder, so --uninstall removes exactly that. A hook entry is ours only if it runs
 // this skill's guard.mjs.
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative } from "node:path";
 
@@ -21,17 +22,32 @@ export function readRecord(skillDir) {
     return [];
   }
 }
-// files: a hash of each file the install copied, so the next update can tell the owner's edits from ours.
-export const writeRecord = (skillDir, created, files) =>
-  writeFileSync(join(skillDir, RECORD), JSON.stringify({ created: [...new Set(created)], files }, null, 2) + "\n");
-/** The hashes an install recorded, or null for an install from before 3.0 (or none). */
-export function readHashes(skillDir) {
+// A file's hash for the install record, line endings aside: a checkout with Windows line endings is the same file.
+export const hashOf = bytes =>
+  createHash("sha256")
+    .update(Buffer.from(Buffer.from(bytes).toString("latin1").replace(/\r\n/g, "\n"), "latin1"))
+    .digest("hex")
+    .slice(0, 16);
+// files: a hash of each file the install copied into the skill folder, and extras: of each command and subagent file it
+// wrote (by path from the scope's root), so the next update can tell the owner's edits from ours.
+export const writeRecord = (skillDir, created, files, extras) =>
+  writeFileSync(
+    join(skillDir, RECORD),
+    JSON.stringify({ created: [...new Set(created)], files, extras }, null, 2) + "\n",
+  );
+/** The hashes an install recorded (key: files or extras), or null for an install from before 3.0 (or none). */
+export function readHashes(skillDir, key = "files") {
   try {
-    return JSON.parse(readFileSync(join(skillDir, RECORD), "utf8")).files || null;
+    return JSON.parse(readFileSync(join(skillDir, RECORD), "utf8"))[key] || null;
   } catch {
     return null;
   }
 }
+// One of our command or subagent files that differs from what the install wrote: the owner changed it.
+const editedOurs = (file, known, root) => {
+  const was = known?.[rel(root, file)];
+  return !!was && hashOf(readFileSync(file)) !== was;
+};
 
 /** Makes a folder, remembering each folder that wasn't there before. */
 export function mkdirs(dir, created, root) {
@@ -362,7 +378,7 @@ export function removeHooks(format, file, created, root) {
 
 /** Installs one target's extras. src: { commands: [[file, md]], subagents: [md] }. guard: false skips the hook (and
  * takes an older one out). Returns lines to print and problems. */
-export function installExtras(t, { src, guard, force, scope, root, created, show, backup }) {
+export function installExtras(t, { src, guard, force, scope, root, created, show, backup, known = null, wrote = {} }) {
   const lines = [],
     problems = [];
   const ref = p => (scope === "project" ? rel(root, p) : p.split("\\").join("/")); // a committed project install names its own files
@@ -392,7 +408,10 @@ export function installExtras(t, { src, guard, force, scope, root, created, show
         continue;
       }
       if (existsSync(file) && !mine(readFileSync(file, "utf8"))) backup?.(file, "it wasn't SEO Supervisor's");
+      else if (existsSync(file) && editedOurs(file, known, root))
+        backup?.(file, "you changed it since it was installed");
       put(file, text, created, root);
+      wrote[rel(root, file)] = hashOf(Buffer.from(text));
       added.push(name.replace(/(\.agent)?\.(md|toml)$/, ""));
     }
     if (added.length)
@@ -405,7 +424,7 @@ export function installExtras(t, { src, guard, force, scope, root, created, show
 
 /** Removes one target's extras: its commands (current and retired names), subagents and guard entries. Returns
  * [what, file] pairs: "removed", or "kept" for a hook file that only lost the guard. */
-export function removeExtras(t, { src, created, root }) {
+export function removeExtras(t, { src, created, root, known = null, backup }) {
   const gone = [];
   for (const x of t.extras) {
     if (x.kind === "hooks") {
@@ -422,6 +441,7 @@ export function removeExtras(t, { src, created, root }) {
       const file = join(x.path, name);
       try {
         if (mine(readFileSync(file, "utf8"))) {
+          if (editedOurs(file, known, root)) backup?.(file, "you changed it since it was installed");
           rmSync(file);
           gone.push(["removed", file]);
         }

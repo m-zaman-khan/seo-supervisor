@@ -3,7 +3,6 @@
 // Installs the skill into the chosen coding agents, with each agent's commands, subagents and guard hook
 // (bin/agents.mjs, bin/extras.mjs). No dependencies.
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   copyFileSync,
   existsSync,
@@ -19,7 +18,17 @@ import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateRawSync } from "node:zlib";
 import { AGENTS, agentByKey, allTargets, detectAgents, targetsFor } from "./agents.mjs";
-import { RECORD, installExtras, mkdirs, prune, readHashes, readRecord, removeExtras, writeRecord } from "./extras.mjs";
+import {
+  RECORD,
+  hashOf,
+  installExtras,
+  mkdirs,
+  prune,
+  readHashes,
+  readRecord,
+  removeExtras,
+  writeRecord,
+} from "./extras.mjs";
 import { multiSelect, select } from "./prompt.mjs";
 import { browserFile, toolsDir } from "../skills/seo-supervisor/scripts/lib/settings-dir.mjs";
 
@@ -189,19 +198,22 @@ const copyDir = (src, dst) => {
 // An install records a hash of each file it copied. A skill folder that differs from that record or has none
 // (someone else's, or an install from before 3.0), and a file --force replaces, go to <settings>/backups/<time>/ first.
 let backupDir;
-const hashOf = f => createHash("sha256").update(readFileSync(f)).digest("hex").slice(0, 16);
+// Files the system drops into any folder are never the owner's edits.
+const JUNK = /^(\.DS_Store|Thumbs\.db|desktop\.ini)$/i;
 const filesIn = (dir, base = dir) =>
-  readdirSync(dir, { withFileTypes: true }).flatMap(e =>
-    e.isDirectory()
-      ? filesIn(join(dir, e.name), base)
-      : [
-          join(dir, e.name)
-            .slice(base.length + 1)
-            .replace(/\\/g, "/"),
-        ],
-  );
+  readdirSync(dir, { withFileTypes: true })
+    .filter(e => !JUNK.test(e.name))
+    .flatMap(e =>
+      e.isDirectory()
+        ? filesIn(join(dir, e.name), base)
+        : [
+            join(dir, e.name)
+              .slice(base.length + 1)
+              .replace(/\\/g, "/"),
+          ],
+    );
 const hashesOf = dir =>
-  Object.fromEntries(filesIn(dir).flatMap(f => (f === RECORD ? [] : [[f, hashOf(join(dir, f))]])));
+  Object.fromEntries(filesIn(dir).flatMap(f => (f === RECORD ? [] : [[f, hashOf(readFileSync(join(dir, f)))]])));
 /** Why a skill folder needs a backup before it's replaced or removed; "" when it holds only what was installed. */
 function changedWhy(dir) {
   if (!ownsSkill(dir)) return "it wasn't SEO Supervisor's";
@@ -213,7 +225,7 @@ function changedWhy(dir) {
   return n > same ? `${n - same} file(s) differ from what was installed` : "";
 }
 function backUp(path, why) {
-  backupDir ||= join(dirname(TOOLS), "backups", new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19));
+  backupDir ||= join(dirname(TOOLS), "backups", new Date().toISOString().replace(/[:.]/g, "-")); // to the ms: runs never share one
   const at = path.startsWith(c.cwd + sep)
     ? join("project", path.slice(c.cwd.length + 1))
     : path.startsWith(c.home + sep)
@@ -321,7 +333,13 @@ if (opts.uninstall) {
     const dir = join(t.skills, NAME),
       record = readRecord(dir);
     created.push(...record);
-    for (const [what, file] of removeExtras(t, { src: SRC, created: record, root })) {
+    for (const [what, file] of removeExtras(t, {
+      src: SRC,
+      created: record,
+      root,
+      known: readHashes(dir, "extras"),
+      backup: backUp,
+    })) {
       console.log(
         what === "kept" ? `kept     ${show(file)}  (the guard is out; your own hooks stay)` : `removed  ${show(file)}`,
       );
@@ -406,6 +424,8 @@ for (const t of targetsFor(keys, scope, c)) {
     continue; // its commands and hooks would point at a skill that isn't SEO Supervisor's
   }
   const created = readRecord(dir); // keeps what an earlier install made on the uninstall list
+  const known = readHashes(dir, "extras"),
+    wrote = {};
   const why = existsSync(dir) && changedWhy(dir);
   if (why) backUp(dir, why);
   rmSync(dir, { recursive: true, force: true });
@@ -423,6 +443,8 @@ for (const t of targetsFor(keys, scope, c)) {
     created,
     show,
     backup: backUp,
+    known,
+    wrote,
   });
   for (const line of r.lines) console.log(line);
   for (const p of r.problems) {
@@ -430,7 +452,7 @@ for (const t of targetsFor(keys, scope, c)) {
     problems++;
   }
   prune(created, root); // a folder emptied by --no-guard
-  writeRecord(dir, created, hashes);
+  writeRecord(dir, created, hashes, wrote);
 }
 
 // ---- optional add-ons in TOOLS: a failure never fails the install, since the skill works without them ----

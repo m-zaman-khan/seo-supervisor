@@ -117,3 +117,27 @@ test("an update, --force or uninstall backs up the owner's own changes first, an
   assert.ok(!existsSync(skill));
   assert.equal(saved().length, 3, "one backup folder per run that changed something");
 });
+
+test("Windows line endings and system files aren't changes; an edited command of ours is backed up first", async () => {
+  const home = tmp(),
+    env = withHome(home);
+  const skill = join(home, ".claude", "skills", "seo-supervisor"),
+    backups = join(home, ".seo-supervisor", "backups");
+  const saved = () => (existsSync(backups) ? readdirSync(backups) : []);
+  await node([BIN], env);
+  const md = join(skill, "SKILL.md");
+  writeFileSync(md, readFileSync(md, "utf8").replace(/\r?\n/g, "\r\n")); // a checkout with core.autocrlf
+  writeFileSync(join(skill, ".DS_Store"), "x");
+  writeFileSync(join(skill, "rules", "Thumbs.db"), "x");
+  assert.doesNotMatch((await node([BIN], env)).stdout, /^backup/m);
+  assert.deepEqual(saved(), []);
+
+  const audit = join(home, ".claude", "commands", "seo-audit.md");
+  writeFileSync(audit, readFileSync(audit, "utf8") + "\nAlways crawl staging first.\n");
+  const update = await node([BIN], env);
+  assert.match(update.stdout, /^backup .*commands\/seo-audit\.md .*\(you changed it since it was installed\)/m);
+  const [run] = saved();
+  assert.match(readFileSync(join(backups, run, ".claude", "commands", "seo-audit.md"), "utf8"), /crawl staging first/);
+  assert.doesNotMatch(readFileSync(audit, "utf8"), /crawl staging first/, "the update itself went in");
+  assert.match(run, /T\d\d-\d\d-\d\d-\d{3}Z$/, "named to the millisecond");
+});
