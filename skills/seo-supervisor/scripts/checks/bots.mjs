@@ -24,7 +24,8 @@ export const readPage = (r, page) => {
 };
 const noindex = p => p.robots.includes("noindex"),
   canonOf = p => p.canonical ?? "none";
-const challenged = r => !!challengeOf(r) || /\/cdn-cgi\/challenge-platform\//.test(r.body || "");
+// The challenge-platform script alone isn't one: Cloudflare's JavaScript detections load it on real pages too.
+const challenged = r => !!challengeOf(r);
 // A 429 or 5xx is asked once more a second later, so a rate limit or flaky backend hitting one side isn't judged.
 const busy = r => r.status === 429 || r.status >= 500;
 // Local cut-offs.

@@ -345,13 +345,16 @@ test("crawler: a weak CSP, broken HSTS, a vulnerable server version and http:// 
   const m = find(r, "mixed-content");
   assert.deepEqual(
     [m.rule, m.severity, m.count],
-    ["TRUST-01", "medium", 2],
+    ["TRUST-01", "medium", 1],
     "the public origin is https, so the local copy's http:// files from other sites are mixed content",
   );
-  assert.deepEqual(m.evidence.map(e => [new URL(e.url).pathname, e.detail]).sort(), [
-    ["/", "1 resource over http://: stylesheet http://cdn.example/site.css"],
-    ["/media/", "1 resource over http://: video http://media.example/clip.mp4"],
-  ]);
+  assert.deepEqual(
+    m.evidence.map(e => [new URL(e.url).pathname, e.detail]),
+    [["/", "1 resource over http://: stylesheet http://cdn.example/site.css"]],
+  );
+  // A page whose only http:// file is a video, which browsers upgrade themselves, is the low media case.
+  const media = find(r, "mixed-content-media");
+  assert.deepEqual([media?.severity, media?.evidence.map(e => new URL(e.url).pathname)], ["low", ["/media/"]]);
   assert.ok(details(r, "sec-headers").includes("Permissions-Policy"), details(r, "sec-headers").join(", "));
 });
 

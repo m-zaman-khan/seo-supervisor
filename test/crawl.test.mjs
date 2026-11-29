@@ -1756,6 +1756,21 @@ suite("crawler", { concurrency: 4 }, () => {
     );
   });
 
+  test("a real page that only Googlebot's copy loads Cloudflare's challenge script on is the same page, not a firewall", async t => {
+    const r = await crawlNotLocal(t, 301, (req, res) => {
+      if (!/Googlebot/.test(req.headers["user-agent"] || "")) return false;
+      const words = "Our engineers fix leaks, radiators and hot water faults across Leeds every day. ".repeat(8);
+      res
+        .writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
+        .end(
+          `<!doctype html><html lang="en"><head><title>${req.url === "/" ? "Home" : "About"}</title></head><body><main><h1>Page</h1><p>${words}</p></main><script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script></body></html>`,
+        );
+      return true;
+    });
+    if (!r) return;
+    assert.ok(!findingOf(r, "googlebot-firewall"), "JavaScript detections load that script on real pages");
+  });
+
   test("on a staging or live server, a connection dropped only for Googlebot is the firewall's call too, not a block", async t => {
     const r = await crawlNotLocal(t, 301, (req, res) => {
       if (!/Googlebot/.test(req.headers["user-agent"] || "")) return false;

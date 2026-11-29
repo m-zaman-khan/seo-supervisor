@@ -89,9 +89,10 @@ export function securityHeaders(site) {
         const o = urlOr(r.url)?.origin;
         return o && o !== START_ORIGIN && !isLocal(o);
       });
+      // Browsers upgrade http:// images, video and audio themselves and block the rest, so media alone is the lesser case.
       if (bad.length)
         add(
-          "mixed-content",
+          bad.every(r => ["image", "video", "media"].includes(r.kind)) ? "mixed-content-media" : "mixed-content",
           p.finalUrl,
           `${bad.length} resource${bad.length === 1 ? "" : "s"} over http://: ${bad
             .slice(0, 3)
