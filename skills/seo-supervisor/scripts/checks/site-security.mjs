@@ -14,7 +14,8 @@ export function cookiesAndPolicies(site) {
   // https://developers.cloudflare.com/fundamentals/reference/policies-compliances/cloudflare-cookies/
   const INFRA_COOKIE =
     /^(AWSALB(TG)?(CORS)?|AWSALBAPP-\d+|AWSELB|ARRAffinity(SameSite)?|BIGipServer.*|__cf\w+|_cfuvid|cf_clearance|cf_ob_info|cf_use_ob|cf_chl_\w+)$/;
-  // A Shopify store can't change the flags on Shopify's own cookies either.
+  // A Shopify store can't change the flags on Shopify's own cookies either: the storefront ones its cookie page names
+  // (cart, cart_currency, localization), and the analytics and session ones it has set under these names.
   // https://www.shopify.com/legal/cookies
   const platform = shopifyOf(site.home?.headers);
   const PLATFORM_COOKIE =

@@ -31,8 +31,6 @@ export const CHECKS = {
   // https://www.twilio.com/docs/sendgrid/ui/account-and-settings/api-keys
   // https://github.blog/changelog/2021-09-23-npm-has-a-new-access-token-format
   // https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens
-  // https://shopify.dev/changelog/length-of-the-shopify-access-token-is-increasing (shpca_ for custom apps)
-  // https://shopify.dev/changelog/app-secret-key-length-has-increased (shpss_)
   // https://supabase.com/docs/guides/api/api-keys
   // https://www.rfc-editor.org/rfc/rfc7468
   // https://www.rfc-editor.org/rfc/rfc3986#section-3.2.1
