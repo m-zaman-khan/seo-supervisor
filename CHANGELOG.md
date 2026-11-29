@@ -216,8 +216,29 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **Briefs and rewrites.** A brief first checks whether a page already answers the topic. Fix and rewrite mode warn before changing the title or H1 of a page in Google's top 3. Grow mode checks results again after 40 days, once the change check can run.
 - **Competitor sitemaps.** `rival-sitemap.mjs` saves a competitor's sitemap addresses and, the next time, lists what was added, removed or updated by section. Information only, and a dry run until the owner says yes.
 
+### The score, the report and the workflow, from a team's real use
+
+- **No "Excellent" with a high open.** While a high finding is open, the band stops at Good, whatever the number: one audit read "91/100 (Excellent). Needs work: 6 high-severity issues."
+- **A pass counts with its proof.** A pass counts when the crawler measures its rule, when a script's `source` is on it, or when it carries a detail such as a file:line. One the agent judged with nothing to show moves to Limits and leaves the score. The crawler marks its own passes `source: "crawler"`.
+- **A crawl alone says so.** A crawl or a content scan rendered on its own says, beside its score, that it isn't the site's full score.
+- **Rules left out are named.** The renderer's receipt names every rule from the rule files that an audit left out of passed, findings and notChecked (a site type's rules once any of them is reported), so the agent can finish the audit.
+- **Empty pages aren't just thin.** thin-page counts a page's own words, without its menus, header and footer, and gives both counts. A page with a heading and nothing else of its own is `no-own-text` (CONTENT-05, medium). Each crawled page records `mainWords`.
+- **Where each fix was checked.** `fixed.verifiedOn` takes local, preview or production. The report says "checked on this computer only", and the receipt lists those fixes to re-check on a deploy before launch.
+- **Local findings confirmed on the host.** A finding seen only on a local server is checked on a deploy of the same code before it's called a blocker, high or regression, or kept as "Local only:". The Next.js guide says the host can answer a fresh URL differently from `next start`.
+- **Build values set in the shell.** SKILL.md says to set each build value in the shell, since `.env.local` still loads in a production build.
+- **Sample-only content scanned as the template.** Content that holds only sample entries behind a flag is treated as unreleased (CRAWL-11) and scanned as the template.
+- **Fix mode re-checks what wasn't checked.** After each batch, fix mode goes through `notChecked` again.
+- **The rules a job needs, in one file.** `rules-digest.mjs` writes the rules that apply to one file: every rule with its Check, Pass and Fix, without the notes on crawler checks that found nothing and the detail of rules the crawl passed in full. An audit reads about a quarter to a third less, and fix and review mode read only the rules they touch.
+- **The profile as data.** `seo-audit/settings.json` can hold `"profile": { banned, verify, trailingSlash, brand }`, which the crawler and `content-scan.mjs` use for the flags left out.
+- **Writing rules for findings.** report-format.md gives each field a rule and an example, and a launch verdict starts with PASS: or FAIL:.
+- **Next.js notes.** `htmlLimitedBots` sends Bingbot unstreamed metadata, so check a key page as Bingbot too. The security.txt example writes an `Expires` that never lapses. The content dump pins `tsx`.
+
 ### CI, crawler options and packaging
 
+- **A pre-publish SEO gate.** `examples/hooks/seo-gate.yml` runs the content scan on the content data (banned claims, placeholders, duplicate titles and descriptions, in seconds), then crawls the built site and fails on any blocker or high. The example workflows pin their actions by commit and only read the repository.
+- **Backups before an update.** The installer records a hash of each file it copies. Before an update, `--force` or uninstall replaces a skill folder with changes of the owner's, someone else's folder or a command file, it copies it to `~/.seo-supervisor/backups/<time>/`.
+- **Every check tested.** A test fails when a crawler check is named in no test, and the seven the fixture site didn't plant now have a site of their own.
+- **One job per file.** Each script stays under 1,000 lines (the finding catalog, 2,000), checked by a test. `google.mjs`, `seo-crawl.mjs`, `checks/visual.mjs` and `crawl/page.mjs` were split by job, their code moved unchanged.
 - **Host or CDN findings.** Findings that need the server, host or CDN settings (certificates, http→https and other-host redirects, HSTS, old TLS versions, firewall rules) are labelled **Host or CDN** and listed under Needs you. Fix mode never calls one fixed by a code change alone: it stays open until the deployed site passes the re-check.
 - **A CI gate for the full crawl.** `render-report.mjs --fail-on high` exits 1 while a finding at that level or worse is open, and 2 when the audit couldn't run, with every reason on one line. Rule IDs and check ids can be added, and each also fails when it couldn't be checked. Without the flag, nothing changes.
 - **Crawl a site behind a login.** `seo-crawl.mjs --header-file <file>` sends request headers: a staging password, Vercel's or Cloudflare Access's bypass headers, or Shopify's crawler signature. They go only to the crawled origin, only over https or to this computer, and are hidden wherever a page echoes them. An expired Shopify signature stops the crawl with a note.
