@@ -27,6 +27,7 @@
   - reused FAQ questions
   - placeholder and banned strings
   - a slug changed without a redirect
+- **A ready-made gate:** `examples/hooks/seo-gate.yml` runs the content scan on the content data (banned claims, placeholders, duplicate titles and descriptions, in seconds) and then the crawl of the built site with `--fail-on high`. It covers the content and crawl parts of the list; a check of the project's own route list stays the project's.
 - When a rule fires, rewrite the content; never weaken the rule. After each production deploy, `scripts/deploy-check.mjs` is the quick tripwire (LAUNCH-02 step 6).
 - **The full crawl as a CI gate:** crawl a preview deployment, then render it with `--fail-on`. Without `--fail-on` the renderer's exit code never depends on the findings.
   - `--fail-on high` exits 1 while any finding at high or worse is open (the levels are blocker, high, medium and low). Rule IDs and check ids can be added (`--fail-on high,TRUST-07,cert-expiring`): each fails while it's open, and also when the crawl couldn't check it, so a skipped check never passes by default.

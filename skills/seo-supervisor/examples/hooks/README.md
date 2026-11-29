@@ -21,6 +21,10 @@ Hook formats checked against each vendor's docs on 19 Nov 2026, and Codex's and 
 | `pre-commit` | `.git/hooks/pre-commit`, then `chmod +x` it. POSIX sh. | Lists the errors and stops the commit. It checks the files as they are on disk. |
 | `github-actions.yml` | `.github/workflows/structured-data.yml`. Set your build command and output folder. | Fails the job. |
 
+## A pre-publish SEO gate (opt-in)
+
+`seo-gate.yml` goes in `.github/workflows/` and runs on each pull request (LAUNCH-03). Its first step takes seconds and needs no build: `content-scan.mjs` reads the content data and stops a banned claim, a placeholder, or a duplicate title or description. Its second step crawls the built site with `--dir` and fails on any blocker or high finding, with GitHub annotations at each finding's file. Set the content dump, the build command, the build folder and the public origin. The banned and unconfirmed lists come from `seo-audit/settings.json`'s `"profile"`, so commit that file.
+
 ## Reading ease in CI (opt-in)
 
 `reading-ease.yml` goes in `.github/workflows/`. It runs `scripts/checks/writing.mjs` on the built site, lists every English page with its Flesch reading ease (0 to 100, higher is easier), and fails the job when a page scores below the pass mark you pick with `--min` (default 60, where Flesch's 1948 table moves from "standard" to "fairly difficult").

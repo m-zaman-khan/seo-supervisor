@@ -1,0 +1,34 @@
+# SEO Supervisor (opt-in): a pre-publish SEO gate on each pull request (LAUNCH-03).
+# Install: copy to .github/workflows/seo-gate.yml, then set the content dump, the build command, the build folder and
+# your public origin. Step 1 takes seconds and needs no build: it stops a banned claim, a placeholder, or a duplicate
+# title or description in the content data. Step 2 crawls the built site and fails on any blocker or high finding.
+# The banned and unconfirmed lists come from seo-audit/settings.json's "profile" (SKILL.md step 2): commit that file.
+# A site that needs a server instead of a build folder: start it in the background (npm start &), wait for it, and
+# crawl --url http://localhost:3000 in place of --dir.
+name: SEO gate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  seo-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: 1. Content data
+        run: |
+          mkdir -p seo-audit
+          npm run --silent seo:content-json > seo-audit/content.json
+          node .agents/skills/seo-supervisor/scripts/content-scan.mjs --in seo-audit/content.json --items pages --id slug --url "/{slug}/" --title title --desc description --text intro --out seo-audit/content-scan.json --fail-on banned,placeholder,title-dup,desc-dup
+      - run: npm run build
+      - name: 2. The built site
+        run: |
+          node .agents/skills/seo-supervisor/scripts/seo-crawl.mjs --dir out --site-origin https://www.example.com --out seo-audit/seo-crawl.json
+          node .agents/skills/seo-supervisor/scripts/render-report.mjs seo-audit/seo-crawl.json --fail-on high --format github
