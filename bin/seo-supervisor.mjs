@@ -3,6 +3,7 @@
 // Installs the skill into the chosen coding agents, with each agent's commands, subagents and guard hook
 // (bin/agents.mjs, bin/extras.mjs). No dependencies.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   copyFileSync,
   existsSync,
@@ -18,7 +19,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateRawSync } from "node:zlib";
 import { AGENTS, agentByKey, allTargets, detectAgents, targetsFor } from "./agents.mjs";
-import { installExtras, mkdirs, prune, readRecord, removeExtras, writeRecord } from "./extras.mjs";
+import { RECORD, installExtras, mkdirs, prune, readHashes, readRecord, removeExtras, writeRecord } from "./extras.mjs";
 import { multiSelect, select } from "./prompt.mjs";
 import { browserFile, toolsDir } from "../skills/seo-supervisor/scripts/lib/settings-dir.mjs";
 
@@ -58,6 +59,7 @@ With no options it asks where to install and for which agents.
                     Cursor, GitHub Copilot, Devin and Cline; added to their hook files next to any hooks you have.
                     Cline runs it in its CLI, SDK and Kanban only, not yet in the VS Code or JetBrains extension.
   --force           Replace a skill folder, command or subagent file that isn't SEO Supervisor's
+                    (copied to ~/.seo-supervisor/backups first, as is a skill folder you changed)
   --with-lighthouse Also install the optional Lighthouse add-on (about 170 MB, in the settings folder's tools: ~/.seo-supervisor/tools, or SEO_SUPERVISOR_HOME; not your project)
   --no-lighthouse   Don't ask about Lighthouse
   --with-image-tools Also install the optional image add-on, sharp (about 20 MB, in the settings folder's tools), which scripts/images.mjs uses to convert images to WebP and AVIF
@@ -183,6 +185,46 @@ const copyDir = (src, dst) => {
     (e.isDirectory() ? copyDir : copyFileSync)(join(src, e.name), join(dst, e.name));
 };
 
+// ---- backups: an update, --force or uninstall never loses the owner's own files ----
+// An install records a hash of each file it copied. A skill folder that differs from that record or has none
+// (someone else's, or an install from before 3.0), and a file --force replaces, go to <settings>/backups/<time>/ first.
+let backupDir;
+const hashOf = f => createHash("sha256").update(readFileSync(f)).digest("hex").slice(0, 16);
+const filesIn = (dir, base = dir) =>
+  readdirSync(dir, { withFileTypes: true }).flatMap(e =>
+    e.isDirectory()
+      ? filesIn(join(dir, e.name), base)
+      : [
+          join(dir, e.name)
+            .slice(base.length + 1)
+            .replace(/\\/g, "/"),
+        ],
+  );
+const hashesOf = dir =>
+  Object.fromEntries(filesIn(dir).flatMap(f => (f === RECORD ? [] : [[f, hashOf(join(dir, f))]])));
+/** Why a skill folder needs a backup before it's replaced or removed; "" when it holds only what was installed. */
+function changedWhy(dir) {
+  if (!ownsSkill(dir)) return "it wasn't SEO Supervisor's";
+  const was = readHashes(dir);
+  if (!was) return "installed before 3.0, kept in case you changed it";
+  const now = hashesOf(dir),
+    n = new Set([...Object.keys(was), ...Object.keys(now)]).size,
+    same = Object.keys(now).filter(f => was[f] === now[f]).length;
+  return n > same ? `${n - same} file(s) differ from what was installed` : "";
+}
+function backUp(path, why) {
+  backupDir ||= join(dirname(TOOLS), "backups", new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19));
+  const at = path.startsWith(c.cwd + sep)
+    ? join("project", path.slice(c.cwd.length + 1))
+    : path.startsWith(c.home + sep)
+      ? path.slice(c.home.length + 1)
+      : path.replace(/[:\\/]+/g, "_");
+  const to = join(backupDir, at);
+  mkdirSync(dirname(to), { recursive: true });
+  (statSync(path).isDirectory() ? copyDir : copyFileSync)(path, to);
+  console.log(`backup   ${show(path)} → ${show(to)}  (${why})`);
+}
+
 // ---- --zip: the skill for claude.ai and the Claude desktop app, which take an uploaded zip ----
 // The skill folder sits at the zip's root, named like the skill.
 // https://support.claude.com/en/articles/12512198
@@ -286,6 +328,8 @@ if (opts.uninstall) {
       removed++;
     }
     if (ownsSkill(dir)) {
+      const why = changedWhy(dir);
+      if (why) backUp(dir, why);
       rmSync(dir, { recursive: true, force: true });
       console.log(`removed  ${show(dir)}`);
       removed++;
@@ -362,19 +406,31 @@ for (const t of targetsFor(keys, scope, c)) {
     continue; // its commands and hooks would point at a skill that isn't SEO Supervisor's
   }
   const created = readRecord(dir); // keeps what an earlier install made on the uninstall list
+  const why = existsSync(dir) && changedWhy(dir);
+  if (why) backUp(dir, why);
   rmSync(dir, { recursive: true, force: true });
   mkdirs(t.skills, created, root);
   copyDir(SRC_SKILL, dir);
+  const hashes = hashesOf(dir);
   console.log(`skill    ${show(dir)}  (${t.agents.join(", ")})`);
   names.push(...t.agents);
-  const r = installExtras(t, { src: SRC, guard: !opts.noGuard, force: opts.force, scope, root, created, show });
+  const r = installExtras(t, {
+    src: SRC,
+    guard: !opts.noGuard,
+    force: opts.force,
+    scope,
+    root,
+    created,
+    show,
+    backup: backUp,
+  });
   for (const line of r.lines) console.log(line);
   for (const p of r.problems) {
     console.error(`skipped  ${p}`);
     problems++;
   }
   prune(created, root); // a folder emptied by --no-guard
-  writeRecord(dir, created);
+  writeRecord(dir, created, hashes);
 }
 
 // ---- optional add-ons in TOOLS: a failure never fails the install, since the skill works without them ----

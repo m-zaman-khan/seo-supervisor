@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, node, tmp } from "./helpers.mjs";
 
@@ -74,4 +74,46 @@ test("it never overwrites someone else's command or skill without --force", asyn
 
 test("unknown options fail with the usage text", async () => {
   await assert.rejects(node([BIN, "--nope"]), err => /Usage: npx seo-supervisor/.test(err.stderr));
+});
+
+test("an update, --force or uninstall backs up the owner's own changes first, and leaves an unchanged install alone", async () => {
+  const home = tmp(),
+    env = withHome(home);
+  const skill = join(home, ".claude", "skills", "seo-supervisor"),
+    backups = join(home, ".seo-supervisor", "backups");
+  const saved = () => (existsSync(backups) ? readdirSync(backups) : []);
+  await node([BIN], env);
+  const again = await node([BIN], env);
+  assert.deepEqual(saved(), [], "an unchanged install needs no backup");
+  assert.doesNotMatch(again.stdout, /^backup/m);
+
+  writeFileSync(join(skill, "rules", "content.md"), "my own rule\n");
+  const update = await node([BIN], env);
+  assert.match(
+    update.stdout,
+    /^backup .*\.claude\/skills\/seo-supervisor .*\(1 file\(s\) differ from what was installed\)/m,
+  );
+  const [first] = saved();
+  const kept = join(backups, first, ".claude", "skills", "seo-supervisor", "rules", "content.md");
+  assert.equal(readFileSync(kept, "utf8"), "my own rule\n");
+  assert.notEqual(
+    readFileSync(join(skill, "rules", "content.md"), "utf8"),
+    "my own rule\n",
+    "the update itself went in",
+  );
+
+  const commands = join(home, ".claude", "commands");
+  writeFileSync(join(commands, "seo-audit.md"), "my own audit command\n");
+  writeFileSync(join(skill, "notes.md"), "mine\n");
+  await new Promise(ok => setTimeout(ok, 1100)); // a new second, so a new backup folder
+  const forced = await node([BIN, "--force"], env);
+  assert.match(forced.stdout, /^backup .*commands\/seo-audit\.md .*\(it wasn't SEO Supervisor's\)/m);
+  assert.match(forced.stdout, /^backup .*seo-supervisor .*\(1 file\(s\) differ/m, "a file added by the owner");
+
+  writeFileSync(join(skill, "SKILL.md"), readFileSync(join(skill, "SKILL.md"), "utf8") + "\nmy note\n");
+  await new Promise(ok => setTimeout(ok, 1100));
+  const gone = await node([BIN, "--uninstall"], env);
+  assert.match(gone.stdout, /^backup .*seo-supervisor/m);
+  assert.ok(!existsSync(skill));
+  assert.equal(saved().length, 3, "one backup folder per run that changed something");
 });

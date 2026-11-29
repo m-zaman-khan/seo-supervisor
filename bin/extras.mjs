@@ -8,7 +8,7 @@ import { dirname, isAbsolute, join, relative } from "node:path";
 export const NAME = "seo-supervisor";
 // Command names from earlier versions, so uninstall removes those files too when they're ours.
 export const RETIRED_COMMANDS = [];
-const RECORD = ".seo-supervisor-install.json";
+export const RECORD = ".seo-supervisor-install.json";
 const OURS = /seo-supervisor[\\/]+scripts[\\/]+guard\.mjs/;
 const mine = text => typeof text === "string" && text.includes(NAME);
 
@@ -21,8 +21,17 @@ export function readRecord(skillDir) {
     return [];
   }
 }
-export const writeRecord = (skillDir, created) =>
-  writeFileSync(join(skillDir, RECORD), JSON.stringify({ created: [...new Set(created)] }, null, 2) + "\n");
+// files: a hash of each file the install copied, so the next update can tell the owner's edits from ours.
+export const writeRecord = (skillDir, created, files) =>
+  writeFileSync(join(skillDir, RECORD), JSON.stringify({ created: [...new Set(created)], files }, null, 2) + "\n");
+/** The hashes an install recorded, or null for an install from before 3.0 (or none). */
+export function readHashes(skillDir) {
+  try {
+    return JSON.parse(readFileSync(join(skillDir, RECORD), "utf8")).files || null;
+  } catch {
+    return null;
+  }
+}
 
 /** Makes a folder, remembering each folder that wasn't there before. */
 export function mkdirs(dir, created, root) {
@@ -353,7 +362,7 @@ export function removeHooks(format, file, created, root) {
 
 /** Installs one target's extras. src: { commands: [[file, md]], subagents: [md] }. guard: false skips the hook (and
  * takes an older one out). Returns lines to print and problems. */
-export function installExtras(t, { src, guard, force, scope, root, created, show }) {
+export function installExtras(t, { src, guard, force, scope, root, created, show, backup }) {
   const lines = [],
     problems = [];
   const ref = p => (scope === "project" ? rel(root, p) : p.split("\\").join("/")); // a committed project install names its own files
@@ -382,6 +391,7 @@ export function installExtras(t, { src, guard, force, scope, root, created, show
         problems.push(`${show(file)}: a different one exists (use --force to replace it)`);
         continue;
       }
+      if (existsSync(file) && !mine(readFileSync(file, "utf8"))) backup?.(file, "it wasn't SEO Supervisor's");
       put(file, text, created, root);
       added.push(name.replace(/(\.agent)?\.(md|toml)$/, ""));
     }
