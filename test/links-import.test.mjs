@@ -337,13 +337,18 @@ test("links with no text (image links) aren't keyword text, and the same empty t
 
 test("the brand from the site's address: subdomains and IDN addresses give the real name, and legal endings or several names still match", async () => {
   const { siteName, classify } = await import("../skills/seo-supervisor/scripts/links-import.mjs");
-  assert.deepEqual(["shop.acme.com", "www.acme.co.uk", "www.xn--bcher-kva.de", "acme.com", "localhost"].map(siteName), [
-    "acme",
-    "acme",
-    "bücher",
-    "acme",
-    "localhost",
-  ]);
+  assert.deepEqual(
+    [
+      "shop.acme.com",
+      "www.acme.co.uk",
+      "www.xn--bcher-kva.de",
+      "acme.com",
+      "localhost",
+      "shop.abc.de",
+      "acme.com.au",
+    ].map(siteName),
+    ["acme", "acme", "bücher", "acme", "localhost", "abc", "acme"],
+  );
   assert.equal(classify("Acme Plumbing reviews", "Acme Plumbing Ltd"), "brand");
   assert.equal(classify("Zeta heating", "Zeta Plumbing|Zeta"), "brand");
   assert.equal(classify("Bücher kaufen", "bücher"), "brand");

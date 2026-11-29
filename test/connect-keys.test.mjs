@@ -1262,3 +1262,52 @@ test("a Matomo or PostHog server that can't be reached says to check the address
   assert.match(problems[0], /^Matomo: couldn't reach 127\.0\.0\.1:\d+[^\n]*address/);
   assert.match(problems[1], /^PostHog: couldn't reach 127\.0\.0\.1:\d+[^\n]*address/);
 });
+
+test("a key service that redirects isn't followed, so a key in a custom header never goes along", async () => {
+  const home = tmp();
+  let srv;
+  srv = await fake({
+    reply: {
+      opr: req => (/moved/.test(req.url) ? [200, { response: [] }] : [307, "", { location: srv.url + "/opr/moved" }]),
+    },
+  });
+  try {
+    // The refusal fails the run; it says where the service pointed.
+    const r = await fetchCli(home, srv, { OPENPAGERANK_KEY: "o-key-0002" }, ["--yes"]).catch(e => e);
+    assert.match(`${r.stdout}${r.stderr}`, /Open PageRank[^\n]*sent the request on to http:\/\/[^\n]*\/opr\/moved/);
+    assert.deepEqual(
+      srv.hits.filter(h => h.route === "opr").map(h => h.path),
+      ["/opr"],
+      "only the first request carried API-OPR",
+    );
+  } finally {
+    await srv.close();
+  }
+});
+
+test("Bing's crawl issues leave out URLs robots.txt blocks on purpose and gone URLs nothing links to", async () => {
+  const home = tmp(),
+    srv = await fake({
+      bing: {
+        ...BING,
+        GetCrawlIssues: {
+          d: [
+            { Url: "https://www.example.com/cart", HttpCode: 200, Issues: 16, InLinks: 30 },
+            { Url: "https://www.example.com/old-2019", HttpCode: 404, Issues: 4, InLinks: 0 },
+            { Url: "https://www.example.com/pricing", HttpCode: 200, Issues: 64, InLinks: 12 },
+            { Url: "https://www.example.com/gone", HttpCode: 404, Issues: 4, InLinks: 3 },
+          ],
+        },
+      },
+    });
+  try {
+    await fetchCli(home, srv, { BING_WEBMASTER_KEY: "b-key-0001" }, ["--yes"]);
+    const f = output(home).findings.find(f => f.check === "bing-crawl-issues");
+    assert.deepEqual(
+      f.evidence.map(e => e.url),
+      ["https://www.example.com/pricing", "https://www.example.com/gone"],
+    );
+  } finally {
+    await srv.close();
+  }
+});

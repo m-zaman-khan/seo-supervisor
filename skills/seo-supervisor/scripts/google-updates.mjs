@@ -307,6 +307,8 @@ async function main(argv) {
     );
 
   let updates = rankingUpdates(list, { from, to, feed });
+  // The period written is the one the feed covers, so a reader never takes "no update" for a time it didn't hold.
+  const covered = from < back(FEED_DAYS) ? back(FEED_DAYS) : from;
   const notes =
     from < back(FEED_DAYS)
       ? [`Google's feed covers the last 12 months, so updates before ${back(FEED_DAYS)} aren't listed.`]
@@ -350,13 +352,13 @@ async function main(argv) {
   writeFileSync(
     OUT,
     JSON.stringify(
-      { googleUpdates: { from, to, updates, ...(posts ? { posts } : {}), ...(note ? { note } : {}) } },
+      { googleUpdates: { from: covered, to, updates, ...(posts ? { posts } : {}), ...(note ? { note } : {}) } },
       null,
       2,
     ) + "\n",
   );
   console.log(
-    `google-updates: ${updates.length} Google ranking update${updates.length === 1 ? "" : "s"} from ${from} to ${to}${updates.length ? ":" : "."}`,
+    `google-updates: ${updates.length} Google ranking update${updates.length === 1 ? "" : "s"} from ${covered} to ${to}${updates.length ? ":" : "."}`,
   );
   for (const u of updates) {
     console.log(`  ${u.name}: ${u.start}${u.end ? ` to ${u.end}` : ", still rolling out"}`);

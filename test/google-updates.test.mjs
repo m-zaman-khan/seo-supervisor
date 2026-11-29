@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { FEED, rankingUpdates, updateImpact } from "../skills/seo-supervisor/scripts/google-updates.mjs";
+import { FEED, rankingUpdates, updateImpact, updatesIn } from "../skills/seo-supervisor/scripts/google-updates.mjs";
 import { SKILL, SCRIPTS, node, tmp } from "./helpers.mjs";
 
 const SCRIPT = join(SCRIPTS, "google-updates.mjs");
@@ -209,7 +209,11 @@ test("the default window is the last 90 days, and one reaching past the feed's 1
       googleUpdates: { from: daysAgo(90), to: today(), updates: [] },
     });
     await run(["--since", daysAgo(400), "--endpoint", feed.endpoint, "--out", out, "--yes"]);
-    assert.match(JSON.parse(readFileSync(out, "utf8")).googleUpdates.note, /last 12 months.*aren't listed/);
+    const g = JSON.parse(readFileSync(out, "utf8")).googleUpdates;
+    assert.match(g.note, /last 12 months.*aren't listed/);
+    // The period written is the one the feed holds, so a drop 400 days back isn't read as "no update then".
+    assert.equal(g.from, daysAgo(365));
+    assert.equal(updatesIn(g, daysAgo(400), daysAgo(380)).covered, false);
   } finally {
     await feed.close();
   }

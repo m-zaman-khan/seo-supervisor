@@ -77,6 +77,9 @@ export function refusal(id, s, status, body, retry, host, moved) {
     const m = addressed(id, s, status, body, host, moved);
     if (m) return m;
   }
+  // A fixed address that now redirects: the service moved its API, and the key isn't sent after it.
+  if (status >= 300 && status < 400)
+    return `${s.name}: ${host} sent the request on to ${moved || "another address"}, so nothing was read and the key wasn't sent there. The service may have moved its API; check ${s.where}.`;
   const bing = id === "bing" ? BING_ERRORS[body?.ErrorCode] : null;
   // Moz's -32670 (HTTP 403, insufficient-quota) is a used-up month; it's checked before the call runs, so it costs
   // nothing. https://moz.com/api/docs/guides/error-handling
@@ -162,7 +165,9 @@ export async function request(id, s, url, init = {}) {
   const host = new URL(url).host;
   let r;
   try {
+    // A redirect isn't followed: a key in a custom header (API-OPR, x-moz-token) would go along to wherever it points.
     r = await fetch(url, {
+      redirect: "manual",
       ...init,
       headers: { "user-agent": UA, ...init.headers },
       signal: AbortSignal.timeout(s.timeout || 30000),

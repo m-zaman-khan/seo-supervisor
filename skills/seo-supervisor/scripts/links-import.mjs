@@ -152,12 +152,14 @@ export const classify = (text, brand) =>
         ? "generic"
         : "other";
 // The site's name from its address, as Unicode: the label before the public suffix, so shop.acme.com and acme.co.uk
-// give "acme" and xn--bcher-kva.de gives "bücher". A two-letter country code after a label of 3 letters or fewer counts
-// as the suffix (co.uk, com.au). Use the Public Suffix List if a site's name comes out wrong.
+// give "acme" and xn--bcher-kva.de gives "bücher". A two-letter country code after one of the usual second-level
+// labels counts as the suffix (co.uk, com.au), so shop.abc.de is "abc". A local list; the Public Suffix List is the
+// full one if a site's name comes out wrong.
+const SECOND = /^(?:co|com|net|org|gov|edu|ac|or|ne|go|gob|gv|mil|ltd|plc|sch|nom|biz|info|gen|firm|web|in)$/;
 export const siteName = host => {
   const l = domainToUnicode(bare(host)).split(".");
   return (
-    l[Math.max(l.length >= 3 && l.at(-1).length === 2 && l.at(-2).length <= 3 ? l.length - 3 : l.length - 2, 0)] || ""
+    l[Math.max(l.length >= 3 && l.at(-1).length === 2 && SECOND.test(l.at(-2)) ? l.length - 3 : l.length - 2, 0)] || ""
   );
 };
 // The brand names to match: the given ones ("Acme Plumbing|Acme") plus the site's name, each once.
