@@ -319,7 +319,15 @@ export function checkPages(site) {
     if (p.unavailableAfter && Date.parse(p.unavailableAfter) < Date.now())
       add("unavailable-after-past", u, `unavailable_after: ${p.unavailableAfter}`);
     if (sitewide.canonical.has(p)) add("canonical-missing-sitewide", u);
-    else if (!p.canonicals.length) add("canonical-missing", u);
+    // Google reads a canonical only in the head; one in the body (Next.js streamed metadata) is there, but unread.
+    else if (!p.canonicals.length)
+      add(
+        "canonical-missing",
+        u,
+        p.pageChecks?.late?.includes("canonical")
+          ? "one in the body, which Google ignores: move it into <head>"
+          : undefined,
+      );
     else {
       if (p.canonicals.length > 1) add("canonical-multiple", u, p.canonicals.join(" | "));
       const c = urlOr(p.canonicals[0], p.base);

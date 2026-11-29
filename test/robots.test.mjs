@@ -374,3 +374,14 @@ test("an AI search crawler kept out of a section Googlebot can crawl is a needs-
     ["OAI-SearchBot can't crawl 1 indexable page that Googlebot can, e.g. /blog/a/"],
   );
 });
+
+test("robots.txt with old Mac line endings (a bare CR) is read line by line, as RFC 9309 says", async () => {
+  const {
+    parseRobots: parse,
+    groupOf: group,
+    allowedBy: allowed,
+  } = await import("../skills/seo-supervisor/scripts/lib/robots.mjs");
+  const g = group(parse("User-agent: *\rDisallow: /private/\r"), "googlebot");
+  assert.equal(allowed(g, "/private/x"), false);
+  assert.equal(allowed(g, "/public/"), true);
+});

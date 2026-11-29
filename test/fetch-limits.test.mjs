@@ -370,3 +370,57 @@ import(${JSON.stringify(url)}).then(async ({ findSitemaps }) => {
     await worker.terminate();
   }
 });
+
+test("a page is decoded by its own charset: BOM, then the header, then a <meta charset>, else UTF-8", async () => {
+  const { decodeAs } = await import("../skills/seo-supervisor/scripts/crawl/fetch.mjs");
+  const cp1251 = Buffer.from([0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2]); // Привет
+  assert.equal(decodeAs(cp1251, "text/html; charset=windows-1251"), "Привет");
+  const sjis = Buffer.concat([Buffer.from('<meta charset="shift_jis">'), Buffer.from([0x82, 0xb1, 0x82, 0xf1])]);
+  assert.equal(decodeAs(sjis, "text/html").slice(-2), "こん", "from the meta tag");
+  assert.equal(decodeAs(Buffer.from("héllo"), "text/html"), "héllo", "UTF-8 by default");
+  assert.equal(decodeAs(Buffer.from("x"), "text/html; charset=no-such-thing"), "x", "an unknown label falls back");
+});
+
+test("robots.txt is read whatever its content type, as Google reads it", async () => {
+  const { serve } = await import("./serve.mjs");
+  const { join } = await import("node:path");
+  const { readFileSync: read, writeFileSync } = await import("node:fs");
+  const dir = tmp(),
+    out = join(tmp(), "c.json");
+  writeFileSync(
+    join(dir, "index.html"),
+    "<!doctype html><html lang=en><head><title>Home</title></head><body><h1>Home</h1></body></html>",
+  );
+  const site = await serve(dir, {
+    files: { "/robots.txt": { type: "application/octet-stream", body: Buffer.from("User-agent: *\nDisallow: /\n") } },
+  });
+  try {
+    await node([join(SCRIPTS, "seo-crawl.mjs"), "--url", site.url, "--out", out]);
+  } finally {
+    await site.close();
+  }
+  const r = JSON.parse(read(out, "utf8"));
+  assert.ok(
+    r.findings.some(f => f.check === "robots-blocks-all"),
+    "its Disallow: / was read",
+  );
+  assert.ok(!r.findings.some(f => f.check === "robots-missing"));
+});
+
+test("pinnedFetch keeps a HEAD a HEAD, so another site's status is asked without reading its page", async () => {
+  const { createServer } = await import("node:http");
+  const methods = [];
+  const other = createServer((req, res) => (methods.push(req.method), res.end("a big page")));
+  await new Promise(ok => other.listen(0, "127.0.0.1", () => ok(null)));
+  const port = /** @type {import("node:net").AddressInfo} */ (other.address()).port;
+  // The guard lets this machine through for the test, as a public address.
+  const dns = (name, opts, cb) =>
+    opts?.all ? cb(null, [{ address: "127.0.0.1", family: 4 }]) : cb(null, "127.0.0.1", 4);
+  try {
+    const { pinnedFetch } = await import("../skills/seo-supervisor/scripts/crawl/fetch.mjs");
+    const res = await pinnedFetch(`http://127.0.0.1:${port}/`, { headers: {}, method: "HEAD" }, dns).catch(e => e);
+    assert.deepEqual(methods.slice(-1), ["HEAD"], String(res?.message ?? ""));
+  } finally {
+    other.close();
+  }
+});

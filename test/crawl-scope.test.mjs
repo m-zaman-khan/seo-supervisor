@@ -587,3 +587,17 @@ test("a staging robots.txt that blocks everything is robots-blocks-all once, not
   assert.ok(findingOf(r, "robots-blocks-all"));
   assert.ok(!findingOf(r, "sitemap-url-disallowed"), "the same cause, once");
 });
+
+test("a page whose canonical comes after Google's head ends is told it has one, in the wrong place", async () => {
+  const own = p => `<link rel="canonical" href="${ORIGIN}${p}">`;
+  const r = await crawlSite({
+    "/": page("Boiler repairs and servicing in Leeds", '<a href="/a/">A</a> <a href="/late/">Late</a>', own("/")),
+    "/a/": page("Radiator fitting across Leeds and York", "", own("/a/")),
+    "/late/": page("Leak detection in Leeds homes", "", `<img src="/pixel.gif" alt="">${own("/late/")}`),
+  });
+  const f = findingOf(r, "canonical-missing");
+  assert.deepEqual(
+    f?.evidence.map(e => [new URL(e.url).pathname, e.detail]),
+    [["/late/", "one in the body, which Google ignores: move it into <head>"]],
+  );
+});

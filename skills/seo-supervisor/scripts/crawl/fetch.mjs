@@ -120,11 +120,12 @@ export function readHeaderFile(text, now = Date.now()) {
 // unpacked through pipeline(), not pipe(), so a timeout or dropped connection errors instead of hanging the unpacker.
 // Exported for tests.
 const UNPACK = { gzip: createGunzip, "x-gzip": createGunzip, deflate: createInflate, br: createBrotliDecompress };
-export const pinnedFetch = (url, { headers, signal }, dns) =>
+// A HEAD stays a HEAD, so asking another site's status never reads its page.
+export const pinnedFetch = (url, { headers, signal, method = "GET" }, dns) =>
   new Promise((ok, ko) => {
     (url.startsWith("https:") ? httpsRequest : httpRequest)(
       url,
-      { headers: { ...headers, "accept-encoding": "gzip, deflate, br" }, signal, lookup: guarded(dns) },
+      { method, headers: { ...headers, "accept-encoding": "gzip, deflate, br" }, signal, lookup: guarded(dns) },
       res => {
         try {
           const h = new Headers();
@@ -132,7 +133,7 @@ export const pinnedFetch = (url, { headers, signal }, dns) =>
           const unpack = UNPACK[(h.get("content-encoding") || "").trim().toLowerCase()];
           ok(
             new Response(
-              [204, 205, 304].includes(res.statusCode)
+              method === "HEAD" || [204, 205, 304].includes(res.statusCode)
                 ? null
                 : /** @type {ReadableStream} */ (Readable.toWeb(unpack ? pipeline(res, unpack(), () => {}) : res)),
               { status: res.statusCode, headers: h },
@@ -150,6 +151,29 @@ export const pinnedFetch = (url, { headers, signal }, dns) =>
 
 // One crawl's request state. toCrawl is a function because seo-crawl.mjs may learn the public origin mid-crawl (from
 // robots.txt, the sitemap or the home page's canonical). Tests pass their own dns. headers: --header-file's.
+// A page's own encoding, as browsers decide it: a byte order mark, else the Content-Type charset, else a <meta charset>
+// in the first 1,024 bytes, else UTF-8. An unknown label falls back to UTF-8.
+// https://html.spec.whatwg.org/multipage/parsing.html#determining-the-character-encoding
+export function decodeAs(b, ct = "") {
+  const bom =
+    b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf
+      ? "utf-8"
+      : b[0] === 0xff && b[1] === 0xfe
+        ? "utf-16le"
+        : b[0] === 0xfe && b[1] === 0xff
+          ? "utf-16be"
+          : null;
+  const label =
+    bom ||
+    /charset\s*=\s*["']?([\w.:-]+)/i.exec(ct)?.[1] ||
+    /<meta\b[^>]*charset\s*=\s*["']?([\w.:-]+)/i.exec(Buffer.from(b.subarray(0, 1024)).toString("latin1"))?.[1];
+  try {
+    return new TextDecoder(label || "utf-8").decode(b);
+  } catch {
+    return new TextDecoder().decode(b);
+  }
+}
+
 export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns = lookup, headers: SITE = {} }) {
   const blocked = new Map(); // URL -> why it wasn't fetched
   // Sent to the crawled origin only. Redirects are followed by hand, so they never carry them to another host.
@@ -252,16 +276,19 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
         const ms = Math.round(performance.now() - t),
           ct = res.headers.get("content-type") || "";
         const want = text === true ? /html|xml|text\/plain/ : text;
+        // robots.txt is read whatever its type, as Google reads it (an S3 upload is often octet-stream), and so is a
+        // 200 with no type at all, which browsers sniff.
+        const readable = want && (want.test(ct) || (text === true && (!ct || new URL(url).pathname === "/robots.txt")));
         let body = "",
           over = false,
           peek;
-        if (want && res.status < 300 && want.test(ct)) {
+        if (readable && res.status < 300) {
           const b = await bodyUpTo(res, max);
-          if (!(over = !b)) body = hideSent(new TextDecoder().decode(b));
+          if (!(over = !b)) body = hideSent(decodeAs(b, ct));
         } else if (res.status >= 400 && /html/.test(ct)) {
           // A bot challenge can come with an error status, so checks/bots.mjs looks at the error page too.
           const b = await bodyUpTo(res, 65536).catch(() => null);
-          if (b) peek = hideSent(new TextDecoder().decode(b));
+          if (b) peek = hideSent(decodeAs(b, ct));
         } else await bodyUpTo(res, PAGE_MAX).catch(() => {});
         return {
           status: res.status,

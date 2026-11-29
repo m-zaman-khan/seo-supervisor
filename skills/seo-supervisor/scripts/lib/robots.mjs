@@ -34,8 +34,10 @@ function readRobots(txt, google) {
     versioned = [],
     loose = [];
   let cur = null;
+  // A bare CR ends a line too (RFC 9309's EOL is CR, LF or CRLF), so an old Mac file isn't one long line.
+  // https://www.rfc-editor.org/rfc/rfc9309
   String(txt || "")
-    .split(/\r?\n/)
+    .split(/\r\n|\r|\n/)
     .forEach((raw, i) => {
       const line = raw.replace(/#.*/, "").trim(),
         c = google && !line.includes(":") && keyAndValue(line) ? line.search(/\s/) : line.indexOf(":");
