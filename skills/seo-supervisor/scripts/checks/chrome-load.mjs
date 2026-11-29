@@ -28,6 +28,10 @@ export const OBSERVE = `window.__seoLab = { lcp: 0, lcpNode: null, shifts: [], t
   new PerformanceObserver(l => { for (const e of l.getEntries()) __seoLab.tbt += Math.max(0, e.duration - 50); }).observe({ type: "longtask", buffered: true });
 } catch {}`;
 
+// The lab values, once the LCP entry has reached OBSERVE's observer: on a busy, throttled CPU its callback can still be
+// queued when the page settles. A page with nothing to paint waits the 2 s out.
+export const LAB_READ = `new Promise(ok => { const t0 = performance.now(); (function wait() { if (__seoLab.lcp || performance.now() - t0 > 2000) ok(__seoLab); else setTimeout(wait, 50); })(); })`;
+
 export async function evaluate(page, expression) {
   const r = await page.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
   if (r.exceptionDetails)

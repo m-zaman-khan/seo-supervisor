@@ -29,7 +29,7 @@ import {
   cleanShot,
   watch,
 } from "./render-sample.mjs";
-import { evaluate, visit, sleep, LOADED } from "./chrome-load.mjs";
+import { evaluate, visit, sleep, LOADED, LAB_READ } from "./chrome-load.mjs";
 
 export {
   MORE_CHECKS,
@@ -634,7 +634,7 @@ export async function checkPages(
       if (!visual) continue;
       try {
         const v = await visit(chrome, url, { device: PHONE, userAgent: ua.phone, lab: true, settleMs: 500, ...at }, p =>
-          evaluate(p, "__seoLab"),
+          evaluate(p, LAB_READ),
         );
         const shifted = shiftersOf(v.shifts);
         V.lab.push({
