@@ -112,6 +112,7 @@ export function diffParts({ raw, findings }, { googleUpdatesText }) {
     "hreflang-changed": ["hreflang changed", "META-08"],
     "schema-retired-removed": ["Retired schema removed", "SCHEMA-05"],
     "section-shrunk": ["Section shrank", null],
+    "lastmod-without-change": ["Sitemap date moved, page unchanged", "MAP-04"],
   };
   const diffSections = d =>
     [
@@ -151,6 +152,7 @@ export function diffParts({ raw, findings }, { googleUpdatesText }) {
       c.has("schemaProps") && "schema fields",
       c.has("words") && "length",
       c.has("sitemap") && "sitemap listing",
+      c.has("lastmod") && "sitemap date",
       c.has("links") && "internal links",
     ].filter(Boolean);
     const also = [

@@ -604,3 +604,24 @@ test("the report lists the blog's posts on the Overview and in Since last audit,
     "in the Markdown's Overview and Since last audit",
   );
 });
+
+test("a sitemap lastmod that moved while the page didn't change is a regression; a real edit isn't", () => {
+  const page = (path, lastmod, extra = {}) =>
+    P(path, { description: "d", h1Text: "H", lastmod, textHash: "aaaa1111bbbb2222", ...extra });
+  const crawl = pages => ({ startUrl: "https://e.com/", pages, errors: [], redirects: [] });
+  const d = diffCrawls(
+    crawl([page("/a/", "2026-10-01"), page("/b/", "2026-10-01"), page("/c/", "2026-10-01")]),
+    crawl([
+      page("/a/", "2026-11-27"),
+      page("/b/", "2026-11-27", { textHash: "cccc3333dddd4444" }),
+      page("/c/", "2026-10-01"),
+    ]),
+  );
+  const moved = d.regressions.filter(c => c.kind === "lastmod-without-change");
+  assert.deepEqual(
+    moved.map(c => [c.path, c.before, c.after]),
+    [["/a/", "2026-10-01", "2026-11-27"]],
+  );
+  const older = diffCrawls(crawl([P("/a/")]), crawl([page("/a/", "2026-11-27")]));
+  assert.deepEqual(kinds(older.regressions), [], "a crawl without lastmod or a fingerprint isn't compared");
+});

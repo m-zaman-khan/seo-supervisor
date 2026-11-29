@@ -1330,6 +1330,9 @@ const report = {
     ogImage: p.ogImage,
     h1Text: p.headings.find(h => h.level === 1)?.text ?? null,
     words: p.words,
+    // For seo-diff.mjs: the sitemap's date, and a fingerprint of the main text to tell a real edit from a moved date.
+    lastmod: (smSet.get(p.url) || smSet.get(p.finalUrl))?.lastmod ?? null,
+    ...(p.mainWordsText ? { textHash: createHash("sha256").update(p.mainWordsText).digest("hex").slice(0, 16) } : {}),
     h1: p.h1Count,
     schema: p.types,
     schemaOther: p.schemaOther,
