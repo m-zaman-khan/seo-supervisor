@@ -30,7 +30,15 @@ The skill itself. Agents copy it as one folder.
 - **`rules/`:** one file per area. Each rule has an ID (like `MAP-03`), a severity, how to check it, how to fix it, and its source.
 - **`site-types/`, `frameworks/` and the other guides:** extra rules per kind of site, and how to apply fixes per framework.
 - **`scripts/`:** everything the agent runs.
-  - **`seo-crawl.mjs` and `crawl/`:** fetching, the page queue, reading a page (`crawl/page.mjs`), and the catalog of finding IDs and severities (`crawl/catalog.mjs`).
+  - **`seo-crawl.mjs` and `crawl/`:**
+    - `seo-crawl.mjs` holds the options, the order of the crawl's steps and the output.
+    - `crawl/` holds the rest:
+      - fetching and the page queue;
+      - reading a page (`page.mjs`, and `light.mjs` for pages fetched again);
+      - the catalog of finding IDs and severities (`catalog.mjs`);
+      - the help text and option lists (`options.mjs`);
+      - the outside checks (`outside.mjs`);
+      - what can't be judged (`not-checked.mjs`).
   - **`checks/`:** one module per area: technical, content, links, structured data, speed, AI crawlers, local businesses, security and more. Each one reads the crawled pages and adds findings.
   - **`render-report.mjs` and `report/`:** one module per tab, the Overview's panels in `report/panels/`, and `report/panel.mjs`, which draws each panel as both HTML and Markdown so the two never drift.
   - **`guard.mjs` and `guard/`:** the guard.

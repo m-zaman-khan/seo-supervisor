@@ -52,6 +52,10 @@ Run `npm run demo` afterwards. It refreshes `docs/index.html` (the live demo) an
 - **Comments say why, not what.** Cite the official source for a rule or a threshold as a link above the code it governs. Leave out anything the code already says.
 - **Use LF line endings and two-space indentation.** `.editorconfig` sets both.
 - **Format with Prettier.** Run `npm run format` before you commit; CI runs `npm run format:check`.
+- **One job per file, under 1,000 lines.** `test/file-size.test.mjs` fails past that.
+  - **The command files** (`seo-crawl.mjs`, `google.mjs`, `render-report.mjs`) keep their options, the order of their steps and their output. The steps live in modules beside them: `crawl/`, `checks/`, `google/` and `report/`.
+  - **When a file nears the limit,** split it by job and move the code unchanged; the golden outputs must stay identical.
+  - **The one exception is `crawl/catalog.mjs`,** the findings' own text, capped at 2,000 lines.
 
 ## Pull requests
 
