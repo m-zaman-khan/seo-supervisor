@@ -1188,3 +1188,23 @@ test("YouTube: a search result with snippet: null is kept without its details, n
     await srv.close();
   }
 });
+
+test("on a domain property, every Search Console read is kept to the site's own host (www and the bare host)", async () => {
+  const { hits } = await googleFetch(googleRoute());
+  // Search appearance, the brand classification and hourly reads stay property-wide, as Google limits them.
+  const limited = h =>
+    [
+      ...(h.body.dimensions || []),
+      ...(h.body.dimensionFilterGroups || []).flatMap(g => g.filters.map(f => f.dimension)),
+    ].some(d => d === "searchAppearance" || d === "brandedClassification") || h.body.dataState === "hourly_all";
+  const reads = hits.filter(h => h.path.endsWith("/searchAnalytics/query") && !limited(h));
+  assert.ok(reads.length > 5, `${reads.length} reads`);
+  for (const h of reads) {
+    const filters = (h.body.dimensionFilterGroups || []).flatMap(g => g.filters || []);
+    const host = filters.find(f => f.dimension === "page" && f.operator === "includingRegex");
+    assert.ok(host, `kept to the host: ${JSON.stringify(h.body.dimensions)}`);
+    const re = new RegExp(host.expression);
+    assert.ok(re.test("https://www.example.com/a/") && re.test("https://example.com/"), host.expression);
+    assert.ok(!re.test("https://docs.example.com/x"), "another subdomain is left out");
+  }
+});

@@ -1739,7 +1739,10 @@ test("fetch: rich results by search appearance, read alone first, then each type
       sa.filter(h => h.body.dimensions.includes("searchAppearance")).every(h => h.body.dimensions.length === 1),
       "Google doesn't allow searchAppearance beside another dimension",
     );
-    const filtered = sa.filter(h => h.body.dimensionFilterGroups);
+    // The reads filtered by a search appearance (on a domain property the others carry the site's host filter).
+    const filtered = sa.filter(h =>
+      h.body.dimensionFilterGroups?.[0]?.filters?.some(f => f.dimension === "searchAppearance"),
+    );
     assert.deepEqual(
       filtered.map(h => [h.body.dimensions.join(), h.body.dimensionFilterGroups[0].filters[0].expression]),
       [

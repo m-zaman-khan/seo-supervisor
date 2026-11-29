@@ -90,6 +90,30 @@ export function scSession(opts) {
     );
   return { g, scope, who: whoOf(s) };
 }
+/**
+ * A query body kept to the site's own host on a domain property, whose rows cover every subdomain (docs., shop.):
+ * www and the bare host count as one. Added to the first filter group, whose filters must all hold.
+ * https://developers.google.com/webmaster-tools/v1/searchanalytics/query
+ * @param {string} prop @param {URL} origin @param {any} body
+ */
+export function onSite(prop, origin, body) {
+  // Reads Google limits stay property-wide: search appearance takes no other grouping, the brand classification no
+  // query filter, and hourly data isn't documented with one.
+  const limited =
+    [
+      ...(body?.dimensions || []),
+      ...(body?.dimensionFilterGroups || []).flatMap(g => (g.filters || []).map(f => f.dimension)),
+    ].some(d => d === "searchAppearance" || d === "brandedClassification") || body?.dataState === "hourly_all";
+  if (!prop.startsWith("sc-domain:") || limited) return body;
+  const bare = origin.hostname.replace(/^www\./, "").replace(/[.\\^$|?*+()[\]{}-]/g, "\\$&");
+  const host = { dimension: "page", operator: "includingRegex", expression: `^https?://(www\\.)?${bare}(/|$)` };
+  const [first, ...rest] = body?.dimensionFilterGroups || [];
+  return {
+    ...body,
+    dimensionFilterGroups: [{ ...first, filters: [...(first?.filters || []), host] }, ...rest],
+  };
+}
+
 // The site's property and a Search Analytics query on it for other scripts, with token renewal and plain errors.
 /** @param {{ site?: string, home?: string, endpoints?: any }} [opts] */
 export async function searchConsole({ site, home, endpoints } = {}) {
@@ -99,7 +123,11 @@ export async function searchConsole({ site, home, endpoints } = {}) {
   return {
     origin,
     prop,
-    query: body => g.call(`${g.E.searchConsole}/sites/${encodeURIComponent(prop)}/searchAnalytics/query`, body),
+    query: body =>
+      g.call(
+        `${g.E.searchConsole}/sites/${encodeURIComponent(prop)}/searchAnalytics/query`,
+        onSite(prop, origin, body),
+      ),
     explain: e => explain(e, `${prop} in Search Console`, SC_API, who),
   };
 }

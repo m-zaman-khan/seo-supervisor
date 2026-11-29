@@ -21,6 +21,7 @@ import {
   periodBefore,
   daysOf,
   readRows,
+  onSite,
 } from "./google/search-console.mjs";
 import { connect, status, disconnect, submitSitemap, GUIDE, str } from "./google/connect.mjs";
 import { inspectPages } from "./google/inspection.mjs";
@@ -130,8 +131,12 @@ export async function fetchGoogle({
     const p = pagePath(u, h);
     return p && !crawled.has(p) ? (bySlash.get(slashKey(p)) ?? p) : p;
   };
+  // On a domain property every read is kept to this site's host, so another subdomain's pages don't move its numbers.
   const sa = body =>
-    g.call(`${scBase}/searchAnalytics/query`, { startDate, endDate, type: "web", dimensions: [], ...body });
+    g.call(
+      `${scBase}/searchAnalytics/query`,
+      onSite(prop, origin, { startDate, endDate, type: "web", dimensions: [], ...body }),
+    );
   const rowsFor = (dimensions, dates) => readRows(sa, dimensions, dates, pageSize, notes);
   // Each GA4 report's metadata is kept for analyticsQuality's notes.
   const gaReports = [],

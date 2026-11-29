@@ -360,11 +360,15 @@ test("--query measures the changed pages on one search, against how similar page
     assert.deepEqual(r.groups.changed.clicks, { before: 23, after: 69 });
     assert.equal(r.groups.control.pages, 20, "/p1/'s numbers for the search don't make it a changed page");
     assert.equal(r.verdict, "likely up");
-    const filtered = g.hits.filter(h => h.body.dimensionFilterGroups);
+    const filtered = g.hits.filter(h => h.body.dimensionFilterGroups?.[0]?.filters?.some(f => f.dimension === "query"));
     assert.ok(filtered.length >= 2);
-    assert.deepEqual(filtered[0].body.dimensionFilterGroups, [
-      { filters: [{ dimension: "query", operator: "equals", expression: "boiler repair" }] },
-    ]);
+    assert.deepEqual(filtered[0].body.dimensionFilterGroups[0].filters[0], {
+      dimension: "query",
+      operator: "equals",
+      expression: "boiler repair",
+    });
+    // A domain property: the site's own host is kept too, beside the search.
+    assert.equal(filtered[0].body.dimensionFilterGroups[0].filters[1]?.dimension, "page");
     assert.match(r.groups.control.rule, /all their searches/);
   } finally {
     await g.close();
