@@ -1558,7 +1558,7 @@ export const CHECKS = {
     "TRUST-01",
     "low",
     n => `The site is missing ${n} recommended security header(s)`,
-    "Security headers protect visitors and are a trust signal, especially for technical audiences.",
+    "Security headers protect visitors from attacks such as clickjacking and code injection. They aren't a Google ranking signal, but technical visitors do look for them.",
     "Add the missing headers at the server or framework level.",
   ],
   "security-txt": [

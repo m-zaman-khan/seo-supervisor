@@ -423,8 +423,8 @@ export function trustSignals(pages, site) {
 }
 
 // E-E-A-T signals for the trust view, never findings or scored; last, so the security findings are in. HTTPS counts
-// with no open TRUST-01 or TRUST-07 finding, and is unknown without a public origin. Locally a missing security header
-// is often one a CDN adds in production, so it doesn't count against HTTPS; a header sent but wrong still does.
+// with no open TRUST-01 or TRUST-07 finding, and is unknown without a public origin. A missing recommended header never
+// counts against it (and locally it's often one a CDN adds in production); a header sent but wrong still does.
 export function siteTrust(htmlPages, { findings, home, EXPECT_ORIGIN, START_ORIGIN }) {
   const localHeaders = isLocal(START_ORIGIN) && findings.has("sec-headers");
   return trustSignals(htmlPages, {
@@ -434,7 +434,9 @@ export function siteTrust(htmlPages, { findings, home, EXPECT_ORIGIN, START_ORIG
       ? null
       : EXPECT_ORIGIN.startsWith("https:") &&
         ![...findings.keys()].some(
-          k => !(localHeaders && k === "sec-headers") && ["TRUST-01", "TRUST-07"].includes(CHECKS[k][0]),
+          // A recommended header missing (sec-headers: Permissions-Policy and the like) isn't an HTTPS weakness; a weak
+          // cookie or HSTS header is.
+          k => k !== "sec-headers" && ["TRUST-01", "TRUST-07"].includes(CHECKS[k][0]),
         ),
     orgSchema: (home?.html && home.trust.org) || htmlPages.find(p => p.trust.org)?.trust.org || null,
     unsourcedStats: htmlPages.filter(p => p.trust.unsourcedStat).length,

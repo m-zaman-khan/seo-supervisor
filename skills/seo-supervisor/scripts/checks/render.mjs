@@ -320,6 +320,11 @@ export async function openSession(browser, siteUrl, { dns } = {}) {
 
 // A browser context per render, so cookies, storage and cache never carry over, and the same 5 s of virtual time the
 // one-shot render gets from --virtual-time-budget. timeoutMs is real time. navigated gets the main frame's documents.
+// Consent managers by the ids and classes their own scripts give the blocks they add (OneTrust, Cookiebot, Didomi,
+// Usercentrics, Quantcast, TrustArc, Complianz, CookieYes, Osano, Termly, iubenda).
+const CMP_ROOT =
+  /onetrust|cookiebot|cybot|didomi|usercentrics|qc-cmp|truste-|teconsent|cmplz|cky-|osano|termly|iubenda/i;
+
 async function renderIn(session, url, timeoutMs, dns, navigated = []) {
   const checkAddress = session.checkAddress || (await addressCheck(url, { dns }));
   const page = await session.newPage({ isolated: true });
@@ -348,6 +353,11 @@ async function renderIn(session, url, timeoutMs, dns, navigated = []) {
         );
       }),
     ]);
+    // A consent manager adds its banner and preference centre at the end of <body>: not the page's content, and
+    // Googlebot, crawling from the US, often never gets it. Only those top-level blocks go, by their vendor names.
+    await page.send("Runtime.evaluate", {
+      expression: `for (const e of [...document.body?.children || []]) if (${CMP_ROOT}.test(e.id + " " + (typeof e.className === "string" ? e.className : ""))) e.remove();`,
+    });
     const dom = String(
       (await page.send("Runtime.evaluate", { expression: "document.documentElement.outerHTML", returnByValue: true }))
         .result?.value ?? "",

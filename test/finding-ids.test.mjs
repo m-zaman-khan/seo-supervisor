@@ -432,3 +432,48 @@ test("settings that named a product problem by its short code apply to its findi
   );
   assert.equal(r.warnings.filter(w => /isn't a check/.test(w)).length, 0);
 });
+
+test("on a Shopify store, Shopify's own cookies and its CSP aren't the owner's to fix; a cookie the store sets still is", async () => {
+  const { cookiesAndPolicies } = await import("../skills/seo-supervisor/scripts/checks/site-security.mjs");
+  const run = shopify => {
+    const found = [],
+      notes = [];
+    const headers = new Headers({
+      "content-security-policy": "block-all-mixed-content; frame-ancestors 'none'; upgrade-insecure-requests;",
+      "permissions-policy": "x=()",
+      ...(shopify ? { "x-shopid": "123", "powered-by": "Shopify" } : {}),
+    });
+    headers.append("set-cookie", "_shopify_y=abc; Path=/");
+    headers.append("set-cookie", "loyalty=1; Path=/");
+    const home = { finalUrl: "https://shop.example/", headers };
+    const site = {
+      htmlPages: [home],
+      home,
+      add: (k, u, d) => found.push(`${k} ${d ?? ""}`.trim()),
+      notes,
+      extra: {},
+      startOrigin: "https://shop.example",
+      expectOrigin: "https://shop.example",
+    };
+    securityHeaders(site);
+    cookiesAndPolicies(site);
+    return { found, notes };
+  };
+  const shop = run(true);
+  assert.ok(!shop.found.some(f => f.startsWith("csp-weak")), "Shopify sets the storefront's CSP");
+  assert.ok(!shop.found.some(f => f.includes("_shopify_y")), "Shopify's own cookie");
+  assert.ok(
+    shop.found.some(f => f.includes("loyalty")),
+    "the store's own cookie is still checked",
+  );
+  assert.ok(shop.notes.some(n => /Shopify, which sets its storefront's Content-Security-Policy/.test(n)));
+  const plain = run(false);
+  assert.ok(
+    plain.found.some(f => f.startsWith("csp-weak")),
+    "elsewhere the CSP is the owner's",
+  );
+  assert.ok(
+    plain.found.some(f => f.includes("_shopify_y")),
+    "and so is any cookie",
+  );
+});

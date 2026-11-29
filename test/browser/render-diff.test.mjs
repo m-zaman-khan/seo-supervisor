@@ -81,3 +81,30 @@ test(
     assert.ok(!shots.some(s => s.startsWith("legacy-")));
   },
 );
+
+test(
+  "a consent manager's banner and preference centre aren't content JavaScript added, and the page's own content stays",
+  { skip: !browser && "Chrome not installed", timeout: 120000 },
+  async () => {
+    const { openSession } = await import("../../skills/seo-supervisor/scripts/checks/render.mjs");
+    const words = n => Array.from({ length: n }, (_, i) => `term${i}`).join(" ");
+    const raw = `<!doctype html><html lang="en"><head><title>Cookies we bake</title></head><body><main class="cookie-recipes"><h1>Cookies we bake</h1><p>${words(60)}</p></main>`;
+    const dir = tmp();
+    mkdirSync(join(dir, "page"));
+    writeFileSync(
+      join(dir, "page", "index.html"),
+      `${raw}<script>document.body.insertAdjacentHTML("beforeend", '<div id="onetrust-consent-sdk"><p>${words(300).replace(/term/g, "consent")}</p></div>');</script></body></html>`,
+    );
+    const site = await serve(dir);
+    const session = await openSession(/** @type {string} */ (browser), `${site.url}/`);
+    try {
+      const html = await renderPage(/** @type {string} */ (browser), `${site.url}/page/`, {}, session);
+      assert.doesNotMatch(html, /onetrust-consent-sdk/, "the consent block is left out");
+      assert.match(html, /class="cookie-recipes"/, "a page about cookies keeps its own content");
+      assert.deepEqual(compareRendered(`${raw}</body></html>`, html), [], "nothing to report");
+    } finally {
+      await session.close?.();
+      await site.close();
+    }
+  },
+);

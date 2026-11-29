@@ -894,7 +894,7 @@
       "category": "Trust & security",
       "title": "The site is missing 5 recommended security header(s)",
       "what": "5 cases, for example `http://127.0.0.1:<port>/` (X-Content-Type-Options).",
-      "why": "Security headers protect visitors and are a trust signal, especially for technical audiences.",
+      "why": "Security headers protect visitors from attacks such as clickjacking and code injection. They aren't a Google ranking signal, but technical visitors do look for them.",
       "fix": "Add the missing headers at the server or framework level.",
       "count": 5,
       "evidence": [
