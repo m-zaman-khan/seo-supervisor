@@ -455,7 +455,7 @@ export function checkPages(site) {
     // Counted without the menus and footer: a page with none of its own text still has their words.
     const own = p.mainWords ?? p.words,
       counted = own === p.words ? `${own} words` : `${own} words, ${p.words} with the menus and footer`;
-    if (!p.clientOnly && p.h1Count > 0 && (p.mainProse ?? own) <= 5) add("no-own-text", u, counted);
+    if (p.h1Count > 0 && !p.mainMedia && p.mainProse != null && p.mainProse <= 5) add("no-own-text", u, counted);
     else if (own < 150 && !(p.words < 30 && p.h1Count === 0)) add("thin-page", u, counted);
     const noAlt = p.imgs.filter(i => !("alt" in i)).length;
     if (noAlt) add("img-alt", u, `${noAlt} image(s)`);

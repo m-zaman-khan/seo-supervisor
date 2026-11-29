@@ -22,7 +22,9 @@ const PAGES = {
     nav: `<a href="/nav-only/">Menu page</a>`,
     main:
       `<h1>Plumbing in Leeds</h1><p>${TEXT.repeat(6)}</p>` +
-      ["two-h1", "no-h1", "skip", "short", "terms", "long-title"].map(p => `<a href="/${p}/">${p}</a>`).join(" "),
+      ["two-h1", "no-h1", "skip", "short", "terms", "calculator", "guides", "streamed", "long-title"]
+        .map(p => `<a href="/${p}/">${p}</a>`)
+        .join(" "),
   }),
   "/two-h1/": page({
     title: "Boiler repair in Leeds | Northwind",
@@ -39,6 +41,22 @@ const PAGES = {
   "/short/": page({ title: "Contact Northwind Plumbing", main: `<h1>Contact us</h1><p>${words(60)}</p>` }),
   // An empty legal page: only its heading, with 200 words of menu around it.
   "/terms/": page({ title: "Terms of service | Northwind", nav: words(200), main: "<h1>Terms of service</h1>" }),
+  // Short on words of their own, but not empty: a calculator, a page of linked headings, and a streamed page whose
+  // content waits in a hidden block outside <main>.
+  "/calculator/": page({
+    title: "Boiler size calculator | Northwind",
+    main: "<h1>Boiler size calculator</h1><form><label>Rooms</label><input name=r><button>Work it out</button></form>",
+  }),
+  "/guides/": page({
+    title: "Plumbing guides | Northwind",
+    main:
+      "<h1>Guides</h1>" +
+      ["Boiler repair guide", "Radiator fitting guide"].map(t => `<h2><a href=\"/\">${t}</a></h2>`).join(""),
+  }),
+  "/streamed/": page({
+    title: "Leak detection explained | Northwind",
+    main: `<h1>Leak detection</h1><p>Loading</p></main><div hidden id=\"S:0\"><p>${TEXT.repeat(4)}</p></div><main>`,
+  }),
   "/long-title/": page({
     title: "Emergency plumbers in Leeds, York, Harrogate and Wakefield, open every day | Northwind",
     main: `<h1>Emergency plumbers</h1><p>${TEXT.repeat(6)}</p>`,

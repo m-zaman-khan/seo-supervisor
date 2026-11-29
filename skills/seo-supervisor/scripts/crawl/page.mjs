@@ -104,6 +104,26 @@ function scriptLinksOf(body, base) {
 // Consent managers have to run before anything else, so a blocking script from one is fine.
 const CONSENT_HOST =
   /(^|\.)(cookiebot\.(com|eu)|cookielaw\.org|onetrust\.com|usercentrics\.eu|privacy-center\.org|iubenda\.com|cookieyes\.com|termly\.io|osano\.com)$/i;
+// The page's own words, without the menus, header, footer and aside: <main>, or the body without them, whichever holds
+// more, since a streamed page keeps its content in hidden blocks outside <main>. A short page also gets its words
+// outside the H1, and whether a form control, a player, a frame or 3+ images do its job without words (no-own-text).
+// body: the page's body when it has a <main>, else null (mainHtml is then the body without them already).
+const CHROME = /<(header|nav|footer|aside)\b[\s\S]*?<\/\1>/gi;
+/** @returns {{ mainWords: number, mainProse: number | null, mainMedia: boolean }} */
+export function ownWordsOf(mainCount, mainHtml, body) {
+  if (mainCount >= 150) return { mainWords: mainCount, mainProse: null, mainMedia: false };
+  const rest = body ? body.replace(CHROME, " ") : "",
+    restCount = rest ? wordsOf(textOf(rest)).length : 0,
+    own = restCount > mainCount ? rest : mainHtml;
+  return {
+    mainWords: Math.max(mainCount, restCount),
+    mainProse: wordsOf(textOf(own.replace(/<h1\b[\s\S]*?<\/h1>/gi, " "))).length,
+    mainMedia:
+      /<(input|select|textarea|video|audio|iframe|canvas|object|embed)\b/i.test(own) ||
+      (own.match(/<img\b/gi) || []).length >= 3,
+  };
+}
+
 // xRobotsLines: the X-Robots-Tag lines kept apart, when crawlOne (crawl/queue.mjs) read them raw.
 export function analyze(url, html, headers, xRobotsLines, site) {
   const { start: START, startOrigin: START_ORIGIN, banned: BANNED, verify: VERIFY, toCrawl, sitemapHreflang } = site;
@@ -434,6 +454,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
   const snippetCaps = directives.flatMap(r => /^max-snippet:(\d+)$/.exec(r)?.[1] ?? []).map(Number),
     snip = snippetBlocks(body),
     mdAlt = headLinks.find(l => relIs(l, "alternate") && /^text\/(x-)?markdown\b/i.test(l.type || "") && l.href)?.href;
+  const own = ownWordsOf(mw.length, mainHtml, mainM ? body : null);
   const rec = {
     base,
     title: titleM ? textOf(titleM[1]) : null,
@@ -487,9 +508,9 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     h1Count: headings.filter(h => h.level === 1).length,
     emptyH1s: headingTags.filter(emptyH1).length,
     words,
-    // The page's own words, without the menus and footer; for a short page, also without its headings.
-    mainWords: mw.length,
-    mainProse: mw.length < 150 ? wordsOf(textOf(mainHtml.replace(/<h[1-6]\b[\s\S]*?<\/h[1-6]>/gi, " "))).length : null,
+    mainWords: own.mainWords,
+    mainProse: own.mainProse,
+    mainMedia: own.mainMedia,
     normText: norm(text),
     caps: capsOf(text),
     anchors,
