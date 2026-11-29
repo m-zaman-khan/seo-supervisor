@@ -615,7 +615,13 @@ if (isMain(import.meta.url))
         `seo-diff: no earlier crawl in ${hist}, so nothing to compare. This crawl is filed there for the next run.`,
       );
     else {
-      const diff = { since: oldR.crawledAt || null, ...diffCrawls(oldR, newR), ...(rows ? { timeline: rows } : {}) };
+      const diff = {
+        since: oldR.crawledAt || null,
+        crawledAt: newR.crawledAt || null,
+        siteOrigin: newR.siteOrigin || null,
+        ...diffCrawls(oldR, newR),
+        ...(rows ? { timeline: rows } : {}),
+      };
       mkdirSync(dirname(out), { recursive: true });
       writeFileSync(out, JSON.stringify(diff, null, 2));
       console.log(

@@ -660,3 +660,14 @@ test("a fix checked only on this computer says so in the report and the Markdown
   assert.match(md, /Verified: re-crawl: 0 long titles · checked on this computer only/);
   assert.ok(receipt.includes("Checked on this computer only: F-001. Check each on a deploy before launch."));
 });
+
+test("the dashboard reads seo-diff.json beside the audit, as the report does", async () => {
+  const root = tmp(),
+    a = join(root, "seo-audit");
+  mkdirSync(a, { recursive: true });
+  writeFileSync(join(a, "seo-audit.json"), JSON.stringify(PAGES_AUDIT));
+  const diff = { since: "2026-10-01", regressions: [{ path: "/a/", kind: "title-changed" }] };
+  writeFileSync(join(a, "seo-diff.json"), JSON.stringify(diff));
+  const { stdout } = await node([join(SCRIPTS, "dashboard.mjs"), root, "--out", join(root, "d.html")]);
+  assert.match(stdout, /1 regression since the last audit/);
+});

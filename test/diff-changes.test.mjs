@@ -417,6 +417,8 @@ test("a first crawl is only filed, and --fail-on-regressions exits 1 for a sched
     JSON.stringify(crawl("2026-11-08T09:00:00.000Z", ["/", "/a/"], { pages: [P("/"), P("/a/", { noindex: true })] })),
   );
   await assert.rejects(run(), e => e.code === 1 && /1 regression/.test(e.stdout));
+  // The newer crawl's date, so the report judges the diff's age by it, not by when the file was saved.
+  assert.equal(read(out).crawledAt, "2026-11-08T09:00:00.000Z");
   assert.deepEqual(
     read(out).regressions.map(c => c.kind),
     ["noindex-added"],

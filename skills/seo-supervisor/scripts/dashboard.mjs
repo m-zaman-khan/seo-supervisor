@@ -2,12 +2,14 @@
 // @ts-check
 // Several sites at a glance from local audits. Scores come from lib/score.mjs, so they match each seo-audit.html.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { bandOf, scoreSummary, OWN_SCORE } from "./lib/score.mjs";
 import { isMain } from "./lib/is-main.mjs";
 import { parseArgs } from "./lib/args.mjs";
 import { Fail, runMain } from "./lib/cli.mjs";
 import { esc, fmtDate, plural } from "./report/format.mjs";
+import { loadSources } from "./report/sources.mjs";
 
 // fmtDate keeps a YYYY-MM-DD date on that day in every time zone; a missing or bad date shows nothing.
 const dayOf = d => (d && !isNaN(new Date(d).getTime()) ? fmtDate(d) : "");
@@ -21,7 +23,9 @@ export function summaryOf(dir) {
   } catch {
     return { dir, problem: `${file} can't be read as JSON` };
   }
-  const { open, overall, unlock, countSev } = scoreSummary(raw, dirname(file));
+  const { open, overall, unlock, countSev } = scoreSummary(raw, dirname(file)),
+    // The result files beside the audit (seo-diff.json), with the report's own site and age checks.
+    diff = loadSources(raw, dirname(file)).raw.diff;
   return {
     dir,
     report: file.replace(/\.json$/i, ".html"),
@@ -33,7 +37,7 @@ export function summaryOf(dir) {
     blockers: countSev("blocker"),
     high: countSev("high"),
     unlock,
-    regressions: Array.isArray(raw.diff?.regressions) ? raw.diff.regressions.length : null,
+    regressions: Array.isArray(diff?.regressions) ? diff.regressions.length : null,
   };
 }
 
@@ -66,7 +70,9 @@ export const order = list =>
 
 export function dashboardHtml(list, out) {
   const link = x => {
-    const r = relative(dirname(out), x.report).split(/[\\/]/).map(encodeURIComponent).join("/");
+    // On another Windows drive there's no relative path, so the link is a file URL.
+    const rel = relative(dirname(out), x.report),
+      r = isAbsolute(rel) ? pathToFileURL(x.report).href : rel.split(/[\\/]/).map(encodeURIComponent).join("/");
     return existsSync(x.report) ? `<a href="${esc(r)}">Open report</a>` : `<span class="mute">Not rendered yet</span>`;
   };
   const rows = list
