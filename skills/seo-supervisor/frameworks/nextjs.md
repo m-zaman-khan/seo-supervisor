@@ -5,11 +5,12 @@ How the rules map onto Next.js. Check `next.config.*`, `app/layout.tsx`, `app/ro
 ## Audit like this
 - **Crawl a production build, not `next dev`:** `next build`, then start it with `node node_modules/next/dist/bin/next start -p 3123`. On Windows, `npx` leaves a stray node process when stopped. Dev mode renders differently.
 - **`NEXT_PUBLIC_*` values are baked in at build time.** An existing `.next` build may carry staging values (site URL, indexing flag). Check the canonicals in the crawl and say which build you crawled.
+- **Bots get different HTML:** since 15.2, Next.js streams metadata into `<body>` for most visitors, but sends the bots in `htmlLimitedBots` (Bingbot and other crawlers that don't run JavaScript) a page with the metadata in `<head>`, not streamed. Googlebot gets the streamed page. Check a key page as Bingbot too: its title, description, canonical and status should match. https://nextjs.org/docs/app/api-reference/config/next-config-js/htmlLimitedBots
 - **Find every page's metadata source:** `export const metadata`, `generateMetadata`, and the layout's title template.
 
 ## Next.js 16 with Cache Components (`cacheComponents: true`)
 - Route segment config such as `revalidate`, `dynamic` and `dynamicParams` doesn't apply in this mode; caching uses `"use cache"` and `cacheLife`. The `generateStaticParams` / `dynamicParams = false` advice below is for the classic model.
-- **Soft 404 risk:** a page can start streaming with status 200 before a `notFound()` inside a dynamic section runs. Unknown slugs then return 200 on the first request (look for an `x-nextjs-postponed` header). Validate the slug at the top of the page, before anything suspends, and confirm with the crawler's soft-404 probe, which always uses a never-seen URL. A second request to the same URL usually returns 404, so a manual `curl` repeated on one URL can look fine. Always test a fresh URL. Don't trust code comments that say it can't happen.
+- **Soft 404 risk:** a page can start streaming with status 200 before a `notFound()` inside a dynamic section runs. Unknown slugs then return 200 on the first request (look for an `x-nextjs-postponed` header). Validate the slug at the top of the page, before anything suspends, and confirm with the crawler's soft-404 probe, which always uses a never-seen URL. A second request to the same URL usually returns 404, so a manual `curl` repeated on one URL can look fine. Always test a fresh URL. Don't trust code comments that say it can't happen. The host can answer differently from a local `next start`: one team saw the 200 locally and a 404 on Vercel for the same code, so confirm on a deploy before you report it (SKILL.md step 2).
 
 ## Patterns that pass
 

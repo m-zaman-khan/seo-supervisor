@@ -97,6 +97,26 @@ Preferred-Languages: en
 Canonical: https://example.com/.well-known/security.txt
 ```
 
+A static file goes stale on its `Expires` date. RFC 9116 wants `Expires` less than a year ahead, so a route that writes it on each request never lapses. In Next.js, `app/.well-known/security.txt/route.ts`:
+```ts
+export const dynamic = "force-dynamic"; // a prerendered route would fix Expires at build time
+
+export function GET() {
+  const expires = new Date(Date.now() + 364 * 24 * 60 * 60 * 1000);
+  expires.setUTCHours(0, 0, 0, 0);
+  const body = [
+    "Contact: mailto:security@example.com",
+    `Expires: ${expires.toISOString().replace(".000Z", "Z")}`,
+    "Policy: https://example.com/security/disclosure/",
+    "Preferred-Languages: en",
+    "Canonical: https://example.com/.well-known/security.txt",
+    "",
+  ].join("\n");
+  return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+}
+```
+With Cache Components on (`cacheComponents: true`), route segment config doesn't apply: drop the `dynamic` line, make `GET` async and call `await connection()` (from `next/server`) at its top. Either way, check that the build output lists the route as dynamic.
+
 ## robots.txt for AI crawlers (MAP-06)
 A copy-ready robots.txt that lets AI search crawlers and user fetchers in and keeps training crawlers out, with Content-Signal lines in the right groups, is in `rules/ai-search.md` (AI-02). Use it only once the owner has chosen that policy.
 
