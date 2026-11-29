@@ -152,13 +152,19 @@ export async function inspectPages({ g, E, who, notes, origin, prop }, crawl, in
   for (const e of crawl?.errors || []) put(e.url, { status: e.status });
   for (const x of crawl?.redirects || []) put(x.from, { status: x.status, redirected: true });
   const hadClicks = new Set([...lost, ...top.filter(p => traffic[p].clicks > 0)].map(slashKey));
-  // Only a crawl of the live site can say whether Google's reason still holds; for a local or staging crawl each
-  // not-indexed page stays a finding.
+  // Only a crawl of the live site can say whether Google's reason still holds. For a local or staging crawl, a label
+  // read from Google's own data stands (an alternate page with a proper canonical is expected; a sitemap page Google
+  // left out is a fix); a "fix" that would differ were the page up on the live site (a 404, a server error) is "check".
   const crawledHost = crawl?.startUrl ? new URL(crawl.startUrl).host : null,
     liveCrawl = !crawledHost || bare(new URL(crawl.startUrl).hostname) === bare(origin.hostname),
-    unjudged = {
-      label: "fix",
-      why: `The crawl is of ${crawledHost}, not the live site, so Google's reason wasn't checked against the site.`,
+    unjudged = (rec, hadClicks) => {
+      const l = indexLabel(rec, null, hadClicks);
+      return l.label === "fix" && indexLabel(rec, { status: 200 }, hadClicks).label !== "fix"
+        ? {
+            label: "check",
+            why: `${l.why} The crawl is of ${crawledHost}, not the live site, so whether it still holds wasn't checked.`,
+          }
+        : l;
     };
   if (inspect?.length) {
     const on = [],
@@ -249,7 +255,7 @@ export async function inspectPages({ g, E, who, notes, origin, prop }, crawl, in
         ? { label: null, why: null }
         : liveCrawl
           ? indexLabel(rec, live.get(path) ?? null, hadClicks.has(path))
-          : unjudged),
+          : unjudged(rec, hadClicks.has(path))),
       link: r.inspectionResultLink ?? null,
       richResults: rr
         ? {

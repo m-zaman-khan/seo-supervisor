@@ -2683,22 +2683,40 @@ test("submit-sitemap explains a 403 (needs Owner or Full permission) and a 404 i
 });
 
 test("fetch: URL Inspection's reasons are judged against a crawl of the live site only", async () => {
-  const g = await fakeGoogle(apiRoutes()),
+  // A local crawl: a label read from Google's own data stands, one that hangs on the live page is only a "check".
+  const routes = apiRoutes(),
+    inspect = routes["POST /v1/urlInspection/index:inspect"];
+  routes["POST /v1/urlInspection/index:inspect"] = req => {
+    const [status, body] = inspect(req),
+      p = new URL(req.body.inspectionUrl).pathname,
+      r = body.inspectionResult.indexStatusResult;
+    if (p === "/alt/")
+      Object.assign(r, { verdict: "NEUTRAL", coverageState: "Alternate page with proper canonical tag" });
+    if (p === "/gone/")
+      Object.assign(r, {
+        verdict: "FAIL",
+        coverageState: "Not found (404)",
+        pageFetchState: "NOT_FOUND",
+        sitemap: ["https://www.example.com/sitemap.xml"],
+      });
+    return [status, body];
+  };
+  const g = await fakeGoogle(routes),
     home = tmp();
   store(home);
   try {
-    const crawl = {
-      startUrl: "http://localhost:3000/",
-      pages: [{ url: "http://localhost:3000/b/", status: 200, depth: 1, linksIn: 4, inSitemap: true }],
-    };
-    const r = await fetchWith(g, home, { crawl });
-    const b = r.inspection.find(i => i.url === "https://www.example.com/b/");
-    assert.equal(b.label, "fix", b.why);
-    assert.match(b.why, /localhost:3000, not the live site/);
+    const page = p => ({ url: `http://localhost:3000${p}`, status: 200, depth: 1, linksIn: 4, inSitemap: true });
+    const crawl = { startUrl: "http://localhost:3000/", pages: [page("/b/"), page("/alt/"), page("/gone/")] };
+    const r = await fetchWith(g, home, { crawl }),
+      at = p => r.inspection.find(i => i.url === `https://www.example.com${p}`);
+    assert.equal(at("/b/").label, "fix", "in Google's sitemap data, yet left out: no live check needed");
+    assert.equal(at("/alt/").label, "expected", at("/alt/").why);
+    assert.equal(at("/gone/").label, "check", "the live page may load now");
+    assert.match(at("/gone/").why, /localhost:3000, not the live site/);
     const f = r.findings.find(x => x.check === "gsc-not-indexed");
-    assert.ok(
-      f?.evidence.some(e => /\/b\/$/.test(e.url)),
-      JSON.stringify(f?.evidence),
+    assert.deepEqual(
+      f?.evidence.map(e => new URL(e.url).pathname),
+      ["/b/"],
     );
   } finally {
     await g.close();
