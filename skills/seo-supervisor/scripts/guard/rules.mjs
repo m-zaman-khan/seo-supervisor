@@ -275,22 +275,29 @@ function settingsHit(file, before, after, cwd) {
 // New-Item or sed -i on it; or a copy or move onto it.
 const WRITERS = new Set(["tee", "set-content", "sc", "add-content", "ac", "out-file", "new-item", "ni"]),
   COPY = new Set(["cp", "copy", "copy-item", "cpi"]);
-function settingsWrite(words, cmd) {
-  if (
-    words.some(
-      (w, i) =>
-        isGuardSettings(w.slice(w.lastIndexOf(">") + 1)) && (w.includes(">") || /^\d*>>?$/.test(words[i - 1] ?? "")),
-    )
-  )
-    return true;
+/** The file a shell command writes that `is` picks, or null. */
+function shellWrites(words, cmd, is) {
+  const to = words
+    .map((w, i) => {
+      const t = w.slice(w.lastIndexOf(">") + 1);
+      return (w.includes(">") || /^\d*>>?$/.test(words[i - 1] ?? "")) && is(t) ? t : null;
+    })
+    .find(Boolean);
+  if (to) return to;
   if (WRITERS.has(cmd) || (cmd === "sed" && words.some(w => /^(-i|--in-place)/.test(w))))
-    return words.slice(1).some(isGuardSettings);
+    return words.slice(1).find(is) ?? null;
   if (COPY.has(cmd) || MOVE.has(cmd)) {
-    const p = positional(words.slice(1));
-    return isGuardSettings(p.dest ?? p.out.at(-1) ?? "");
+    const p = positional(words.slice(1)),
+      dest = p.dest ?? p.out.at(-1) ?? "";
+    return is(dest) ? dest : null;
   }
-  return false;
+  return null;
 }
+const settingsWrite = (words, cmd) => !!shellWrites(words, cmd, isGuardSettings);
+// robots.txt, a redirect file or a sitemap written from the shell: an Edit of it would be read line by line.
+// A build copying one into dist/ or out/ isn't a change to the site's own file.
+const seoWrite = (words, cmd) =>
+  shellWrites(words, cmd, f => !BUILT.test(posix(f)) && (isRobotsFile(f) || isRedirectFile(f) || isSitemapFile(f)));
 
 function editHit(action, cwd) {
   if (typeof action.file !== "string" || !action.file) return null;
@@ -299,6 +306,10 @@ function editHit(action, cwd) {
     after = String(action.after ?? "").replace(/\r\n/g, "\n");
   if (before === after) return null;
   if (isGuardSettings(file)) return settingsHit(file, before, after, cwd);
+  // The tool's own audit files (a review, a report) aren't the site's: a noindex quoted there changes nothing.
+  if (/(^|\/)seo-audit\//.test(posix(rel(resolve(cwd, file), cwd)))) return null;
+  // In Markdown, code fences and inline code are examples (a post about noindex), not the page's own tags.
+  const prose = s => (/\.mdx?$/i.test(file) ? s.replace(/```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`/g, " ") : s);
   // Only robots, config and redirect files need the line diff; a page's edit is read whole.
   const name = basename(posix(file)),
     n = nameOf(file),
@@ -307,7 +318,7 @@ function editHit(action, cwd) {
   const { added = [], removed = [] } = diff || {},
     changed = [...added, ...removed];
   if (isRobotsFile(file)) return robotsHit(file, before, after, added, removed);
-  if (noindexCount(after) > noindexCount(before))
+  if (noindexCount(prose(after)) > noindexCount(prose(before)))
     return {
       rule: "noindex",
       reason: `This adds a noindex rule to ${name}. Every page that uses it would drop out of Google's results.`,
@@ -379,6 +390,11 @@ function deleteHit(file, cwd) {
   }
   if (isRobotsFile(file))
     return { rule: "robots", reason: `This removes ${name}, and with it every crawl rule and its Sitemap line.` };
+  if (isSitemapFile(file) && !BUILT.test(posix(rel(resolve(cwd, file), cwd))))
+    return {
+      rule: "robots",
+      reason: `This removes ${name}, the list of pages search engines read to find the site's pages and changes.`,
+    };
   if (isRedirectFile(file) && !isFrameworkConfig(file))
     return {
       rule: "redirects",
@@ -798,6 +814,18 @@ function bashHit(command, settings, cwd, dir = cwd, depth = 0) {
       return {
         rule: "settings",
         reason: `This writes seo-audit/settings.json from the shell, where the guard can't see what changes. ${OWNER_ONLY}`,
+      };
+    const seo = seoWrite(words, cmd);
+    if (seo)
+      return {
+        rule: isRedirectFile(seo) ? "redirects" : "robots",
+        reason: `This writes ${nameOf(seo)} from the shell, where the guard can't see the new text. ${
+          isRedirectFile(seo)
+            ? "Its redirects decide where old addresses send visitors and Google."
+            : isSitemapFile(seo)
+              ? "It's the list of pages search engines read to find the site's pages."
+              : "Its rules decide what search engines may crawl."
+        } Check the new file before going on.`,
       };
     // A cd earlier in the same command moves where the later paths start.
     if (/^(cd|chdir|pushd|set-location|sl)$/.test(cmd)) {

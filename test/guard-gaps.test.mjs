@@ -373,3 +373,44 @@ test("false positives: prose about robots and X-Robots-Tag, and edits elsewhere 
   asks(edit("a.html", page, page.replace("https://x.com/a", "https://x.com/b")), "canonical");
   asks(edit("a.html", page, page.replace('<link rel="canonical" href="https://x.com/a">', "")), "canonical");
 });
+
+test("shell writes to robots.txt, a redirect file or a sitemap ask, as an Edit of them would; a build copy doesn't", () => {
+  for (const c of [
+    "cp robots.staging.txt public/robots.txt",
+    "mv public/robots.staging.txt public/robots.txt",
+    "Copy-Item robots.prod.txt public/robots.txt",
+    "printf 'User-agent: *\nDisallow: /\n' > public/robots.txt",
+    "cat > public/robots.txt <<EOF",
+    "sed -i s/Allow/Disallow/ public/robots.txt",
+    "cp vercel.staging.json vercel.json",
+    'echo "/* /index.html 200" >> public/_redirects',
+    "cp sitemap.old.xml public/sitemap.xml",
+  ])
+    assert.equal(check(bash(c))?.decision, "ask", c);
+  assert.match(
+    check(bash("cp robots.prod.txt public/robots.txt")).reason,
+    /from the shell, where the guard can't see the new text/,
+  );
+  for (const c of ["cp public/robots.txt dist/robots.txt", "cp README.md docs/README.md", "echo hi > notes.txt"])
+    assert.equal(check(bash(c)).decision, "allow", c);
+});
+
+test("deleting or moving a sitemap asks; one in a build folder doesn't", () => {
+  for (const c of ["rm public/sitemap.xml", "git rm app/sitemap.ts", "mv public/sitemap.xml /tmp/"])
+    assert.equal(check(bash(c))?.decision, "ask", c);
+  assert.equal(check(bash("rm -rf out/sitemap.xml")).decision, "allow", "a build's copy");
+});
+
+test("the tool's own review and a post's code samples don't trip the noindex rule; a real one in front matter does", () => {
+  assert.equal(
+    check(edit("seo-audit/review.md", "", "The fix adds `robots: { index: false }` to the layout.")).decision,
+    "allow",
+  );
+  assert.equal(
+    check(edit("content/blog/noindex.md", "", 'Use this tag:\n```html\n<meta name="robots" content="noindex">\n```\n'))
+      .decision,
+    "allow",
+    "a fenced example",
+  );
+  assert.equal(check(edit("content/blog/hide.md", "", "---\nrobots: noindex\n---\nText"))?.decision, "ask");
+});
