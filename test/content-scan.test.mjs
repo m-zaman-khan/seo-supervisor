@@ -120,3 +120,24 @@ test("descriptions that start with their title and then say something specific a
   ]);
   assert.ok(!JSON.parse(readFileSync(out, "utf8")).findings.some(f => f.check === "templated-desc"));
 });
+
+test("TBD and [PDF] aren't placeholders; [CITY] and a draft's gaps wait until it's published", async () => {
+  const dir = tmp(),
+    out = join(dir, "scan.json");
+  const rows = [
+    { slug: "event", title: "Spring meetup", body: "Venue: TBD. Slides [PDF] after the talk.", live: true },
+    { slug: "town", title: "Boiler repair in [CITY]", body: "Call us.", live: true },
+    { slug: "draft", title: "TODO", body: "Lorem ipsum", live: false },
+  ];
+  writeFileSync(join(dir, "content.json"), JSON.stringify(rows));
+  await node([
+    join(SCRIPTS, "content-scan.mjs"),
+    ...["--in", join(dir, "content.json"), "--id", "slug", "--text", "body", "--publish", "live"],
+    ...["--required", "title,proof", "--out", out],
+  ]);
+  const scan = JSON.parse(readFileSync(out, "utf8")),
+    on = check => scan.findings.filter(f => f.check === check).flatMap(f => f.evidence.map(e => e.url));
+  assert.deepEqual(on("placeholder"), ["town"]);
+  assert.ok(!on("missing-field").includes("draft"), "a draft's gaps are its own until it's live");
+  assert.deepEqual(on("unpublished"), ["draft"]);
+});
