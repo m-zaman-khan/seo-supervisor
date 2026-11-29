@@ -545,3 +545,23 @@ test("--common-crawl without --yes is a dry run that names what it would send", 
     await s.close();
   }
 });
+
+test("a rerun keeps the new URLs the owner filled in, and the old URLs it no longer finds", async () => {
+  const dir = tmp(),
+    out = join(dir, "old-urls.csv");
+  writeFileSync(join(dir, "Pages.csv"), "Top pages,Clicks\nhttps://example.com/y/,9\nhttps://example.com/x/,3\n");
+  writeFileSync(
+    out,
+    "old,new,clicks\nhttps://example.com/y/,/new-y/,5\nhttps://example.com/x/,suggested: /x2/,3\nhttps://example.com/gone/,/kept/,\n",
+  );
+  const { stdout } = await node([CLI, "--pages", join(dir, "Pages.csv"), "--site", SITE, "--out", out]);
+  assert.deepEqual(
+    parseCsv(readFileSync(out, "utf8")).map(r => [r.old, r.new, r.clicks]),
+    [
+      ["https://example.com/y/", "/new-y/", "9"],
+      ["https://example.com/x/", "", "3"],
+      ["https://example.com/gone/", "/kept/", ""],
+    ],
+  );
+  assert.match(stdout, /kept the 2 new URLs already filled in/);
+});

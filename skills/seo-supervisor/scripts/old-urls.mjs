@@ -368,8 +368,21 @@ if (isMain(import.meta.url))
       suggest: str("suggest"),
     });
     const out = resolve(str("out") || "seo-audit/old-urls.csv");
+    // The owner fills in the new column: a rerun keeps what they wrote, and the old URLs this run didn't find.
+    const kept = existsSync(out)
+        ? parseCsv(readFileSync(out, "utf8")).filter(x => x.old && x.new && !x.new.startsWith("suggested:"))
+        : [],
+      given = new Map(kept.map(x => [x.old, x.new])),
+      found = new Set(r.rows.map(x => x.url));
+    const rows = [
+      ...r.rows.map(x => (given.has(x.url) ? { ...x, to: given.get(x.url) } : x)),
+      ...kept
+        .filter(x => !found.has(x.old))
+        .map(x => ({ url: x.old, to: x.new, clicks: x.clicks || null, sessions: x.sessions || null })),
+    ];
+    if (kept.length) r.notes.push(`kept the ${kept.length} new URLs already filled in ${out}`);
     mkdirSync(dirname(out), { recursive: true });
-    writeFileSync(out, csvOf(r.rows));
+    writeFileSync(out, csvOf(rows));
     const from = [
       a.google && `Search Console ${r.counts.google}`,
       str("ga4") && `GA4 ${r.counts.ga4}`,
@@ -380,7 +393,7 @@ if (isMain(import.meta.url))
       a["common-crawl"] && `Common Crawl ${r.counts.commoncrawl}`,
     ].filter(Boolean);
     const sug = str("suggest") ? `, ${r.rows.filter(x => x.suggested).length} with a suggested new URL` : "";
-    console.log(`old-urls: ${r.rows.length} old URLs (${from.join("; ")})${sug} · wrote ${out}`);
+    console.log(`old-urls: ${rows.length} old URLs (${from.join("; ")})${sug} · wrote ${out}`);
     for (const n of r.notes) console.log("note: " + n);
     if (r.incomplete) {
       console.log(`old-urls: ${r.incomplete}`);
