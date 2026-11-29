@@ -228,7 +228,7 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **Build values set in the shell.** SKILL.md says to set each build value in the shell, since `.env.local` still loads in a production build.
 - **Sample-only content scanned as the template.** Content that holds only sample entries behind a flag is treated as unreleased (CRAWL-11) and scanned as the template.
 - **Fix mode re-checks what wasn't checked.** After each batch, fix mode goes through `notChecked` again.
-- **The rules a job needs, in one file.** `rules-digest.mjs` writes the rules that apply to one file: every rule with its Check, Pass and Fix, without the notes on crawler checks that found nothing and the detail of rules the crawl passed in full. An audit reads about a quarter to a third less, and fix and review mode read only the rules they touch.
+- **The rules a job needs, in one file.** `rules-digest.mjs` writes the rules that apply to one file: every rule with its Check, Pass and Fix, without the notes on crawler checks that found nothing in the rules the crawl checked (a rule it couldn't check stays in full). An audit reads about 15% less, and fix and review mode read only the rules they touch: a few KB.
 - **The profile as data.** `seo-audit/settings.json` can hold `"profile": { banned, verify, trailingSlash, brand }`, which the crawler and `content-scan.mjs` use for the flags left out.
 - **Writing rules for findings.** report-format.md gives each field a rule and an example, and a launch verdict starts with PASS: or FAIL:.
 - **Next.js notes.** `htmlLimitedBots` sends Bingbot unstreamed metadata, so check a key page as Bingbot too. The security.txt example writes an `Expires` that never lapses. The content dump pins `tsx`.
