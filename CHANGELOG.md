@@ -58,6 +58,13 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **Empty pages.** New `empty-page` (high): a page that answers 200 with an empty body, which Google treats as a soft 404.
 - **Sitemap edge cases.** Sitemaps with prefixed tags (`<ns0:urlset>`) are read; `sitemap-lastmod-same` skips news entries and year- or month-only dates; a sitemap answering 401 or 403 is "not checked", not missing.
 - **Lapsed domains.** A link to another site whose host name no longer exists counts as `outbound-broken`.
+- **One path, both ways.** `robots-allow-disallow` flags a robots.txt group with an `Allow` and a `Disallow` line for the same path, which Google settles with the Allow.
+- **Pages only a script reaches.** `href-hash` counts only navigation done by script (an onclick naming an address, routerLink, data-href, a `javascript:` link naming one), no longer toggles and jump targets, and `script-only-link` (medium) names the on-site pages no `<a href>` reaches.
+- **One-page crawls.** A crawl that reached only its start page, with no sitemap listing others, says every result is about that page.
+- **Sign-in redirects.** A link that lands on a sign-in page, such as an account link, isn't `link-to-redirect`.
+- **Files and favicons.** `own-file-broken` also covers an image or stylesheet answering 200 with an HTML page, and `favicon-blocked` (medium) flags an icon robots.txt keeps from Googlebot-Image.
+- **Moved deep links elsewhere.** With `--outbound-links`, `outbound-to-home` lists links to another site's page that now redirects to that site's home page.
+- **Dates that move alone.** `seo-diff.mjs` lists a page whose sitemap lastmod moved since the last crawl while its title, description, H1, main text and schema types didn't change.
 
 ### Fetching, bots and servers
 
@@ -78,6 +85,7 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **Link preview crawlers and PetalBot.** `share-crawler-blocked` covers X's Twitterbot and LinkedIn's LinkedInBot beside Meta's crawler, and the bot table knows PetalBot (Petal Search, Huawei Assistant and AI Search).
 - **Preview links.** A plain link to another project's real site on `vercel.app`, `netlify.app` or `pages.dev` is no longer a `preview-address`; a link counts when it's a tunnel, carries the site's own name or has a preview build's shape.
 - **Chrome stays on the machine.** Chrome's secure DNS is off in the throwaway profile, so on a machine using Google Public DNS it no longer looks names up through dns.google.
+- **Incomplete certificate chains.** A server that doesn't send its intermediate certificate is `cert-chain-incomplete` (high), not an untrusted-certificate blocker: browsers usually fill the gap, other clients don't.
 
 ### Content
 
@@ -117,6 +125,7 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **News sitemaps.** A news sitemap that gives `<news:name>` more than one way is flagged, as it must match the name on Google News exactly (MAP-01).
 - **Large PDFs.** The site's own linked PDFs over the 64 MB Googlebot reads are flagged, from a HEAD request, with no download (REND-08).
 - **sameAs profiles.** With `--outbound-links`, the schema's sameAs profiles are checked too: a 404 or 410 is a profile that looks gone, and a refusal is a note (SCHEMA-02).
+- **One site name.** `site-name-differs` flags a home page whose og:site_name isn't the WebSite markup's name or an alternateName.
 
 ### Rendering and speed
 
@@ -167,6 +176,9 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **No key events.** When the GA4 property marks no key events, `google.mjs fetch` says so in a note and the report adds a line saying where to mark them. They count only from the day they're marked.
 - **Search clicks with no Analytics visits.** Pages with 10 or more Search Console clicks (our own line) that Google Analytics records no organic sessions landing on are listed in a note and a Search & AI panel, with PDFs and other files left out. The tag may be missing; turned-down cookies and Search Console counting the canonical URL also leave gaps. Information only.
 - **Bing daily clicks and impressions.** Bing's own view shows Bing's clicks and impressions for the period from every Bing vertical, with the last 28 days against the 28 before.
+- **Why a page dropped.** Each of the biggest drops says why: gone from the results, a fall of 3 or more places, fewer impressions, or the same impressions clicked less.
+- **Google's other canonical, in context.** `gsc-canonical-differs` gives Google's last crawl date, and says when Google's choice already redirects to the declared canonical on the live site.
+- **An early warning.** `search-pages-fell` (high) flags 40% fewer pages with impressions than the week before, from 50 or more: often the first sign of a site-wide noindex or block.
 
 ### AI search
 
@@ -182,6 +194,7 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **llms.txt.** Links that are broken, redirect or are noindex are flagged (`llms-txt-links`), and a 403, a 406 or a bot challenge at /llms.txt is reported as not checked instead of missing.
 - **Markdown copies.** A Markdown copy of a page with no rel="canonical" Link header and no noindex is flagged as a possible duplicate (`markdown-copy-duplicate`), and one still holding template tags or shortcodes is flagged too (`markdown-template-leftovers`).
 - **Gemini in the AI answer check.** `--engines gemini` asks Gemini, grounded in Google Search, with the owner's own key (`connect-keys.mjs set gemini`). It keeps the searches Gemini ran and counts its sources by domain, as Google gives each one as a redirect link titled with its domain.
+- **Sections kept from AI search.** `ai-search-path-blocked` (needs-decision) lists, per AI search crawler, the indexable pages its group blocks while Googlebot may crawl them.
 
 ### Server logs
 
