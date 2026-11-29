@@ -12,9 +12,10 @@ import { CHROME_FLAGS, containerArgs, launchChrome, ownProxyArgs, quietProfile }
 import { chromeProxyArgs } from "../lib/proxy.mjs";
 import { redact } from "../lib/redact.mjs";
 import { installedBrowser } from "../lib/settings-dir.mjs";
-import { jsonLdNodes, norm, stripNonContent, typesOf } from "../lib/html.mjs";
+import { jsonLdNodes, norm, stripNonContent, textOf, typesOf, wordsOf } from "../lib/html.mjs";
 import { privateIp } from "./outbound.mjs";
 import { hashRoutes } from "./page.mjs";
+import { challengeOf } from "./challenge.mjs";
 
 export const CHECKS = {
   // Google asks sites not to change the canonical with JavaScript, and not all bots run it.
@@ -330,6 +331,9 @@ async function renderIn(session, url, timeoutMs, dns, navigated = []) {
       if (!p.frame.parentId) navigated.push(p.frame.url);
     });
     await page.send("Page.enable");
+    // Chrome's own name, not HeadlessChrome, which many firewalls block on sight, as the phone and desktop loads do.
+    const { userAgent } = await session.send("Browser.getVersion");
+    await page.send("Emulation.setUserAgentOverride", { userAgent: userAgent.replace("HeadlessChrome/", "Chrome/") });
     const nav = await page.send("Page.navigate", { url });
     if (nav.errorText) throw new Error(redact(`Chrome couldn't load ${url}: ${nav.errorText}`));
     // Set after navigating: on the blank tab the budget runs out before the page arrives.
@@ -574,8 +578,20 @@ export function renderFindings(url, rawHtml, renderedHtml, { add, clientRendered
 // A login screen or paywall where the page should be, or null; never filled in or clicked through. A login needs the
 // title or H1 to say so, so a login box in the header doesn't count. tp-modal and tp-backdrop are Piano's paywall.
 // https://developers.google.com/search/docs/appearance/structured-data/paywalled-content
+// A firewall's bot check or block page where the page should be counts too: compared with the real HTML, it would read
+// as the site's own scripts rewriting the robots tag, canonical and text.
 export function gateOf(html) {
+  const bot = challengeOf({ headers: new Headers(), body: html, finalUrl: "" });
+  if (bot) return `${bot}'s bot check`;
   const markup = html.replace(/<(script|style|template|noscript)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->/gi, " ");
+  // Near-empty only, as challengeOf's in-page markers, so an article about the error isn't one.
+  if (
+    /\bError\s*1020\b/i.test(markup) &&
+    /cloudflare/i.test(markup) &&
+    /access denied/i.test(markup) &&
+    wordsOf(textOf(stripNonContent(markup))).length < 80
+  )
+    return "Cloudflare's block page (Error 1020)";
   const text = re => (markup.match(re)?.[1] || "").replace(/<[^>]+>/g, " ");
   if (
     /<input\b[^>]*\btype\s*=\s*["']?password\b/i.test(markup) &&

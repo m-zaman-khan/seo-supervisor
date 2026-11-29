@@ -398,3 +398,16 @@ test("--render-page and --clean-screenshots without --outside: nothing renders a
   assert.equal(r.renderSample, undefined);
   assert.equal(r.renderedPage, undefined);
 });
+
+test("a firewall's bot check or block page in Chrome is a gate, so it's never compared with the real HTML", () => {
+  const cloudflare =
+    '<html><head><title>Just a moment...</title></head><body><script>window._cf_chl_opt={cZone:"x"}</script>' +
+    "<p>Checking your browser before accessing the site.</p></body></html>";
+  assert.equal(gateOf(cloudflare), "Cloudflare's bot check");
+  assert.equal(
+    gateOf("<html><body><h1>Access denied</h1><p>Error 1020</p><p>Cloudflare Ray ID: 8f2a</p></body></html>"),
+    "Cloudflare's block page (Error 1020)",
+  );
+  const article = `<html><head><title>How Cloudflare works</title></head><body><main><h1>Access denied errors</h1><p>${"Cloudflare's Error 1020 means a firewall rule refused the request. ".repeat(20)}</p></main></body></html>`;
+  assert.equal(gateOf(article), null, "an article about the error is a page");
+});
