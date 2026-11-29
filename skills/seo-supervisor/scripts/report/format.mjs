@@ -37,6 +37,7 @@ export const mdLink = (u, md) =>
     : md;
 // A YYYY-MM-DD prefix is that calendar day on every machine, whatever its time zone; other times are shown in UTC.
 export const fmtDate = (d, year = true) => {
+  if (d == null || d === "") return "";
   const day = /^\d{4}-\d{2}-\d{2}/.exec(String(d ?? ""))?.[0],
     x = new Date(day ? day + "T00:00:00Z" : d || Date.now());
   return isNaN(x.getTime())

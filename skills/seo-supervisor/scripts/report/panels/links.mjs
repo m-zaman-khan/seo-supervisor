@@ -87,14 +87,15 @@ export function linkPanels({ raw }) {
           ]),
         },
         linkCheckLine && { p: linkCheckLine },
-        linkCheckLine && { rows: goneLinks.slice(0, 10).map(g => [{ code: g.url }, g.reason ?? ""]) },
+        linkCheckLine && { rows: goneLinks.slice(0, 10).map(g => [{ code: g.url }, isText(g.reason) ? g.reason : ""]) },
         topLinked.length && {
           p: hasSc ? "Your most-linked pages in Bing:" : "The pages with the most links from other sites:",
         },
         { rows: topLinked.map(p => [{ code: p.url }, linkCount(p)]) },
         linkSample.length &&
           label(hasSc ? "Some of Bing's links to the home page:" : "Some of the links to the home page:"),
-        { rows: linkSample.map(s => [{ code: s.url }, s.anchorText || ""]) },
+        // Anchor text other sites wrote: text only, so an object with .html can't reach the page as markup.
+        { rows: linkSample.map(s => [{ code: s.url }, isText(s.anchorText) ? s.anchorText : ""]) },
       ],
     };
 

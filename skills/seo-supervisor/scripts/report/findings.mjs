@@ -166,13 +166,7 @@ export function findingTabs(m, { trafficHtml, clarityHtml }) {
           .join("")}</ol>`
       : `<section class="panel empty-state"><h2>No changes yet</h2><p>Run <code>/seo-fix</code> to fix findings. Each fix is re-checked and listed here with the files it touched.</p></section>`;
   function passedHtml() {
-    const fixedRules = fixed.map(f => ({
-      rule: f.rule || f.id,
-      title: f.title,
-      category: f.category,
-      detail: "fixed this run",
-    }));
-    const all = [...passed, ...fixedRules.filter(x => !passed.some(p => p.rule === x.rule))];
+    const all = m.passing;
     if (!all.length)
       return `<section class="panel empty-state"><h2>No passed rules recorded</h2><p>This file lists findings only.</p></section>`;
     const groups = all.reduce((m, p) => ((m[p.category || "Other"] ||= []).push(p), m), {});

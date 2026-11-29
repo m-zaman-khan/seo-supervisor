@@ -11,7 +11,7 @@ import { isMain } from "./lib/is-main.mjs";
 import { Fail, annotation, runMain } from "./lib/cli.mjs";
 import { parseArgs } from "./lib/args.mjs";
 import { SEV_LABEL, esc, link, mdLink, noteMd } from "./report/format.mjs";
-import { buildModel } from "./report/model.mjs";
+import { buildModel, isRuleId } from "./report/model.mjs";
 import { loadSources } from "./report/sources.mjs";
 import { overviewLines } from "./report/overview-lines.mjs";
 import { searchTraffic } from "./report/traffic.mjs";
@@ -379,10 +379,11 @@ async function main(argv) {
             .map(w => (/^[a-z]+-\d+$/i.test(w) && !known.has(w.toLowerCase()) ? w.toUpperCase() : w.toLowerCase()))
         : null;
   if (failOn) {
-    const bad = failOn.find(w => !SEV.includes(w) && !/^[A-Z]+-\d+$/.test(w) && !known.has(w));
+    // A mistyped rule ID would match nothing and pass the gate, so it must be one the rule files define.
+    const bad = failOn.find(w => !SEV.includes(w) && !known.has(w) && !(/^[A-Z]+-\d+$/.test(w) && isRuleId(w)));
     if (!failOn.length || bad !== undefined)
       throw new Fail(
-        `render-report: --fail-on takes blocker, high, medium or low, rule IDs like TRUST-07 and check ids like cert-expired, comma-separated${bad ? ` (got “${bad}”)` : ""}.`,
+        `render-report: --fail-on takes blocker, high, medium or low, rule IDs like TRUST-07 and check ids like cert-expired, comma-separated${bad ? ` (got “${bad}”${/^[A-Z]+-\d+$/.test(bad) ? ", which isn't a rule in rules/ or site-types/" : ""})` : ""}.`,
       );
   }
   const github = args.format === "github";

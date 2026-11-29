@@ -6,9 +6,9 @@ Not ready: two blockers hold the score down, the 80 town pages that only swap th
 
 **SEO health score: 49/100 (Poor).** Not ready: 2 blockers to fix first.
 
-2 open blockers hold the score at 49 until fixed.
+2 rules with a blocker hold the score at 49 until fixed.
 
-**Fix the 2 blockers and the score rises to 88/100 (Good).** The 2 fixes from this run earned **4** points. You'll see them once the blockers are fixed. F-001 needs you: the agent won't change it without your go-ahead.
+**Fix the 2 blockers and the score rises to 88/100 (Good).** The 2 fixes earned **4** points. You'll see them once the blockers are fixed. F-001 needs you: the agent won't change it without your go-ahead.
 
 ## Fix first
 
@@ -49,7 +49,7 @@ All 5 are under Decisions needed, below.
 | Sitemaps & robots | 100 | 0 | All checks pass |
 | URLs & canonicals | 100 | 0 | All checks pass |
 
-Checked 1,240 pages against 33 rules · 4 checks couldn't run: see Limits of this audit, below.
+Checked 1,240 pages against 33 rules · 5 checks couldn't run: see Limits of this audit, below.
 
 Open: 12 (2 blocker, 2 high, 1 decision, 3 medium, 4 low) · Fixed: 2 · Rules passing: 21 of 33
 
@@ -1371,6 +1371,8 @@ Change check, 3 pages changed on 1 Oct 2026, 28 days before and after: Google Se
 - **AI-01** An llms.txt is not required and none is served
 - **SHOP-01** Products have price and availability (src/app/shop/\[slug\]/page.tsx reads price and stock live)
 - **SVC-01** Each service has its own page (src/app/services/\[slug\]/page.tsx: one page per service)
+- **MAP-02** The sitemap listed localhost URLs (fixed)
+- **URL-04** 52 canonicals pointed at the staging host (fixed)
 
 ## Limits of this audit
 
@@ -1378,6 +1380,7 @@ Change check, 3 pages changed on 1 Oct 2026, 28 days before and after: Google Se
 - **SHOP-05:** Merchant Center feed: no access to the account.
 - **CDN/WAF behaviour toward search & AI crawlers:** Can't be seen from a crawl; check after launch with **URL Inspection**.
 - **TRUST-03 Privacy and terms pages are linked from every page:** Marked passed with no proof (a file:line, or the script that checked it), so it doesn't count toward the score.
+- **124 of the 158 rules that apply:** The audit has no result for them (a pass, a finding or a reason it couldn't check), so they weren't checked in this run and the score leaves them out: AI-03, AI-04, AI-05, AI-06, CONTENT-03, CONTENT-04, CONTENT-06, CONTENT-07, CONTENT-08, CONTENT-09, CONTENT-10, CONTENT-11, CONTENT-12, CONTENT-13, CRAWL-01, CRAWL-03, CRAWL-04, CRAWL-05, CRAWL-06, CRAWL-08, and 104 more.
 - Crawled `https://www.example.com` with `--outside --lighthouse all`, stopped at 1,240 pages (--max).
 - F-010 is won't fix: the owner has no review system yet, so there are no real ratings to mark up (accepted in the SEO profile).
 - Matomo & PostHog numbers cover 22 Aug to 19 Nov 2026; Clarity's cover the 3 days before 20 Nov.

@@ -6,9 +6,9 @@ Close to launch-ready: the tool pages are server-rendered and well structured, b
 
 **SEO health score: 49/100 (Poor).** Not ready: 2 blockers to fix first.
 
-2 open blockers hold the score at 49 until fixed.
+2 rules with a blocker hold the score at 49 until fixed.
 
-**Fix the 2 blockers and the score rises to 90/100 (Good).** The 2 fixes from this run earned **7** points. You'll see them once the blockers are fixed. F-002 needs you: the agent won't change it without your go-ahead.
+**Fix the 2 blockers and the score rises to 90/100 (Good).** The 2 fixes earned **7** points. You'll see them once the blockers are fixed. F-002 needs you: the agent won't change it without your go-ahead.
 
 ## Fix first
 
@@ -44,7 +44,7 @@ All 3 are under Decisions needed, below.
 | Structured data | 100 | 0 | All checks pass |
 | URLs & canonicals | 100 | 0 | All checks pass |
 
-Checked 214 pages against 21 rules · 2 checks couldn't run: see Limits of this audit, below.
+Checked 214 pages against 21 rules · 3 checks couldn't run: see Limits of this audit, below.
 
 Open: 7 (2 blocker, 1 high, 1 decision, 2 medium, 1 low) · Fixed: 2 · Rules passing: 14 of 21
 
@@ -347,11 +347,14 @@ Compared with the crawl of 3 Nov 2026.
 - **LINK-02** No orphan pages
 - **TOOL-06** Secrets never leave the browser (JWT and hash tools run client-side)
 - **PERF-03** The first image is not lazy-loaded
+- **MAP-02** The sitemap listed localhost URLs (fixed)
+- **URL-04** 52 canonicals pointed at the staging host (fixed)
 
 ## Limits of this audit
 
 - **Core Web Vitals field data:** The new build isn't live yet, so it has no real-user data. The speed line on the Overview is the current live site's; Lighthouse lab scores for the new build are in notes.
 - **CDN/WAF behaviour toward search and AI crawlers:** Can't be seen from a local crawl; check after launch with URL Inspection.
+- **133 of the 154 rules that apply:** The audit has no result for them (a pass, a finding or a reason it couldn't check), so they weren't checked in this run and the score leaves them out: AI-01, AI-03, AI-04, AI-05, AI-06, BLOG-01, BLOG-02, BLOG-03, BLOG-04, BLOG-05, BLOG-06, BLOG-07, BLOG-08, BLOG-09, CONTENT-03, CONTENT-05, CONTENT-06, CONTENT-07, CONTENT-08, CONTENT-09, and 113 more.
 - Crawled a production build on localhost:3123, mapped to `https://security.example`.
 - Lighthouse (mobile, lab): LCP 1.9 s, CLS 0.02, TBT 140 ms on the SSL checker.
 

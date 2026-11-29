@@ -134,3 +134,13 @@ test("a check id with digits, like soft-404, is a check in --fail-on, not a rule
   assert.equal(r.code, 1, r.out + r.err);
   assert.match(r.err, /F-001/);
 });
+
+test("--fail-on refuses a rule ID the rule files don't define, so a typo can't pass the gate", async () => {
+  const open = [F("F-001", "high", { rule: "TRUST-07" })];
+  for (const typo of ["TRUST-7", "TRUST-99"]) {
+    const r = await run({ findings: open }, ["--fail-on", typo]);
+    assert.equal(r.code, 2, typo);
+    assert.match(r.err, new RegExp(`got “${typo}”, which isn't a rule in rules/ or site-types/`));
+  }
+  assert.equal((await run({ findings: open }, ["--fail-on", "TRUST-07"])).code, 1);
+});

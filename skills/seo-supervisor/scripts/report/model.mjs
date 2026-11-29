@@ -20,6 +20,8 @@ const ruleIdsOf = () =>
         })),
       ),
   ));
+/** True for a rule ID the skill's rule files define (TRUST-07, not TRUST-7). */
+export const isRuleId = id => ruleIdsOf().some(r => r.id === id);
 // "SHOP-01–SHOP-09" or "SHOP-01 to 09" names every rule in between.
 const idsIn = s =>
   (s.match(/\b[A-Z]+-\d+(?:\s*(?:–|-|to)\s*(?:[A-Z]+-)?\d+)?/g) || []).flatMap(m => {
@@ -47,6 +49,28 @@ export function unreported(raw) {
   return { ids: ids.sort((a, b) => a.localeCompare(b, "en", { numeric: true })), total: apply.length };
 }
 
+// A hand-written audit may give one option or file as a string, or a category that isn't text: each is read as
+// text, so the renderers can rely on lists and strings.
+const listOf = v => (Array.isArray(v) ? v : [v]).filter(isText);
+function shaped(raw) {
+  const finding = f =>
+    !obj(f)
+      ? f
+      : {
+          ...f,
+          ...(f.category != null && !isText(f.category) ? { category: "Other" } : {}),
+          ...(obj(f.decision) ? { decision: { ...f.decision, options: listOf(f.decision.options ?? []) } } : {}),
+          ...(obj(f.fixed) ? { fixed: { ...f.fixed, files: listOf(f.fixed.files ?? []) } } : {}),
+        };
+  return {
+    ...raw,
+    ...(Array.isArray(raw.findings) ? { findings: raw.findings.map(finding) } : {}),
+    ...(Array.isArray(raw.decisions)
+      ? { decisions: raw.decisions.map(d => (obj(d) ? { ...d, options: listOf(d.options ?? []) } : d)) }
+      : {}),
+  };
+}
+
 export const needsYou = f => (f.fixBy === "owner" || f.fixBy === "host") && isOpen(f);
 export const ownLabel = f => (!needsYou(f) ? "" : f.fixBy === "host" ? "Host or CDN" : "Needs you");
 
@@ -55,6 +79,7 @@ export const ownLabel = f => (!needsYou(f) ? "" : f.fixBy === "host" ? "Host or 
  * @param {string} dir the audit file's folder: its settings.json applies
  */
 export function buildModel(raw, dir) {
+  raw = shaped(raw);
   const isCrawl = raw.tool === "seo-supervisor-crawler";
   const isScan = raw.tool === "seo-supervisor-content-scan";
   const host = () => {
@@ -87,6 +112,9 @@ export function buildModel(raw, dir) {
           .map(e => ({ e, s: stakeOf(raw, [e]) }))
           .sort((a, b) => byStake(a.s, b.s))
           .map(x => x.e);
+  // For the agent, in the receipt, and for the owner under Limits: every rule that applies should end in passed,
+  // findings or notChecked. Review mode checks only the rules a change touches.
+  const notReported = !isCrawl && !isScan && run.mode !== "review" ? unreported(raw) : { ids: [], total: 0 };
   const notChecked = [
     ...(raw.notChecked || []),
     ...unproven
@@ -97,10 +125,16 @@ export function buildModel(raw, dir) {
         reason:
           "Marked passed with no proof (a file:line, or the script that checked it), so it doesn't count toward the score.",
       })),
+    ...(notReported.ids.length
+      ? [
+          {
+            rule: null,
+            area: `${notReported.ids.length} of the ${notReported.total} rules that apply`,
+            reason: `The audit has no result for them (a pass, a finding or a reason it couldn't check), so they weren't checked in this run and the score leaves them out: ${notReported.ids.slice(0, 20).join(", ")}${notReported.ids.length > 20 ? `, and ${notReported.ids.length - 20} more` : ""}.`,
+          },
+        ]
+      : []),
   ];
-  // For the agent, in the receipt: every rule that applies should end in passed, findings or notChecked. Review mode
-  // checks only the rules a change touches.
-  const notReported = !isCrawl && !isScan && run.mode !== "review" ? unreported(raw) : { ids: [], total: 0 };
   // A crawl or a content scan alone scores only what that script checks.
   const scoreNote = isCrawl
     ? "Crawler checks only: this isn't the site's full score. A full audit adds the code and content checks."
@@ -135,6 +169,13 @@ export function buildModel(raw, dir) {
       })),
   ].filter((d, i, all) => !d.id || all.findIndex(x => x.id === d.id) === i);
   const fixed = findings.filter(f => !isOpen(f));
+  // The rules that pass in full: a recorded pass or every finding fixed, with nothing open under the rule. It's the
+  // score's own count of passing rules.
+  const openRules = new Set(findings.filter(isOpen).map(f => f.rule || f.id));
+  const passing = [
+    ...passed.filter(p => !openRules.has(p.rule)),
+    ...fixed.map(f => ({ rule: f.rule || f.id, title: f.title, category: f.category, detail: "fixed" })),
+  ].filter((p, i, all) => !openRules.has(p.rule) && all.findIndex(x => x.rule === p.rule) === i);
 
   // The score model is documented in report-format.md.
   const buildRules = opts => rulesOf(findings, passed, opts);
@@ -151,9 +192,16 @@ export function buildModel(raw, dir) {
   const before = fixed.length ? score(buildRules({ fixedCountsAsOpen: true })) : null;
   // While blockers cap the score, the report shows what fixing them unlocks.
   const isBlocker = f => f.severity === "blocker";
-  const openBlockers = findings.filter(f => isBlocker(f) && isOpen(f));
+  const toDo = f => isOpen(f) && f.status !== "wont-fix",
+    openBlockers = findings.filter(f => isBlocker(f) && toDo(f)),
+    kept = findings.filter(f => isBlocker(f) && f.status === "wont-fix").length;
+  // W2R-3: the cap counts rules with a blocker, as the score does.
+  const capLine = overall?.cap
+    ? `${plural(overall.blockers, "rule")} with a blocker hold${overall.blockers === 1 ? "s" : ""} the score at ${overall.cap}${openBlockers.length ? " until fixed" : kept ? ", its blockers marked won't-fix" : ""}.`
+    : null;
   const beforeUnlock = unlock && before ? score(buildRules({ fixedCountsAsOpen: true, assume: isBlocker })) : null;
-  // What this run's fixes changed. While the blocker cap holds the total, the gain shows in the unlocked score instead.
+  // What the fixes changed (an audit keeps its fix history, so every fixed finding counts). While the blocker cap holds
+  // the total, the gain shows in the unlocked score instead.
   function deltaOf() {
     if (!before || !overall) return null;
     const fx = plural(fixed.length, "fix", "fixes");
@@ -161,7 +209,7 @@ export function buildModel(raw, dir) {
       const up = overall.value > before.value;
       return {
         dir: up ? "up" : "down",
-        html: `${up ? "Up" : "Down"} <b>${Math.abs(overall.value - before.value)}</b> from ${before.value} before this run's ${fx}`,
+        html: `${up ? "Up" : "Down"} <b>${Math.abs(overall.value - before.value)}</b> from ${before.value} before the ${fx}`,
       };
     }
     if (unlock && beforeUnlock && beforeUnlock.value !== unlock.value) {
@@ -171,8 +219,8 @@ export function buildModel(raw, dir) {
         dir: up ? "up" : "down",
         inUnlock: true,
         html: up
-          ? `The ${fx} from this run earned <b>${n}</b> ${n === 1 ? "point" : "points"}. You'll see ${n === 1 ? "it" : "them"} once the ${openBlockers.length === 1 ? "blocker is" : "blockers are"} fixed`
-          : `This run's changes cost <b>${n}</b> ${n === 1 ? "point" : "points"}`,
+          ? `The ${fx} earned <b>${n}</b> ${n === 1 ? "point" : "points"}. You'll see ${n === 1 ? "it" : "them"} once the ${openBlockers.length === 1 ? "blocker is" : "blockers are"} fixed`
+          : `The changes cost <b>${n}</b> ${n === 1 ? "point" : "points"}`,
       };
     }
     return null;
@@ -209,13 +257,20 @@ export function buildModel(raw, dir) {
     };
   })();
 
+  const toDoOf = sev => open.filter(f => f.severity === sev && f.status !== "wont-fix").length,
+    soon = [
+      toDoOf("medium") && plural(toDoOf("medium"), "medium-severity issue"),
+      (toDoOf("needs-decision") || decisions.length) &&
+        plural(Math.max(toDoOf("needs-decision"), decisions.length), "decision"),
+    ].filter(Boolean);
   let verdict;
   if (!overall) verdict = "Not scored: no checked rules in this file.";
-  else if (countSev("blocker"))
-    verdict = `Not ready: ${countSev("blocker")} blocker${countSev("blocker") > 1 ? "s" : ""} to fix first`;
-  else if (countSev("high"))
-    verdict = `Needs work: ${countSev("high")} high-severity issue${countSev("high") > 1 ? "s" : ""}`;
-  else if (open.length) verdict = "In good shape: only minor issues left";
+  else if (toDoOf("blocker")) verdict = `Not ready: ${plural(toDoOf("blocker"), "blocker")} to fix first`;
+  else if (kept) verdict = `Held back: ${plural(kept, "blocker")} marked won't-fix`;
+  else if (toDoOf("high")) verdict = `Needs work: ${plural(toDoOf("high"), "high-severity issue")}`;
+  else if (soon.length) verdict = `Worth fixing soon: ${soon.join(" and ")} open`;
+  else if (open.some(toDo)) verdict = "In good shape: only minor issues left";
+  else if (open.length) verdict = "In good shape: what's left is marked won't-fix";
   else verdict = "Every checked rule passes";
   return {
     site,
@@ -223,6 +278,7 @@ export function buildModel(raw, dir) {
     findings,
     checkSettings,
     passed,
+    passing,
     notChecked,
     scoreNote,
     notReported,
@@ -236,7 +292,9 @@ export function buildModel(raw, dir) {
     overall,
     areas,
     openBlockers,
-    unlock,
+    capLine,
+    // With only won't-fix blockers left, nothing tells the owner to fix them.
+    unlock: openBlockers.length ? unlock : null,
     deltaOf,
     impact,
     verdict,

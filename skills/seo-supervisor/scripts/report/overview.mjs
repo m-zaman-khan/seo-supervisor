@@ -108,9 +108,7 @@ export function overviewHtml(m) {
   if (!overall)
     return `<section class="panel empty-state"><h2>Nothing to score</h2><p>This file has no findings or passed rules. Run the audit to fill it.</p></section>`;
   const [, bandName, bandCls] = bandOf(overall.value, overall.highs);
-  const capLine = overall.cap
-    ? `${plural(overall.blockers, "open blocker")} hold${overall.blockers === 1 ? "s" : ""} the score at ${overall.cap} until fixed.`
-    : `${overall.passing} of ${overall.rules} checked rules pass in full.`;
+  const capLine = m.capLine ?? `${overall.passing} of ${overall.rules} checked rules pass in full.`;
   const delta = deltaOf();
   const sevBar = SEV.map(s => [s, countSev(s)]).filter(([, n]) => n);
   const totalOpen = open.length;
@@ -181,7 +179,7 @@ export function overviewHtml(m) {
         if (full.length) {
           const fx = full.reduce((t, a) => t + a.fixedHere, 0);
           rows.push(`<li><a class="area" href="#p-passed"><i class="dot d-pass" aria-hidden="true"></i>
-          <span class="an"><b>${plural(full.length, "area")} pass in full</b><span>${esc(full.map(a => a.name).join(", "))}${fx ? ` · ${fx} fixed this run` : ""}</span></span>
+          <span class="an"><b>${plural(full.length, "area")} pass in full</b><span>${esc(full.map(a => a.name).join(", "))}${fx ? ` · ${fx} fixed` : ""}</span></span>
           <span class="meter" aria-hidden="true"></span><span class="as ok">0<small>pts</small></span></a></li>`);
         }
         return rows.join("");
@@ -201,7 +199,7 @@ export function overviewHtml(m) {
         <ul class="legend">${sevBar.map(([sv, n]) => `<li>${dot(sv)}<span>${SEV_LABEL[sv]}</span><b>${n}</b></li>`).join("")}</ul>`
             : ""
         }
-      </div>${stat("Fixed this run", fixed.length, ` of ${findings.length}`)}
+      </div>${stat("Fixed", fixed.length, ` of ${findings.length}`)}
         <div class="stack" role="img" aria-label="${fixed.length} fixed, ${open.length} still open"><span class="s-fixed" style="flex:${fixed.length || 0.0001}"></span><span class="s-rest" style="flex:${open.length || 0.0001}"></span></div>
         <p class="quiet">${fixed.length ? `${num(open.length)} still open` : "Run /seo-fix to start"}</p>
       </div>${

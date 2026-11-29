@@ -291,3 +291,70 @@ test("each command names the exact path its pre-approved scripts match, and work
     );
   }
 });
+
+test("the verdict counts what's still to do: a won't-fix blocker holds the score but isn't to fix first, and medium isn't minor", () => {
+  const verdictOf = raw => /<span class="verdict">([^<]*)</.exec(draw(raw).html)?.[1];
+  const kept = draw(audit({ findings: [F("F-001", "blocker", { status: "wont-fix" })] }));
+  assert.match(kept.html, /<span class="verdict">Held back: 1 blocker marked won&#39;t-fix</);
+  assert.match(kept.html, /1 rule with a blocker holds the score at 59, its blockers marked won&#39;t-fix\./);
+  assert.ok(!kept.html.includes('class="unlock"'), "nothing tells the owner to fix what they chose not to");
+  assert.doesNotMatch(kept.md, /Fix the blocker/);
+  assert.equal(
+    verdictOf(audit({ findings: [F("F-001", "high", { status: "wont-fix" })] })),
+    "In good shape: what&#39;s left is marked won&#39;t-fix",
+  );
+  assert.equal(
+    verdictOf(audit({ findings: [F("F-001", "medium"), F("F-002", "low")] })),
+    "Worth fixing soon: 1 medium-severity issue open",
+  );
+  assert.equal(verdictOf(audit({ findings: [F("F-001", "low")] })), "In good shape: only minor issues left");
+  // Two blockers under one rule: one rule caps, as the score counts.
+  const two = draw(
+    audit({ findings: [F("F-001", "blocker", { rule: "R-1" }), F("F-002", "blocker", { rule: "R-1" })] }),
+  );
+  assert.match(two.html, /1 rule with a blocker holds the score at 59 until fixed\./);
+});
+
+test("the Passed tab and the Markdown list the same rules, and none with an open finding", () => {
+  const raw = audit({
+    passed: [
+      { rule: "R-9", title: "Nine", category: "Meta", source: "crawler" },
+      { rule: "R-1", title: "One", category: "Meta", source: "crawler" },
+    ],
+    findings: [
+      F("F-001", "high", { rule: "R-1" }),
+      F("F-002", "high", { rule: "R-2", status: "fixed" }),
+      F("F-003", "high", { rule: "R-2" }),
+      F("F-004", "low", { rule: "R-3", status: "fixed" }),
+    ],
+  });
+  const { html, md } = draw(raw),
+    ticked = [...tabOf(html, "passed").matchAll(/<span class="mono quiet">([A-Z]+-\d+)<\/span>/g)].map(x => x[1]);
+  assert.deepEqual(ticked.sort(), ["R-3", "R-9"]);
+  assert.match(html, /id="t-passed"[^>]*>Passed<span[^>]*>2</);
+  const mdPassed = md.slice(md.indexOf("## Passed checks"), md.indexOf("\n## ", md.indexOf("## Passed checks") + 1));
+  assert.deepEqual([...mdPassed.matchAll(/^- \*\*([\w-]+)\*\*/gm)].map(x => x[1]).sort(), ["R-3", "R-9"]);
+});
+
+test("a hand-written audit's odd shapes render: one option or file as a string, a category that isn't text, an .html object", () => {
+  const raw = audit({
+    findings: [
+      F("F-001", "needs-decision", { status: "needs-decision", decision: { question: "Q?", options: "keep it" } }),
+      F("F-002", "high", { status: "fixed", fixed: { summary: "done", files: "src/a.ts" }, category: 7 }),
+    ],
+    decisions: [{ id: "D-1", question: "Q2?", options: "one" }],
+    backlinks: { checked: 2, live: 1, gone: [{ url: "https://x.example/", reason: { html: "<b>raw</b>" } }] },
+    bing: { backlinks: { sample: [{ url: "https://y.example/", anchorText: { html: "<b>raw</b>" } }] } },
+  });
+  const { html, md } = draw(raw);
+  assert.match(html, /<li>keep it<\/li>/);
+  assert.match(html, /<code>src\/a\.ts<\/code>/);
+  assert.ok(!html.includes("<b>raw</b>"), "an object's .html from the data never reaches the page");
+  assert.match(md, /- keep it/);
+});
+
+test("an audit with no date shows none, not today's", () => {
+  const { html } = draw(audit({ run: { pagesCrawled: 3 } }));
+  const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  assert.ok(!html.includes(today), today);
+});

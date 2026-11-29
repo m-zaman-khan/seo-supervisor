@@ -89,11 +89,8 @@ export function markdown(
     if (m.scoreNote) L.push(mdSafe(m.scoreNote), "");
     const delta = deltaOf(),
       md = h => h.replace(/<\/?b>/g, "**").replace(/<[^>]+>/g, "");
-    if (overall.cap) {
-      L.push(
-        `${plural(overall.blockers, "open blocker")} hold${overall.blockers === 1 ? "s" : ""} the score at ${overall.cap} until fixed.`,
-        "",
-      );
+    if (overall.cap) L.push(m.capLine, "");
+    if (unlock) {
       const host = openBlockers.filter(f => needsYou(f) && f.fixBy === "host").map(f => noteMd(f.id)),
         owner = openBlockers.filter(f => needsYou(f) && f.fixBy !== "host").map(f => noteMd(f.id));
       L.push(
@@ -238,9 +235,9 @@ export function markdown(
       );
     L.push("");
   }
-  if (passed.length) {
+  if (m.passing.length) {
     L.push("## Passed checks", "");
-    for (const p of passed)
+    for (const p of m.passing)
       L.push(`- **${noteMd(p.rule)}** ${mdSafe(p.title)}${p.detail ? ` (${mdSafe(p.detail)})` : ""}`);
     L.push("");
   }

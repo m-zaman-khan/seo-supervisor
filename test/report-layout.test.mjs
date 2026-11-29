@@ -79,10 +79,15 @@ test("the Overview holds, in order: verdict and score, Fix first, Needs you, wha
   );
   assert.match(
     ov,
-    /class="scope">Checked 1,240 pages against 33 rules · 4 checks couldn&#39;t run: see <a href="#p-limits">Limits<\/a>/,
-    "TRUST-03's pass has no proof, so it moves to Limits",
+    /class="scope">Checked 1,240 pages against 33 rules · 5 checks couldn&#39;t run: see <a href="#p-limits">Limits<\/a>/,
+    "TRUST-03's pass has no proof, so it moves to Limits, and so do the rules with no result",
   );
-  for (const k of ["Pages checked", "Open issues", "Fixed this run", "Clicks from Google", "Core Web Vitals"])
+  assert.match(
+    tabOf(html, "limits"),
+    /of the \d+ rules that apply/,
+    "never 'every planned check ran' with rules unreported",
+  );
+  for (const k of ["Pages checked", "Open issues", "Fixed", "Clicks from Google", "Core Web Vitals"])
     assert.ok(ov.includes(`<h3>${k}</h3>`), k);
 });
 
