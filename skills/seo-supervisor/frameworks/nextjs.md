@@ -43,7 +43,8 @@ export function pageMeta(p: { title: string; description: string; path: string; 
 // app/robots.ts
 export default function robots() {
   if (process.env.SITE_INDEXABLE !== "true") return { rules: [{ userAgent: "*", allow: "/" }] }; // noindex comes from the header below
-  return { rules: [{ userAgent: "*", allow: "/", disallow: ["/api/", "/*_rsc="] }], sitemap: `${SITE}/sitemap.xml` };
+  // Not /api/: a page that fetches its text from there while rendering would show Googlebot an empty page.
+  return { rules: [{ userAgent: "*", allow: "/", disallow: ["/*_rsc="] }], sitemap: `${SITE}/sitemap.xml` };
 }
 // next.config: headers() → when not indexable, { source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }
 ```
@@ -88,7 +89,7 @@ export function JsonLd({ data }: { data: object }) {
 }
 ```
 
-**Images and fonts (PERF-03):** `next/image` with `priority` on the LCP image only, `sizes` set, `fill` inside a sized box. `next/font` with `display: "swap"`.
+**Images and fonts (PERF-03):** `next/image` with `preload` on the LCP image only (Next.js 16; before it, the prop is `priority`, which 16 deprecates), `sizes` set, `fill` inside a sized box. `next/font` with `display: "swap"`.
 
 **OG images (META-04):** `opengraph-image.tsx` per route segment using `ImageResponse`.
 

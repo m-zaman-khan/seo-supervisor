@@ -4,7 +4,7 @@ A client-rendered SPA serves an empty shell (`<div id="root"></div>`), which fai
 
 ## Options, best first
 1. **Move the public pages to a framework that renders on the server or at build time** (Next.js, Remix, Astro, Nuxt, SvelteKit). Keep the app part as a client app behind login.
-2. **Pre-render the public routes at build time** (vike / vite-plugin-ssr prerender, react-snap, Astro islands for marketing pages). Every route gets real HTML with its own title, meta, canonical and JSON-LD.
+2. **Pre-render the public routes at build time** (vike prerender, vite-ssg, Astro islands for marketing pages; not react-snap, which is unmaintained and breaks on recent React). Every route gets real HTML with its own title, meta, canonical and JSON-LD.
 3. **Last resort:** a single landing page with complete static HTML in `index.html`. Client-only meta (react-helmet) is invisible to crawlers that don't run JavaScript.
 
 ## Hosting traps
