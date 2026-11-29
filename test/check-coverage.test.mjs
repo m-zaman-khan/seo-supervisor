@@ -28,12 +28,26 @@ test("each check the fixture site doesn't plant fires on a page made for it", as
   const pages = {
     "/": page("/", {
       title: "Plumbers in Leeds | Acme",
-      body: ["/Old_Page/", "/services/", "/faq-a/", "/faq-b/", "/big/", "/about", "/2024/launch.html", "/contact.php"]
+      body: [
+        "/Old_Page/",
+        "/services/",
+        "/faq-a/",
+        "/faq-b/",
+        "/big/",
+        "/about",
+        "/2024/launch.html",
+        "/contact.php",
+        "/%C3%BCber-uns/",
+      ]
         .map(p => `<a href="${p}">Read about ${p}</a>`)
         .join(" "),
     }),
     "/Old_Page/": page("/Old_Page/"),
-    "/services/": page("/services/", { title: "Boilers | Acme | Acme", body: "<p>We answer 24/7, all year.</p>" }),
+    "/services/": page("/services/", {
+      title: "Boilers | Acme | Acme",
+      body: "<p>We answer 24/7, all year.</p><p>Open day venue: TBD</p>",
+    }),
+    "/über-uns/": page("/%C3%BCber-uns/"),
     "/faq-a/": page("/faq-a/", { head: faq("How fast can you come out?") }),
     "/faq-b/": page("/faq-b/", { head: faq("How fast can you come out?") }),
     "/big/": page("/big/", { body: `<!-- ${"x".repeat(600 * 1024)} -->` }),
@@ -72,6 +86,8 @@ test("each check the fixture site doesn't plant fires on a page made for it", as
   const at = check =>
     (r.findings.find(f => f.check === check)?.evidence || []).map(e => e.url.replace(/^https?:\/\/[^/]+/, ""));
   assert.ok(at("url-format").includes("/Old_Page/"), "url-format");
+  assert.ok(!at("url-format").includes("/%C3%BCber-uns/"), "percent escapes aren't uppercase letters");
+  assert.ok(!at("placeholder-text").includes("/services/"), "Venue: TBD is ordinary text");
   assert.ok(at("trailing-slash-mixed").includes("/about"), "trailing-slash-mixed");
   for (const file of ["/2024/launch.html", "/contact.php"])
     assert.ok(!at("trailing-slash-mixed").includes(file), `a page named like a file has no slash style: ${file}`);

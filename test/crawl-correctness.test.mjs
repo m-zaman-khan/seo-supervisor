@@ -165,10 +165,7 @@ test("a 429, or a 503 with Retry-After, the crawl still gets after its pause is 
     found("sitemap-bad-status").map(e => pathOf(e.url)),
     ["/c/"],
   );
-  assert.deepEqual(
-    found("broken-internal-link").map(e => e.detail),
-    [`links to ${new URL(r.startUrl).origin}/c/: status 503`],
-  );
+  assert.deepEqual(found("broken-internal-link"), [], "a 503 page is server-error on itself, not a broken link too");
   assert.deepEqual(found("redirect-broken"), [], "the old URL was rate-limited, not broken");
   const note = r.notes.find(n => /still answered 429/.test(n)) ?? assert.fail(r.notes.join("\n"));
   assert.match(note, /^4 address\(es\)/, "the two pages and both forms of the old URL");

@@ -189,6 +189,7 @@ export function checkHreflang(
     origin,
     blocked = /** @type {(url: string) => boolean} */ (() => false),
     ignoreNoindex = false, // --ignore-noindex: a pre-launch site's noindex is expected, as canonical-bad-target treats it
+    redirectOf = /** @type {(url: string) => string | null} */ (() => null), // where a crawled URL redirects
   },
 ) {
   const byPath = new Map(pages.map(p => [pathKey(new URL(p.finalUrl)), p]));
@@ -219,6 +220,12 @@ export function checkHreflang(
       }
       const t = byPath.get(e.path);
       if (!t) {
+        // A language version's own URL has to answer itself: a redirect sends Google to another page.
+        const to = redirectOf(e.href);
+        if (to) {
+          add("hreflang-bad-target", u, `${e.lang} → ${e.href} (redirects to ${to})`);
+          continue;
+        }
         const s = statusOf(e.href);
         if (s !== undefined && s !== 200 && s !== 429)
           add("hreflang-bad-target", u, `${e.lang} → ${e.href} (status ${s})`);

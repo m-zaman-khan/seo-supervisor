@@ -550,3 +550,40 @@ test("page 2 and on of a list aren't missing from the sitemap; another page that
   const missing = (findingOf(r, "missing-from-sitemap")?.evidence || []).map(e => new URL(e.url).pathname);
   assert.deepEqual(missing, ["/tag/boilers/"]);
 });
+
+test("both slash forms answering is fine when the other form's canonical names the page; without it, it's flagged", async () => {
+  const crawl = canonical =>
+    crawlSite(
+      {
+        "/": page("Boiler repairs and servicing in Leeds", '<a href="/about/">About us</a>'),
+        "/about/": page("About our Leeds heating engineers", "", `<link rel="canonical" href="${ORIGIN}/about/">`),
+      },
+      {
+        before: (req, res) =>
+          req.url === "/about" &&
+          !!res
+            .writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
+            .end(
+              page(
+                "About our Leeds heating engineers",
+                "",
+                canonical ? `<link rel="canonical" href="${ORIGIN}/about/">` : "",
+              ),
+            ),
+      },
+    );
+  assert.ok(!findingOf(await crawl(true), "slash-variant-no-redirect"), "the canonical consolidates them");
+  assert.ok(findingOf(await crawl(false), "slash-variant-no-redirect"), "two copies, no canonical");
+});
+
+test("a staging robots.txt that blocks everything is robots-blocks-all once, not one finding per sitemap URL", async () => {
+  const r = await crawlSite(
+    {
+      "/": page("Boiler repairs and servicing in Leeds", '<a href="/about/">About</a>'),
+      "/about/": page("About our Leeds heating engineers"),
+    },
+    { robots: "User-agent: *\nDisallow: /\n", files: { "/sitemap.xml": urlset(["/", "/about/"]) } },
+  );
+  assert.ok(findingOf(r, "robots-blocks-all"));
+  assert.ok(!findingOf(r, "sitemap-url-disallowed"), "the same cause, once");
+});

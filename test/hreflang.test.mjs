@@ -631,3 +631,30 @@ test("with --ignore-noindex, a pre-launch site's noindex language versions aren'
   );
   assert.deepEqual(found(true), [], "with it");
 });
+
+test("an hreflang link to a URL that redirects is a bad target, named with where it lands", () => {
+  const out = [];
+  checkHreflang(
+    [
+      page("/en/", [
+        { lang: "en", href: "https://example.com/en/" },
+        { lang: "de", href: "https://example.com/de" },
+      ]),
+    ],
+    {
+      add: (key, url, detail) => out.push({ key, detail }),
+      canonicalFor: () => null,
+      statusOf: () => 200,
+      origin: "https://example.com",
+      redirectOf: href => (href.endsWith("/de") ? "https://example.com/de/" : null),
+    },
+  );
+  assert.ok(
+    out.some(
+      f =>
+        f.key === "hreflang-bad-target" &&
+        f.detail === "de → https://example.com/de (redirects to https://example.com/de/)",
+    ),
+    JSON.stringify(out),
+  );
+});

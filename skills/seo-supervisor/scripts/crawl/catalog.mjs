@@ -217,7 +217,7 @@ export const CHECKS = {
   "server-error": [
     "CRAWL-05",
     "high",
-    n => `${n} URL(s) returned a server error (5xx)`,
+    n => `${n} URL(s) returned a server error (5xx) or no answer`,
     "Repeated 5xx responses make Google crawl less and drop pages from the index.",
     "Find the failing route in the server logs and fix it. A page must not fail because a slow API is down.",
   ],

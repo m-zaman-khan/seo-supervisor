@@ -89,7 +89,9 @@ export function checkPages(site) {
     if (p.chain && p.chain.length > 2 && !endless)
       add("redirect-chain", p.url, p.chain.map(c => `${c.status}`).join(" → ") + ` → ${p.finalUrl}`);
     const x = new URL(p.url);
-    if (/[A-Z]/.test(x.pathname) || /_/.test(x.pathname) || /%20| /.test(x.pathname) || /\/\//.test(x.pathname))
+    // Percent escapes are uppercase hex by convention (/%C3%BCber-uns is über-uns), so they aren't uppercase letters.
+    const letters = x.pathname.replace(/%[0-9A-F]{2}/gi, "");
+    if (/[A-Z]/.test(letters) || /_/.test(x.pathname) || /%20| /.test(x.pathname) || /\/\//.test(x.pathname))
       add("url-format", p.url);
   }
   for (const u of new Set(all.filter(p => p.empty).map(p => p.finalUrl)))
@@ -122,7 +124,8 @@ export function checkPages(site) {
     // Another host, path or query makes the canonical another URL; a #fragment alone doesn't.
     else if (p.html && canonicalFor(p) && clean(toCrawl(canonicalFor(p))) !== clean(p.finalUrl))
       add("sitemap-noncanonical", e.loc, `canonical → ${canonicalFor(p)}`);
-    if (google && !allowedBy(google, pathKey(u))) add("sitemap-url-disallowed", e.loc);
+    // A robots.txt that blocks the whole site is robots-blocks-all, once, not one finding per listed URL.
+    if (google && allowedBy(google, "/") && !allowedBy(google, pathKey(u))) add("sitemap-url-disallowed", e.loc);
   }
   const titleMap = new Map(),
     descMap = new Map(),
@@ -700,6 +703,10 @@ export function checkPages(site) {
       origin: EXPECT_ORIGIN,
       blocked: robotsBlocked,
       ignoreNoindex: IGNORE_NOINDEX,
+      redirectOf: href => {
+        const t = pages.get(clean(toCrawl(href)));
+        return t?.chain?.length > 1 ? t.finalUrl : null;
+      },
     },
   );
   return { checkedPages, images, shareImages, titleWords, brandWords, acronyms, localBusiness };

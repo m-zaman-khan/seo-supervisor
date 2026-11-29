@@ -6,6 +6,7 @@ import { basename, dirname } from "node:path";
 import { TEMPORARY, clean, homeAlias, isLocal, slashOnly, urlOr } from "../crawl/fetch.mjs";
 import { actionLink, pool } from "../crawl/queue.mjs";
 import { challengeOf } from "./bots.mjs";
+import { readLight } from "../crawl/page.mjs";
 import { FILE_EXT, refreshOf, stripNonContent, tagsOf } from "../lib/html.mjs";
 import { loopback } from "../lib/net.mjs";
 import { checkOutbound } from "./outbound.mjs";
@@ -62,7 +63,8 @@ export function checkLinks(site) {
       const counts = unfollowed(p, l) ? nofollowIn : inbound;
       if (fin !== p.finalUrl) counts.set(fin, (counts.get(fin) || 0) + 1);
       if (!t || rateLimited(t)) continue;
-      if ((t.status >= 400 || t.status === 0) && !brokenSeen.has(l.url)) {
+      // A crawled page that answers 5xx or not at all is server-error on itself: one cause, one finding.
+      if (t.status >= 400 && t.status < 500 && !brokenSeen.has(l.url)) {
         brokenSeen.add(l.url);
         // Through a redirect, the page that's gone is the target, so that's what the owner looks at.
         const via = t.chain?.length > 1 && t.finalUrl !== l.url ? `, which redirects to ${t.finalUrl}` : "";
@@ -208,7 +210,7 @@ export async function checkSkipped(site, { inSection, challenged, cookie }) {
 
 // SLASH is --trailing-slash (auto, always or never). Returns the style found or set.
 export async function slashStyle(site, SLASH) {
-  const { htmlPages, add, notes, startOrigin: START_ORIGIN, get, isHome } = site;
+  const { htmlPages, add, notes, startOrigin: START_ORIGIN, get, isHome, toCrawl } = site;
   // A page named like a file (/post.html, /contact.php, /default.aspx) has no slash style of its own.
   const styled = htmlPages.filter(
     p => p.status === 200 && !isHome(p) && !/\.[a-z0-9]{1,5}$/i.test(new URL(p.finalUrl).pathname),
@@ -230,7 +232,11 @@ export async function slashStyle(site, SLASH) {
     const x = new URL(p.finalUrl);
     x.pathname = x.pathname.endsWith("/") ? x.pathname.slice(0, -1) : x.pathname + "/";
     const r = await get(x.href);
-    if (r.status === 200) add("slash-variant-no-redirect", x.href, `and ${p.finalUrl} both return 200`);
+    // Both forms answering is fine when the other names this one as its canonical: Google takes the canonical.
+    // https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls
+    const canonical = r.status === 200 && r.body ? readLight(r.body, x.href, r.headers).canonical : null;
+    if (r.status === 200 && !(canonical && clean(toCrawl(canonical)) === clean(p.finalUrl)))
+      add("slash-variant-no-redirect", x.href, `and ${p.finalUrl} both return 200`);
     else if (TEMPORARY.has(r.status) && urlOr(r.location || "", x.href)?.pathname === new URL(p.finalUrl).pathname)
       slashTemp.push([x.href, `${r.status} → ${p.finalUrl}`]);
   }
