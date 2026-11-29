@@ -280,10 +280,17 @@ const robotsRes = await follow(START_ORIGIN + "/robots.txt", undefined, 5); // G
 const { robots, robotsDown, star } = checkRobots(robotsRes, { add, evalRules, startOrigin: START_ORIGIN });
 const smUrls = robots && robots.sitemaps.length ? robots.sitemaps : [START_ORIGIN + "/sitemap.xml"];
 const firstSm = smUrls[0];
-if (!SITE_ORIGIN) {
+// The public origin is guessed only for a crawl of another host: this computer, a build folder, or a preview or
+// staging host. When the crawl is the public site, robots.txt, a sitemap or the canonical naming its www, bare or
+// http form is a mistake to report, not the origin to map. robots.txt's Sitemap: line counts only on this computer:
+// on a live site it may name a sitemap kept on another host (a CDN, a bucket).
+const publicOf = o => {
+  const bare = h => h.replace(/^www\./, "");
+  return o !== START_ORIGIN && !isLocal(o) && bare(new URL(o).hostname) !== bare(START.hostname) ? o : "";
+};
+if (!SITE_ORIGIN && isLocal(START_ORIGIN)) {
   try {
-    const o = new URL(firstSm).origin;
-    if (o !== START_ORIGIN) SITE_ORIGIN = o;
+    SITE_ORIGIN = publicOf(new URL(firstSm).origin);
   } catch {}
 }
 const smListed = !!(robots && robots.sitemaps.length);
@@ -296,8 +303,7 @@ const sm = await findSitemaps(smUrls, smListed, {
 });
 if (!SITE_ORIGIN && sm.entries.length) {
   try {
-    const o = new URL(sm.entries[0].loc).origin;
-    if (o !== START_ORIGIN && !isLocal(o)) SITE_ORIGIN = o;
+    SITE_ORIGIN = publicOf(new URL(sm.entries[0].loc).origin);
   } catch {}
 }
 checkSitemapFiles(sm, smUrls, { add, findings, evaluated, skip });
@@ -307,8 +313,7 @@ await crawler.run();
 const home = pages.get(START.href);
 if (!SITE_ORIGIN && home && home.canonicals && home.canonicals[0]) {
   try {
-    const o = new URL(home.canonicals[0], home.base).origin;
-    if (o !== START_ORIGIN && !isLocal(o)) SITE_ORIGIN = o;
+    SITE_ORIGIN = publicOf(new URL(home.canonicals[0], home.base).origin);
   } catch {}
 }
 const EXPECT_ORIGIN = SITE_ORIGIN || START_ORIGIN;
