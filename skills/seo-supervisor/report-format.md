@@ -64,7 +64,7 @@ Consequences for the JSON:
 3. Add the findings from the code and content inspection, with `file` and `line` evidence.
 4. Add `decisions` for questions only the owner can answer.
 5. Add `notChecked` for anything you couldn't verify or that doesn't apply, with the reason (e.g. "Core Web Vitals field data: site not live yet", "SHOP rules: not an e-commerce site").
-6. Write `summary`: two or three plain sentences. **The first sentence is the verdict**; the report shows it at the top and you repeat it in chat.
+6. Write `summary`: two or three plain sentences. **The first sentence is the verdict**, 25 words or fewer; the report shows it at the top and you repeat it in chat. A launch run starts it with `PASS:` or `FAIL:`.
 
 ## Shape (illustrative values)
 
@@ -318,7 +318,18 @@ Shown as a collapsed "Audience check" panel on the Site & content tab (a section
 
 ## Writing well
 
-- Plain words. "Google can't see this page's text" beats "CSR hydration issue".
+| Field | Rule | Example |
+| --- | --- | --- |
+| `title` | One line, 12 words or fewer: the problem and the count. No cause, no fix. | "4 indexable pages have no canonical tag" |
+| `what` | The cause in plain words, with numbers. 1–3 sentences. | "No page sets `alternates.canonical`. The layout sets only `metadataBase`." |
+| `why` | One sentence: what it costs in search. | "Google can pick the staging copy as the main URL." |
+| `fix` | One instruction that names the file or helper. A second sentence only for a must-know detail. | "Add `alternates: { canonical: path }` in `pageMeta()` in `src/lib/routes.ts`." |
+| `decision.question` | One question the owner can answer in a word or a choice. | "Should /book-a-demo/ rank?" |
+
+- Plain words. "Google can't see this page's text" beats "CSR hydration issue". Define a term once if the owner may not know it.
+- One topic per sentence: 20 words or fewer for an instruction, 25 for a description. Active voice: "The crawler skips noindex pages", not "Noindex pages are skipped".
+- One word for one thing: pick one verb for one action and keep it.
+- Link a decision to its finding: give it the finding's `id`, or write "See F-003." in `context`.
 - Numbers over adjectives: "38 of 40 pages" rather than "most pages".
 - One problem per finding. When one helper causes three symptoms, write one finding and list the symptoms in `what`.
 - `wont-fix` needs a reason in `fixed.summary` or `notes`, and the matching accepted exception goes in the SEO profile.
