@@ -253,6 +253,31 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **Keeping the rules' sources true.** `npm run sources` lists the cited official pages whose text changed since `test/sources/seen.json` recorded them. A test fails when a doc states FID, FAQ rich results or the sitelinks search box as current.
 - **Cursor plugin and Codex metadata.** `.cursor-plugin/` holds a Cursor plugin manifest with the guard in Cursor's hook format, and the skill carries `agents/openai.yaml` for Codex and the ChatGPT app.
 
+### Fixes from a full review against the checklist, the official rules and real crawls
+
+- **The right public site.** The expected origin is guessed only for a crawl of another host, so a robots.txt naming the bare, www or http form no longer makes every correct canonical a high finding.
+- **Other sites stay other sites.** An own link that redirects to another host (/shop to a store, /go/review to a review site) is recorded and never followed, so that site's pages aren't judged as the site's own. A broken link reached through a redirect names the page it ends at.
+- **Commented-out tags are ignored,** as Google ignores them: a commented-out noindex or staging canonical no longer raises findings.
+- **Fewer false alarms in the checks.** A header logo isn't taken for the main image (lazy-lcp on every page of a WordPress site); page 2 and on of a list aren't missing from the sitemap; /post.html isn't told to take a slash; "404 Elm Street" isn't a soft 404; an image with no src isn't a broken file; a percent escape isn't an uppercase URL; both slash forms with a canonical between them aren't a missing redirect; one robots.txt block is one finding; TBD and [PDF] aren't placeholders, in the crawl and in content-scan.
+- **Firewalls read as firewalls.** A bot challenge or block page in Chrome is a gate, not the site rewriting its tags; the render tab sends Chrome's own name; a dropped fake Googlebot is googlebot-firewall, a question, not googlebot-blocked; Cloudflare's detection script isn't a challenge; and deploy-check reads a challenge as a warning instead of failing CI.
+- **Pages decoded by their own charset,** robots.txt read whatever its type (and an empty one as a file with no rules), a bare CR ending a robots.txt line, and a HEAD sent as a HEAD.
+- **Consent managers, age checks and hosted shops.** A consent banner's words aren't content JavaScript added; a full-screen age check is a legally required notice, not an intrusive interstitial; and a Shopify store's own cookies and CSP aren't the owner's findings.
+- **Mixed content that browsers upgrade** (images, video, audio) is mixed-content-media, low; scripts and frames stay medium.
+- **A domain property reads one site.** Every Search Console read on an `sc-domain:` property is kept to the site's own host, so another subdomain losing traffic no longer raises search-pages-fell on this one.
+- **URL Inspection on a local crawl.** A reason read from Google's own data keeps its label (an alternate page with a proper canonical is expected); one that hangs on the live page is a check.
+- **Bing's crawl issues** leave out URLs robots.txt blocks on purpose and old 404s nothing links to.
+- **Keys never follow a redirect,** so a key sent in its own header can't go along to another address.
+- **google-updates writes the period its feed covers,** so a drop more than 12 months back isn't read as having no update.
+- **A hidden live site isn't assumed pre-launch.** An established site that shipped a noindex by mistake is a blocker; pre-launch needs the owner's word or the approved profile, and the draft profile moves to docs/ only with the owner's yes.
+- **Side runs keep the main files.** A one-page audit, the confirm-on-host crawl and watch mode write their own folders and compare like with like.
+- **seo-diff catches a canonical moved to another host,** dates itself by the newer crawl, and exits 2 on a usage error.
+- **The owner's files are kept.** old-urls.mjs keeps the redirect map the owner filled in; og-card keeps an image already there unless `--replace`; disavow won't write over a list it wasn't given as `--existing`.
+- **The guard sees the shell.** cp, mv, a redirect, a heredoc, tee or sed -i onto robots.txt, a redirect file or a sitemap asks; so do deleting a sitemap, globs, `sudo -u`, rimraf, trash, find -delete and piped deletes. The tool's own review and a post's code samples no longer trip the noindex rule, and an API route isn't a page.
+- **The report says what was checked.** Rules with no result are listed under Limits, so the page never claims every planned check ran. The verdict and the unlock count what's still to do: a won't-fix blocker still holds the cap but isn't "to fix first", and medium findings and decisions aren't minor. The Passed tab and the Markdown list the same rules, none with an open finding. The cap counts rules, as documented. A mistyped rule ID in `--fail-on` stops the run. Odd shapes in a hand-written audit no longer crash the renderer, and an audit with no date shows none.
+- **The dashboard reads seo-diff.json** and links across Windows drives.
+- **Lab LCP on a busy machine.** The phone lab load waits up to 2 seconds for Chrome to report the LCP, which a throttled, busy CPU can report after the page settles, so a page no longer comes back with no LCP.
+- **The launch gate in one wording:** zero open blockers anywhere and zero open highs in CRAWL, URL, REND, MAP and TRUST-07. The Next.js robots example no longer blocks /api/, react-snap is no longer suggested, next/image's LCP prop is preload from Next.js 16, and CONTENT-11 covers bulk machine-translated copies.
+
 ## 2.0.0 (2026-11-25)
 
 Deeper checks, optional real-world data and search intent. Everything still works with no keys, and nothing leaves the machine by default.
