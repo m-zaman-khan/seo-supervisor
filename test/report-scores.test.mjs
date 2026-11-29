@@ -626,3 +626,27 @@ test("the receipt names the rules an audit never reported, and only a full audit
   assert.doesNotMatch(line, /\bSHOP-\d|\bCRAWL-09\b|\bLOCAL-01\b/, "not other site types, nor what was reported");
   assert.ok(!render(raw("review"), { dir: tmp() }).receipt.some(l => l.startsWith("Not reported")), "review");
 });
+
+test("a fix checked only on this computer says so in the report and the Markdown, and the receipt lists it", async () => {
+  const { render } = await import("../skills/seo-supervisor/scripts/render-report.mjs");
+  const fixed = (id, verifiedOn) => ({
+    id,
+    rule: "META-01",
+    title: `Title ${id}`,
+    severity: "low",
+    status: "fixed",
+    category: "Meta",
+    fixed: { summary: "Shortened.", files: ["src/lib/seo.ts"], verified: "re-crawl: 0 long titles", verifiedOn },
+  });
+  const raw = {
+    site: { name: "S", url: "https://s.example" },
+    run: { mode: "fix", date: "2026-11-29" },
+    findings: [fixed("F-001", "local"), fixed("F-002", "production")],
+    passed: [],
+  };
+  const { html, md, receipt } = render(raw, { dir: tmp(), mdFile: "seo-audit.md" });
+  assert.match(html, /re-crawl: 0 long titles · checked on this computer only/);
+  assert.match(html, /re-crawl: 0 long titles · checked on the live site/);
+  assert.match(md, /Verified: re-crawl: 0 long titles · checked on this computer only/);
+  assert.ok(receipt.includes("Checked on this computer only: F-001. Check each on a deploy before launch."));
+});

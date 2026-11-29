@@ -109,3 +109,10 @@ export const mdSafe = (s, text = noteMd) =>
 // Validators for values read from the audit file.
 export const isCount = x => Number.isInteger(x) && x >= 0;
 export const isText = x => typeof x === "string" && x !== "";
+// fixed.verified, with where it was checked (fixed.verifiedOn) in words.
+const CHECKED_ON = {
+  local: "checked on this computer only",
+  preview: "checked on a preview deploy",
+  production: "checked on the live site",
+};
+export const verifiedOf = fixed => [fixed?.verified, CHECKED_ON[fixed?.verifiedOn]].filter(x => isText(x)).join(" · ");

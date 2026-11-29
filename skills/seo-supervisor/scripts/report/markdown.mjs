@@ -4,7 +4,18 @@
 import { SEV, bandOf } from "../lib/score.mjs";
 import { recheckOf } from "../lib/recheck.mjs";
 import { planMarkdown } from "../report-plan.mjs";
-import { SEV_LABEL, STATUS_LABEL, cellMd, fmtDate, mdSafe, noteCode, noteMd, num, plural } from "./format.mjs";
+import {
+  SEV_LABEL,
+  STATUS_LABEL,
+  cellMd,
+  fmtDate,
+  mdSafe,
+  noteCode,
+  noteMd,
+  num,
+  plural,
+  verifiedOf,
+} from "./format.mjs";
 import { needsYou, ownLabel } from "./model.mjs";
 import { effortOf, groupsMd, nextStep } from "./findings.mjs";
 import { SCORE_HOW, actions, hostLine, keyNumbers, scopeText } from "./overview.mjs";
@@ -160,7 +171,7 @@ export function markdown(
     }
     if (f.fixed)
       L.push(
-        `**What was done.** ${mdSafe(f.fixed.summary || "")}${(f.fixed.files || []).length ? ` Files: ${files(f.fixed.files)}.` : ""}${f.fixed.verified ? ` Verified: ${mdSafe(f.fixed.verified)}.` : ""}`,
+        `**What was done.** ${mdSafe(f.fixed.summary || "")}${(f.fixed.files || []).length ? ` Files: ${files(f.fixed.files)}.` : ""}${verifiedOf(f.fixed) ? ` Verified: ${mdSafe(verifiedOf(f.fixed))}.` : ""}`,
         "",
       );
     const t = trafficOf(f);
@@ -223,7 +234,7 @@ export function markdown(
     L.push("## What was changed", "");
     for (const f of fixed)
       L.push(
-        `- **${noteMd(f.id)}** ${mdSafe(f.title)}${f.fixed?.summary ? `: ${mdSafe(f.fixed.summary)}` : ""}${(f.fixed?.files || []).length ? ` (${files(f.fixed.files)})` : ""}${f.fixed?.verified ? `. Verified: ${mdSafe(f.fixed.verified)}` : ""}`,
+        `- **${noteMd(f.id)}** ${mdSafe(f.title)}${f.fixed?.summary ? `: ${mdSafe(f.fixed.summary)}` : ""}${(f.fixed?.files || []).length ? ` (${files(f.fixed.files)})` : ""}${verifiedOf(f.fixed) ? `. Verified: ${mdSafe(verifiedOf(f.fixed))}` : ""}`,
       );
     L.push("");
   }

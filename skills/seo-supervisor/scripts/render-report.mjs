@@ -265,6 +265,11 @@ export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
     settingRows().length &&
       `Check settings (settings.json): ${settingsSummary()}. The score leaves turned-off checks out.`,
     ...checkSettings.warnings.map(w => `Settings warning: ${w}`),
+    fixed.some(f => f.fixed?.verifiedOn === "local") &&
+      `Checked on this computer only: ${fixed
+        .filter(f => f.fixed?.verifiedOn === "local")
+        .map(f => f.id)
+        .join(", ")}. Check each on a deploy before launch.`,
     m.notReported.ids.length &&
       `Not reported: ${m.notReported.ids.length} of the ${m.notReported.total} rules that apply aren't in passed, findings or notChecked, so the score leaves them out: ${m.notReported.ids.join(", ")}. Put each in one of the three and render again.`,
   ].filter(Boolean);

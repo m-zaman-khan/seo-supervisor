@@ -18,6 +18,7 @@ import {
   plural,
   isCount,
   isText,
+  verifiedOf,
 } from "./format.mjs";
 import { ownLabel } from "./model.mjs";
 import { actions, isOwnersCall } from "./overview.mjs";
@@ -101,7 +102,7 @@ export function findingTabs(m, { trafficHtml, clarityHtml }) {
         <div>
           ${f.fix ? `<div class="howfix"><h4>How to fix</h4><p>${inl(f.fix)}</p></div>` : ""}
           ${f.decision ? `<div class="dec-inline"><h4>Decision needed</h4><p>${inl(f.decision.question || "")}</p>${(f.decision.options || []).length ? `<ul>${f.decision.options.map(o => `<li>${inl(o)}</li>`).join("")}</ul>` : ""}${f.decision.recommendation ? `<p><strong>Recommended:</strong> ${inl(f.decision.recommendation)}</p>` : ""}</div>` : ""}
-          ${isFixed && f.fixed ? `<div class="donebox"><h4>What was done</h4><p>${inl(f.fixed.summary || "")}</p>${(f.fixed.files || []).length ? `<p class="files">${f.fixed.files.map(x => `<code>${esc(x)}</code>`).join(" ")}</p>` : ""}${f.fixed.verified ? `<p class="quiet">${ICON.check} ${inl(f.fixed.verified)}</p>` : ""}</div>` : ""}
+          ${isFixed && f.fixed ? `<div class="donebox"><h4>What was done</h4><p>${inl(f.fixed.summary || "")}</p>${(f.fixed.files || []).length ? `<p class="files">${f.fixed.files.map(x => `<code>${esc(x)}</code>`).join(" ")}</p>` : ""}${verifiedOf(f.fixed) ? `<p class="quiet">${ICON.check} ${inl(verifiedOf(f.fixed))}</p>` : ""}</div>` : ""}
         </div>
       </div>
       ${trafficHtml(f)}${clarityHtml(f)}${groupsHtml(f)}${evidenceHtml(f)}${nextStep(f, decisions) ? `<div class="ev next"><h4>Next step</h4><p>${inl(nextStep(f, decisions))}</p></div>` : ""}${recheckHtml(f)}
@@ -158,7 +159,7 @@ export function findingTabs(m, { trafficHtml, clarityHtml }) {
     <div><h3><a href="#${esc(f.id)}">${inl(f.title)}</a></h3>
     ${f.fixed?.summary ? `<p>${inl(f.fixed.summary)}</p>` : ""}
     ${(f.fixed?.files || []).length ? `<p class="files">${f.fixed.files.map(x => `<code>${esc(x)}</code>`).join(" ")}</p>` : ""}
-    ${f.fixed?.verified ? `<p class="quiet">${ICON.check} ${inl(f.fixed.verified)}</p>` : ""}</div>
+    ${verifiedOf(f.fixed) ? `<p class="quiet">${ICON.check} ${inl(verifiedOf(f.fixed))}</p>` : ""}</div>
     <span class="mono quiet">${esc(f.id)}</span>
   </li>`,
           )
