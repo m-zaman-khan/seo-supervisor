@@ -165,3 +165,8 @@ export function explain(e, what, api, who = "The connected Google account") {
   if (e.status === 404) return `Google couldn't find ${what} (${e.message}).`;
   return `Google answered ${e.status || "with an error"} for ${what}: ${e.message}`;
 }
+export const ADMIN_API = {
+  name: "Google Analytics Admin API",
+  where: "Google Analytics → Admin → Property access management",
+};
+export const DATA_API = { name: "Google Analytics Data API", where: ADMIN_API.where };
