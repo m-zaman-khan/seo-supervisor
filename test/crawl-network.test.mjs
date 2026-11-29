@@ -210,7 +210,7 @@ test("a page that never ends and a gzip bomb (1 GB of spaces) are read up to 10 
   assert.ok(mb < 400, `peak memory ${Math.round(mb)} MB`);
 });
 
-test("a redirect to another host connects to the address the guard checked, so a name that answers again with a private address (DNS rebinding) isn't visited", async () => {
+test("a URL on another host connects to the address the guard checked, so a name that answers again with a private address (DNS rebinding) isn't visited", async () => {
   let hits = 0;
   const other = createServer((req, res) => {
     hits++;
@@ -219,9 +219,6 @@ test("a redirect to another host connects to the address the guard checked, so a
   await new Promise(ok => other.listen(0, "127.0.0.1", () => ok(null)));
   const port = /** @type {import("node:net").AddressInfo} */ (other.address()).port,
     target = `http://rebind.example:${port}/x`;
-  const site = createServer((req, res) => res.writeHead(302, { Location: target }).end());
-  await new Promise(ok => site.listen(0, "127.0.0.1", () => ok(null)));
-  const start = `http://127.0.0.1:${/** @type {import("node:net").AddressInfo} */ (site.address()).port}`;
   const asked = [];
   // The guard's check gets a public address; any later lookup gets this machine.
   const dns = (name, opts, cb) => {
@@ -230,14 +227,10 @@ test("a redirect to another host connects to the address the guard checked, so a
     opts?.all ? cb(null, [{ address, family: 4 }]) : cb(null, address, 4);
   };
   try {
-    const { follow, blocked } = createFetcher({ startOrigin: start, ua: "test", toCrawl: u => u, dns });
-    const r = await follow(start + "/go");
+    // A URL off the crawled site asked on purpose, as --old-origin asks the old domain.
+    const { follow, blocked } = createFetcher({ startOrigin: "http://127.0.0.1:9", ua: "test", toCrawl: u => u, dns });
+    await follow(target);
     assert.equal(hits, 0, "the private address was never contacted");
-    assert.deepEqual(
-      r.chain.map(c => c.status),
-      [302],
-      "the chain ends at the redirect, as the guard's other refusals do",
-    );
     assert.match(blocked.get(target) ?? "", /private or local address \(127\.0\.0\.1\)/, JSON.stringify([...blocked]));
     assert.deepEqual(
       asked,
@@ -246,6 +239,25 @@ test("a redirect to another host connects to the address the guard checked, so a
     );
   } finally {
     other.close();
+  }
+});
+
+test("a redirect to another site is recorded, never asked: no lookup, no request, and its page isn't the site's", async () => {
+  const site = createServer((req, res) => res.writeHead(302, { Location: "https://docs.other.example/guide" }).end());
+  await new Promise(ok => site.listen(0, "127.0.0.1", () => ok(null)));
+  const start = `http://127.0.0.1:${/** @type {import("node:net").AddressInfo} */ (site.address()).port}`;
+  const asked = [];
+  const dns = (name, opts, cb) => (asked.push(name), cb(new Error("no lookup expected")));
+  try {
+    const { follow } = createFetcher({ startOrigin: start, ua: "test", toCrawl: u => u, dns });
+    const r = await follow(start + "/docs");
+    assert.deepEqual([r.status, r.finalUrl, r.offSite], [302, "https://docs.other.example/guide", true]);
+    assert.deepEqual(
+      r.chain.map(c => c.status),
+      [302],
+    );
+    assert.deepEqual(asked, [], "the other site's name wasn't even looked up");
+  } finally {
     site.close();
   }
 });
@@ -688,5 +700,43 @@ test("Cloudflare's own /cdn-cgi/ addresses aren't crawled as pages", async () =>
   assert.ok(
     !r.findings.some(f => f.evidence.some(e => /cdn-cgi/.test(e.url + (e.detail || "")))),
     JSON.stringify(r.findings.map(f => [f.check, f.evidence])),
+  );
+});
+
+test("an own link that redirects to another site isn't crawled; one that redirects to a dead page of the site names it", async () => {
+  const { serve } = await import("./serve.mjs");
+  const { mkdirSync, readFileSync: read, writeFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { SCRIPTS, node, tmp } = await import("./helpers.mjs");
+  const dir = tmp(),
+    out = join(tmp(), "c.json");
+  writeFileSync(
+    join(dir, "index.html"),
+    `<!doctype html><html lang="en"><head><title>Home | Acme</title></head><body><main><h1>Home</h1>` +
+      `<a href="/go/review">Review us</a> <a href="/moved/">Moved</a></main></body></html>`,
+  );
+  mkdirSync(join(dir, "moved"));
+  const site = await serve(dir, {
+    before: (req, res) =>
+      (req.url === "/go/review" && !!res.writeHead(307, { Location: "https://reviews.other.example/acme" }).end()) ||
+      (req.url === "/moved/" && !!res.writeHead(301, { Location: "/gone/" }).end()),
+  });
+  try {
+    await node([join(SCRIPTS, "seo-crawl.mjs"), "--url", site.url, "--out", out]); // offline.mjs fails any outside request
+  } finally {
+    await site.close();
+  }
+  const r = JSON.parse(read(out, "utf8"));
+  const detail = check => (r.findings.find(f => f.check === check)?.evidence || []).map(e => e.detail);
+  assert.ok(!r.pages.some(p => /other\.example/.test(p.url)), "the other site's page isn't the site's");
+  assert.ok(
+    detail("link-to-redirect").some(d =>
+      /\/go\/review, which redirects to https:\/\/reviews\.other\.example\/acme/.test(d),
+    ),
+  );
+  assert.ok(detail("broken-internal-link").some(d => /\/moved\/, which redirects to .*\/gone\/: status 404/.test(d)));
+  assert.ok(
+    !detail("broken-internal-link").some(d => /go\/review/.test(d)),
+    "an off-site redirect isn't called broken",
   );
 });

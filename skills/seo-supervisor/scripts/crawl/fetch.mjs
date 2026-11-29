@@ -290,6 +290,15 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
   // for pages and 5 for robots.txt, so seo-crawl.mjs passes 5 there.
   // https://developers.google.com/search/docs/crawling-indexing/http-network-errors
   // https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt
+  // The same host apart from www, or both on this computer.
+  const ownSite = (next, from) => {
+    const bare = h => h.replace(/^www\./, ""),
+      n = new URL(next).hostname;
+    return [START_ORIGIN, from].some(o => {
+      const h = new URL(o).hostname;
+      return bare(h) === bare(n) || (loopback(h) && loopback(n));
+    });
+  };
   async function follow(url, ua, hops = 10, lang = undefined) {
     const chain = [];
     let cur = url,
@@ -305,6 +314,10 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
       chain.push({ url: cur, status: r.status });
       if (r.status >= 300 && r.status < 400 && r.location) {
         const next = new URL(r.location, cur).href;
+        // A redirect to another public site is recorded, never asked or even looked up: the crawl talks only to the site
+        // it was pointed at, and to the site of the URL it was given (the old domain of --old-origin). Its page isn't
+        // the site's own. A private or local address is refused below, with its note.
+        if (!ownSite(next, url) && isPublic(next)) return { ...r, chain, finalUrl: next, offSite: true };
         if ((why = await offLimits(next))) return { ...r, chain, finalUrl: cur };
         last = r;
         cur = next;

@@ -117,6 +117,7 @@ export function createCrawler({
       error: r.error || null,
       headers: r.headers,
       ms: r.ms,
+      offSite: !!r.offSite, // redirects to another site, which wasn't asked
     };
     pages.set(u, rec);
     if (r.status === 200 && /html/.test(r.ct) && /\S/.test(r.body)) {

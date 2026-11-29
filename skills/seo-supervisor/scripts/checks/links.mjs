@@ -64,8 +64,14 @@ export function checkLinks(site) {
       if (!t || rateLimited(t)) continue;
       if ((t.status >= 400 || t.status === 0) && !brokenSeen.has(l.url)) {
         brokenSeen.add(l.url);
-        add("broken-internal-link", p.finalUrl, `links to ${l.url}: status ${t.status}`);
-      } else if (t.chain && t.chain.length > 1 && !redirSeen.has(l.url) && !LOGIN.test(new URL(t.finalUrl).pathname)) {
+        // Through a redirect, the page that's gone is the target, so that's what the owner looks at.
+        const via = t.chain?.length > 1 && t.finalUrl !== l.url ? `, which redirects to ${t.finalUrl}` : "";
+        add("broken-internal-link", p.finalUrl, `links to ${l.url}${via}: status ${t.status}`);
+      } else if (
+        (t.offSite || t.chain?.length > 1) &&
+        !redirSeen.has(l.url) &&
+        !LOGIN.test(new URL(t.finalUrl).pathname)
+      ) {
         redirSeen.add(l.url);
         add("link-to-redirect", p.finalUrl, `links to ${l.url}, which redirects to ${t.finalUrl}`);
       }
@@ -629,6 +635,12 @@ export async function outboundLinks(site, OUTBOUND) {
   const outbound = new Map(); // another site's URL -> the first page linking to it
   for (const p of htmlPages)
     for (const href of linksAway(p, site)) if (!outbound.has(href)) outbound.set(href, p.finalUrl);
+  // An own link that redirects to another site (a /go/review short link) leads there too; the crawl never asks it.
+  const offSite = new Map([...site.pages.values()].filter(t => t.offSite).map(t => [t.url, t.finalUrl]));
+  if (offSite.size)
+    for (const p of htmlPages)
+      for (const l of p.links)
+        if (offSite.has(l.url) && !outbound.has(offSite.get(l.url))) outbound.set(offSite.get(l.url), p.finalUrl);
   if (OUTBOUND) {
     const r = await checkOutbound([...outbound.keys()], { limit: 100 });
     for (const b of r.broken)
