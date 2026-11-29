@@ -55,8 +55,8 @@ test("dashboard --help shows the usage and runs nothing: no lines, no page", asy
 });
 
 test("the crawler's help names every option the parser accepts, each on its own line, and nothing else", async () => {
-  const src = readFileSync(join(SCRIPTS, "seo-crawl.mjs"), "utf8");
-  const accepted = [...src.matchAll(/^const (?:FLAGS|BOOLEANS) = \[([^\]]*)\]/gm)].flatMap(m =>
+  const src = readFileSync(join(SCRIPTS, "crawl", "options.mjs"), "utf8");
+  const accepted = [...src.matchAll(/^(?:export )?const (?:FLAGS|BOOLEANS) = \[([^\]]*)\]/gm)].flatMap(m =>
     [...m[1].matchAll(/"([^"]+)"/g)].map(x => x[1]),
   );
   assert.ok(accepted.length >= 29, `found the parser's lists (${accepted.length} options)`);

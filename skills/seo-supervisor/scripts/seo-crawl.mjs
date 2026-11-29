@@ -39,7 +39,7 @@ import {
   bingDelay,
   groupOf,
 } from "./checks/robots.mjs";
-import { SITEMAP_KEEP, findSitemaps, checkSitemapFiles, checkSitemapEntries } from "./checks/sitemap.mjs";
+import { findSitemaps, checkSitemapFiles, checkSitemapEntries } from "./checks/sitemap.mjs";
 import { probeSite } from "./checks/probes.mjs";
 import { checkPages } from "./checks/site-pages.mjs";
 import { checkAssets, imageList, schemaImages, mediaData } from "./checks/assets.mjs";
@@ -80,6 +80,9 @@ import { checkBusinessType, detectBusinessType } from "./checks/business-type.mj
 import { rateLimited, slowNote } from "./checks/crawl.mjs";
 import { maskKeys } from "./checks/hygiene.mjs";
 import { realUserSpeed, renderChecks, browserLoads, lighthouseRun } from "./crawl/outside.mjs";
+import { markNotChecked } from "./crawl/not-checked.mjs";
+import { USAGE, FLAGS, BOOLEANS } from "./crawl/options.mjs";
+
 warnProxy(); // once, before any request
 
 const VERSION = "2.0.0";
@@ -87,124 +90,6 @@ const UA = "seo-supervisor-crawler/" + VERSION;
 
 // ---------- args ----------
 // An unknown option or unusable value stops the crawl (exit 2) before anything is asked of the site.
-// Each option in FLAGS and BOOLEANS needs its own line here, at most 100 characters wide (test/help.test.mjs).
-const USAGE = `Usage: node seo-crawl.mjs --url http://localhost:3000 [options]
-
-Crawls a site and writes what it finds to one JSON file. Read-only: it sends only GET and HEAD
-requests. Point it at a local or staging server when you can; against production keep
---concurrency low.
-
-Basics
-  --url <address>            where the crawl starts (required), like http://localhost:3000
-  --dir <folder>             or crawl a static build folder (out/, dist/, _site/) with no server
-                             running; the host's headers, redirects and HTTPS are then not checked
-  --site-origin <address>    the public address canonicals and sitemaps should use,
-                             like https://www.example.com
-  --trailing-slash <style>   auto (the default: detect the site's style, flag a mix), always
-                             or never
-  --brand <name>             flag titles that repeat the brand name
-  --ignore-noindex           before launch: check noindex pages as if they could be indexed
-  --banned <pattern>         flag visible text that matches (banned claims, wrong names)
-  --verify <pattern>         flag claims the owner hasn't confirmed yet, as decisions
-
-Scope
-  --max <n>                  crawl at most n pages (default 1000)
-  --concurrency <n>          requests at once (default 8 on this computer, 4 on any other server)
-  --include <paths>          crawl only these sections: comma-separated path starts, like /blog/
-                             (the start page is still crawled, as the way in)
-  --exclude <paths>          skip these sections, like /blog/tag/
-  --include-query            crawl addresses with a ?query as pages of their own
-                             (a page number alone, like ?page=2, always is)
-
-Outside checks (each contacts more than the server being crawled, so each needs the owner's yes)
-  --check-live               live site only: the certificate, the http-to-https and www/bare-domain
-                             redirects, and HSTS (the "always use https" header) on --site-origin
-  --outside                  real-user speed from Google PageSpeed Insights for up to 10 public
-                             pages (set PSI_API_KEY); a Chrome or Edge render of up to 10 pages on
-                             desktop and phone, with screenshots (CHROME_PATH picks the browser);
-                             Chrome's back/forward cache test and lab speed; with CRUX_API_KEY,
-                             the site's 25-week speed trend; the robots.txt of the site's other
-                             hosts that serve its files (a CDN, an images. subdomain)
-  --render all               with --outside: render every indexable page (up to 200, about 5 s
-                             a page) instead of 10; it prints the time it expects first
-  --lighthouse [all|<n>]     with --outside: Lighthouse on 5 sample pages, on every indexable
-                             page (all: up to 200, about 20 s a page) or on n of them. Install it
-                             first: npx seo-supervisor --with-lighthouse, or set LIGHTHOUSE_PATH
-  --desktop                  with --outside: send the same pages to PageSpeed again for desktop
-                             (information only)
-  --render-page <address>    with --outside: render one page you pick
-  --render-steps "<steps>"   what to do on that page first, like "scroll; click .more; wait 1000"
-                             (it never types)
-  --clean-screenshots        with --outside: also save screenshots with cookie bars and chat
-                             boxes hidden
-  --ai-bot-probe             with --outside: ask up to 3 pages again as AI search crawlers, to see
-                             whether a firewall turns them away
-  --hreflang-other-sites     with --outside: visit up to 20 language versions on other sites, to
-                             see whether they link back
-  --outbound-links           visit up to 100 links to other sites, and up to 20 sameAs profiles in
-                             the schema, to find broken ones (never private or local addresses)
-  --psi-endpoint <address>   send the PageSpeed requests here instead of to Google (for tests)
-  --crux-endpoint <address>  send the speed-trend requests here instead of to Google (for tests)
-
-Data inputs
-  --urls <file>              old addresses or redirect sources to test: one per line, a CSV or a
-                             JSON array. An old,new pair (two CSV columns, or from and to in JSON)
-                             says where each old address must land
-  --old-origin <address>     after a domain move, the old domain, like https://old.example.com:
-                             each --urls path is asked there, then on its http:// and www forms,
-                             and must 301 to its new address or the same path here
-  --redirect-rules <file>    the site's own redirect rules to test: vercel.json, netlify.toml or a
-                             _redirects file (Netlify, Cloudflare Pages). Each fixed path must
-                             301 or 308 in one hop to its target. Crawl a server that applies them
-  --next-manifest <file>     test every fixed-path redirect in a Next.js build's
-                             .next/routes-manifest.json, each against its destination
-  --gsc-indexing <file>      Search Console's Page indexing export (its Chart.csv): Google's
-                             indexed count beside the crawl's, information only
-  --header-file <file>       request headers, one "Name: value" a line (a staging login, Shopify's
-                             crawler signature): sent only to --url's own origin, only over https
-                             or to this computer, and never saved or shown
-
-Output
-  --out <file>               where the crawl is written (default seo-audit/seo-crawl.json);
-                             screenshots go in screenshots/ next to it
-  --help, -h                 show this help`;
-const FLAGS = [
-  "url",
-  "dir",
-  "site-origin",
-  "trailing-slash",
-  "brand",
-  "banned",
-  "verify",
-  "urls",
-  "old-origin",
-  "redirect-rules",
-  "next-manifest",
-  "psi-endpoint",
-  "crux-endpoint",
-  "render",
-  "lighthouse",
-  "render-page",
-  "render-steps",
-  "include",
-  "exclude",
-  "gsc-indexing",
-  "header-file",
-  "max",
-  "concurrency",
-  "out",
-];
-const BOOLEANS = [
-  "ignore-noindex",
-  "check-live",
-  "outside",
-  "outbound-links",
-  "desktop",
-  "hreflang-other-sites",
-  "ai-bot-probe",
-  "clean-screenshots",
-  "include-query",
-];
 /** @type {{ args: ReturnType<typeof parseArgs>, browser: string | null, headers: Record<string, string> | null } | undefined} */
 let options;
 await runMain(() => {
@@ -986,97 +871,21 @@ extra.trustSignals = trustSignals(htmlPages, {
 });
 
 // ---------- what the crawler cannot check ----------
-// CRAWL-09 never passes here: a real Googlebot comes from Google's IP addresses, which no request from here can.
-const NOT_CRAWLABLE = [
-  ...(["googlebot-blocked", "googlebot-differs", "googlebot-firewall"].some(k => findings.has(k))
-    ? []
-    : [
-        [
-          "CRAWL-09",
-          "Bot protection and firewall",
-          botCompared
-            ? `A Googlebot user agent got the same status, robots tag, canonical, title and text as a visitor on ${botCompared} page(s)${isLocal(START_ORIGIN) ? " of the local build, where no CDN or firewall sits in between; crawl the live site to include them" : ""}. A real Googlebot comes from Google's IP addresses, which a firewall can treat differently; confirm with the live test in Search Console's URL Inspection.`
-            : "A local crawl can't see CDN or WAF behaviour toward Googlebot; check the CDN settings and URL Inspection after launch.",
-        ],
-      ]),
-  [
-    "CRAWL-11",
-    "Drafts and publish flags",
-    "The crawler can't see publish flags; check the content layer (scripts/content-scan.mjs).",
-  ],
-  ["SCHEMA-08", "Rich result eligibility", "Run one URL per template through Google's Rich Results Test."],
-  ["META-07", "Search Console and Bing verification", "Check DNS or ask the owner."],
-  ["LINK-03", "Circular linking design", "Needs a read of the related-content code and data."],
-  ["CONTENT-03", "Keyword targeting and cannibalization", "Needs the content plan or Search Console query data."],
-  [
-    "CONTENT-11",
-    "Spam policies (scaled content, doorways, site reputation, back-button hijacking)",
-    'Needs a read of content strategy and scripts. The crawler covers parts of it: near-duplicate pages, links in comment sections without rel="ugc" or "nofollow", affiliate links without rel="sponsored" or "nofollow", inline scripts that may trap the Back button, and text for AI tools hidden in comments, hidden elements and data attributes; scripts loaded from files aren\'t read.',
-  ],
-  [
-    "AI-02",
-    "AI crawler access through the CDN/WAF",
-    "robots.txt is checked; firewall behaviour toward OAI-SearchBot, Claude-SearchBot and PerplexityBot isn't visible locally.",
-  ],
-];
-for (const [rule, area, reason] of NOT_CRAWLABLE) skip(rule, reason, `${rule} ${area}`);
-// A build folder has no server of its own: the host sets the headers, status codes and redirects once it's deployed,
-// so what the folder server sent proves nothing either way.
-if (DIR) {
-  for (const k of ["sec-headers", "csp-weak", "charset-mismatch", "redirect-chain", "link-to-redirect"])
-    findings.delete(k);
-  for (const [rule, area] of [
-    ["TRUST-01", "Security headers and HSTS"],
-    ["META-06", "Robots rules in the X-Robots-Tag header"],
-    ["CRAWL-05", "The status code of unknown addresses"],
-    ["CRAWL-08", "Server redirects"],
-    ["URL-02", "Trailing-slash redirects"],
-  ]) {
-    evaluated.delete(rule);
-    skip(
-      rule,
-      "A build folder has no web server, so these are up to the host once the site is deployed. Crawl the deployed site to check them.",
-      `${rule} ${area}`,
-    );
-  }
-}
-// MAP-01 is half the robots.txt Sitemap: line, so only a sitemap finding settles it while robots.txt is down.
-if (robotsDown)
-  for (const rule of ["MAP-01", "MAP-05", "MAP-06"])
-    if (![...findings.keys()].some(k => CHECKS[k][0] === rule))
-      skip(
-        rule,
-        `robots.txt answered ${robotsRes.status ? `status ${robotsRes.status}` : "nothing"}, so its ${rule === "MAP-01" ? "Sitemap: line" : "rules"} couldn't be read. Re-run once it returns 200.`,
-      );
-// A page missing from the sitemap URLs read may be in the part past SITEMAP_KEEP.
-if (sm.cut && findings.delete("missing-from-sitemap") && evaluated.delete("MAP-03"))
-  skip(
-    "MAP-03",
-    sm.filesLeft
-      ? "Some crawled pages aren't in the first 60 sitemap files, the most this audit reads, so they may still be in the files after them."
-      : `Some crawled pages aren't among the first ${SITEMAP_KEEP.toLocaleString("en-US")} sitemap URLs, the most this audit reads, so they may still be in the rest of the sitemap.`,
-  );
-if (!redirectSources.length)
-  skip(
-    "URL-07",
-    DIR
-      ? "A build folder has no redirects. Pass --urls (old site URLs) when you crawl the running site."
-      : "No redirect list given. Pass --urls (old site URLs), --redirect-rules (vercel.json, netlify.toml or _redirects) or --next-manifest .next/routes-manifest.json.",
-    "URL-07 Old-URL redirects",
-  );
-if (!BANNED && !VERIFY)
-  skip(
-    "CONTENT-10",
-    "Pass --banned and --verify with the profile's claim lists.",
-    "CONTENT-10 Banned and unconfirmed claims",
-  );
-if (IGNORE_NOINDEX && evaluated.delete("CRAWL-02"))
-  skip(
-    "CRAWL-02",
-    "Pre-launch run: noindex is expected now. Re-check after launch (CRAWL-03).",
-    "CRAWL-02 Pages meant to rank are not noindex",
-  );
-
+markNotChecked({
+  findings,
+  evaluated,
+  skip,
+  sm,
+  robotsRes,
+  robotsDown,
+  redirectSources,
+  botCompared,
+  DIR,
+  BANNED,
+  VERIFY,
+  IGNORE_NOINDEX,
+  START_ORIGIN,
+});
 // ---------- output ----------
 const out = list({ source: "crawler", prefix: "C" });
 for (const f of out) if (HOST_OR_CDN.has(f.check)) f.fixBy = "host";
