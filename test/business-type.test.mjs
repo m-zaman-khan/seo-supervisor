@@ -309,3 +309,25 @@ test("every business-type snippet in snippets.md passes schema-check", () => {
     );
   }
 });
+
+test("a blog, directory or review site that names a trade is asked about, not told to take the trade's type", () => {
+  for (const [title, h1] of [
+    ["The Plumbing Blog: DIY tips and fixes", "Plumbing tips for every home"],
+    ["Best Dentists in London | Compare reviews", "Compare London dentists"],
+  ]) {
+    const { found } = collect([home(title, h1, "plumber plumbing boiler dentist dental", ["Organization"])]);
+    assert.ok(!found.some(f => f.key === "schema-too-generic"), `${title}: no trade type pushed`);
+  }
+  const { found } = collect([
+    home(
+      "Northwind Plumbing: emergency plumber in Leeds",
+      "Emergency plumber in Leeds",
+      "plumber plumbing boiler repairs drains",
+      ["Organization"],
+    ),
+  ]);
+  assert.ok(
+    found.some(f => f.key === "schema-too-generic"),
+    "a plumber's own site still is",
+  );
+});

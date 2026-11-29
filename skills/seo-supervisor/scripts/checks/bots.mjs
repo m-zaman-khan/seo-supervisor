@@ -56,8 +56,9 @@ export async function compareGooglebot(site, { page, botSample }) {
           challenge = challenged(gr) && !challenged(vr);
         botCompared++;
         const got = `Googlebot got ${challenge ? `a bot challenge (${gr.status})` : gr.status || `no answer (${gr.error})`}, a visitor 200`;
-        // A firewall that verifies Googlebot by IP is right to refuse this request.
-        if ((challenge || [403, 429, 503].includes(gr.status)) && !NO_FIREWALL)
+        // A firewall that verifies Googlebot by IP is right to refuse this request, and some drop the connection
+        // instead of answering (nginx's 444, CSF or Imunify rules on a fake Googlebot): no answer counts as theirs.
+        if ((challenge || [403, 429, 503].includes(gr.status) || gr.status === 0) && !NO_FIREWALL)
           return add("googlebot-firewall", at, got);
         if (gr.status >= 400 || gr.status === 0 || challenge) return add("googlebot-blocked", at, got);
         if (g && noindex(g) && !noindex(v))

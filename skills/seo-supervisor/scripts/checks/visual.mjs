@@ -47,7 +47,7 @@ export const CHECKS = {
     "REND-07",
     "high",
     n => `${n} page(s) show less content on a phone than on desktop`,
-    "Google indexes the mobile version of every page. Text or a heading that only desktop visitors get doesn't count for ranking.",
+    "Google indexes the mobile version of every page and asks for the same content and headings there. Text or a heading only desktop visitors see may count for less, or not at all.",
     "Serve the same main text and H1 at every screen size. Restyle it for small screens (stack it, or collapse it into sections that stay in the HTML) instead of leaving it out of the phone version.",
   ],
   "mobile-index-tags-differ": [
@@ -84,7 +84,7 @@ export const CHECKS = {
     "high",
     n => `${n} page(s) cover most of the phone screen with a popup on arrival`,
     "Visitors from search see the popup instead of the page they came for. Google's page-experience guidance calls this an intrusive interstitial, and many visitors leave instead of closing it.",
-    "Use a small banner instead, or show the popup later (after the visitor interacts). Required age or legal notices should cover only part of the screen.",
+    "Use a small banner instead, or show the popup later (after the visitor interacts). Legally required notices, such as cookie consent and age checks, are exempt and aren't reported here.",
   ],
   "input-zoom": [
     "REND-09",
@@ -122,7 +122,8 @@ const MEASURE = `(() => {
   const main = document.querySelector("main") || document.body, h1 = document.querySelector("h1");
   const vw = innerWidth, vh = innerHeight;
   const name = e => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + (typeof e.className === "string" && e.className.trim() ? "." + e.className.trim().split(/\\s+/).join(".") : "");
-  const cmp = e => /onetrust|cookiebot|cybot|didomi|usercentrics|quantcast|qc-cmp|\\bcmp\\b|consent|cookie/i.test(e.id + " " + (typeof e.className === "string" ? e.className : ""));
+  const cmp = e => /onetrust|cookiebot|cybot|didomi|usercentrics|quantcast|qc-cmp|\\bcmp\\b|consent|cookie|age[-_]?(?:gate|verif|check)/i.test(e.id + " " + (typeof e.className === "string" ? e.className : ""));
+  const ageCheck = e => /\\b(?:are you (?:over |at least )?(?:18|19|21)|verify your age|date of birth|of legal (?:drinking )?age)\\b/i.test(e.innerText || "");
   const popup = { cover: 0, by: "" }, consent = { cover: 0, by: "" };
   for (const e of document.body.querySelectorAll("*")) {
     const s = css(e);
@@ -133,6 +134,7 @@ const MEASURE = `(() => {
     if (share < 0.5 || !e.contains(document.elementFromPoint((x0 + x1) / 2, (y0 + y1) / 2))) continue; // a layer behind the content isn't a popup
     let isCmp = [...e.querySelectorAll("[id], [class]")].some(cmp);
     for (let a = e; a && a !== document.body && !isCmp; a = a.parentElement) isCmp = cmp(a);
+    if (!isCmp) isCmp = ageCheck(e); // an age check is a legally required notice too
     const slot = isCmp ? consent : popup;
     if (share > slot.cover) { slot.cover = share; slot.by = name(e); }
   }
@@ -577,7 +579,7 @@ export async function checkPages(
         // https://developers.google.com/search/docs/appearance/avoid-intrusive-interstitials
         if (mv.consent.cover)
           V.notes.push(
-            `On a phone, ${url} opens with a consent popup (${mv.consent.by}) over ${Math.round(mv.consent.cover * 100)}% of the screen. Legally required notices are exempt from Google's intrusive-interstitial guidance, so it isn't a finding; a bottom banner keeps the page readable.`,
+            `On a phone, ${url} opens with a consent or age-check popup (${mv.consent.by}) over ${Math.round(mv.consent.cover * 100)}% of the screen. Legally required notices are exempt from Google's intrusive-interstitial guidance, so it isn't a finding; a bottom banner keeps the page readable.`,
           );
       }
       if (more && !gate) {

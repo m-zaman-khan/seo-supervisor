@@ -97,6 +97,10 @@ const SITE = {
   consent: doc(
     `<main><h1>Consent</h1><p>${words(200)}</p></main><div id="onetrust-consent-sdk" style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999"><div style="background:#fff;margin:30vh 20px;padding:20px">We use cookies <button>Accept</button></div></div>`,
   ),
+  // A legally required age check is exempt from Google's intrusive-interstitial guidance, like consent.
+  agegate: doc(
+    `<main><h1>Craft beer</h1><p>${words(200)}</p></main><div class="wall" style="position:fixed;inset:0;background:#000;color:#fff;z-index:9999"><p>Are you over 18?</p><button>Yes</button> <button>No</button></div>`,
+  ),
   offcanvas: doc(
     `<nav class="drawer">${words(10)}</nav><main><h1>Off canvas</h1><p>${words(200)}</p></main>`,
     "body{overflow-x:hidden}.drawer{position:absolute;top:0;left:100%;width:300px}",
@@ -165,6 +169,10 @@ test(
     );
     assert.ok(
       r.notes.some(t => /consent/i.test(t) && t.includes("/consent/") && /onetrust/.test(t)),
+      r.notes.join(" "),
+    );
+    assert.ok(
+      r.notes.some(t => t.includes("/agegate/") && /age-check/.test(t)),
       r.notes.join(" "),
     );
     assert.equal(r.lab.length, n);

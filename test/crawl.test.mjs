@@ -1756,6 +1756,17 @@ suite("crawler", { concurrency: 4 }, () => {
     );
   });
 
+  test("on a staging or live server, a connection dropped only for Googlebot is the firewall's call too, not a block", async t => {
+    const r = await crawlNotLocal(t, 301, (req, res) => {
+      if (!/Googlebot/.test(req.headers["user-agent"] || "")) return false;
+      req.socket.destroy(); // nginx's 444: no answer at all
+      return true;
+    });
+    if (!r) return;
+    assert.ok(findingOf(r, "googlebot-firewall"), "needs a decision");
+    assert.ok(!findingOf(r, "googlebot-blocked"), "not a high block");
+  });
+
   test("a 429 or 5xx in the Googlebot comparison is asked again once, so a flaky server isn't taken for a block", async () => {
     let phones = 0;
     const r = await crawlSite(two(), {

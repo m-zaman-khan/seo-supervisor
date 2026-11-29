@@ -172,6 +172,13 @@ export function checkBusinessType(pages, add) {
   const shop = [...new Set(pages.flatMap(p => p.types || []))].filter(
     t => typeof t === "string" && (isA(t, "Product") || isA(t, "Offer") || store(t)),
   );
+  // A blog, a directory or a review site names the trade it writes about without being one, so that's a question too:
+  // its home page reads like a publisher's, or its schema is one.
+  const publisher =
+    (home?.types || []).some(t => typeof t === "string" && ["Blog", "NewsMediaOrganization"].some(x => isA(t, x))) ||
+    /\b(?:blog|guides?|tips|news|magazine|reviews?|compare|directory|listings)\b/i.test(
+      `${home?.title || ""} ${home?.h1 || ""}`,
+    );
   if (bt.confidence === "strong" && !fits(a)) {
     const broad = siteTypes.filter(t => isA(a.b.types[0], t));
     if (broad.length && shop.length && !a.b.types.some(store))
@@ -180,6 +187,8 @@ export function checkBusinessType(pages, add) {
         home.url,
         `${a.b.types[0]} or OnlineStore? ${a.b.types[0]}: ${said(a)}; OnlineStore: schema: ${shop.join(", ")}`,
       );
+    else if (broad.length && publisher)
+      add("business-type-unclear", home.url, `${a.b.types[0]}, or a site that writes about it? ${said(a)}`);
     else if (broad.length)
       add("schema-too-generic", home.url, `use ${a.b.types.join(" or ")} instead of ${broad.join(", ")}; ${said(a)}`);
   } else if (bt.confidence === "weak" && a.head && b?.head && !fits(a) && !fits(b)) {
