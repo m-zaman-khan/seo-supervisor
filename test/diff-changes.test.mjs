@@ -625,3 +625,21 @@ test("a sitemap lastmod that moved while the page didn't change is a regression;
   const older = diffCrawls(crawl([P("/a/")]), crawl([page("/a/", "2026-11-27")]));
   assert.deepEqual(kinds(older.regressions), [], "a crawl without lastmod or a fingerprint isn't compared");
 });
+
+test("a canonical that moved to another host is a regression; the same path on the site's own hosts isn't a change", () => {
+  const crawl = (start, canonical) => ({
+    startUrl: start,
+    siteOrigin: "https://www.x.com",
+    stats: { capped: false },
+    pages: [P("/a/", { url: `${start.replace(/\/$/, "")}/a/`, canonical })],
+  });
+  const local = crawl("http://localhost:3000/", "https://www.x.com/a/");
+  const live = crawl("https://www.x.com/", "https://www.x.com/a/");
+  assert.ok(
+    !diffCrawls(local, live).regressions.some(c => c.kind === "canonical-changed"),
+    "own hosts compare by path",
+  );
+  const moved = crawl("https://www.x.com/", "https://myapp.vercel.app/a/");
+  const r = diffCrawls(live, moved).regressions.find(c => c.kind === "canonical-changed");
+  assert.equal(r?.after, "https://myapp.vercel.app/a/");
+});

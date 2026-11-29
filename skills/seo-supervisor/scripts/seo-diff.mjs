@@ -279,8 +279,19 @@ export function diffCrawls(oldReport, newReport) {
     if (!ok(n.status)) continue;
     if (!o.noindex && n.noindex) change(regressions, "noindex-added", "index", "noindex");
     if (o.noindex && !n.noindex) change(improvements, "noindex-removed", "noindex", "index");
-    const oc = o.canonical ? pathOf(o.canonical) : null,
-      nc = n.canonical ? pathOf(n.canonical) : null;
+    // By path on the crawl's own hosts, so a local crawl matches the live one; on another host (a deploy that points
+    // every canonical at myapp.vercel.app) the whole URL, so the move away shows.
+    const canon = (c, own, page) => {
+      if (!c) return null;
+      try {
+        const u = new URL(c, page);
+        return own.has(u.host) || u.host === new URL(page).host ? pathOf(u.href) : u.href;
+      } catch {
+        return pathOf(c);
+      }
+    };
+    const oc = canon(o.canonical, ownOld, o.url),
+      nc = canon(n.canonical, ownNew, n.url);
     // Better: it now points at itself, or no longer points elsewhere. Worse: it lost its self-canonical or points away.
     if (oc !== nc)
       change(
@@ -585,14 +596,14 @@ if (isMain(import.meta.url))
       files = args._;
     const hist = str("history"),
       out = resolve(str("out") || "seo-audit/seo-diff.json");
-    if (files.length !== (hist ? 1 : 2)) throw new Fail(USAGE, 1);
+    if (files.length !== (hist ? 1 : 2)) throw new Fail(USAGE); // exit 2: it couldn't run, unlike a regression's 1
     const crawls = files.map(f => JSON.parse(readFileSync(f, "utf8"))),
       newR = crawls.at(-1);
     let oldR = crawls[0],
       rows = null;
     if (hist) {
       if (typeof newR.crawledAt !== "string")
-        throw new Fail(`seo-diff: ${files[0]} has no crawledAt, so it isn't a crawl from seo-crawl.mjs.`, 1);
+        throw new Fail(`seo-diff: ${files[0]} has no crawledAt, so it isn't a crawl from seo-crawl.mjs.`);
       const past = filed(hist),
         earlier = past.filter(r => r.crawledAt < newR.crawledAt);
       fileCrawl(hist, files[0], newR);
