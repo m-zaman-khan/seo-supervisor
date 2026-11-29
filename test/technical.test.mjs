@@ -414,6 +414,8 @@ test("outbound links: 404 and 410 are broken; a HEAD refused but a GET answered 
       [{ url: u("/old-article"), finalUrl: u("/") }],
       "a deep link that now lands on the home page",
     );
+    // The crawl turns each into outbound-to-home (checks/links.mjs, with --outbound-links).
+    assert.deepEqual(CATALOG["outbound-to-home"].slice(0, 2), ["CRAWL-07", "low"]);
     assert.match(r.unreachable[2].reason, /no answer within 0\.5 seconds/);
     assert.ok(
       other.hits.includes("HEAD /gone") && other.hits.includes("GET /gone"),

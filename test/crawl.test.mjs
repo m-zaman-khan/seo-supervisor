@@ -140,6 +140,12 @@ suite("crawler", { concurrency: 4 }, () => {
     for (const [rule, what] of Object.entries(planted)) assert.ok(found.has(rule), `missed ${rule}: ${what}`);
     const byCheck = new Map(report.findings.map(f => [f.check, f]));
     const plantedChecks = {
+      "noindex-in-sitemap": "a noindex page listed in the sitemap (/noindexed/)",
+      "img-alt": "an image with no alt (/tools/ssl-checker/)",
+      "jsonld-invalid": "JSON-LD that doesn't parse (/about/)",
+      "faq-not-visible": "an FAQ question the page doesn't show (/tools/ssl-checker/)",
+      "rating-review": "a rating with no review behind it (/tools/dmarc-checker/)",
+      "generic-anchor": "a link that says only “click here” (/)",
       "doc-basics": "a page with no doctype or viewport (/legacy/)",
       "meta-refresh": "a meta refresh redirect (/legacy/)",
       "og-url-mismatch": "an og:url that differs from the canonical (/legacy/)",
