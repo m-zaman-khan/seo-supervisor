@@ -209,7 +209,10 @@ export async function checkSkipped(site, { inSection, challenged, cookie }) {
 // SLASH is --trailing-slash (auto, always or never). Returns the style found or set.
 export async function slashStyle(site, SLASH) {
   const { htmlPages, add, notes, startOrigin: START_ORIGIN, get, isHome } = site;
-  const styled = htmlPages.filter(p => p.status === 200 && !isHome(p) && !FILE_EXT.test(new URL(p.finalUrl).pathname));
+  // A page named like a file (/post.html, /contact.php, /default.aspx) has no slash style of its own.
+  const styled = htmlPages.filter(
+    p => p.status === 200 && !isHome(p) && !/\.[a-z0-9]{1,5}$/i.test(new URL(p.finalUrl).pathname),
+  );
   const withS = styled.filter(p => new URL(p.finalUrl).pathname.endsWith("/")),
     withoutS = styled.filter(p => !new URL(p.finalUrl).pathname.endsWith("/"));
   let style = SLASH;
@@ -314,11 +317,17 @@ export async function oldUrls(
   if (redirectSources.length) {
     // key: the old path with no trailing slash; file: the rules file it came from; form: the old domain's other
     // form it's asked on.
-    /** @type {{ url: string, key: string, target: string | null, file?: string, form?: string }[]} */
+    /** @type {{ url: string, key: string, target: string | null, file?: string, form?: string, added?: boolean }[]} */
     const list = [],
       variants = [];
     const seenR = new Set(),
       forms = OLD ? oldForms(OLD) : [];
+    const given = new Set(
+      valid.map(([src]) => {
+        const g = urlOr(src, START_ORIGIN);
+        return g ? START_ORIGIN + g.pathname + g.search : "";
+      }),
+    );
     for (const [src, to, file] of valid) {
       let x;
       try {
@@ -340,7 +349,7 @@ export async function oldUrls(
         const full = START_ORIGIN + path + x.search;
         if (!seenR.has(full)) {
           seenR.add(full);
-          list.push({ url: full, key, target, file });
+          list.push({ url: full, key, target, file, added: !given.has(full) });
         }
       }
     }
@@ -418,10 +427,11 @@ export async function oldUrls(
       const r = answers[i],
         u = e.url;
       if (unapplied.has(e.file)) continue;
-      // A path's other forms are reported once a check, and only where its own address wasn't.
+      // A URL the owner gave is always reported; a form the crawl added (the other slash form, the old domain's other
+      // hosts) only where no form of that path was, so one listed URL isn't counted twice.
       const flag = (check, detail) => {
         if (byRules.has(`${check} ${e.key}`)) return;
-        if (first(check, e.key) || !e.form) add(check, u, detail);
+        if (first(check, e.key) || !(e.form || e.added)) add(check, u, detail);
       };
       // The private-address guard refused it before any request.
       if (!r.chain.length && r.error) {

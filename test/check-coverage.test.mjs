@@ -28,7 +28,7 @@ test("each check the fixture site doesn't plant fires on a page made for it", as
   const pages = {
     "/": page("/", {
       title: "Plumbers in Leeds | Acme",
-      body: ["/Old_Page/", "/services/", "/faq-a/", "/faq-b/", "/big/", "/about"]
+      body: ["/Old_Page/", "/services/", "/faq-a/", "/faq-b/", "/big/", "/about", "/2024/launch.html", "/contact.php"]
         .map(p => `<a href="${p}">Read about ${p}</a>`)
         .join(" "),
     }),
@@ -52,7 +52,12 @@ test("each check the fixture site doesn't plant fires on a page made for it", as
   );
   // A page without the trailing slash the rest of the site uses.
   const site = await serve(dir, {
-    files: { "/about": { type: "text/html; charset=utf-8", body: Buffer.from(page("/about")) } },
+    files: Object.fromEntries(
+      ["/about", "/2024/launch.html", "/contact.php"].map(p => [
+        p,
+        { type: "text/html; charset=utf-8", body: Buffer.from(page(p)) },
+      ]),
+    ),
   });
   try {
     await node([
@@ -68,6 +73,8 @@ test("each check the fixture site doesn't plant fires on a page made for it", as
     (r.findings.find(f => f.check === check)?.evidence || []).map(e => e.url.replace(/^https?:\/\/[^/]+/, ""));
   assert.ok(at("url-format").includes("/Old_Page/"), "url-format");
   assert.ok(at("trailing-slash-mixed").includes("/about"), "trailing-slash-mixed");
+  for (const file of ["/2024/launch.html", "/contact.php"])
+    assert.ok(!at("trailing-slash-mixed").includes(file), `a page named like a file has no slash style: ${file}`);
   assert.ok(at("title-brand-twice").includes("/services/"), "title-brand-twice");
   assert.ok(at("unconfirmed-claim").includes("/services/"), "unconfirmed-claim");
   assert.equal(at("faq-reused").length, 1, "faq-reused: once, on the first page");

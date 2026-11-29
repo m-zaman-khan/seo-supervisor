@@ -594,3 +594,40 @@ test("an untranslated copy is reported on the same page whichever order the craw
   ])
     assert.deepEqual(copies(order), ["/en/"]);
 });
+
+test("with --ignore-noindex, a pre-launch site's noindex language versions aren't bad hreflang targets", () => {
+  const pair = [
+    page(
+      "/en/",
+      [
+        { lang: "en", href: "https://example.com/en/" },
+        { lang: "de", href: "https://example.com/de/" },
+      ],
+      { noindex: true },
+    ),
+    page(
+      "/de/",
+      [
+        { lang: "de", href: "https://example.com/de/" },
+        { lang: "en", href: "https://example.com/en/" },
+      ],
+      { noindex: true },
+    ),
+  ];
+  const found = ignoreNoindex => {
+    const out = [];
+    checkHreflang(pair, {
+      add: (key, url, detail) => out.push({ key, detail }),
+      canonicalFor: () => null,
+      statusOf: () => 200,
+      origin: "https://example.com",
+      ignoreNoindex,
+    });
+    return out.filter(f => f.key === "hreflang-bad-target");
+  };
+  assert.ok(
+    found(false).some(f => /noindex/.test(f.detail)),
+    "without the flag",
+  );
+  assert.deepEqual(found(true), [], "with it");
+});

@@ -1,6 +1,6 @@
 // @ts-check
 // Per-page checks for seo-crawl.mjs. Thresholds are local, and HTML is read with regexes, as in the crawler.
-import { attrs, headEndOf } from "../lib/html.mjs";
+import { FILE_EXT, attrs, headEndOf } from "../lib/html.mjs";
 import { isA } from "../lib/business.mjs";
 
 const PAID_WORDS = 150; // local threshold for paid text sent in full
@@ -201,7 +201,8 @@ export function hashRoutes(html) {
       ...new Set(
         [...h.matchAll(/<a\b[^>]*>/gi)]
           .map(m => (attr(m[0], "href") || "").trim())
-          .filter(x => x.includes("#"))
+          // The site's own links only (another site's #/ docs aren't its routing), and not files (report.pdf#page=12).
+          .filter(x => x.includes("#") && !/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(x) && !FILE_EXT.test(x.split("#")[0]))
           .map(x => x.slice(x.indexOf("#"))),
       ),
     ];

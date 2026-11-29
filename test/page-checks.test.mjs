@@ -613,3 +613,13 @@ test("hashRoutes: a jump link to an id on the page, or #p1, isn't a page number"
   assert.equal(hashRoutes('<a href="#page2">2</a> <h2 id="page2">Two</h2>'), null);
   assert.equal(hashRoutes('<a href="#/page/2">2</a>'), "page numbers after a # (#/page/2)");
 });
+
+test("hashRoutes reads the site's own links only, and not links to files", () => {
+  assert.equal(hashRoutes('<a href="/report.pdf#page=12">Page 12</a>'), null, "a PDF's page");
+  assert.equal(
+    hashRoutes('<a href="https://docs.other.io/#/intro">Intro</a> <a href="//docs.other.io/#/api">API</a>'),
+    null,
+    "another site's #/ docs",
+  );
+  assert.match(hashRoutes('<a href="#/intro">Intro</a> <a href="#/api">API</a>') || "", /links to views after a #/);
+});

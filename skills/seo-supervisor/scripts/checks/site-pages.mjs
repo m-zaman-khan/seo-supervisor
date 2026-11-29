@@ -550,6 +550,9 @@ export function checkPages(site) {
       );
     if (!p.largePreview) add("no-large-preview", u);
     for (const i of p.imgs) {
+      // No src, or an empty one (a lazy-loading script's data-src image), names no file: new URL() would make it the
+      // page's own address, or ".../undefined".
+      if (typeof i.src !== "string" || !i.src.trim()) continue;
       try {
         const src = new URL(i.src, p.base);
         if (src.origin === new URL(u).origin && !images.has(src.href)) images.set(src.href, u);
@@ -696,6 +699,7 @@ export function checkPages(site) {
       statusOf: href => pages.get(clean(toCrawl(href)))?.status,
       origin: EXPECT_ORIGIN,
       blocked: robotsBlocked,
+      ignoreNoindex: IGNORE_NOINDEX,
     },
   );
   return { checkedPages, images, shareImages, titleWords, brandWords, acronyms, localBusiness };

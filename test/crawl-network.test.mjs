@@ -599,7 +599,8 @@ test("the site's own images, scripts and stylesheets that answer 4xx or 5xx are 
   const before = (req, res) =>
     pathOf(req.url) === "/img/err.png" && !!res.writeHead(500, { "Content-Type": "text/plain" }).end("boom");
   const head = `<link rel="stylesheet" href="/css/missing.css"><link rel="stylesheet" href="/css/ok.css"><!-- <link rel="stylesheet" href="/css/old.css"> --><link rel="alternate stylesheet" href="/css/alt.css">`;
-  const body = `<img src="/img/missing.png" alt="Boiler" width="10" height="10"><img src="/img/err.png" alt="Pipes" width="10" height="10"><script src="/js/missing.js"></script><script src="https://cdn.example/x.js"></script>`;
+  // A lazy-loading script's image with no src, and an empty src, name no file.
+  const body = `<img data-src="/img/lazy.png" class="lazyload" alt="Lazy"><img src="" alt="Empty"><img src="/img/missing.png" alt="Boiler" width="10" height="10"><img src="/img/err.png" alt="Pipes" width="10" height="10"><script src="/js/missing.js"></script><script src="https://cdn.example/x.js"></script>`;
   const r = await crawlSite(
     {
       "/": page("Boiler repairs in Leeds", body + links("/d/"), head),
@@ -611,6 +612,7 @@ test("the site's own images, scripts and stylesheets that answer 4xx or 5xx are 
   assert.deepEqual([f?.rule, f?.severity], ["CRAWL-07", "medium"]);
   assert.deepEqual(f.evidence.map(e => [pathOf(e.url), e.detail.replace(/http:\/\/127\.0\.0\.1:\d+/, "")]).sort(), [
     ["/", "image /img/err.png → 500"],
+    ["/", "image /img/lazy.png → 404"], // the lazy image's real file, not .../undefined
     ["/", "image /img/missing.png → 404"],
     ["/", "script /js/missing.js → 404"],
     ["/", "stylesheet /css/missing.css → 404"],

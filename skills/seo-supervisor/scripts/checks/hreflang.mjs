@@ -182,7 +182,14 @@ const entriesOf = (p, origin) =>
 // blocked(url): whether robots.txt keeps Googlebot out of a page on the site.
 export function checkHreflang(
   pages,
-  { add, canonicalFor, statusOf, origin, blocked = /** @type {(url: string) => boolean} */ (() => false) },
+  {
+    add,
+    canonicalFor,
+    statusOf,
+    origin,
+    blocked = /** @type {(url: string) => boolean} */ (() => false),
+    ignoreNoindex = false, // --ignore-noindex: a pre-launch site's noindex is expected, as canonical-bad-target treats it
+  },
 ) {
   const byPath = new Map(pages.map(p => [pathKey(new URL(p.finalUrl)), p]));
   for (const p of pages) {
@@ -222,7 +229,7 @@ export function checkHreflang(
       const why =
         t.status !== 200
           ? `status ${t.status}`
-          : t.noindex
+          : t.noindex && !ignoreNoindex
             ? "noindex"
             : c && pathKey(new URL(c)) !== e.path
               ? `canonical is ${c}`

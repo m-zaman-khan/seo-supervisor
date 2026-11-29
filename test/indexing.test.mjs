@@ -368,12 +368,13 @@ test("soft-404-page reads every part of the title and knows the Next.js error sh
   const r = await crawlSite({
     "/": page(
       "Boiler repairs in Leeds",
-      '<a href="/a/">A</a> <a href="/b/">B</a> <a href="/c/">C</a> <a href="/d/">D</a>',
+      '<a href="/a/">A</a> <a href="/b/">B</a> <a href="/c/">C</a> <a href="/d/">D</a> <a href="/e/">E</a>',
     ),
     "/a/": doc("Northwind | Page not found", "Northwind"),
     "/b/": doc("Sorry, page not found – Northwind", "Northwind"),
     "/c/": doc("Boiler servicing | Northwind", "Boiler servicing", '<html id="__next_error__" lang="en">'),
     "/d/": doc("Northwind | How to fix a 404 error", "How to fix a 404 error"),
+    "/e/": doc("404 Elm Street | Northwind Lettings", "404 Elm Street"), // an address, not an error
   });
   assert.deepEqual(
     Object.fromEntries(findingOf(r, "soft-404-page").evidence.map(e => [new URL(e.url).pathname, e.detail])),

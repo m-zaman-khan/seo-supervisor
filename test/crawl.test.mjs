@@ -1575,7 +1575,11 @@ suite("crawler", { concurrency: 4 }, () => {
       { args: ["--urls", list] },
     );
     const f = findingOf(r, "old-url-temporary");
-    assert.deepEqual(pathsOf(r, "old-url-temporary"), ["/old-temp", "/old-temp/"]);
+    assert.deepEqual(
+      pathsOf(r, "old-url-temporary"),
+      ["/old-temp"],
+      "the listed URL once, not its added slash form too",
+    );
     assert.deepEqual([f.rule, f.severity], ["URL-07", "medium"]);
     assert.match(f.evidence[0].detail, /^30[27] → 200 → http:\/\/127\.0\.0\.1:\d+\/about\/$/);
     assert.ok(!findingOf(r, "slash-redirect-temporary"), "a local server's slash redirect may not be production's");

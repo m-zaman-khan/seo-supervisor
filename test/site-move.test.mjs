@@ -292,7 +292,7 @@ test("each redirect rule must be one permanent hop to its own target, with no ch
   ]);
   assert.deepEqual(
     r.at("old-url-temporary").map(([u]) => u),
-    ["/c", "/c/"],
+    ["/c"], // the rule's own URL; its other slash form, which the crawl added, isn't counted again
   );
   assert.deepEqual(r.at("redirect-chain"), [
     ["/d", "in _redirects: /d → /e → /f → /g"],
@@ -303,8 +303,7 @@ test("each redirect rule must be one permanent hop to its own target, with no ch
     [
       ["/x", "in _redirects: /x → /y → /x, a loop"],
       ["/y", "in _redirects: /y → /x → /y, a loop"],
-      ["/gone", "301 → 404 → https://site.example/missing"],
-      ["/gone/", "301 → 404 → https://site.example/missing"],
+      ["/gone", "301 → 404 → https://site.example/missing"], // once: /gone/ is the form the crawl added
     ],
   );
 });
@@ -513,7 +512,8 @@ test("a dead old URL, or one whose new URL the crawl didn't find, names a sugges
     r.findings.get("redirect-broken").evidence.map(e => [e.url.replace(O, ""), e.detail]),
   );
   assert.equal(broken["/combi-boilers"], `404 → ${O}/combi-boilers; suggested: ${O}/boilers/combi/`);
-  assert.equal(broken["/zzz/"], `404 → ${O}/zzz/; suggested: ${O}/boilers/combi/`, "by the old page's title");
+  assert.equal(broken["/zzz"], `404 → ${O}/zzz; suggested: ${O}/boilers/combi/`, "by the old page's title");
+  assert.equal(broken["/zzz/"], undefined, "its added slash form isn't counted again");
   assert.equal(broken["/qqq"], `404 → ${O}/qqq`);
   assert.deepEqual(
     r.findings.get("old-url-not-redirected").evidence.map(e => e.detail),
