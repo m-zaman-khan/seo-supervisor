@@ -218,3 +218,24 @@ test("deploy-check judges the staging copy's robots.txt as Googlebot reads it", 
   const c = (await deployCheck(SITE, { fetchFn, staging: "http://staging.test" })).checks.find(x => x.id === "staging");
   assert.match(c.text, /robots\.txt blocks Googlebot/, c.text);
 });
+
+test("a firewall's bot challenge or block page is a warning to check, not a blocker or a noindex", async () => {
+  const wall =
+    '<!doctype html><html><head><title>Just a moment...</title><meta name="robots" content="noindex,nofollow"></head><body><script>window._cf_chl_opt={}</script></body></html>';
+  for (const [routes, by] of [
+    [{ "/": [403, wall, { "cf-mitigated": "challenge" }], "/robots.txt": ROBOTS }, /Cloudflare's bot challenge/],
+    [{ "/": [200, wall], "/robots.txt": ROBOTS }, /Cloudflare's bot challenge/],
+    [{ "/": [403, "<p>Error 1020 Access denied</p>", { "cf-ray": "1" }], "/robots.txt": ROBOTS }, /Error 1020/],
+  ]) {
+    const r = await run(routes),
+      c = id => r.checks.find(c => c.id === id);
+    assert.equal(c("home").state, "warning", c("home").text);
+    assert.match(c("home").text, by);
+    assert.equal(c("noindex").state, "skipped", "the challenge's own noindex isn't the site's");
+    assert.ok(!r.checks.some(c => c.state === "blocker"), JSON.stringify(r.checks.filter(c => c.state === "blocker")));
+  }
+  const robots = await checkOf({ ...home(), "/robots.txt": [403, wall, { "cf-mitigated": "challenge" }] }, "robots");
+  assert.equal(robots.state, "skipped");
+  // A plain 403 with no firewall's marks is still the site refusing everyone.
+  assert.equal((await checkOf({ "/": [403, "Forbidden"], "/robots.txt": ROBOTS }, "home")).state, "blocker");
+});

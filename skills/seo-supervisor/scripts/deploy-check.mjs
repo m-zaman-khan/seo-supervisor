@@ -10,6 +10,7 @@ import { tlsCert } from "./checks/tls.mjs";
 import { allowedBy, groupFor, groupOf, parseRobots } from "./lib/robots.mjs";
 import { headEndOf, stripNonContent, tagsOf } from "./lib/html.mjs";
 import { canonicalsOf } from "./crawl/canonical.mjs";
+import { blockOf, challengeOf } from "./checks/challenge.mjs";
 import { urlOr } from "./crawl/fetch.mjs";
 import { VERSION } from "./update-check.mjs";
 import { anomaliesIn, anomalyNote, searchConsole } from "./google/search-console.mjs";
@@ -159,10 +160,19 @@ async function stagingState(staging, o) {
       ];
 }
 
+// A 403's body too: Cloudflare's block page says Error 1020 only there.
 const withBody = async r => ({
   ...r,
-  body: r.res?.status === 200 ? await r.res.text().catch(() => "") : (await r.res?.body?.cancel(), ""),
+  body: [200, 403].includes(r.res?.status) ? await r.res.text().catch(() => "") : (await r.res?.body?.cancel(), ""),
 });
+// A firewall's bot challenge or block page where the page should be, or null. Googlebot, a verified bot, is usually let
+// through, so it's a warning to check, not a blocker.
+const wallOf = r => {
+  if (!r.res) return null;
+  const a = { status: r.res.status, headers: r.res.headers, body: r.body, finalUrl: r.url },
+    c = challengeOf(a);
+  return c ? `${c}'s bot challenge` : blockOf(a);
+};
 
 // A made-up URL at the root and in up to 3 top sections (a local cap), the ones the home page links to most, since a
 // dynamic route (/blog/[slug]) can answer 200 for any slug. Once the root answers 200 the sections would only repeat
@@ -244,9 +254,17 @@ export async function deployCheck(
       : null,
   ]);
   const via = home.hops ? ` after ${home.hops === 1 ? "a redirect" : `${home.hops} redirects`} to ${home.url}` : "";
-  const homeOk = home.res?.status === 200,
+  const homeWall = wallOf(home),
+    robotsWall = wallOf(robots),
+    homeOk = home.res?.status === 200 && !homeWall,
     probing = homeOk && notFoundState(home, origin, o, notFoundPaths, now.toString(36));
   if (home.error) put("home", "blocker", `The home page didn't answer: ${home.error}.`);
+  else if (homeWall)
+    put(
+      "home",
+      "warning",
+      `The home page answers ${home.res.status}${via} with ${homeWall}, not the page, so it wasn't read. Googlebot is usually let through: check with Search Console's URL Inspection, or run this from an address the firewall allows.`,
+    );
   else put("home", homeOk ? "ok" : "blocker", `The home page answers ${home.res.status}${via}.`);
   if (!homeOk) put("noindex", "skipped", "The home page didn't load, so its robots rules weren't read.");
   else {
@@ -277,7 +295,13 @@ export async function deployCheck(
     ownGoogle = rules && groupFor(rules.google, "googlebot");
   // Past 5 redirects Google treats robots.txt as a 404: no rules, not an error.
   // https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt#http-status-codes
-  if ((robots.error && !robots.redirects) || rs >= 500 || rs === 429)
+  if (robotsWall)
+    put(
+      "robots",
+      "skipped",
+      `robots.txt answers ${rs} with ${robotsWall}, so its rules weren't read. Check them in Search Console's robots.txt report.`,
+    );
+  else if ((robots.error && !robots.redirects) || rs >= 500 || rs === 429)
     put(
       "robots",
       "blocker",
