@@ -927,6 +927,16 @@ export const CHECKS = {
     "A short page is worth a look, not a problem in itself: Google says there's no word count target, minimum or maximum. 150 words is our own line for a second look. A contact page or a calculator can do its job in few words.",
     "If the page does its job, close this finding. If it doesn't, add useful, specific content, merge it into a stronger page, or noindex it until it grows.",
   ],
+  // Words counted without the menus, footer and headings; 5 is our own line. Google counts a page with no main content
+  // among soft 404s.
+  // https://developers.google.com/search/docs/crawling-indexing/http-network-errors#soft-404-errors
+  "no-own-text": [
+    "CONTENT-05",
+    "medium",
+    n => `${n} indexable page(s) show only a heading and the site's menus`,
+    "These pages have a heading, but no text of their own: count the menus, header and footer and they look like short pages, leave them out and nothing is left. Google can treat a page with no main content as a soft 404 and leave it out of search, and a visitor finds nothing there. Empty legal pages (terms, privacy) and pages whose content didn't load are the usual cause.",
+    "Write the page's content, or check why the template rendered none: data that didn't load, or an entry left empty. If the page shouldn't exist yet, return a 404 or noindex it until it's written.",
+  ],
   "img-alt": [
     "CONTENT-08",
     "low",

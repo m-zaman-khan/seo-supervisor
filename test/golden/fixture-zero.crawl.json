@@ -365,26 +365,26 @@
       "severity": "low",
       "category": "Headings & content",
       "title": "4 indexable page(s) have fewer than 150 words",
-      "what": "4 cases, for example `http://127.0.0.1:<port>/` (65 words).",
+      "what": "4 cases, for example `http://127.0.0.1:<port>/` (61 words, 65 with the menus and footer).",
       "why": "A short page is worth a look, not a problem in itself: Google says there's no word count target, minimum or maximum. 150 words is our own line for a second look. A contact page or a calculator can do its job in few words.",
       "fix": "If the page does its job, close this finding. If it doesn't, add useful, specific content, merge it into a stronger page, or noindex it until it grows.",
       "count": 4,
       "evidence": [
         {
           "url": "http://127.0.0.1:<port>/",
-          "detail": "65 words"
+          "detail": "61 words, 65 with the menus and footer"
         },
         {
           "url": "http://127.0.0.1:<port>/pricing/",
-          "detail": "68 words"
+          "detail": "64 words, 68 with the menus and footer"
         },
         {
           "url": "http://127.0.0.1:<port>/about/",
-          "detail": "66 words"
+          "detail": "62 words, 66 with the menus and footer"
         },
         {
           "url": "http://127.0.0.1:<port>/docs/",
-          "detail": "66 words"
+          "detail": "62 words, 66 with the menus and footer"
         }
       ],
       "source": "crawler",
@@ -1312,6 +1312,7 @@
       "ogImage": null,
       "h1Text": null,
       "words": 65,
+      "mainWords": 61,
       "lastmod": null,
       "textHash": "8e02b2f593353ee1",
       "h1": 0,
@@ -1340,6 +1341,7 @@
       "ogImage": null,
       "h1Text": null,
       "words": 68,
+      "mainWords": 64,
       "lastmod": null,
       "textHash": "e37a57294cf035c2",
       "h1": 0,
@@ -1368,6 +1370,7 @@
       "ogImage": null,
       "h1Text": null,
       "words": 66,
+      "mainWords": 62,
       "lastmod": null,
       "textHash": "f0c885f58938303c",
       "h1": 0,
@@ -1396,6 +1399,7 @@
       "ogImage": null,
       "h1Text": null,
       "words": 66,
+      "mainWords": 62,
       "lastmod": null,
       "textHash": "eaed019f6d4c07ba",
       "h1": 0,

@@ -681,6 +681,26 @@
       "id": "C-026"
     },
     {
+      "check": "no-own-text",
+      "rule": "CONTENT-05",
+      "severity": "medium",
+      "category": "Headings & content",
+      "title": "1 indexable page(s) show only a heading and the site's menus",
+      "what": "Found on `http://127.0.0.1:<port>/about/` (3 words).",
+      "why": "These pages have a heading, but no text of their own: count the menus, header and footer and they look like short pages, leave them out and nothing is left. Google can treat a page with no main content as a soft 404 and leave it out of search, and a visitor finds nothing there. Empty legal pages (terms, privacy) and pages whose content didn't load are the usual cause.",
+      "fix": "Write the page's content, or check why the template rendered none: data that didn't load, or an entry left empty. If the page shouldn't exist yet, return a 404 or noindex it until it's written.",
+      "count": 1,
+      "evidence": [
+        {
+          "url": "http://127.0.0.1:<port>/about/",
+          "detail": "3 words"
+        }
+      ],
+      "source": "crawler",
+      "status": "open",
+      "id": "C-027"
+    },
+    {
       "check": "meta-refresh",
       "rule": "CRAWL-08",
       "severity": "medium",
@@ -698,7 +718,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-027"
+      "id": "C-028"
     },
     {
       "check": "product-aggregate-offer",
@@ -718,7 +738,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-028"
+      "id": "C-029"
     },
     {
       "check": "hreflang-invalid-code",
@@ -738,7 +758,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-029"
+      "id": "C-030"
     },
     {
       "check": "favicon-missing",
@@ -758,7 +778,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-030"
+      "id": "C-031"
     },
     {
       "check": "untranslated-copy",
@@ -778,7 +798,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-031"
+      "id": "C-032"
     },
     {
       "check": "schema-image-broken",
@@ -798,7 +818,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-032"
+      "id": "C-033"
     },
     {
       "check": "no-large-preview",
@@ -850,7 +870,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-033"
+      "id": "C-034"
     },
     {
       "check": "twitter-card-missing",
@@ -890,7 +910,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-034"
+      "id": "C-035"
     },
     {
       "check": "desc-mismatch",
@@ -944,7 +964,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-035"
+      "id": "C-036"
     },
     {
       "check": "og-image-no-size",
@@ -981,7 +1001,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-036"
+      "id": "C-037"
     },
     {
       "check": "breadcrumb-missing",
@@ -1018,7 +1038,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-037"
+      "id": "C-038"
     },
     {
       "check": "desc-length",
@@ -1060,46 +1080,6 @@
         {
           "detail": "112 chars",
           "pages": 6
-        }
-      ],
-      "source": "crawler",
-      "status": "open",
-      "id": "C-038"
-    },
-    {
-      "check": "thin-page",
-      "rule": "CONTENT-05",
-      "severity": "low",
-      "category": "Headings & content",
-      "title": "6 indexable page(s) have fewer than 150 words",
-      "what": "6 cases, for example `http://127.0.0.1:<port>/about/` (3 words).",
-      "why": "A short page is worth a look, not a problem in itself: Google says there's no word count target, minimum or maximum. 150 words is our own line for a second look. A contact page or a calculator can do its job in few words.",
-      "fix": "If the page does its job, close this finding. If it doesn't, add useful, specific content, merge it into a stronger page, or noindex it until it grows.",
-      "count": 6,
-      "evidence": [
-        {
-          "url": "http://127.0.0.1:<port>/about/",
-          "detail": "3 words"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/legacy/",
-          "detail": "65 words"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/conflict/",
-          "detail": "59 words"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/en/",
-          "detail": "61 words"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/shop/widget/",
-          "detail": "61 words"
-        },
-        {
-          "url": "http://127.0.0.1:<port>/es/",
-          "detail": "60 words"
         }
       ],
       "source": "crawler",
@@ -1177,6 +1157,42 @@
       "id": "C-041"
     },
     {
+      "check": "thin-page",
+      "rule": "CONTENT-05",
+      "severity": "low",
+      "category": "Headings & content",
+      "title": "5 indexable page(s) have fewer than 150 words",
+      "what": "5 cases, for example `http://127.0.0.1:<port>/legacy/` (65 words).",
+      "why": "A short page is worth a look, not a problem in itself: Google says there's no word count target, minimum or maximum. 150 words is our own line for a second look. A contact page or a calculator can do its job in few words.",
+      "fix": "If the page does its job, close this finding. If it doesn't, add useful, specific content, merge it into a stronger page, or noindex it until it grows.",
+      "count": 5,
+      "evidence": [
+        {
+          "url": "http://127.0.0.1:<port>/legacy/",
+          "detail": "65 words"
+        },
+        {
+          "url": "http://127.0.0.1:<port>/conflict/",
+          "detail": "59 words"
+        },
+        {
+          "url": "http://127.0.0.1:<port>/en/",
+          "detail": "61 words"
+        },
+        {
+          "url": "http://127.0.0.1:<port>/shop/widget/",
+          "detail": "61 words"
+        },
+        {
+          "url": "http://127.0.0.1:<port>/es/",
+          "detail": "60 words"
+        }
+      ],
+      "source": "crawler",
+      "status": "open",
+      "id": "C-042"
+    },
+    {
       "check": "og-missing",
       "rule": "META-04",
       "severity": "low",
@@ -1212,7 +1228,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-042"
+      "id": "C-043"
     },
     {
       "check": "breadcrumb-not-shown",
@@ -1240,7 +1256,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-043"
+      "id": "C-044"
     },
     {
       "check": "title-long",
@@ -1264,7 +1280,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-044"
+      "id": "C-045"
     },
     {
       "check": "content-signal-invalid",
@@ -1284,7 +1300,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-045"
+      "id": "C-046"
     },
     {
       "check": "sitemap-lastmod-future",
@@ -1304,7 +1320,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-046"
+      "id": "C-047"
     },
     {
       "check": "sitemap-lastmod-invalid",
@@ -1324,7 +1340,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-047"
+      "id": "C-048"
     },
     {
       "check": "llms-structure",
@@ -1344,7 +1360,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-048"
+      "id": "C-049"
     },
     {
       "check": "security-txt",
@@ -1364,7 +1380,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-049"
+      "id": "C-050"
     },
     {
       "check": "generic-anchor",
@@ -1384,7 +1400,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-050"
+      "id": "C-051"
     },
     {
       "check": "title-short",
@@ -1404,7 +1420,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-051"
+      "id": "C-052"
     },
     {
       "check": "h1-multiple",
@@ -1424,7 +1440,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-052"
+      "id": "C-053"
     },
     {
       "check": "heading-skip",
@@ -1444,7 +1460,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-053"
+      "id": "C-054"
     },
     {
       "check": "img-alt",
@@ -1464,7 +1480,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-054"
+      "id": "C-055"
     },
     {
       "check": "img-dimensions",
@@ -1484,7 +1500,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-055"
+      "id": "C-056"
     },
     {
       "check": "lazy-lcp",
@@ -1504,7 +1520,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-056"
+      "id": "C-057"
     },
     {
       "check": "og-url-mismatch",
@@ -1524,7 +1540,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-057"
+      "id": "C-058"
     },
     {
       "check": "deprecated-schema",
@@ -1544,7 +1560,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-058"
+      "id": "C-059"
     },
     {
       "check": "product-no-shipping",
@@ -1564,7 +1580,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-059"
+      "id": "C-060"
     },
     {
       "check": "product-no-returns",
@@ -1584,7 +1600,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-060"
+      "id": "C-061"
     },
     {
       "check": "hreflang-no-xdefault",
@@ -1603,7 +1619,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-061"
+      "id": "C-062"
     },
     {
       "check": "no-speculation-rules",
@@ -1623,7 +1639,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-062"
+      "id": "C-063"
     },
     {
       "check": "link-to-redirect",
@@ -1643,7 +1659,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-063"
+      "id": "C-064"
     },
     {
       "check": "img-no-srcset",
@@ -1663,7 +1679,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-064"
+      "id": "C-065"
     },
     {
       "check": "hreflang-missing-version",
@@ -1683,7 +1699,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-065"
+      "id": "C-066"
     },
     {
       "check": "head-tags-late",
@@ -1703,7 +1719,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-066"
+      "id": "C-067"
     }
   ],
   "passed": [
@@ -2600,6 +2616,7 @@
       "ogImage": "https://example-security.com/og-home.png",
       "h1Text": "Free security tools",
       "words": 235,
+      "mainWords": 234,
       "lastmod": "2026-11-17",
       "textHash": "b18cf840f7bd0cb2",
       "h1": 1,
@@ -2640,6 +2657,7 @@
       "ogImage": "https://example-security.com/og.png",
       "h1Text": "Tools",
       "words": 225,
+      "mainWords": 225,
       "lastmod": "2099-01-01",
       "textHash": "a3a394190ca7ba4c",
       "h1": 1,
@@ -2674,6 +2692,7 @@
       "ogImage": "https://example-security.com/missing-share.png",
       "h1Text": "About",
       "words": 3,
+      "mainWords": 3,
       "lastmod": null,
       "textHash": "35dd7bfbcf02ecb4",
       "h1": 1,
@@ -2702,6 +2721,7 @@
       "ogImage": null,
       "h1Text": null,
       "words": 0,
+      "mainWords": 0,
       "lastmod": null,
       "textHash": "f9bfc8fbe6ae9959",
       "h1": 0,
@@ -2730,6 +2750,7 @@
       "ogImage": "https://example-security.com/og.png",
       "h1Text": "Noindexed",
       "words": 225,
+      "mainWords": 225,
       "lastmod": "2026-11-17",
       "textHash": "33e30a879d73cc43",
       "h1": 1,
@@ -2766,6 +2787,7 @@
       "ogImage": "https://cdn.example.invalid/share.png",
       "h1Text": "Snippetless",
       "words": 220,
+      "mainWords": 220,
       "lastmod": null,
       "textHash": "8d6269dceb273730",
       "h1": 1,
@@ -2794,6 +2816,7 @@
       "ogImage": "https://example-security.com/og.png",
       "h1Text": "SSL Checker",
       "words": 250,
+      "mainWords": 250,
       "lastmod": "2026-11-17T10:30:00+01:00",
       "textHash": "bc90634798800d1e",
       "h1": 2,
@@ -2834,6 +2857,7 @@
       "ogImage": "https://example-security.com/og.png",
       "h1Text": "Legacy checklist",
       "words": 65,
+      "mainWords": 65,
       "lastmod": null,
       "textHash": "48b01f631983e094",
       "h1": 1,
@@ -2862,6 +2886,7 @@
       "ogImage": "https://example-security.com/og.png",
       "h1Text": "DMARC Checker",
       "words": 239,
+      "mainWords": 239,
       "lastmod": "2026-11-17",
       "textHash": "b5635282a5ac20fc",
       "h1": 1,
@@ -2906,6 +2931,7 @@
       "ogImage": null,
       "h1Text": "Conflict",
       "words": 59,
+      "mainWords": 59,
       "lastmod": null,
       "textHash": "97444919ae687923",
       "h1": 1,
@@ -2934,6 +2960,7 @@
       "ogImage": null,
       "h1Text": "Security tools",
       "words": 61,
+      "mainWords": 61,
       "lastmod": null,
       "textHash": "0f73b51060a35d77",
       "h1": 1,
@@ -2975,6 +3002,7 @@
       "ogImage": null,
       "h1Text": "Widget security key",
       "words": 61,
+      "mainWords": 61,
       "lastmod": null,
       "textHash": "41f4a009de66dd2e",
       "h1": 1,
@@ -3011,6 +3039,7 @@
       "ogImage": null,
       "h1Text": "Herramientas",
       "words": 60,
+      "mainWords": 60,
       "lastmod": null,
       "textHash": "3f959918f7fc6b8b",
       "h1": 1,
@@ -3048,6 +3077,7 @@
       "ogImage": "https://example-security.com/og.png",
       "h1Text": "Orphan",
       "words": 232,
+      "mainWords": 232,
       "lastmod": "17/11/2026",
       "textHash": "99f98ebb13bf33ab",
       "h1": 1,
@@ -3088,6 +3118,7 @@
       "ogImage": "https://example-security.com/og.png",
       "h1Text": "Private",
       "words": 222,
+      "mainWords": 222,
       "lastmod": "2026-11-17",
       "textHash": "b14d382542595ddc",
       "h1": 1,

@@ -22,7 +22,7 @@ const PAGES = {
     nav: `<a href="/nav-only/">Menu page</a>`,
     main:
       `<h1>Plumbing in Leeds</h1><p>${TEXT.repeat(6)}</p>` +
-      ["two-h1", "no-h1", "skip", "short", "long-title"].map(p => `<a href="/${p}/">${p}</a>`).join(" "),
+      ["two-h1", "no-h1", "skip", "short", "terms", "long-title"].map(p => `<a href="/${p}/">${p}</a>`).join(" "),
   }),
   "/two-h1/": page({
     title: "Boiler repair in Leeds | Northwind",
@@ -37,6 +37,8 @@ const PAGES = {
     main: `<h1>Leak detection</h1><h3>How we find leaks</h3><p>${TEXT.repeat(6)}</p>`,
   }),
   "/short/": page({ title: "Contact Northwind Plumbing", main: `<h1>Contact us</h1><p>${words(60)}</p>` }),
+  // An empty legal page: only its heading, with 200 words of menu around it.
+  "/terms/": page({ title: "Terms of service | Northwind", nav: words(200), main: "<h1>Terms of service</h1>" }),
   "/long-title/": page({
     title: "Emergency plumbers in Leeds, York, Harrogate and Wakefield, open every day | Northwind",
     main: `<h1>Emergency plumbers</h1><p>${TEXT.repeat(6)}</p>`,
@@ -156,6 +158,16 @@ test("a settings.json that turns h1-count off turns off both h1 checks", () => {
     ["title-short"],
   );
   assert.deepEqual(r.warnings, []);
+});
+
+test("a page with only a heading and the menus is no-own-text (medium); thin-page counts without the menus", async () => {
+  const r = await crawl();
+  assert.deepEqual(pathsOf(r, "no-own-text"), ["/terms/"]);
+  assert.equal(findingOf(r, "no-own-text").severity, "medium");
+  assert.ok(!pathsOf(r, "thin-page").includes("/terms/"), "not also thin");
+  const terms = r.pages.find(p => p.url.endsWith("/terms/"));
+  assert.ok(terms.words > 200 && terms.mainWords < 5, `${terms.words} words, ${terms.mainWords} of its own`);
+  assert.match(JSON.stringify(findingOf(r, "no-own-text").evidence), /words, \d+ with the menus and footer/);
 });
 
 test("thin-page and title-long are low and say what Google says", async () => {

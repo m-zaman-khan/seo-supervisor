@@ -487,6 +487,9 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     h1Count: headings.filter(h => h.level === 1).length,
     emptyH1s: headingTags.filter(emptyH1).length,
     words,
+    // The page's own words, without the menus and footer; for a short page, also without its headings.
+    mainWords: mw.length,
+    mainProse: mw.length < 150 ? wordsOf(textOf(mainHtml.replace(/<h[1-6]\b[\s\S]*?<\/h[1-6]>/gi, " "))).length : null,
     normText: norm(text),
     caps: capsOf(text),
     anchors,
