@@ -1,6 +1,7 @@
 // @ts-check
 // Live-origin HTTPS checks (certificate, redirects, HSTS), run only with --check-live against the production origin.
 import tls from "node:tls";
+import { isPublic } from "../lib/net.mjs";
 
 export const CHECKS = {
   "cert-untrusted": [
@@ -191,10 +192,18 @@ const covers = (san, host) =>
     );
 
 // Redirects followed by hand until stop(url) or an answer that isn't one: each hop's status and the URL it came from.
+// The live check's requests name the crawler, so an owner who lets it through by user agent lets these through too.
+const LIVE = () => ({
+  redirect: /** @type {"manual"} */ ("manual"),
+  headers: { "user-agent": "seo-supervisor-crawler (live check)" },
+  signal: AbortSignal.timeout(15000),
+});
+// A redirect to a private or local address ends the walk unasked.
 async function walk(url, fetchFn, stop) {
   const hops = [];
   while (hops.length < 6 && !stop(url)) {
-    const r = await fetchFn(url, { redirect: "manual", signal: AbortSignal.timeout(15000) });
+    if (hops.length && !isPublic(url)) return { hops, url, status: null };
+    const r = await fetchFn(url, LIVE());
     const loc = r.status >= 300 && r.status < 400 ? r.headers.get("location") : null;
     if (!loc) return { hops, url, status: r.status };
     hops.push({ from: url, status: r.status });
@@ -243,8 +252,10 @@ export async function checkLive(
     const to = Date.parse(c.valid_to),
       from = Date.parse(c.valid_from),
       left = to - now;
-    if (left < 2 * DAY) add("cert-expired", origin, `valid until ${c.valid_to}`);
-    else if (left < Math.min(isNaN(from) ? Infinity : (to - from) / 3, 30 * DAY))
+    // Both lines scale with the certificate's lifetime: a 6-day certificate with 2 days left is mid-renewal, not lost.
+    const life = isNaN(from) ? Infinity : to - from;
+    if (left < Math.min(life / 6, 2 * DAY)) add("cert-expired", origin, `valid until ${c.valid_to}`);
+    else if (left < Math.min(life / 3, 30 * DAY))
       add("cert-expiring", origin, `${Math.floor(left / DAY)} days left, valid until ${c.valid_to}`);
     // The other host only matters when it answers; then its certificate must name it.
     let oc = null;
@@ -322,8 +333,11 @@ export async function checkLive(
         temporary(from, w);
       }
   try {
-    const r = await fetchFn(origin + "/", { redirect: "manual", signal: AbortSignal.timeout(15000) });
-    if (!r.headers.get("strict-transport-security")) add("no-hsts", origin + "/");
+    const r = await fetchFn(origin + "/", LIVE());
+    // Only the site's own answer says whether it sends HSTS: a firewall's block page or an error page doesn't.
+    if (r.status >= 400)
+      notes.push(`Live check: ${origin}/ answered ${r.status}, so whether it sends HSTS wasn't judged.`);
+    else if (!r.headers.get("strict-transport-security")) add("no-hsts", origin + "/");
   } catch {}
   return { notes };
 }

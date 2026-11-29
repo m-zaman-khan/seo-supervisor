@@ -282,6 +282,14 @@ test("JavaScript changing the meta description, the title or an H1 the raw HTML 
     [],
     "entities are decoded on both sides",
   );
+  assert.deepEqual(
+    compareRendered(
+      doc({ desc: "&Ouml;l f&uuml;r &euro;5, &atilde;o &aring; &pound;3", h1: "&Ouml;sterreich" }),
+      doc({ desc: "Öl für €5, ão å £3", h1: "Österreich" }),
+    ),
+    [],
+    "names are case-sensitive (&Ouml; is Ö), and the whole HTML set is known",
+  );
   const changed = compareRendered(raw, doc({ desc: "Loading…", h1: "Please wait" }));
   assert.deepEqual(changed, [
     { field: "description", raw: "Boiler repairs in Leeds", rendered: "Loading…" },

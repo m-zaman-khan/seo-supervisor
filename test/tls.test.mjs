@@ -70,6 +70,12 @@ test("a healthy certificate, one https hop and HSTS raise nothing", async () => 
 test("certificate expiry scales with the certificate's lifetime", async () => {
   assert.deepEqual(await run(cert({ left: 1 })), ["cert-expired"], "1 day left is a blocker");
   assert.deepEqual(await run(cert({ lifetime: 6, left: 4 })), [], "a healthy 6-day certificate isn't flagged");
+  assert.deepEqual(
+    await run(cert({ lifetime: 6, left: 1.5 })),
+    ["cert-expiring"],
+    "a 6-day certificate with 1.5 days left is mid-renewal: high, not a blocker",
+  );
+  assert.deepEqual(await run(cert({ lifetime: 6, left: 0.5 })), ["cert-expired"], "half a day left is a blocker");
   assert.deepEqual(await run(cert({ lifetime: 90, left: 20 })), ["cert-expiring"], "20 of 90 days left is high");
   assert.deepEqual(
     await run(cert({ lifetime: 398, left: 100 })),
@@ -338,4 +344,32 @@ test(
 test("a chain missing its intermediate certificate is high, not an untrusted-certificate blocker", async () => {
   for (const error of ["UNABLE_TO_VERIFY_LEAF_SIGNATURE", "UNABLE_TO_GET_ISSUER_CERT_LOCALLY"])
     assert.deepEqual(await run(cert({ authorized: false, error })), ["cert-chain-incomplete"], error);
+});
+
+test("the live check names itself, judges HSTS only from a real answer, and never walks to a private address", async () => {
+  const asked = [];
+  const found = [];
+  const fetchFn = async (url, init) => {
+    asked.push([new URL(url).host, init?.headers?.["user-agent"]]);
+    const u = new URL(url);
+    if (u.protocol === "http:" && u.hostname === "example.com") return redirect("http://10.0.0.1/");
+    return new Response("Access denied", { status: 403 }); // a firewall's block page, with no HSTS header
+  };
+  const r = await checkLive("https://example.com", {
+    add: (key, url, detail) => found.push(key),
+    now: NOW,
+    connect: async () => cert(),
+    oldTls: async () => [],
+    fetchFn,
+  });
+  assert.ok(
+    asked.every(([, ua]) => /seo-supervisor-crawler/.test(ua || "")),
+    JSON.stringify(asked),
+  );
+  assert.ok(!asked.some(([h]) => h === "10.0.0.1"), "the private address was never asked");
+  assert.ok(!found.includes("no-hsts"), "a 403 block page isn't the site's own answer");
+  assert.ok(
+    r.notes.some(n => /answered 403, so whether it sends HSTS wasn't judged/.test(n)),
+    r.notes.join(" "),
+  );
 });

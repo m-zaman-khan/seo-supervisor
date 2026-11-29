@@ -12,7 +12,7 @@ import { CHROME_FLAGS, containerArgs, launchChrome, ownProxyArgs, quietProfile }
 import { chromeProxyArgs } from "../lib/proxy.mjs";
 import { redact } from "../lib/redact.mjs";
 import { installedBrowser } from "../lib/settings-dir.mjs";
-import { jsonLdNodes, norm, stripNonContent, textOf, typesOf, wordsOf } from "../lib/html.mjs";
+import { decode as htmlDecode, jsonLdNodes, norm, stripNonContent, textOf, typesOf, wordsOf } from "../lib/html.mjs";
 import { privateIp } from "./outbound.mjs";
 import { hashRoutes } from "./page.mjs";
 import { challengeOf } from "./challenge.mjs";
@@ -424,61 +424,9 @@ export function renderAll(urls, { max = RENDER_ALL_CAP, log = () => {} } = {}) {
 }
 
 // Chrome's DOM dump writes characters out literally, so both sides are fully decoded before comparing.
-const NAMED = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: " ",
-  ndash: "–",
-  mdash: "—",
-  lsquo: "‘",
-  rsquo: "’",
-  ldquo: "“",
-  rdquo: "”",
-  hellip: "…",
-  middot: "·",
-  bull: "•",
-  laquo: "«",
-  raquo: "»",
-  copy: "©",
-  reg: "®",
-  trade: "™",
-  times: "×",
-  eacute: "é",
-  egrave: "è",
-  ecirc: "ê",
-  aacute: "á",
-  agrave: "à",
-  iacute: "í",
-  oacute: "ó",
-  uacute: "ú",
-  ntilde: "ñ",
-  ccedil: "ç",
-  ouml: "ö",
-  uuml: "ü",
-  auml: "ä",
-  szlig: "ß",
-};
 const decode = s =>
-  s
-    .replace(/&#x([0-9a-f]+);/gi, (m, h) => {
-      try {
-        return String.fromCodePoint(parseInt(h, 16));
-      } catch {
-        return m;
-      }
-    })
-    .replace(/&#(\d+);/g, (m, d) => {
-      try {
-        return String.fromCodePoint(Number(d));
-      } catch {
-        return m;
-      }
-    })
-    .replace(/&([a-z]+);/gi, (m, n) => NAMED[n.toLowerCase()] ?? m)
-    .replace(/[\s ]+/g, " ")
+  htmlDecode(s)
+    .replace(/[\s\u00a0]+/g, " ")
     .trim();
 const sameUrl = (a, b) => {
   try {

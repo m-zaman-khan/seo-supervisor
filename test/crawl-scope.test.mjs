@@ -601,3 +601,12 @@ test("a page whose canonical comes after Google's head ends is told it has one, 
     [["/late/", "one in the body, which Google ignores: move it into <head>"]],
   );
 });
+
+test("an empty robots.txt is a valid file that allows everything, not a missing one", async () => {
+  const r = await crawlSite(
+    { "/": page("Boiler repairs and servicing in Leeds", '<a href="/about/">About</a>'), "/about/": page("About us") },
+    { robots: "" },
+  );
+  assert.ok(!findingOf(r, "robots-missing"), JSON.stringify(findingOf(r, "robots-missing")?.evidence));
+  assert.ok(!findingOf(r, "robots-blocks-all"));
+});
