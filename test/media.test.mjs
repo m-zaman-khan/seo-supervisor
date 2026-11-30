@@ -1008,8 +1008,10 @@ test("images.mjs --label-ai with the same file named twice labels it once, no cr
   assert.ok(existsSync(join(dir, "hero.original.jpg")));
 });
 
-test("lazy-lcp skips small icons: the likely LCP image is the first one not declared under 100 × 100 px", async () => {
-  const icon = '<img src="/angle-icon.svg" alt="" loading="lazy" width="14" height="14">';
+test("lazy-lcp skips small icons: the likely LCP image is the first one not declared under 100 × 100 px in area", async () => {
+  // A 100 × 33 strip of card logos (a real WordPress site's) is small too: one side of 100 isn't the area.
+  const icon =
+    '<img src="/angle-icon.svg" alt="" loading="lazy" width="14" height="14"><img src="/credit-cards.png" alt="credit-cards" loading="lazy" width="100" height="33">';
   const r = await crawlSite(
     {
       "/": page(
