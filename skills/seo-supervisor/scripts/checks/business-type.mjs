@@ -172,8 +172,7 @@ export function checkBusinessType(pages, add) {
   const shop = [...new Set(pages.flatMap(p => p.types || []))].filter(
     t => typeof t === "string" && (isA(t, "Product") || isA(t, "Offer") || store(t)),
   );
-  // A blog, a directory or a review site names the trade it writes about without being one, so that's a question too:
-  // its home page reads like a publisher's, or its schema is one.
+  // Publishers name the trade they cover without being one: a question, not a type.
   const publisher =
     (home?.types || []).some(t => typeof t === "string" && ["Blog", "NewsMediaOrganization"].some(x => isA(t, x))) ||
     /\b(?:blog|guides?|tips|news|magazine|reviews?|compare|directory|listings)\b/i.test(

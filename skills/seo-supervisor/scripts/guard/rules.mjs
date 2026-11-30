@@ -294,8 +294,8 @@ function shellWrites(words, cmd, is) {
   return null;
 }
 const settingsWrite = (words, cmd) => !!shellWrites(words, cmd, isGuardSettings);
-// robots.txt, a redirect file or a sitemap written from the shell: an Edit of it would be read line by line.
-// A build copying one into dist/ or out/ isn't a change to the site's own file.
+// The shell hides the new text, so these always ask.
+// Build output isn't the site's own file.
 const seoWrite = (words, cmd) =>
   shellWrites(words, cmd, f => !BUILT.test(posix(f)) && (isRobotsFile(f) || isRedirectFile(f) || isSitemapFile(f)));
 
@@ -306,9 +306,9 @@ function editHit(action, cwd) {
     after = String(action.after ?? "").replace(/\r\n/g, "\n");
   if (before === after) return null;
   if (isGuardSettings(file)) return settingsHit(file, before, after, cwd);
-  // The tool's own audit files (a review, a report) aren't the site's: a noindex quoted there changes nothing.
+  // The tool's own audit files quote tags; they aren't the site's.
   if (/(^|\/)seo-audit\//.test(posix(rel(resolve(cwd, file), cwd)))) return null;
-  // In Markdown, code fences and inline code are examples (a post about noindex), not the page's own tags.
+  // Markdown code is an example, not the page's tags.
   const prose = s => (/\.mdx?$/i.test(file) ? s.replace(/```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`/g, " ") : s);
   // Only robots, config and redirect files need the line diff; a page's edit is read whole.
   const name = basename(posix(file)),
@@ -902,7 +902,7 @@ function bashHit(command, settings, cwd, dir = cwd, depth = 0) {
       base = dir;
     if (DELETE.has(cmd)) {
       paths = positional(words.slice(1)).out;
-      // Fed from a pipe (Get-ChildItem x | Remove-Item, find … | xargs rm): what the command before it lists.
+      // Piped input: the paths the previous command lists.
       if (!paths.length && from) {
         const src = nameOf(from[0] ?? "")
           .replace(/\.exe$/, "")
@@ -930,7 +930,7 @@ function bashHit(command, settings, cwd, dir = cwd, depth = 0) {
   }
   return null;
 }
-// A glob is read as the files it matches now (rm app/blog/*); with none, as written.
+// A glob is its current matches, or itself when there are none.
 function expand(base, p) {
   const full = shellPath(base, p);
   if (!/[*?[]/.test(p)) return [full];

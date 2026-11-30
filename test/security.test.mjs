@@ -352,7 +352,7 @@ test("crawler: a weak CSP, broken HSTS, a vulnerable server version and http:// 
     m.evidence.map(e => [new URL(e.url).pathname, e.detail]),
     [["/", "1 resource over http://: stylesheet http://cdn.example/site.css"]],
   );
-  // A page whose only http:// file is a video, which browsers upgrade themselves, is the low media case.
+  // Video alone is the low media case.
   const media = find(r, "mixed-content-media");
   assert.deepEqual([media?.severity, media?.evidence.map(e => new URL(e.url).pathname)], ["low", ["/media/"]]);
   assert.ok(details(r, "sec-headers").includes("Permissions-Policy"), details(r, "sec-headers").join(", "));

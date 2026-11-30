@@ -236,6 +236,6 @@ test("a firewall's bot challenge or block page is a warning to check, not a bloc
   }
   const robots = await checkOf({ ...home(), "/robots.txt": [403, wall, { "cf-mitigated": "challenge" }] }, "robots");
   assert.equal(robots.state, "skipped");
-  // A plain 403 with no firewall's marks is still the site refusing everyone.
+  // A plain 403 is still a blocker.
   assert.equal((await checkOf({ "/": [403, "Forbidden"], "/robots.txt": ROBOTS }, "home")).state, "blocker");
 });

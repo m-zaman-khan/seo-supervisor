@@ -192,13 +192,13 @@ const covers = (san, host) =>
     );
 
 // Redirects followed by hand until stop(url) or an answer that isn't one: each hop's status and the URL it came from.
-// The live check's requests name the crawler, so an owner who lets it through by user agent lets these through too.
+// Same user agent as the crawl, so one allow rule covers both.
 const LIVE = () => ({
   redirect: /** @type {"manual"} */ ("manual"),
   headers: { "user-agent": "seo-supervisor-crawler (live check)" },
   signal: AbortSignal.timeout(15000),
 });
-// A redirect to a private or local address ends the walk unasked.
+// Never follows a redirect to a private address.
 async function walk(url, fetchFn, stop) {
   const hops = [];
   while (hops.length < 6 && !stop(url)) {
@@ -252,7 +252,7 @@ export async function checkLive(
     const to = Date.parse(c.valid_to),
       from = Date.parse(c.valid_from),
       left = to - now;
-    // Both lines scale with the certificate's lifetime: a 6-day certificate with 2 days left is mid-renewal, not lost.
+    // Scaled to the certificate's lifetime, so a short-lived one mid-renewal isn't expired.
     const life = isNaN(from) ? Infinity : to - from;
     if (left < Math.min(life / 6, 2 * DAY)) add("cert-expired", origin, `valid until ${c.valid_to}`);
     else if (left < Math.min(life / 3, 30 * DAY))
@@ -334,7 +334,7 @@ export async function checkLive(
       }
   try {
     const r = await fetchFn(origin + "/", LIVE());
-    // Only the site's own answer says whether it sends HSTS: a firewall's block page or an error page doesn't.
+    // Judge HSTS on the site's own answer, not a firewall's block page.
     if (r.status >= 400)
       notes.push(`Live check: ${origin}/ answered ${r.status}, so whether it sends HSTS wasn't judged.`);
     else if (!r.headers.get("strict-transport-security")) add("no-hsts", origin + "/");

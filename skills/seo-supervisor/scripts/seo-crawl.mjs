@@ -280,10 +280,8 @@ const robotsRes = await follow(START_ORIGIN + "/robots.txt", undefined, 5); // G
 const { robots, robotsDown, star } = checkRobots(robotsRes, { add, evalRules, startOrigin: START_ORIGIN });
 const smUrls = robots && robots.sitemaps.length ? robots.sitemaps : [START_ORIGIN + "/sitemap.xml"];
 const firstSm = smUrls[0];
-// The public origin is guessed only for a crawl of another host: this computer, a build folder, or a preview or
-// staging host. When the crawl is the public site, robots.txt, a sitemap or the canonical naming its www, bare or
-// http form is a mistake to report, not the origin to map. robots.txt's Sitemap: line counts only on this computer:
-// on a live site it may name a sitemap kept on another host (a CDN, a bucket).
+// Guess the public origin only for a crawl of another host; on the public site, another form of it is a finding.
+// robots.txt's Sitemap: line counts only locally: live, it may point at a CDN.
 const publicOf = o => {
   const bare = h => h.replace(/^www\./, "");
   return o !== START_ORIGIN && !isLocal(o) && bare(new URL(o).hostname) !== bare(START.hostname) ? o : "";

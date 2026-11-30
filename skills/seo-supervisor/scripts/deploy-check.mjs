@@ -160,13 +160,12 @@ async function stagingState(staging, o) {
       ];
 }
 
-// A 403's body too: Cloudflare's block page says Error 1020 only there.
+// Error 1020 is only in a 403's body.
 const withBody = async r => ({
   ...r,
   body: [200, 403].includes(r.res?.status) ? await r.res.text().catch(() => "") : (await r.res?.body?.cancel(), ""),
 });
-// A firewall's bot challenge or block page where the page should be, or null. Googlebot, a verified bot, is usually let
-// through, so it's a warning to check, not a blocker.
+// A firewall's challenge or block page, or null. Verified Googlebot usually gets through, so it's a warning.
 const wallOf = r => {
   if (!r.res) return null;
   const a = { status: r.res.status, headers: r.res.headers, body: r.body, finalUrl: r.url },

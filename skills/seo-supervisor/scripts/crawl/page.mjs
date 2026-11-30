@@ -128,7 +128,7 @@ export function ownWordsOf(mainCount, mainHtml, body) {
 // xRobotsLines: the X-Robots-Tag lines kept apart, when crawlOne (crawl/queue.mjs) read them raw.
 export function analyze(url, html, headers, xRobotsLines, site) {
   const { start: START, startOrigin: START_ORIGIN, banned: BANNED, verify: VERIFY, toCrawl, sitemapHreflang } = site;
-  // Google ignores comments: blanked (same length) for every read but the secret and AI-text scans, which read raw.
+  // Google ignores comments; the secret and AI-text scans still read the raw page.
   const raw = html;
   html = blankComments(html);
   const headEnd = html.search(/<\/head>/i);

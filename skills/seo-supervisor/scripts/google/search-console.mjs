@@ -91,14 +91,12 @@ export function scSession(opts) {
   return { g, scope, who: whoOf(s) };
 }
 /**
- * A query body kept to the site's own host on a domain property, whose rows cover every subdomain (docs., shop.):
- * www and the bare host count as one. Added to the first filter group, whose filters must all hold.
+ * A domain property's query, limited to this site's host (www and bare as one) in the first filter group.
  * https://developers.google.com/webmaster-tools/v1/searchanalytics/query
  * @param {string} prop @param {URL} origin @param {any} body
  */
 export function onSite(prop, origin, body) {
-  // Reads Google limits stay property-wide: search appearance takes no other grouping, the brand classification no
-  // query filter, and hourly data isn't documented with one.
+  // Google allows no extra filter on these, so they stay property-wide.
   const limited =
     [
       ...(body?.dimensions || []),

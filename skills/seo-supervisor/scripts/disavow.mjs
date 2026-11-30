@@ -78,7 +78,7 @@ function main(argv) {
   };
   const out = resolve(str("out") || "seo-audit/disavow.txt");
   if (!/\.txt$/i.test(out)) fail(`--out must end in .txt: Google's disavow tool takes only .txt files (got ${out}).`);
-  // An upload replaces the property's whole list, so a file written without the one before it would drop its lines.
+  // An upload replaces the whole list, so never write one without the current lines.
   if (existsSync(out) && !str("existing"))
     fail(
       `${out} already exists. If it's the list in Search Console, pass it as --existing too (the same path is fine) so its lines are kept; otherwise pick another --out.`,

@@ -41,8 +41,7 @@ test(
       mkdirSync(join(dir, p), { recursive: true });
       writeFileSync(join(dir, p, "index.html"), html);
     }
-    // The server hangs up on Chrome (its page loads send Sec-Fetch-Dest: document), as a bot blocker might; the crawler
-    // itself gets the pages.
+    // Hang up on Chrome's page loads (Sec-Fetch-Dest: document), as a bot blocker would.
     const site = await serve(dir, {
       before: req => req.headers["sec-fetch-dest"] === "document" && (req.socket.destroy(), true),
     });

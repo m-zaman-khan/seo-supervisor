@@ -24,7 +24,7 @@ export const readPage = (r, page) => {
 };
 const noindex = p => p.robots.includes("noindex"),
   canonOf = p => p.canonical ?? "none";
-// The challenge-platform script alone isn't one: Cloudflare's JavaScript detections load it on real pages too.
+// Cloudflare's JS detections load the challenge-platform script on real pages too.
 const challenged = r => !!challengeOf(r);
 // A 429 or 5xx is asked once more a second later, so a rate limit or flaky backend hitting one side isn't judged.
 const busy = r => r.status === 429 || r.status >= 500;
@@ -57,8 +57,7 @@ export async function compareGooglebot(site, { page, botSample }) {
           challenge = challenged(gr) && !challenged(vr);
         botCompared++;
         const got = `Googlebot got ${challenge ? `a bot challenge (${gr.status})` : gr.status || `no answer (${gr.error})`}, a visitor 200`;
-        // A firewall that verifies Googlebot by IP is right to refuse this request, and some drop the connection
-        // instead of answering (nginx's 444, CSF or Imunify rules on a fake Googlebot): no answer counts as theirs.
+        // IP-verifying firewalls drop a fake Googlebot's connection (nginx 444), so no answer is the firewall's.
         if ((challenge || [403, 429, 503].includes(gr.status) || gr.status === 0) && !NO_FIREWALL)
           return add("googlebot-firewall", at, got);
         if (gr.status >= 400 || gr.status === 0 || challenge) return add("googlebot-blocked", at, got);

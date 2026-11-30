@@ -379,7 +379,7 @@ async function main(argv) {
             .map(w => (/^[a-z]+-\d+$/i.test(w) && !known.has(w.toLowerCase()) ? w.toUpperCase() : w.toLowerCase()))
         : null;
   if (failOn) {
-    // A mistyped rule ID would match nothing and pass the gate, so it must be one the rule files define.
+    // A mistyped rule ID would match nothing and pass silently.
     const bad = failOn.find(w => !SEV.includes(w) && !known.has(w) && !(/^[A-Z]+-\d+$/.test(w) && isRuleId(w)));
     if (!failOn.length || bad !== undefined)
       throw new Fail(

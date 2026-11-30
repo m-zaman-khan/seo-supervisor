@@ -94,7 +94,7 @@ export function linkPanels({ raw }) {
         { rows: topLinked.map(p => [{ code: p.url }, linkCount(p)]) },
         linkSample.length &&
           label(hasSc ? "Some of Bing's links to the home page:" : "Some of the links to the home page:"),
-        // Anchor text other sites wrote: text only, so an object with .html can't reach the page as markup.
+        // Third-party text: never let an .html object through.
         { rows: linkSample.map(s => [{ code: s.url }, isText(s.anchorText) ? s.anchorText : ""]) },
       ],
     };

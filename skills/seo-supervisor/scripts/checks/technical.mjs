@@ -297,9 +297,8 @@ export function insecureResources(html, cspHeader = "") {
 }
 
 // ---------- server software ----------
-// Versions the maker's own advisories list with a hole that runs code or corrupts memory: Apache rates its "critical";
-// nginx's page gives no rating. Checked 2026-11-21 and again 2026-11-30; CHECK AGAIN BY 2027-05-21, and add or drop versions. Apache httpd and nginx only; add PHP, IIS
-// and others when a vendor advisory rates one of their versions critical.
+// Versions the vendor's advisories list with code execution or memory corruption (nginx gives no rating).
+// Recheck by 2027-05-21. Apache httpd and nginx only; add others when their vendor rates a version critical.
 // https://httpd.apache.org/security/vulnerabilities_24.html
 // https://nginx.org/en/security_advisories.html
 const v = s => s.split(".").map(Number),

@@ -220,7 +220,7 @@ export function checkHreflang(
       }
       const t = byPath.get(e.path);
       if (!t) {
-        // A language version's own URL has to answer itself: a redirect sends Google to another page.
+        // A redirecting target sends Google elsewhere.
         const to = redirectOf(e.href);
         if (to) {
           add("hreflang-bad-target", u, `${e.lang} → ${e.href} (redirects to ${to})`);

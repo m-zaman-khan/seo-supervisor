@@ -99,7 +99,7 @@ test(
     const session = await openSession(/** @type {string} */ (browser), `${site.url}/`);
     try {
       const html = await renderPage(/** @type {string} */ (browser), `${site.url}/page/`, {}, session);
-      // The page's own inline script names the block, so scripts are left out before looking for it.
+      // Strip scripts: the page's own script names the block.
       assert.doesNotMatch(
         html.replace(/<script\b[\s\S]*?<\/script>/gi, ""),
         /onetrust-consent-sdk/,

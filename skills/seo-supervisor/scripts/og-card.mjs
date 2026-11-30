@@ -249,7 +249,7 @@ if (isMain(import.meta.url))
         seen.add(out.toLowerCase());
       }
     }
-    // An image already there may be a designed one: it's kept unless --replace says otherwise.
+    // An existing image may be hand-made.
     const kept = args.replace ? [] : jobs.filter(([, out]) => existsSync(out)).map(([, out]) => out);
     if (single && kept.length)
       fail(`og-card: ${kept[0]} already exists. Pass --replace to write over it, or pick another --out.`);

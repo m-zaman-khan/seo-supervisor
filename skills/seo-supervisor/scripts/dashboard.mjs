@@ -24,7 +24,7 @@ export function summaryOf(dir) {
     return { dir, problem: `${file} can't be read as JSON` };
   }
   const { open, overall, unlock, countSev } = scoreSummary(raw, dirname(file)),
-    // The result files beside the audit (seo-diff.json), with the report's own site and age checks.
+    // The report's result files (seo-diff.json), with its site and age checks.
     diff = loadSources(raw, dirname(file)).raw.diff;
   return {
     dir,
@@ -70,7 +70,7 @@ export const order = list =>
 
 export function dashboardHtml(list, out) {
   const link = x => {
-    // On another Windows drive there's no relative path, so the link is a file URL.
+    // No relative path across Windows drives.
     const rel = relative(dirname(out), x.report),
       r = isAbsolute(rel) ? pathToFileURL(x.report).href : rel.split(/[\\/]/).map(encodeURIComponent).join("/");
     return existsSync(x.report) ? `<a href="${esc(r)}">Open report</a>` : `<span class="mute">Not rendered yet</span>`;

@@ -211,7 +211,7 @@ test("the default window is the last 90 days, and one reaching past the feed's 1
     await run(["--since", daysAgo(400), "--endpoint", feed.endpoint, "--out", out, "--yes"]);
     const g = JSON.parse(readFileSync(out, "utf8")).googleUpdates;
     assert.match(g.note, /last 12 months.*aren't listed/);
-    // The period written is the one the feed holds, so a drop 400 days back isn't read as "no update then".
+    // Only the period the feed holds.
     assert.equal(g.from, daysAgo(365));
     assert.equal(updatesIn(g, daysAgo(400), daysAgo(380)).covered, false);
   } finally {

@@ -367,7 +367,7 @@ test("--query measures the changed pages on one search, against how similar page
       operator: "equals",
       expression: "boiler repair",
     });
-    // A domain property: the site's own host is kept too, beside the search.
+    // Plus the domain property's host filter.
     assert.equal(filtered[0].body.dimensionFilterGroups[0].filters[1]?.dimension, "page");
     assert.match(r.groups.control.rule, /all their searches/);
   } finally {

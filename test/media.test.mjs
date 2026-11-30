@@ -1009,7 +1009,7 @@ test("images.mjs --label-ai with the same file named twice labels it once, no cr
 });
 
 test("lazy-lcp skips small icons: the likely LCP image is the first one not declared under 100 × 100 px in area", async () => {
-  // A 100 × 33 strip of card logos (a real WordPress site's) is small too: one side of 100 isn't the area.
+  // A 100 × 33 strip is small by area.
   const icon =
     '<img src="/angle-icon.svg" alt="" loading="lazy" width="14" height="14"><img src="/credit-cards.png" alt="credit-cards" loading="lazy" width="100" height="33">';
   const r = await crawlSite(
@@ -1039,7 +1039,7 @@ test("lazy-lcp skips small icons: the likely LCP image is the first one not decl
 });
 
 test("lazy-lcp skips images named as icons or logos, whatever size they declare", async () => {
-  // A header logo comes first on most pages, and WordPress often lazy-loads it; it's rarely the largest element.
+  // Header logos come first and are often lazy, but are rarely the largest element.
   const icon =
     '<img src="/acme-logo.jpg" alt="Acme Plumbing" loading="lazy" width="360" height="146">' +
     '<a href="/eager/">Hire a plumber <img src="/btn-icon.svg" alt="Arrow Icon" loading="lazy" width="0" height="0"></a>';

@@ -63,10 +63,10 @@ export function checkLinks(site) {
       const counts = unfollowed(p, l) ? nofollowIn : inbound;
       if (fin !== p.finalUrl) counts.set(fin, (counts.get(fin) || 0) + 1);
       if (!t || rateLimited(t)) continue;
-      // A crawled page that answers 5xx or not at all is server-error on itself: one cause, one finding.
+      // Reported as server-error on the page itself.
       if (t.status >= 400 && t.status < 500 && !brokenSeen.has(l.url)) {
         brokenSeen.add(l.url);
-        // Through a redirect, the page that's gone is the target, so that's what the owner looks at.
+        // Name the redirect's target: that's the page that's gone.
         const via = t.chain?.length > 1 && t.finalUrl !== l.url ? `, which redirects to ${t.finalUrl}` : "";
         add("broken-internal-link", p.finalUrl, `links to ${l.url}${via}: status ${t.status}`);
       } else if (
@@ -211,7 +211,7 @@ export async function checkSkipped(site, { inSection, challenged, cookie }) {
 // SLASH is --trailing-slash (auto, always or never). Returns the style found or set.
 export async function slashStyle(site, SLASH) {
   const { htmlPages, add, notes, startOrigin: START_ORIGIN, get, isHome, toCrawl } = site;
-  // A page named like a file (/post.html, /contact.php, /default.aspx) has no slash style of its own.
+  // File-like paths (/post.html) have no slash style.
   const styled = htmlPages.filter(
     p => p.status === 200 && !isHome(p) && !/\.[a-z0-9]{1,5}$/i.test(new URL(p.finalUrl).pathname),
   );
@@ -232,7 +232,7 @@ export async function slashStyle(site, SLASH) {
     const x = new URL(p.finalUrl);
     x.pathname = x.pathname.endsWith("/") ? x.pathname.slice(0, -1) : x.pathname + "/";
     const r = await get(x.href);
-    // Both forms answering is fine when the other names this one as its canonical: Google takes the canonical.
+    // Fine when the other form's canonical names this one.
     // https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls
     const canonical = r.status === 200 && r.body ? readLight(r.body, x.href, r.headers).canonical : null;
     if (r.status === 200 && !(canonical && clean(toCrawl(canonical)) === clean(p.finalUrl)))
@@ -433,8 +433,7 @@ export async function oldUrls(
       const r = answers[i],
         u = e.url;
       if (unapplied.has(e.file)) continue;
-      // A URL the owner gave is always reported; a form the crawl added (the other slash form, the old domain's other
-      // hosts) only where no form of that path was, so one listed URL isn't counted twice.
+      // Forms the crawl added count only where the owner listed none, so one URL isn't reported twice.
       const flag = (check, detail) => {
         if (byRules.has(`${check} ${e.key}`)) return;
         if (first(check, e.key) || !(e.form || e.added)) add(check, u, detail);
@@ -651,7 +650,7 @@ export async function outboundLinks(site, OUTBOUND) {
   const outbound = new Map(); // another site's URL -> the first page linking to it
   for (const p of htmlPages)
     for (const href of linksAway(p, site)) if (!outbound.has(href)) outbound.set(href, p.finalUrl);
-  // An own link that redirects to another site (a /go/review short link) leads there too; the crawl never asks it.
+  // An own link redirecting off-site; the crawl never follows it.
   const offSite = new Map([...site.pages.values()].filter(t => t.offSite).map(t => [t.url, t.finalUrl]));
   if (offSite.size)
     for (const p of htmlPages)

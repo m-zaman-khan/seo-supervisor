@@ -3,7 +3,7 @@ import { cookieProblems, cspProblems, hstsRead, serverHoles } from "./technical.
 import { isLocal, urlOr } from "../crawl/fetch.mjs";
 
 // Only Set-Cookie headers are seen, not cookies scripts set.
-// Headers Shopify sends on its storefront pages. A store's own headers, CSP included, are Shopify's to set.
+// Shopify storefront headers: a store can't set its own, CSP included.
 const shopifyOf = h =>
   !!h && (h.has("x-shopid") || h.has("x-shopify-stage") || /shopify/i.test(h.get("powered-by") || ""));
 
@@ -14,8 +14,7 @@ export function cookiesAndPolicies(site) {
   // https://developers.cloudflare.com/fundamentals/reference/policies-compliances/cloudflare-cookies/
   const INFRA_COOKIE =
     /^(AWSALB(TG)?(CORS)?|AWSALBAPP-\d+|AWSELB|ARRAffinity(SameSite)?|BIGipServer.*|__cf\w+|_cfuvid|cf_clearance|cf_ob_info|cf_use_ob|cf_chl_\w+)$/;
-  // A Shopify store can't change the flags on Shopify's own cookies either: the storefront ones its cookie page names
-  // (cart, cart_currency, localization), and the analytics and session ones it has set under these names.
+  // Shopify's own cookies, whose flags a store can't change.
   // https://www.shopify.com/legal/cookies
   const platform = shopifyOf(site.home?.headers);
   const PLATFORM_COOKIE =
@@ -103,7 +102,7 @@ export function securityHeaders(site) {
         const o = urlOr(r.url)?.origin;
         return o && o !== START_ORIGIN && !isLocal(o);
       });
-      // Browsers upgrade http:// images, video and audio themselves and block the rest, so media alone is the lesser case.
+      // Browsers upgrade http:// media themselves and block the rest.
       if (bad.length)
         add(
           bad.every(r => ["image", "video", "media"].includes(r.kind)) ? "mixed-content-media" : "mixed-content",

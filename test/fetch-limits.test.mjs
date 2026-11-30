@@ -413,7 +413,7 @@ test("pinnedFetch keeps a HEAD a HEAD, so another site's status is asked without
   const other = createServer((req, res) => (methods.push(req.method), res.end("a big page")));
   await new Promise(ok => other.listen(0, "127.0.0.1", () => ok(null)));
   const port = /** @type {import("node:net").AddressInfo} */ (other.address()).port;
-  // The guard lets this machine through for the test, as a public address.
+  // Treat this machine as a public address.
   const dns = (name, opts, cb) =>
     opts?.all ? cb(null, [{ address: "127.0.0.1", family: 4 }]) : cb(null, "127.0.0.1", 4);
   try {

@@ -651,8 +651,7 @@ export const CHECKS = {
     "WebP and AVIF are usually 25–50% smaller at the same quality, and every current browser supports them.",
     "Serve WebP or AVIF (most image CDNs and framework image components do this from the Accept header).",
   ],
-  // Medium, as browsers block http:// scripts, stylesheets and frames on an https page outright. A page whose only
-  // http:// files are images, video or audio, which browsers upgrade to https:// themselves, is mixed-content-media.
+  // Browsers block http:// scripts, styles and frames, and upgrade http:// media (mixed-content-media).
   "mixed-content-media": [
     "TRUST-01",
     "low",

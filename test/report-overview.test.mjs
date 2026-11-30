@@ -308,7 +308,7 @@ test("the verdict counts what's still to do: a won't-fix blocker holds the score
     "Worth fixing soon: 1 medium-severity issue open",
   );
   assert.equal(verdictOf(audit({ findings: [F("F-001", "low")] })), "In good shape: only minor issues left");
-  // Two blockers under one rule: one rule caps, as the score counts.
+  // Two blockers, one rule: one cap step.
   const two = draw(
     audit({ findings: [F("F-001", "blocker", { rule: "R-1" }), F("F-002", "blocker", { rule: "R-1" })] }),
   );

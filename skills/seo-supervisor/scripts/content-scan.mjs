@@ -75,8 +75,7 @@ function main(argv) {
   const VERIFY = flag("verify") ? regex("verify", flag("verify"), "i") : null;
   const MAX_AGE = Number(args["max-age"] || 12); // months: the far end of CONTENT-07's 6–12 month review cycle
   const FAIL_ON = list(args["fail-on"]);
-  // Placeholders, as the crawl's placeholder-text reads them (TBD and [PDF] aren't), plus mojibake: U+FFFD and curly
-  // apostrophes turned into "?" (We?re, Don?t).
+  // Placeholders as the crawl reads them, plus mojibake (U+FFFD, We?re).
   const PH = new RegExp(
     String.raw`\b[Ll]orem [Ii]psum\b|\bTODO\b|\bFIXME\b|\{\{\s*[\w.]+\s*\}\}|${FIELD_RE}|�|\b(?:We|You|They|It|Don|Can|Isn|Won|Doesn|Didn|That|There)\?(?:ve|re|s|t|ll|d)\b`,
   );
@@ -301,7 +300,7 @@ function main(argv) {
   const store = createFindings(CHECKS),
     { add, setCount } = store;
 
-  // With --publish, the per-item checks read live items only: a draft is listed as unpublished, and checked once live.
+  // With --publish, drafts are listed as unpublished and not checked.
   const live = typeof args.publish === "string" ? records.filter(r => isLive(get(r, args.publish))) : records,
     shown = new Set(live);
   const stats = {

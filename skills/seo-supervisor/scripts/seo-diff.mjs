@@ -279,8 +279,7 @@ export function diffCrawls(oldReport, newReport) {
     if (!ok(n.status)) continue;
     if (!o.noindex && n.noindex) change(regressions, "noindex-added", "index", "noindex");
     if (o.noindex && !n.noindex) change(improvements, "noindex-removed", "noindex", "index");
-    // By path on the crawl's own hosts, so a local crawl matches the live one; on another host (a deploy that points
-    // every canonical at myapp.vercel.app) the whole URL, so the move away shows.
+    // By path on the crawl's own hosts (local matches live); in full elsewhere, so a move off-host shows.
     const canon = (c, own, page) => {
       if (!c) return null;
       try {
@@ -379,8 +378,7 @@ export function diffCrawls(oldReport, newReport) {
       if (keys.some(([k]) => o[k] && !n[k])) change(regressions, "og-removed", tags(o), tags(n));
       if (keys.some(([k]) => !o[k] && n[k])) change(improvements, "og-added", tags(o), tags(n));
     }
-    // The page's GA4 IDs and Tag Manager containers: a tag gone after a redesign stops its visits being counted, which
-    // nothing else shows when every page lost it. A new ID is information only: after a move, a new property is fine.
+    // A lost tag stops visits being counted; a new ID is fine after a move.
     // https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes#prepare-new-site
     if (both("googleTags")) {
       compared.add("googleTags");

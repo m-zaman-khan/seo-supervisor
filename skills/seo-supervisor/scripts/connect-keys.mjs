@@ -52,8 +52,7 @@ function siteOf(s, flag = "--site") {
 // Kept here rather than in keys/bing.mjs: knownChecks() in lib/score.mjs and the rule-ID test scan only scripts/ and
 // scripts/checks/ for check names.
 function crawlFinding(bing) {
-  // Bing lists redirects as issues too, but on their own they're normal; so are URLs robots.txt blocks on purpose
-  // (/cart, /wp-admin: Bing flags the ones it thinks matter as "important page blocked") and a gone URL nothing links to.
+  // Normal on their own: redirects, deliberate robots.txt blocks (Bing flags important ones apart), dead unlinked URLs.
   const normal = (w, c) =>
     w.includes("redirect") || w === "blocked by robots.txt" || (w === "client error (4xx)" && c.inLinks === 0);
   const evidence = (bing?.crawlIssues || [])

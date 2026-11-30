@@ -151,10 +151,8 @@ export const classify = (text, brand) =>
       : GENERIC.has(norm(text))
         ? "generic"
         : "other";
-// The site's name from its address, as Unicode: the label before the public suffix, so shop.acme.com and acme.co.uk
-// give "acme" and xn--bcher-kva.de gives "bücher". A two-letter country code after one of the usual second-level
-// labels counts as the suffix (co.uk, com.au), so shop.abc.de is "abc". A local list; the Public Suffix List is the
-// full one if a site's name comes out wrong.
+// The site's name in Unicode: the label before the public suffix (shop.acme.com and acme.co.uk give "acme").
+// A short list of second-level labels stands in for the Public Suffix List.
 const SECOND = /^(?:co|com|net|org|gov|edu|ac|or|ne|go|gob|gv|mil|ltd|plc|sch|nom|biz|info|gen|firm|web|in)$/;
 export const siteName = host => {
   const l = domainToUnicode(bare(host)).split(".");

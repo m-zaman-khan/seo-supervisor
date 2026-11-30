@@ -408,12 +408,11 @@ export function dateProblems(d, now = Date.now()) {
 // ---------- placeholder-text (CONTENT-09) ----------
 // Title-link names half-empty titles as a common problem. The patterns are a local list.
 // https://developers.google.com/search/docs/appearance/title-link
-// A bracketed field is two or more capitalised words ([PHONE NUMBER]) or one a template names; a lone short one
-// ([PDF], a ticker) is ordinary text.
+// Two or more capitalised words, or a known field name; a lone short one ([PDF], a ticker) is ordinary text.
 export const FIELD_RE = String.raw`\[(?:[A-Z]+(?:[ _][A-Z]+){1,4}|NAME|CITY|TOWN|STATE|PHONE|EMAIL|ADDRESS|DATE|PRICE|KEYWORD|BRAND|COMPANY|BUSINESS|LOCATION|PLACEHOLDER|TITLE|URL|LINK)\]`;
 const PH = new RegExp(
   [
-    // TBD isn't a placeholder: "Venue: TBD" is normal on an events page.
+    // Not TBD: "Venue: TBD" is normal.
     String.raw`\b[Ll]orem [Ii]psum\b|\bTODO\b|\bFIXME\b|${FIELD_RE}`,
     String.raw`\{\{[^{}]{1,80}\}\}|\{%[^%]{0,80}%\}|\$\{[^{}]{1,80}\}|\[object [A-Z]\w*\]|[$€£¥]\s?NaN\b`,
     String.raw`�|\b(?:We|You|They|It|Don|Can|Isn|Won|Doesn|Didn|That|There)\?(?:ve|re|s|t|ll|d)\b`,

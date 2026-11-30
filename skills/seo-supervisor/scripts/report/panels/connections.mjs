@@ -222,14 +222,13 @@ export function connectionPanels({ raw }) {
       ],
     };
   };
-  // Pages and searches with GAP_CLICKS or more clicks on one engine and no row on the other. Each side keeps its own
-  // dates and the totals aren't set side by side: the engines count differently.
+  // Strong on one engine, absent on the other. Totals aren't compared: the engines count differently.
   const GAP_CLICKS = 10; // local cut-off
   const engineGaps = () => {
     const google = obj(raw.traffic) || {},
       b = obj(bing?.traffic) || {};
     const clicks = t => (Number.isFinite(t?.clicks) ? t.clicks : 0);
-    // Searches matched by their words, whatever the case or spacing; each list is the engine's own top searches.
+    // Matched ignoring case and spacing.
     const searchesOf = list =>
       new Map(
         (Array.isArray(list) ? list : [])

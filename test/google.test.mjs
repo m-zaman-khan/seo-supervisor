@@ -1739,7 +1739,7 @@ test("fetch: rich results by search appearance, read alone first, then each type
       sa.filter(h => h.body.dimensions.includes("searchAppearance")).every(h => h.body.dimensions.length === 1),
       "Google doesn't allow searchAppearance beside another dimension",
     );
-    // The reads filtered by a search appearance (on a domain property the others carry the site's host filter).
+    // The reads filtered by a search appearance.
     const filtered = sa.filter(h =>
       h.body.dimensionFilterGroups?.[0]?.filters?.some(f => f.dimension === "searchAppearance"),
     );
@@ -2683,7 +2683,7 @@ test("submit-sitemap explains a 403 (needs Owner or Full permission) and a 404 i
 });
 
 test("fetch: URL Inspection's reasons are judged against a crawl of the live site only", async () => {
-  // A local crawl: a label read from Google's own data stands, one that hangs on the live page is only a "check".
+  // Local crawl: Google-data labels stand; live-dependent fixes become checks.
   const routes = apiRoutes(),
     inspect = routes["POST /v1/urlInspection/index:inspect"];
   routes["POST /v1/urlInspection/index:inspect"] = req => {

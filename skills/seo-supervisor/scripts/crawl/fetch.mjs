@@ -120,7 +120,7 @@ export function readHeaderFile(text, now = Date.now()) {
 // unpacked through pipeline(), not pipe(), so a timeout or dropped connection errors instead of hanging the unpacker.
 // Exported for tests.
 const UNPACK = { gzip: createGunzip, "x-gzip": createGunzip, deflate: createInflate, br: createBrotliDecompress };
-// A HEAD stays a HEAD, so asking another site's status never reads its page.
+// Keep HEAD so a status check never downloads the page.
 export const pinnedFetch = (url, { headers, signal, method = "GET" }, dns) =>
   new Promise((ok, ko) => {
     (url.startsWith("https:") ? httpsRequest : httpRequest)(
@@ -151,8 +151,7 @@ export const pinnedFetch = (url, { headers, signal, method = "GET" }, dns) =>
 
 // One crawl's request state. toCrawl is a function because seo-crawl.mjs may learn the public origin mid-crawl (from
 // robots.txt, the sitemap or the home page's canonical). Tests pass their own dns. headers: --header-file's.
-// A page's own encoding, as browsers decide it: a byte order mark, else the Content-Type charset, else a <meta charset>
-// in the first 1,024 bytes, else UTF-8. An unknown label falls back to UTF-8.
+// Encoding as browsers pick it: BOM, Content-Type charset, <meta charset> in the first 1,024 bytes, else UTF-8.
 // https://html.spec.whatwg.org/multipage/parsing.html#determining-the-character-encoding
 export function decodeAs(b, ct = "") {
   const bom =
@@ -276,8 +275,7 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
         const ms = Math.round(performance.now() - t),
           ct = res.headers.get("content-type") || "";
         const want = text === true ? /html|xml|text\/plain/ : text;
-        // robots.txt is read whatever its type, as Google reads it (an S3 upload is often octet-stream), and so is a
-        // 200 with no type at all, which browsers sniff.
+        // Google reads robots.txt whatever its type (S3 serves octet-stream).
         const readable = want && (want.test(ct) || (text === true && (!ct || new URL(url).pathname === "/robots.txt")));
         let body = "",
           over = false,
@@ -341,9 +339,7 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
       chain.push({ url: cur, status: r.status });
       if (r.status >= 300 && r.status < 400 && r.location) {
         const next = new URL(r.location, cur).href;
-        // A redirect to another public site is recorded, never asked or even looked up: the crawl talks only to the site
-        // it was pointed at, and to the site of the URL it was given (the old domain of --old-origin). Its page isn't
-        // the site's own. A private or local address is refused below, with its note.
+        // Redirects to another public site are recorded, never followed or resolved; private ones are refused below.
         if (!ownSite(next, url) && isPublic(next)) return { ...r, chain, finalUrl: next, offSite: true };
         if ((why = await offLimits(next))) return { ...r, chain, finalUrl: cur };
         last = r;

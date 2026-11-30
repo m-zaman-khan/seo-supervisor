@@ -34,7 +34,7 @@ function readRobots(txt, google) {
     versioned = [],
     loose = [];
   let cur = null;
-  // A bare CR ends a line too (RFC 9309's EOL is CR, LF or CRLF), so an old Mac file isn't one long line.
+  // RFC 9309: a line ends at CR, LF or CRLF.
   // https://www.rfc-editor.org/rfc/rfc9309
   String(txt || "")
     .split(/\r\n|\r|\n/)

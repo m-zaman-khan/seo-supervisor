@@ -152,9 +152,7 @@ export async function inspectPages({ g, E, who, notes, origin, prop }, crawl, in
   for (const e of crawl?.errors || []) put(e.url, { status: e.status });
   for (const x of crawl?.redirects || []) put(x.from, { status: x.status, redirected: true });
   const hadClicks = new Set([...lost, ...top.filter(p => traffic[p].clicks > 0)].map(slashKey));
-  // Only a crawl of the live site can say whether Google's reason still holds. For a local or staging crawl, a label
-  // read from Google's own data stands (an alternate page with a proper canonical is expected; a sitemap page Google
-  // left out is a fix); a "fix" that would differ were the page up on the live site (a 404, a server error) is "check".
+  // Without a live crawl, only a fix that hangs on the live page (a 404, a server error) softens to check.
   const crawledHost = crawl?.startUrl ? new URL(crawl.startUrl).host : null,
     liveCrawl = !crawledHost || bare(new URL(crawl.startUrl).hostname) === bare(origin.hostname),
     unjudged = (rec, hadClicks) => {

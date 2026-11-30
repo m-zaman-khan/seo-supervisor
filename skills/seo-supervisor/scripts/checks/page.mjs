@@ -201,7 +201,7 @@ export function hashRoutes(html) {
       ...new Set(
         [...h.matchAll(/<a\b[^>]*>/gi)]
           .map(m => (attr(m[0], "href") || "").trim())
-          // The site's own links only (another site's #/ docs aren't its routing), and not files (report.pdf#page=12).
+          // Own pages only: another site's #/ or a PDF's #page= isn't this site's routing.
           .filter(x => x.includes("#") && !/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(x) && !FILE_EXT.test(x.split("#")[0]))
           .map(x => x.slice(x.indexOf("#"))),
       ),

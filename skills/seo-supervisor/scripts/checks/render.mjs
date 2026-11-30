@@ -320,8 +320,7 @@ export async function openSession(browser, siteUrl, { dns } = {}) {
 
 // A browser context per render, so cookies, storage and cache never carry over, and the same 5 s of virtual time the
 // one-shot render gets from --virtual-time-budget. timeoutMs is real time. navigated gets the main frame's documents.
-// Consent managers by the ids and classes their own scripts give the blocks they add (OneTrust, Cookiebot, Didomi,
-// Usercentrics, Quantcast, TrustArc, Complianz, CookieYes, Osano, Termly, iubenda).
+// Ids and classes consent managers give their injected blocks (OneTrust, Cookiebot, Didomi and others).
 const CMP_ROOT =
   /onetrust|cookiebot|cybot|didomi|usercentrics|qc-cmp|truste-|teconsent|cmplz|cky-|osano|termly|iubenda/i;
 
@@ -336,7 +335,7 @@ async function renderIn(session, url, timeoutMs, dns, navigated = []) {
       if (!p.frame.parentId) navigated.push(p.frame.url);
     });
     await page.send("Page.enable");
-    // Chrome's own name, not HeadlessChrome, which many firewalls block on sight, as the phone and desktop loads do.
+    // Many firewalls block HeadlessChrome on sight.
     const { userAgent } = await session.send("Browser.getVersion");
     await page.send("Emulation.setUserAgentOverride", { userAgent: userAgent.replace("HeadlessChrome/", "Chrome/") });
     const nav = await page.send("Page.navigate", { url });
@@ -353,8 +352,7 @@ async function renderIn(session, url, timeoutMs, dns, navigated = []) {
         );
       }),
     ]);
-    // A consent manager adds its banner and preference centre at the end of <body>: not the page's content, and
-    // Googlebot, crawling from the US, often never gets it. Only those top-level blocks go, by their vendor names.
+    // Consent banners aren't page content, and Googlebot (crawling from the US) often never gets them.
     await page.send("Runtime.evaluate", {
       expression: `for (const e of [...document.body?.children || []]) if (${CMP_ROOT}.test(e.id + " " + (typeof e.className === "string" ? e.className : ""))) e.remove();`,
     });
@@ -536,13 +534,12 @@ export function renderFindings(url, rawHtml, renderedHtml, { add, clientRendered
 // A login screen or paywall where the page should be, or null; never filled in or clicked through. A login needs the
 // title or H1 to say so, so a login box in the header doesn't count. tp-modal and tp-backdrop are Piano's paywall.
 // https://developers.google.com/search/docs/appearance/structured-data/paywalled-content
-// A firewall's bot check or block page where the page should be counts too: compared with the real HTML, it would read
-// as the site's own scripts rewriting the robots tag, canonical and text.
+// A firewall's challenge page is a gate too: against the HTML it would look like the site rewriting its tags.
 export function gateOf(html) {
   const bot = challengeOf({ headers: new Headers(), body: html, finalUrl: "" });
   if (bot) return `${bot}'s bot check`;
   const markup = html.replace(/<(script|style|template|noscript)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->/gi, " ");
-  // Near-empty only, as challengeOf's in-page markers, so an article about the error isn't one.
+  // Near-empty only, so an article about the error isn't one.
   if (
     /\bError\s*1020\b/i.test(markup) &&
     /cloudflare/i.test(markup) &&

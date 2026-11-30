@@ -17,7 +17,7 @@ export function endlessRedirect(chain, max) {
 
 // Returns the parsed rules (null when unreadable), whether the server failed, and the `User-agent: *` group.
 export function checkRobots(robotsRes, { add, evalRules, startOrigin: START_ORIGIN }) {
-  // An empty file is a valid robots.txt with no rules (everything allowed), not a missing one.
+  // An empty file is valid: no rules.
   const robots =
     robotsRes.status === 200 && !robotsRes.over && !/<html/i.test(robotsRes.body || "")
       ? parseRobots(robotsRes.body || "")

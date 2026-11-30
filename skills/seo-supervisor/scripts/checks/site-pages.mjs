@@ -89,7 +89,7 @@ export function checkPages(site) {
     if (p.chain && p.chain.length > 2 && !endless)
       add("redirect-chain", p.url, p.chain.map(c => `${c.status}`).join(" → ") + ` → ${p.finalUrl}`);
     const x = new URL(p.url);
-    // Percent escapes are uppercase hex by convention (/%C3%BCber-uns is über-uns), so they aren't uppercase letters.
+    // Percent escapes are uppercase hex by convention.
     const letters = x.pathname.replace(/%[0-9A-F]{2}/gi, "");
     if (/[A-Z]/.test(letters) || /_/.test(x.pathname) || /%20| /.test(x.pathname) || /\/\//.test(x.pathname))
       add("url-format", p.url);
@@ -124,7 +124,7 @@ export function checkPages(site) {
     // Another host, path or query makes the canonical another URL; a #fragment alone doesn't.
     else if (p.html && canonicalFor(p) && clean(toCrawl(canonicalFor(p))) !== clean(p.finalUrl))
       add("sitemap-noncanonical", e.loc, `canonical → ${canonicalFor(p)}`);
-    // A robots.txt that blocks the whole site is robots-blocks-all, once, not one finding per listed URL.
+    // robots-blocks-all covers a site-wide block.
     if (google && allowedBy(google, "/") && !allowedBy(google, pathKey(u))) add("sitemap-url-disallowed", e.loc);
   }
   const titleMap = new Map(),
@@ -319,7 +319,7 @@ export function checkPages(site) {
     if (p.unavailableAfter && Date.parse(p.unavailableAfter) < Date.now())
       add("unavailable-after-past", u, `unavailable_after: ${p.unavailableAfter}`);
     if (sitewide.canonical.has(p)) add("canonical-missing-sitewide", u);
-    // Google reads a canonical only in the head; one in the body (Next.js streamed metadata) is there, but unread.
+    // Google ignores a canonical in the body (Next.js streamed metadata).
     else if (!p.canonicals.length)
       add(
         "canonical-missing",
@@ -561,8 +561,7 @@ export function checkPages(site) {
       );
     if (!p.largePreview) add("no-large-preview", u);
     for (const i of p.imgs) {
-      // No src, or an empty one (a lazy-loading script's data-src image), names no file: new URL() would make it the
-      // page's own address, or ".../undefined".
+      // No src (a lazy loader's data-src image) names no file; new URL() would resolve it to the page.
       if (typeof i.src !== "string" || !i.src.trim()) continue;
       try {
         const src = new URL(i.src, p.base);
@@ -617,7 +616,7 @@ export function checkPages(site) {
         add("link-to-noncanonical", u, `links to ${l.url}, whose canonical is ${c}`);
       }
     }
-    // Page 2 and on of a list is found through page 1, and sitemap tools leave it out by design.
+    // Sitemap tools leave out page 2 and on by design.
     if (smSet.size && !smSet.has(p.url) && !smSet.has(u) && !(pageOf(u)?.n > 1)) add("missing-from-sitemap", u);
     for (const b of p.crumbs.slice(0, -1)) {
       const t = pages.get(clean(toCrawl(b)));

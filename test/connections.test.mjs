@@ -1191,7 +1191,7 @@ test("YouTube: a search result with snippet: null is kept without its details, n
 
 test("on a domain property, every Search Console read is kept to the site's own host (www and the bare host)", async () => {
   const { hits } = await googleFetch(googleRoute());
-  // Search appearance, the brand classification and hourly reads stay property-wide, as Google limits them.
+  // Google allows no host filter on these.
   const limited = h =>
     [
       ...(h.body.dimensions || []),

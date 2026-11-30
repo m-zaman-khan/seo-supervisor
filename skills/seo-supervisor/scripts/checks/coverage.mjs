@@ -85,8 +85,8 @@ export function checkCoverage(
   // <html id="__next_error__">.
   // https://developers.google.com/search/docs/crawling-indexing/http-network-errors
   // https://github.com/vercel/next.js/blob/canary/packages/next/src/server/app-render/app-render.tsx
-  // English only, matched at the start of a title part so "How to fix a 404 error" isn't one; other languages need
-  // their own. A bare 404 or 410 counts only when an error word or the end follows: "404 Elm Street" is an address.
+  // English only, at the start of a title part. A bare 404 or 410 needs an error word or the end after it, so
+  // "404 Elm Street" isn't one.
   const ERROR_PAGE =
     /^(?:error\s*)?(?:404|410)(?=\s*(?:$|[-–—:|!.,]|error\b|not found\b|page\b|gone\b))|^(?:(?:oops|sorry)\W*)?(?:page |post |product |article )?not found\b|^(?:sorry\W*)?(?:this |that |the )?page (?:does not|doesn't|cannot be|can't be|could not be|couldn't be|was not|wasn't) (?:exist|found)|^no (?:results|products|posts|items|articles) (?:were )?found\b|^nothing (?:was )?found\b/i;
   for (const p of htmlPages) {

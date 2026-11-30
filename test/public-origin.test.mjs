@@ -1,5 +1,5 @@
 // @ts-check
-// The public origin is guessed only for a crawl of another host, and never from another name for this computer.
+// Public-origin guessing: only for a crawl of another host.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";

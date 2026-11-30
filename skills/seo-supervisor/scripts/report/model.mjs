@@ -49,8 +49,7 @@ export function unreported(raw) {
   return { ids: ids.sort((a, b) => a.localeCompare(b, "en", { numeric: true })), total: apply.length };
 }
 
-// A hand-written audit may give one option or file as a string, or a category that isn't text: each is read as
-// text, so the renderers can rely on lists and strings.
+// Hand-written audits: normalise the shapes the renderers rely on.
 const listOf = v => (Array.isArray(v) ? v : [v]).filter(isText);
 function shaped(raw) {
   const finding = f =>
@@ -112,8 +111,7 @@ export function buildModel(raw, dir) {
           .map(e => ({ e, s: stakeOf(raw, [e]) }))
           .sort((a, b) => byStake(a.s, b.s))
           .map(x => x.e);
-  // For the agent, in the receipt, and for the owner under Limits: every rule that applies should end in passed,
-  // findings or notChecked. Review mode checks only the rules a change touches.
+  // Every rule that applies should end in passed, findings or notChecked; review mode checks only what changed.
   const notReported = !isCrawl && !isScan && run.mode !== "review" ? unreported(raw) : { ids: [], total: 0 };
   const notChecked = [
     ...(raw.notChecked || []),
@@ -169,8 +167,7 @@ export function buildModel(raw, dir) {
       })),
   ].filter((d, i, all) => !d.id || all.findIndex(x => x.id === d.id) === i);
   const fixed = findings.filter(f => !isOpen(f));
-  // The rules that pass in full: a recorded pass or every finding fixed, with nothing open under the rule. It's the
-  // score's own count of passing rules.
+  // Rules that pass in full: the score's own count.
   const openRules = new Set(findings.filter(isOpen).map(f => f.rule || f.id));
   const passing = [
     ...passed.filter(p => !openRules.has(p.rule)),
@@ -195,13 +192,12 @@ export function buildModel(raw, dir) {
   const toDo = f => isOpen(f) && f.status !== "wont-fix",
     openBlockers = findings.filter(f => isBlocker(f) && toDo(f)),
     kept = findings.filter(f => isBlocker(f) && f.status === "wont-fix").length;
-  // W2R-3: the cap counts rules with a blocker, as the score does.
+  // The cap counts rules, as the score does.
   const capLine = overall?.cap
     ? `${plural(overall.blockers, "rule")} with a blocker hold${overall.blockers === 1 ? "s" : ""} the score at ${overall.cap}${openBlockers.length ? " until fixed" : kept ? ", its blockers marked won't-fix" : ""}.`
     : null;
   const beforeUnlock = unlock && before ? score(buildRules({ fixedCountsAsOpen: true, assume: isBlocker })) : null;
-  // What the fixes changed (an audit keeps its fix history, so every fixed finding counts). While the blocker cap holds
-  // the total, the gain shows in the unlocked score instead.
+  // Fixed findings carry no run, so this counts every fix. Under the blocker cap, the gain shows in the unlock.
   function deltaOf() {
     if (!before || !overall) return null;
     const fx = plural(fixed.length, "fix", "fixes");
@@ -293,7 +289,7 @@ export function buildModel(raw, dir) {
     areas,
     openBlockers,
     capLine,
-    // With only won't-fix blockers left, nothing tells the owner to fix them.
+    // Won't-fix blockers get no unlock.
     unlock: openBlockers.length ? unlock : null,
     deltaOf,
     impact,

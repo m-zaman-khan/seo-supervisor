@@ -131,7 +131,7 @@ export async function fetchGoogle({
     const p = pagePath(u, h);
     return p && !crawled.has(p) ? (bySlash.get(slashKey(p)) ?? p) : p;
   };
-  // On a domain property every read is kept to this site's host, so another subdomain's pages don't move its numbers.
+  // A domain property covers every subdomain.
   const sa = body =>
     g.call(
       `${scBase}/searchAnalytics/query`,

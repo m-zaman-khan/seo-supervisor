@@ -368,7 +368,7 @@ if (isMain(import.meta.url))
       suggest: str("suggest"),
     });
     const out = resolve(str("out") || "seo-audit/old-urls.csv");
-    // The owner fills in the new column: a rerun keeps what they wrote, and the old URLs this run didn't find.
+    // Keep the owner's filled-in new URLs, and rows this run didn't find.
     const kept = existsSync(out)
         ? parseCsv(readFileSync(out, "utf8")).filter(x => x.old && x.new && !x.new.startsWith("suggested:"))
         : [],
