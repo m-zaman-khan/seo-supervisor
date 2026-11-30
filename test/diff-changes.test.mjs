@@ -645,3 +645,33 @@ test("a canonical that moved to another host is a regression; the same path on t
   const r = diffCrawls(live, moved).regressions.find(c => c.kind === "canonical-changed");
   assert.equal(r?.after, "https://myapp.vercel.app/a/");
 });
+
+test("a Google tag lost since the last crawl is a regression, even when every page lost it; a new ID is information", () => {
+  const crawl = tags => ({
+    stats: { capped: false },
+    pages: [P("/", { googleTags: tags }), P("/a/", { googleTags: tags }), P("/b/", { googleTags: ["G-OLD1234"] })],
+  });
+  const d = diffCrawls(crawl(["G-OLD1234", "GTM-AB12CD"]), {
+    stats: { capped: false },
+    pages: [P("/", { googleTags: [] }), P("/a/", { googleTags: [] }), P("/b/", { googleTags: ["G-NEW5678"] })],
+  });
+  assert.deepEqual(
+    d.regressions.filter(c => c.kind === "analytics-removed").map(c => [c.path, c.before, c.after]),
+    [
+      ["/", "G-OLD1234 + GTM-AB12CD", null],
+      ["/a/", "G-OLD1234 + GTM-AB12CD", null],
+    ],
+  );
+  assert.deepEqual(
+    d.changed.filter(c => c.kind === "analytics-changed").map(c => [c.path, c.before, c.after]),
+    [["/b/", "G-OLD1234", "G-NEW5678"]],
+  );
+  assert.ok(d.compared.includes("googleTags"));
+  // An older crawl that didn't record the tags compares nothing about them.
+  const old = { stats: { capped: false }, pages: [P("/"), P("/a/"), P("/b/")] };
+  const none = diffCrawls(old, crawl([]));
+  assert.ok(!none.compared.includes("googleTags"));
+  assert.ok(![...none.regressions, ...none.changed, ...none.improvements].some(c => /^analytics-/.test(c.kind)));
+  // Not a reason to ask search engines to fetch the page again.
+  assert.ok(!changedPages(d).includes("/"));
+});

@@ -379,6 +379,17 @@ export function diffCrawls(oldReport, newReport) {
       if (keys.some(([k]) => o[k] && !n[k])) change(regressions, "og-removed", tags(o), tags(n));
       if (keys.some(([k]) => !o[k] && n[k])) change(improvements, "og-added", tags(o), tags(n));
     }
+    // The page's GA4 IDs and Tag Manager containers: a tag gone after a redesign stops its visits being counted, which
+    // nothing else shows when every page lost it. A new ID is information only: after a move, a new property is fine.
+    // https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes#prepare-new-site
+    if (both("googleTags")) {
+      compared.add("googleTags");
+      const was = (o.googleTags || []).join(" + "),
+        now = (n.googleTags || []).join(" + ");
+      if (was && !now) change(regressions, "analytics-removed", was, null);
+      else if (!was && now) change(improvements, "analytics-added", null, now);
+      else if (was !== now) change(changed, "analytics-changed", was, now);
+    }
     // Thresholds: at least 50 words, and a third fewer or half as many again.
     if (both("words") && o.words - n.words >= 50 && n.words * 1.5 <= o.words)
       change(regressions, "content-shrunk", o.words, n.words);
