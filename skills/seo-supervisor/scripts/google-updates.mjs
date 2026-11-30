@@ -2,7 +2,7 @@
 // @ts-check
 // Google ranking updates, and optionally Search Central blog posts, that overlap a period, and with --site the site's
 // clicks around each. Timing only: it never says an update caused a traffic change.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { isMain } from "./lib/is-main.mjs";
 import { parseArgs } from "./lib/args.mjs";
@@ -20,6 +20,10 @@ import {
 
 // The Search Status Dashboard's history, in Google Cloud's status format.
 export const FEED = "https://status.search.google.com/incidents.json";
+// Written by npm run sources -- --update.
+export const RULES_CHECKED = JSON.parse(
+  readFileSync(new URL("./data/rules-checked.json", import.meta.url), "utf8"),
+).checked;
 // The feed holds the last 365 days only (its history pages go back further, as HTML), so an older period gets a note.
 const FEED_DAYS = 365;
 const ymd = t => {
@@ -46,7 +50,7 @@ export function rankingUpdates(incidents, { from, to, feed = FEED }) {
 }
 
 // RSS 2.0 holding only the latest 10 posts, hence the note on older periods.
-const BLOG = "https://developers.google.com/search/blog/feed.xml";
+export const BLOG = "https://developers.google.com/search/blog/feed.xml";
 const XML_ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 const unxml = s =>
   s
@@ -250,11 +254,11 @@ const fail = (msg, code = 2) => {
 };
 
 const USAGE =
-  "usage: node google-updates.mjs [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--since YYYY-MM-DD] [--site https://www.example.com] [--out seo-audit/google-updates.json] [--endpoint url] [--blog [url]] [--yes]";
+  "usage: node google-updates.mjs [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--since YYYY-MM-DD] [--site https://www.example.com] [--out seo-audit/google-updates.json] [--endpoint url] [--blog [url]] [--news] [--yes]\n  --news  also lists the Search Central blog's posts since this version's rules were checked against Google's pages";
 async function main(argv) {
   const args = parseArgs(argv, {
     flags: ["from", "to", "since", "out", "endpoint", "blog", "site"],
-    booleans: ["yes"],
+    booleans: ["yes", "news"],
     positionals: 0,
     usage: USAGE,
   });
@@ -274,7 +278,7 @@ async function main(argv) {
   // --endpoint, GOOGLE_STATUS_ENDPOINT and a URL after --blog point at the tests' feeds.
   const feed = typeof args.endpoint === "string" ? args.endpoint : process.env.GOOGLE_STATUS_ENDPOINT || FEED;
   const OUT = resolve(typeof args.out === "string" ? args.out : "seo-audit/google-updates.json");
-  const blog = args.blog ? (typeof args.blog === "string" ? args.blog : BLOG) : null;
+  const blog = args.blog ? (typeof args.blog === "string" ? args.blog : BLOG) : args.news ? BLOG : null;
   if (args.site === true) fail("--site needs the site's address, like --site https://www.example.com.");
   const site = typeof args.site === "string" ? args.site : null;
 
@@ -307,7 +311,7 @@ async function main(argv) {
     );
 
   let updates = rankingUpdates(list, { from, to, feed });
-  // The period written is the one the feed covers, so a reader never takes "no update" for a time it didn't hold.
+  // The feed holds 12 months; claim no more.
   const covered = from < back(FEED_DAYS) ? back(FEED_DAYS) : from;
   const notes =
     from < back(FEED_DAYS)
@@ -315,7 +319,8 @@ async function main(argv) {
       : [];
   if (site) updates = await updateImpact(updates, { site, notes });
   // The blog is extra: when its feed fails, the ranking updates are still written, with a note instead of posts.
-  let posts = null;
+  let posts = null,
+    news = null;
   if (blog) {
     let xml = null,
       why;
@@ -333,7 +338,8 @@ async function main(argv) {
     if (xml != null && !all.length) why = "had no posts in the format it used to have";
     if (why) notes.push(`Google's Search Central blog's feed ${why}, so its posts aren't listed.`);
     else {
-      posts = blogPosts(xml, { from, to });
+      if (args.news) news = { since: RULES_CHECKED, posts: blogPosts(xml, { from: RULES_CHECKED, to: today }) };
+      posts = args.blog ? blogPosts(xml, { from, to }) : null;
       const oldest = all[0].date,
         day = new Date(oldest + "T00:00:00Z").toLocaleDateString("en-GB", {
           day: "numeric",
@@ -341,7 +347,7 @@ async function main(argv) {
           year: "numeric",
           timeZone: "UTC",
         });
-      if (oldest > from)
+      if (posts && oldest > from)
         notes.push(
           `The Search Central blog's feed holds its latest posts only, back to ${day}, so earlier posts aren't listed.`,
         );
@@ -352,7 +358,16 @@ async function main(argv) {
   writeFileSync(
     OUT,
     JSON.stringify(
-      { googleUpdates: { from: covered, to, updates, ...(posts ? { posts } : {}), ...(note ? { note } : {}) } },
+      {
+        googleUpdates: {
+          from: covered,
+          to,
+          updates,
+          ...(posts ? { posts } : {}),
+          ...(news ? { news } : {}),
+          ...(note ? { note } : {}),
+        },
+      },
       null,
       2,
     ) + "\n",
@@ -373,6 +388,11 @@ async function main(argv) {
       `google-updates: ${posts.length} Search Central blog post${posts.length === 1 ? "" : "s"} in the period${posts.length ? ":" : "."}`,
     );
   for (const p of posts || []) console.log(`  ${p.date}: ${p.title}`);
+  if (news)
+    console.log(
+      `google-updates: ${news.posts.length} Search Central blog post${news.posts.length === 1 ? "" : "s"} since this version's rules were checked against Google's pages (${news.since})${news.posts.length ? ". Read each one: this version's checks don't cover what's new." : "."}`,
+    );
+  for (const p of news?.posts || []) console.log(`  ${p.date}: ${p.title} ${p.url}`);
   if (note) console.log("note: " + note);
   console.log("wrote " + OUT);
   return 0;

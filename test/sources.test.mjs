@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmp } from "./helpers.mjs";
 import { check, cited } from "./sources/check.mjs";
+import { watchBody } from "./sources/watch.mjs";
 
 test("cited pages: links in docs and data, bare links to a host also cited in full, and links in code comments only", () => {
   const root = tmp(),
@@ -81,4 +82,33 @@ test("a read against seen.json: changed, new, unreadable, changing on every load
     "https://a.dev/noisy": { sha256: "3", read: "2026-11-25" },
     "https://a.dev/same": { sha256: "1", read: "2026-11-01" },
   });
+});
+
+test("the docs watch writes an issue only for a changed page or a new Google post, never for a failed read alone", () => {
+  const base = {
+    changed: [],
+    failed: 3,
+    by: () => "skills/s/rules/a.md",
+    readOn: () => "2026-11-25",
+    posts: [],
+    since: "2026-11-25",
+    today: "2026-12-01",
+  };
+  assert.equal(watchBody(base), "");
+  assert.equal(watchBody({ ...base, posts: null }), "", "an unreadable blog alone isn't news");
+  const page = watchBody({ ...base, changed: ["https://developers.google.com/search/docs/x"] });
+  assert.match(
+    page,
+    /## Official pages our rules cite that changed \(1\)\n\n- https:\/\/developers\.google\.com\/search\/docs\/x \(last read 2026-11-25\), cited in skills\/s\/rules\/a\.md/,
+  );
+  assert.match(page, /3 cited page\(s\) couldn't be read/);
+  assert.match(page, /npm run sources -- --update/);
+  const post = watchBody({
+    ...base,
+    posts: [{ title: "New [AI] guidance", date: "2026-11-28", url: "https://developers.google.com/search/blog/ai" }],
+  });
+  assert.match(
+    post,
+    /## New on Google's Search Central blog since 2026-11-25 \(1\)\n\n- 2026-11-28: \[New AI guidance\]\(https:\/\/developers\.google\.com\/search\/blog\/ai\)/,
+  );
 });

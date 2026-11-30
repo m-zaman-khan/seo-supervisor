@@ -12,12 +12,15 @@ import { isMain } from "../../skills/seo-supervisor/scripts/lib/is-main.mjs";
 import { stripNonContent, textOf } from "../../skills/seo-supervisor/scripts/lib/html.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url)),
-  SEEN = fileURLToPath(new URL("seen.json", import.meta.url));
+  SEEN = fileURLToPath(new URL("seen.json", import.meta.url)),
+  CHECKED = join(ROOT, "skills", "seo-supervisor", "scripts", "data", "rules-checked.json");
+const today = () => new Date().toISOString().slice(0, 10);
 const USAGE = `usage: node test/sources/check.mjs [--list] [--update]   (npm run sources)
   Reads every official page the docs, data files and code comments cite, and lists the ones whose text changed since
   test/sources/seen.json recorded it, with the files citing each. Exits 1 when one changed or couldn't be read.
   --list    print the cited pages and the files citing them, without reading any
-  --update  record what was read in seen.json: run it once you've re-read the changed pages and fixed what they change`;
+  --update  record what was read in seen.json, and today as the day the rules were checked: run it once you've re-read
+            the changed pages and fixed what they change`;
 
 const DIRS = ["skills", "commands", "agents", "hooks", "bin"],
   TOP = ["README.md", "CONTRIBUTING.md", "ARCHITECTURE.md"];
@@ -100,7 +103,7 @@ const pageText = html => {
   return textOf(m ? m[1] : s);
 };
 /** @param {string} url @returns {Promise<{ sha256: string } | { error: string }>} */
-async function read(url) {
+export async function read(url) {
   try {
     // Without a language, Google's docs answer in a different one from load to load.
     const res = await fetch(url, {
@@ -168,7 +171,7 @@ async function main(argv) {
   } catch {
     /* first run: every page is new */
   }
-  const r = await check([...pages.keys()], seen, read, new Date().toISOString().slice(0, 10));
+  const r = await check([...pages.keys()], seen, read, today());
   const show = (title, list, line) => {
     if (!list.length) return;
     console.log(`\n${title} (${list.length}):`);
@@ -189,6 +192,9 @@ async function main(argv) {
         .join(",\n")}\n}\n`,
     );
     console.log(`Recorded ${Object.keys(r.record).length} pages in ${relative(ROOT, SEEN)}.`);
+    // Read by google-updates.mjs --news.
+    writeFileSync(CHECKED, `{ "checked": "${today()}" }\n`);
+    console.log(`The rules count as checked on ${today()} (${relative(ROOT, CHECKED)}).`);
   }
   return r.changed.length || r.failed.length ? 1 : 0;
 }

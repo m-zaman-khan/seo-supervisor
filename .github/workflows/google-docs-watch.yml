@@ -1,0 +1,35 @@
+name: Google docs watch
+
+# Twice a month (cron has no fortnight): opens or updates an issue when a cited page or Google's blog has news.
+# GitHub emails new issues and comments to the repo's watchers.
+on:
+  schedule:
+    - cron: "0 6 1,15 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Read the cited pages and Google's blog
+        run: node test/sources/watch.mjs --out issue.md
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -s issue.md ] || exit 0
+          gh label create google-docs --color 1d76db --description "Google's docs changed since the rules were checked" --force
+          n=$(gh issue list --label google-docs --state open --json number --jq '.[0].number')
+          if [ -n "$n" ]; then
+            gh issue comment "$n" --body-file issue.md
+          else
+            gh issue create --title "Google's search docs changed" --label google-docs --body-file issue.md
+          fi

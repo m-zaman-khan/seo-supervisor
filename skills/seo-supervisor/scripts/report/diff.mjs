@@ -1,6 +1,6 @@
 // @ts-check
 // The Since last audit tab and the parts the Markdown reuses, plus the Search Central posts and the audit timeline.
-import { esc, fmtDate, link, noteCode, noteMd, num, obj, isCount } from "./format.mjs";
+import { esc, fmtDate, link, noteCode, noteMd, num, obj, isCount, isText } from "./format.mjs";
 
 export function diffParts({ raw, findings }, { googleUpdatesText }) {
   // links-import.mjs computes links-dropped, as only it has both audits' links.json summaries.
@@ -25,17 +25,28 @@ export function diffParts({ raw, findings }, { googleUpdatesText }) {
   const linksDroppedMd = () =>
     linksDrop ? ["### Links dropped", "", `- ${LINKS_DROP[linksDrop.what]}: ${linksDropText()}`, ""] : [];
   // Search Central posts from google-updates.mjs --blog, listed by date and never offered as a cause.
+  // --news: Google's posts since the rules were last checked.
   function googlePostsText(html = false) {
-    const g = obj(raw.googleUpdates);
-    if (!Array.isArray(g?.posts)) return "";
-    const list = g.posts.filter(
-      p => obj(p) && typeof p.title === "string" && p.title.trim() && /^\d{4}-\d{2}-\d{2}$/.test(p.date),
-    );
+    const g = obj(raw.googleUpdates),
+      isDay = d => /^\d{4}-\d{2}-\d{2}$/.test(d),
+      valid = l =>
+        (Array.isArray(l) ? l : []).filter(p => obj(p) && isText(p.title) && p.title.trim() && isDay(p.date));
     const day = d => fmtDate(d, false);
     const name = p => (!html ? noteMd(p.title) : link(p.url, esc(p.title)));
-    return list.length
-      ? `Google Search Central announcements in this period: ${list.map(p => `${name(p)} (${day(p.date)})`).join(" · ")}`
-      : "Google Search Central posted no announcements in this period.";
+    const listed = l => l.map(p => `${name(p)} (${day(p.date)})`).join(" · ");
+    const list = valid(g?.posts),
+      news = obj(g?.news),
+      fresh = isDay(news?.since) ? valid(news.posts) : [];
+    return [
+      Array.isArray(g?.posts) &&
+        (list.length
+          ? `Google Search Central announcements in this period: ${listed(list)}`
+          : "Google Search Central posted no announcements in this period."),
+      fresh.length &&
+        `New from Google since this version's rules were checked (${fmtDate(news.since)}): ${listed(fresh)}. This version's checks don't cover them yet, so read each one for what it may change on the site.`,
+    ]
+      .filter(Boolean)
+      .join(" ");
   }
   // One row per crawl from seo-diff.mjs --history, shown from three crawls on, as two are just Since last audit.
   const timelineRows = () =>

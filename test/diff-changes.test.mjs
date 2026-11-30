@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { diffCrawls, changedPages } from "../skills/seo-supervisor/scripts/seo-diff.mjs";
-import { blogPosts } from "../skills/seo-supervisor/scripts/google-updates.mjs";
+import { RULES_CHECKED, blogPosts } from "../skills/seo-supervisor/scripts/google-updates.mjs";
 import { SKILL, SCRIPTS, node, tmp } from "./helpers.mjs";
 
 const read = p => JSON.parse(readFileSync(p, "utf8"));
@@ -417,7 +417,7 @@ test("a first crawl is only filed, and --fail-on-regressions exits 1 for a sched
     JSON.stringify(crawl("2026-11-08T09:00:00.000Z", ["/", "/a/"], { pages: [P("/"), P("/a/", { noindex: true })] })),
   );
   await assert.rejects(run(), e => e.code === 1 && /1 regression/.test(e.stdout));
-  // The newer crawl's date, so the report judges the diff's age by it, not by when the file was saved.
+  // The newer crawl's date dates the diff.
   assert.equal(read(out).crawledAt, "2026-11-08T09:00:00.000Z");
   assert.deepEqual(
     read(out).regressions.map(c => c.kind),
@@ -667,11 +667,49 @@ test("a Google tag lost since the last crawl is a regression, even when every pa
     [["/b/", "G-OLD1234", "G-NEW5678"]],
   );
   assert.ok(d.compared.includes("googleTags"));
-  // An older crawl that didn't record the tags compares nothing about them.
+  // Older crawls have no tags to compare.
   const old = { stats: { capped: false }, pages: [P("/"), P("/a/"), P("/b/")] };
   const none = diffCrawls(old, crawl([]));
   assert.ok(!none.compared.includes("googleTags"));
   assert.ok(![...none.regressions, ...none.changed, ...none.improvements].some(c => /^analytics-/.test(c.kind)));
-  // Not a reason to ask search engines to fetch the page again.
+  // Not a reason to resubmit.
   assert.ok(!changedPages(d).includes("/"));
+});
+
+test("--news lists the blog's posts since the rules were checked, and the report shows them as not yet judged", async () => {
+  const day = n => new Date(Date.parse(RULES_CHECKED + "T12:00:00Z") + n * 864e5).toUTCString().slice(0, 16);
+  const feed = `<?xml version="1.0"?><rss version="2.0"><channel>${item("Older guidance", day(-1), "old")}${item("New AI guidance", day(0), "ai")}</channel></rss>`;
+  const server = createServer((req, res) =>
+    req.url === "/incidents.json"
+      ? res.writeHead(200, { "Content-Type": "application/json" }).end("[]")
+      : res.writeHead(200, { "Content-Type": "application/rss+xml" }).end(feed),
+  );
+  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
+  const base = `http://127.0.0.1:${server.address().port}`,
+    out = join(tmp(), "g.json");
+  try {
+    const { stdout } = await updates([
+      "--endpoint",
+      `${base}/incidents.json`,
+      "--blog",
+      `${base}/feed.xml`,
+      "--news",
+      "--out",
+      out,
+      "--yes",
+    ]);
+    const g = read(out).googleUpdates;
+    assert.deepEqual(g.news, {
+      since: RULES_CHECKED,
+      posts: [{ title: "New AI guidance", date: RULES_CHECKED, url: "https://developers.google.com/search/blog/ai" }],
+    });
+    assert.match(stdout, /1 Search Central blog post since this version's rules were checked/);
+    const { search } = await render({ googleUpdates: g });
+    assert.match(
+      search,
+      /New from Google since this version(?:&#39;|')s rules were checked[^<]*<a href="https:\/\/developers\.google\.com\/search\/blog\/ai"/,
+    );
+  } finally {
+    await new Promise(ok => server.close(ok));
+  }
 });
