@@ -242,6 +242,39 @@ test("Google vs Bing: pages strong on one engine that the other lists nothing fo
   assert.equal(connectionPanels({ raw: { traffic: raw.traffic } }).engineGaps(), null, "needs both engines");
 });
 
+test("Google vs Bing: searches strong on one engine that the other's top searches don't have, matched whatever the case", () => {
+  const raw = {
+    trafficPeriod: "Last 90 days",
+    queries: [
+      { query: "Combi Boiler  Cost", clicks: 40, impressions: 900 },
+      { query: "boiler repair <leeds>", clicks: 25, impressions: 600 },
+      { query: "rare search", clicks: 9, impressions: 300 },
+    ],
+    bing: {
+      period: { from: "2026-08-20", to: "2026-11-23" },
+      queries: [
+        { query: "combi boiler cost", clicks: 2, impressions: 50 },
+        { query: "emergency plumber leeds", clicks: 12, impressions: 150 },
+      ],
+    },
+  };
+  const { html, md } = draw(connectionPanels({ raw }).engineGaps());
+  assert.match(md, /Pages and searches with 10 or more clicks on one engine/);
+  const google = md.slice(md.indexOf("### Searches on Google"), md.indexOf("### Searches on Bing"));
+  assert.match(google, /- boiler repair \\<leeds\\> 25 clicks · 600 impressions on Google/);
+  assert.doesNotMatch(
+    google,
+    /Combi Boiler|rare search/,
+    "Bing has it in other case and spacing; 9 clicks is under the line",
+  );
+  assert.match(
+    md.slice(md.indexOf("### Searches on Bing")),
+    /- emergency plumber leeds 12 clicks · 150 impressions on Bing/,
+  );
+  assert.ok(!html.includes("<leeds>"), "escaped");
+  assert.ok(!md.includes("### Shown on Google"), "no page lists without page data on both sides");
+});
+
 test("the Server logs panel shows Googlebot's crawl waste by kind, with the top patterns and pages it never asked for", () => {
   const top = (pattern, requests) => [{ pattern, requests, example: pattern }];
   const vm = logsPanel({

@@ -222,14 +222,31 @@ export function connectionPanels({ raw }) {
       ],
     };
   };
-  // Pages with GAP_CLICKS or more clicks on one engine and no row on the other. Each side keeps its own dates and the
-  // totals aren't set side by side: the engines count differently.
+  // Pages and searches with GAP_CLICKS or more clicks on one engine and no row on the other. Each side keeps its own
+  // dates and the totals aren't set side by side: the engines count differently.
   const GAP_CLICKS = 10; // local cut-off
   const engineGaps = () => {
-    const google = obj(raw.traffic),
-      b = obj(bing?.traffic);
-    if (!google || !b || !Object.keys(google).length || !Object.keys(b).length) return null;
+    const google = obj(raw.traffic) || {},
+      b = obj(bing?.traffic) || {};
     const clicks = t => (Number.isFinite(t?.clicks) ? t.clicks : 0);
+    // Searches matched by their words, whatever the case or spacing; each list is the engine's own top searches.
+    const searchesOf = list =>
+      new Map(
+        (Array.isArray(list) ? list : [])
+          .filter(q => obj(q) && isText(q.query))
+          .map(q => [q.query.trim().toLowerCase().replace(/\s+/g, " "), q]),
+      );
+    const gq = searchesOf(raw.queries),
+      bq = searchesOf(bing?.queries);
+    const strongSearches = (mine, theirs, name) =>
+      [...mine]
+        .filter(([k, q]) => clicks(q) >= GAP_CLICKS && !theirs.has(k))
+        .sort((x, y) => clicks(y[1]) - clicks(x[1]))
+        .slice(0, 10)
+        .map(([, q]) => [
+          q.query,
+          `${plural(clicks(q), "click")} · ${plural(Number(q.impressions) || 0, "impression")} on ${name}`,
+        ]);
     const strong = (mine, theirs, name) =>
       Object.entries(mine)
         .filter(([p, t]) => clicks(t) >= GAP_CLICKS && !byPath(theirs, p))
@@ -239,9 +256,13 @@ export function connectionPanels({ raw }) {
           { code: p },
           `${plural(clicks(t), "click")} · ${plural(Number(t.impressions) || 0, "impression")} on ${name}`,
         ]);
-    const onGoogle = strong(google, b, "Google"),
-      onBing = strong(b, google, "Bing");
-    if (!onGoogle.length && !onBing.length) return null;
+    const pages = Object.keys(google).length > 0 && Object.keys(b).length > 0,
+      searches = gq.size > 0 && bq.size > 0;
+    const onGoogle = pages ? strong(google, b, "Google") : [],
+      onBing = pages ? strong(b, google, "Bing") : [],
+      searchedGoogle = searches ? strongSearches(gq, bq, "Google") : [],
+      searchedBing = searches ? strongSearches(bq, gq, "Bing") : [];
+    if (!onGoogle.length && !onBing.length && !searchedGoogle.length && !searchedBing.length) return null;
     const gWhen = isText(raw.trafficPeriod) ? ` (${raw.trafficPeriod.toLowerCase()})` : "",
       bWhen = isoDates(bing) ? ` (${isoDates(bing)})` : "";
     return {
@@ -250,7 +271,7 @@ export function connectionPanels({ raw }) {
       title: "Google vs Bing",
       blocks: [
         {
-          p: `Pages with ${GAP_CLICKS} or more clicks on one engine (our own line) that the other engine's page list doesn't have: Search Console${gWhen}, Bing Webmaster Tools${bWhen}. A page one engine sends people to and the other doesn't show is worth a look in the other's own tool. The totals aren't compared, as the engines count differently. Information only.`,
+          p: `Pages and searches with ${GAP_CLICKS} or more clicks on one engine (our own line) that the other engine's list doesn't have: Search Console${gWhen}, Bing Webmaster Tools${bWhen}. A page one engine sends people to and the other doesn't show is worth a look in the other's own tool; a search missing from the other's list may only be too rare there to make its top searches. Bing's results also feed ChatGPT search and Copilot. The totals aren't compared, as the engines count differently. Information only.`,
         },
         onGoogle.length && {
           sub: `Shown on Google, not on Bing (${onGoogle.length})`,
@@ -261,6 +282,16 @@ export function connectionPanels({ raw }) {
           sub: `Shown on Bing, not on Google (${onBing.length})`,
           heading: "Shown on Bing, not on Google",
           blocks: [{ rows: onBing }],
+        },
+        searchedGoogle.length && {
+          sub: `Searches on Google, not on Bing (${searchedGoogle.length})`,
+          heading: "Searches on Google, not on Bing",
+          blocks: [{ rows: searchedGoogle }],
+        },
+        searchedBing.length && {
+          sub: `Searches on Bing, not on Google (${searchedBing.length})`,
+          heading: "Searches on Bing, not on Google",
+          blocks: [{ rows: searchedBing }],
         },
       ],
     };

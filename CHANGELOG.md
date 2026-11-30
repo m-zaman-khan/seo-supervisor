@@ -165,7 +165,7 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **Bing's own view.** Pages in Bing's index over 6 months, the sitemaps Bing knows with its status, and when Bing last crawled the home page and the top Bing pages. A note says when Bing knows no sitemap.
 - **Searched on your site.** Keyword ideas list what visitors typed into the site's own search box, from GA4 site search, with the page already about each.
 - **AI assistants GA4 misses.** Visits from AI assistants that GA4 files under Referral or other channels are counted by source, without counting the AI Assistant channel twice.
-- **Google vs Bing, and how real visits arrive.** A list of pages one engine sends clicks to and the other doesn't show, and CrUX's share of page views served from the back/forward cache or prerendered.
+- **Google vs Bing, and how real visits arrive.** A list of pages and searches one engine sends clicks to and the other doesn't show, and CrUX's share of page views served from the back/forward cache or prerendered.
 - **Where clicks changed.** Compare Google Search clicks by device, country and search type with the period before, in a "Where search clicks changed" panel.
 - **Canonicals Google ignores.** Flag a crawled page whose canonical names another URL but that Search Console still shows under its own URL, with 50 or more impressions (`canonical-ignored`, URL-04).
 - **noindex pages with clicks.** Ask for a decision on a noindex page that still gets clicks from Google Search, with its clicks (`search-page-noindex`, CRAWL-02).

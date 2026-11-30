@@ -517,13 +517,19 @@ Bing: 3 sites link to www.example.net but not to this site: guide.example.org, f
 
 ### Google vs Bing
 
-Pages with 10 or more clicks on one engine (our own line) that the other engine's page list doesn't have: Search Console (last 3 months), Bing Webmaster Tools (2026-05-18 to 2026-11-15). A page one engine sends people to and the other doesn't show is worth a look in the other's own tool. The totals aren't compared, as the engines count differently. Information only.
+Pages and searches with 10 or more clicks on one engine (our own line) that the other engine's list doesn't have: Search Console (last 3 months), Bing Webmaster Tools (2026-05-18 to 2026-11-15). A page one engine sends people to and the other doesn't show is worth a look in the other's own tool; a search missing from the other's list may only be too rare there to make its top searches. Bing's results also feed ChatGPT search and Copilot. The totals aren't compared, as the engines count differently. Information only.
 
 #### Shown on Google, not on Bing
 
 - `/boilers/combi/` 420 clicks · 18,000 impressions on Google
 - `/plumber-zurich/` 310 clicks · 9,800 impressions on Google
 - `/blog/boiler-sizes/` 120 clicks · 9,800 impressions on Google
+
+#### Searches on Google, not on Bing
+
+- combi boiler cost 310 clicks · 9,100 impressions on Google
+- emergency plumber \<zurich\> 220 clicks · 4,800 impressions on Google
+- boiler service near me 40 clicks · 6,200 impressions on Google
 
 ### Google Search Central
 
