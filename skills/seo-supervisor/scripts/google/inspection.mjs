@@ -49,7 +49,7 @@ export function indexLabel(i, live, hadClicks) {
     if (pointers.length)
       return r(
         "fix",
-        `Google got a 404, yet ${pointers.join(" and ")}: redirect it to the closest live page, or fix those links.`,
+        `Google got a 404, yet ${pointers.join(" and ")}: redirect it to its replacement if there is one (never the home page), or fix those links.`,
       );
     return hadClicks
       ? r(

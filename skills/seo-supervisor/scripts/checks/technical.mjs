@@ -9,14 +9,6 @@ export const CHECKS = {
     "The same address appears twice in one sitemap, or in two regular sitemaps. The copy adds nothing, takes one of the file's 50,000 places, and usually means two parts of the sitemap code list the same pages; when the copies give different lastmod dates, at least one is wrong. A page listed again in an image, video or news sitemap is fine.",
     "Build the sitemap from one list of pages, and when it's split into several files, give each page to exactly one of them.",
   ],
-  // https://support.google.com/webmasters/answer/7451001
-  "sitemap-index-nested": [
-    "MAP-01",
-    "low",
-    n => `${n} sitemap index(es) are listed inside another sitemap index`,
-    "A sitemap index may list only sitemaps, not other sitemap indexes. Search Console reports a nested one as an error (“Nested sitemap indexes”), so the sitemaps it lists may not be read through it.",
-    "List every sitemap file directly in one top-level sitemap index (and reference that in robots.txt), and remove the entry that points at the other index.",
-  ],
   // https://developers.google.com/search/docs/crawling-indexing/sitemaps/video-sitemaps
   "video-sitemap-tags": [
     "MAP-01",

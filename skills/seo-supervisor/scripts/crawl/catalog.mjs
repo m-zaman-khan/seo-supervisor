@@ -1095,6 +1095,14 @@ export const CHECKS = {
     "A sitemap is read as XML, and XML with one mistake in it (a bare `&` in a URL, a tag that isn't closed, text before `<?xml`, or an HTML page in its place) can't be read. Search Console reports it as a sitemap error, and the URLs in it may never be found from it.",
     "Build the sitemap with the framework's sitemap helper or an XML library instead of joining strings: it writes `&` as `&amp;` and closes every tag. Make sure nothing (a blank line, a PHP notice) is printed before `<?xml`, and that the sitemap URL serves the XML file, not a page.",
   ],
+  // https://developers.google.com/search/docs/crawling-indexing/sitemaps/large-sitemaps
+  "sitemap-index-nested": [
+    "MAP-01",
+    "medium",
+    n => `${n} sitemap index(es) are listed inside another sitemap index`,
+    "A sitemap index may list only sitemaps: Google doesn't support a sitemap index listed in another one, so the sitemaps it lists aren't read through it, and Search Console reports “Nested sitemap indexes”.",
+    "List every sitemap file directly in one top-level sitemap index (and reference that in robots.txt), and remove the entry that points at the other index.",
+  ],
   "sitemap-too-big": [
     "MAP-01",
     "medium",

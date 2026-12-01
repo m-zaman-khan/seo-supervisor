@@ -408,11 +408,11 @@ const WASTE_LOG = [
 ];
 const topOf = (...rows) => rows.map(([pattern, requests, example = pattern]) => ({ pattern, requests, example }));
 
-test("crawlWaste: Googlebot's requests on parameter URLs, redirects and 404/410 answers, by pattern", async () => {
+test("crawlWaste: Googlebot's requests on parameter URLs and redirects by pattern; 404/410 listed apart, not waste", async () => {
   const r = await scanLines(WASTE_LOG);
   assert.deepEqual(r.crawlWaste, {
     requests: 68,
-    wasted: 26,
+    wasted: 19,
     parameters: {
       requests: 10,
       top: topOf(
@@ -428,7 +428,8 @@ test("crawlWaste: Googlebot's requests on parameter URLs, redirects and 404/410 
     neverAsked: null,
   });
   assert.equal(byCheck(r, "crawl-waste"), undefined, "a small site's crawl budget isn't a finding");
-  assert.ok(r.notes.some(n => /Googlebot spent 26 of its 68 requests \(38\.2%\)/.test(n) && /our own lines/.test(n)));
+  assert.ok(r.notes.some(n => /Googlebot spent 19 of its 68 requests \(27\.9%\)/.test(n) && /our own lines/.test(n)));
+  assert.ok(r.notes.some(n => /its 7 requests for 404 and 410 URLs aren't counted/.test(n)));
   assert.equal((await scanLines(hits(UA.bing, 10, 0))).crawlWaste, null, "no Googlebot, nothing to measure");
 });
 
@@ -450,7 +451,7 @@ test("crawlWaste with --crawl: the crawl's soft 404 pages count, and its pages G
     }),
   );
   const r = await scanLines(WASTE_LOG, ["--crawl", crawl]);
-  assert.equal(r.crawlWaste.wasted, 29);
+  assert.equal(r.crawlWaste.wasted, 22);
   assert.deepEqual(r.crawlWaste.soft404, { requests: 3, top: topOf(["/no-results/", 3]) });
   assert.deepEqual(r.crawlWaste.neverAsked, { count: 1, paths: ["/contact/"] }, "noindex pages aren't expected");
   assert.ok(r.notes.some(n => /1 of the crawl's 4 indexable pages got no request from Googlebot/.test(n)));
@@ -465,7 +466,7 @@ test("crawl-waste is a finding only from 10,000 URLs asked and a quarter of Goog
   const f = byCheck(big, "crawl-waste");
   assert.equal(f.rule, "CRAWL-12");
   assert.equal(f.severity, "low");
-  assert.match(f.title, /^Googlebot spent 99% of its requests on parameter URLs, redirects and missing pages/);
+  assert.match(f.title, /^Googlebot spent 99% of its requests on parameter URLs, redirects and soft 404 pages/);
   assert.deepEqual(f.evidence[0], {
     url: "https://www.example.com/s/?q=0",
     detail: "parameter URLs ?q=: 10,000 requests",

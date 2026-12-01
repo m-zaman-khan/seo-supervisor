@@ -57,6 +57,7 @@ Inside each group, items chain into a loop. Across content types, each type poin
 - **Links to other sites:** every crawl counts them per page, and per site linked to (`linksToOtherSites` in seo-crawl.json), without visiting them. Information only: pages that make claims should link to their sources (CONTENT-10). Only `--outbound-links` visits them, to find broken ones (CRAWL-07).
 
 ### LINK-08 · An HTML sitemap page lists every hub and item · low
+- **Not an XML sitemap:** Google says an HTML sitemap helps visitors and crawlers navigate but can't be submitted in Search Console (developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap, updated 27 Nov 2026). Keep the XML sitemap (MAP-01) too.
 - **Check:** crawler pages for `/sitemap/` or similar. Code: footer link.
 - **Pass:** a plain page linked from the footer that lists every hub, browse page and item, generated from the same data as the XML sitemap. It's a safety net for crawlers and for people who prefer scanning a list.
 

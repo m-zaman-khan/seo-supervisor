@@ -33,7 +33,7 @@ export function logsPanel({ raw }) {
   const SPENT = {
     parameters: "Parameter URLs",
     redirects: "Redirects",
-    notFound: "404 or 410",
+    notFound: "404 or 410 (not waste)",
     soft404: "Soft 404 pages",
   };
   const tops = list =>
@@ -105,7 +105,7 @@ export function logsPanel({ raw }) {
         heading: "Googlebot's crawl",
         blocks: [
           {
-            p: `${num(waste.wasted)} of Googlebot's ${num(waste.requests)} requests (${Math.round((1000 * waste.wasted) / waste.requests) / 10}%) went to parameter URLs, redirects and missing pages. That only matters on a large site: Google says crawl budget starts to count from roughly 10,000 pages that change daily. log-scan makes it a finding from 10,000 URLs asked and a quarter of the requests (our own lines).`,
+            p: `${num(waste.wasted)} of Googlebot's ${num(waste.requests)} requests (${Math.round((1000 * waste.wasted) / waste.requests) / 10}%) went to parameter URLs, redirects and soft 404 pages. Known 404 and 410 URLs are listed but not counted: Google says they don't drain crawl budget. That only matters on a large site: Google says crawl budget starts to count from roughly 10,000 pages that change daily. log-scan makes it a finding from 10,000 URLs asked and a quarter of the requests (our own lines).`,
           },
           {
             head: ["Spent on", "Requests", "Top patterns"],

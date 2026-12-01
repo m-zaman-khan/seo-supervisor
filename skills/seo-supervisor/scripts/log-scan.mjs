@@ -434,8 +434,9 @@ async function main(argv) {
       .sort((a, b) => b[1].visits - a[1].visits),
   );
   // Googlebot's requests on URLs that waste crawling, each counted once: parameter URLs (paging ones aside), else
-  // redirects, 404/410 and the crawl's soft 404 pages. A 304 is a cheap answer, not waste.
+  // redirects and the crawl's soft 404 pages. Not a 304, nor known 404/410s, which don't drain crawl budget.
   // https://developers.google.com/crawling/docs/crawl-budget
+  // https://developers.google.com/search/docs/crawling-indexing/troubleshoot-crawling-errors#pagegone
   // https://developers.google.com/crawling/docs/faceted-navigation
   const PAGING = /^(page|p|pg|paged|offset|start)$/i,
     gb = bots.Googlebot;
@@ -466,7 +467,7 @@ async function main(argv) {
     const missed = INDEXABLE?.filter(p => !gb.paths.has(p));
     crawlWaste = {
       requests: gb.requests,
-      wasted: [parameters, redirects, notFound, soft404].reduce((a, k) => a + k.requests, 0),
+      wasted: [parameters, redirects, soft404].reduce((a, k) => a + k.requests, 0),
       parameters,
       redirects,
       notFound,
@@ -584,7 +585,6 @@ async function main(argv) {
       LABEL = {
         parameters: "parameter URLs",
         redirects: "redirects",
-        notFound: "404 or 410",
         soft404: "soft 404 pages",
       };
     finding(
@@ -592,9 +592,9 @@ async function main(argv) {
       "CRAWL-12",
       "low",
       "Crawling & indexing",
-      () => `Googlebot spent ${pct(share)} of its requests on parameter URLs, redirects and missing pages`,
-      "Google crawls a large site only so fast, so requests spent on filter and sort copies, redirects and missing pages leave fewer for new and changed pages, which then show up in Search later. Google says faceted navigation can make endless URL combinations, soft 404 pages keep being crawled, and long redirect chains hurt crawling. A finding needs 10,000 or more different URLs asked by Googlebot and a quarter or more of its requests spent this way (our own lines).",
-      "Block filter and sort parameters that shouldn't be in Search in robots.txt (for example `Disallow: /*?*color=`), or put filters after a # in the URL. Point internal links and the sitemap at final URLs, so Googlebot stops following redirects. Return 404 or 410 for pages removed for good, and a real 404 instead of a page that only says \"not found\". noindex doesn't save crawling: Google still fetches the page to see it.",
+      () => `Googlebot spent ${pct(share)} of its requests on parameter URLs, redirects and soft 404 pages`,
+      "Google crawls a large site only so fast, so requests spent on filter and sort copies, redirects and soft 404 pages leave fewer for new and changed pages, which then show up in Search later. Google says faceted navigation can make endless URL combinations, soft 404 pages keep being crawled, and long redirect chains hurt crawling. Known 404 and 410 URLs aren't counted: Google says they don't drain crawl budget. A finding needs 10,000 or more different URLs asked by Googlebot and a quarter or more of its requests spent this way (our own lines).",
+      "Block filter and sort parameters that shouldn't be in Search in robots.txt (for example `Disallow: /*?*color=`), or put filters after a # in the URL. Point internal links and the sitemap at final URLs, so Googlebot stops following redirects. Return a real 404 instead of a page that only says \"not found\", and never block a removed URL in robots.txt: Google has to see its 404. noindex doesn't save crawling: Google still fetches the page to see it.",
       gb.paths.size >= WASTE_URLS && share >= WASTE_SHARE
         ? Object.entries(LABEL).flatMap(([k, label]) =>
             (crawlWaste[k]?.top || []).slice(0, 3).map(x => ({
@@ -606,7 +606,7 @@ async function main(argv) {
     );
     if (!findings.some(f => f.check === "crawl-waste"))
       notes.push(
-        `Googlebot spent ${crawlWaste.wasted} of its ${crawlWaste.requests} requests (${pct(share)}) on parameter URLs, redirects${SOFT404 ? ", 404/410 answers and soft 404 pages" : " and 404/410 answers"} (crawlWaste lists the top patterns). Google says crawl budget matters only on large sites (roughly 10,000+ pages that change daily, or 1 million+), so this is a finding only when Googlebot asked for 10,000 or more different URLs and a quarter or more of its requests went this way (our own lines).`,
+        `Googlebot spent ${crawlWaste.wasted} of its ${crawlWaste.requests} requests (${pct(share)}) on parameter URLs and redirects${SOFT404 ? " and soft 404 pages" : ""} (crawlWaste lists the top patterns); its ${crawlWaste.notFound.requests} requests for 404 and 410 URLs aren't counted, as Google says known ones don't drain crawl budget. Google says crawl budget matters only on large sites (roughly 10,000+ pages that change daily, or 1 million+), so this is a finding only when Googlebot asked for 10,000 or more different URLs and a quarter or more of its requests went this way (our own lines).`,
       );
   }
   if (crawlWaste?.neverAsked?.count)

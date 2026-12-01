@@ -283,7 +283,7 @@ test("the Server logs panel shows Googlebot's crawl waste by kind, with the top 
         bots: {},
         crawlWaste: {
           requests: 68,
-          wasted: 29,
+          wasted: 22,
           parameters: { requests: 10, top: top("?color=", 4) },
           redirects: { requests: 9, top: top("/blog/*/*/", 3) },
           notFound: { requests: 7, top: [] },
@@ -295,10 +295,11 @@ test("the Server logs panel shows Googlebot's crawl waste by kind, with the top 
   });
   const { md } = draw(vm);
   assert.match(md, /### Googlebot's crawl/);
-  assert.match(md, /29 of Googlebot's 68 requests \(42\.6%\)/);
+  assert.match(md, /22 of Googlebot's 68 requests \(32\.4%\)/);
+  assert.match(md, /Known 404 and 410 URLs are listed but not counted/);
   assert.match(md, /our own/);
   assert.match(md, /\| Parameter URLs \| 10 \| `\?color=` 4 \|/);
-  assert.match(md, /\| 404 or 410 \| 7 \|/);
+  assert.match(md, /\| 404 or 410 \(not waste\) \| 7 \|/);
   assert.match(md, /1 of the crawl's indexable pages got no request from Googlebot/);
   assert.equal(logsPanel({ raw: { logScan: { bots: {}, crawlWaste: null } } }), null);
 });

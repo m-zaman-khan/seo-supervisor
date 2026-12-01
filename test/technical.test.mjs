@@ -194,7 +194,7 @@ test("sitemaps: duplicate URLs, a nested index, video and image entries without 
   assert.deepEqual(Object.keys(dup).sort(), ["/leaf.xml", "/sitemap.xml"]);
   assert.match(dup["/sitemap.xml"], /https:\/\/example\.com\/ .*twice in this file/);
   assert.match(dup["/leaf.xml"], /also in https:\/\/example\.com\/sitemap\.xml/);
-  assert.deepEqual(rule(r, "sitemap-index-nested"), ["MAP-01", "low"]);
+  assert.deepEqual(rule(r, "sitemap-index-nested"), ["MAP-01", "medium"], "Google doesn't read the sitemaps it lists");
   assert.deepEqual(evidence(r, "sitemap-index-nested"), { "/nested.xml": "listed in https://example.com/index.xml" });
   assert.equal(
     r.stats.sitemapUrls,
