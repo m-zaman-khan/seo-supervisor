@@ -6,6 +6,23 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 
 **Google sign-in now uses your own client.** SEO Supervisor no longer ships a shared Google sign-in, since Google's OAuth policy doesn't allow publishing client credentials. Make your own sign-in file once with `node google.mjs guide` (about 10 minutes), then run `node google.mjs connect --client-file <file>`. A sign-in made with 2.0's shared client stops working: connect again this way.
 
+### The report, redesigned for owners
+
+- **A score anyone can read.** The Overview opens with the score on a gauge from red to green, the band and the verdict, and the score fixing the blockers reaches.
+- **In plain words.** What's wrong, why it matters and what to do next, in three short sentences the audit writes (`summaryParts`, in report-format.md), or drawn from the findings for an audit without them, then "Fix those 2 and your score jumps to 90" and what's going well.
+- **One to-do list.** Every open finding and decision once, worst first, the top 3 as cards. Each says who does it (the agent, you or your host) and the points it gains once the blockers are fixed; the agent's carry their `/seo-fix` line with a copy button. The Markdown keeps Fix first and Needs you.
+- **Where the points go.** A bar splits the 100 points into what you have, what the blocker cap holds back and what open findings cost, then a row per area with what it asks in plain words, its top issue and the points it loses.
+- **Speed you can see.** The Speed tab shows Core Web Vitals as three readings on Google's good-to-poor bands, and each page's lab test (LCP, CLS and TBT) as numbers rated Good, Needs improvement or Poor.
+- **Topic tabs lead with charts.** Search & AI, Speed, Links and Site & content open with number tiles and charts: clicks and how they moved, searches by position and device, the local rank grid, page scores, link strength, Lighthouse scores and more. Every longer section follows as a closed row with a count, and a long paragraph shows two lines with a "more" link.
+- **Tabs that read at a glance.** Decisions as question cards with each option and the recommendation; Fixed with a green Verified box; Passing with a progress bar and a tick per rule; Since last audit with what got worse and better up top; the Plan's pages as a table that filters and opens row by row.
+- **Light by default,** with a dark switch that remembers the choice, cards on a warm page, and Bricolage Grotesque for the numbers.
+- **Share it as a PDF.** A Save as PDF button beside the theme switch opens the print dialog. Printing shows every tab and leaves out the links that only work on screen; `render-report.mjs --pdf` still writes the PDF directly.
+- **Tabs and Markdown use the same names.** Fixed, Passing, Decisions and Limits, on the page and in the Markdown.
+- **Topic summaries as labelled rows.** The at-a-glance lines on Search & AI and Speed read as a label and its numbers.
+- **Counts that agree.** The Findings tab says how many are open and how many fixed, so it matches the tab's count; with nothing to fix, the Fixed number says so instead of "Run /seo-fix to start".
+- **A question with no options still says what to do.** "Answer in your own words; the agent waits for your answer."
+- **The receipt names regressions.** With a diff, it adds "Since last audit: N regressions, M improvements." A malformed diff list no longer stops the page.
+
 ### Site moves
 
 - **Old URLs sent to the home page.** `--urls` flags each old URL that redirects to the home page (`old-url-to-home`, URL-07), and a page taking the redirects of 5 or more old URLs (`old-urls-same-target`, our own line).

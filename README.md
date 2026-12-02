@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/report-overview-dark.png" alt="SEO Supervisor report: a 49/100 health score held down by two blockers, the 90 the site reaches once they are fixed, and the areas losing the most points" width="900">
+  <img src="docs/images/report-overview-light.png" alt="SEO Supervisor report: a 49/100 score on a gauge, two problems holding the site back, and in plain words what is wrong, why it matters and what to do next" width="900">
 </p>
 
 SEO Supervisor is a skill for Claude Code and other coding agents. It crawls your site the way Google does and checks it against 171 current SEO rules. Then it gives you one clear report: a 0–100 score, every problem with its evidence, and what to do first.
@@ -242,28 +242,28 @@ New site, or an old app that never had any SEO? Run `/seo-setup`. It plans first
 Run `/seo-setup` again at any point and it continues where it stopped.
 
 <p align="center">
-  <img src="docs/images/report-plan-dark.png" alt="The Plan tab: 83% of the agent's work done, the site structure as a tree, and every planned page with its target phrase and status" width="900">
+  <img src="docs/images/report-plan.png" alt="The Plan tab: 83% of the agent's work done, the site structure as a tree, and every planned page with its target phrase and status" width="900">
 </p>
 
 ## The report
 
-One HTML file that works offline. It opens in dark mode and has a light-mode switch, and it comes with a Markdown twin that holds every detail.
+One HTML file that works offline, written for an owner who isn't an SEO. It opens light and has a dark switch, a Save as PDF button prints every tab for a client or a manager, and it comes with a Markdown twin that holds every detail.
 
-- **A 0–100 health score with area scores,** and the points each area loses, so you know where to start.
-- **"Fix the blockers and the score rises to 90."** A blocker caps the score, and the report shows what fixing it unlocks.
-- **"Needs you."** Anything only the owner can do (content, CMS edits, business decisions) is labelled, so it's clear what the agent will and won't change.
-- **Action first:** the Overview shows the verdict and score, then **Fix first** (up to 5 things the agent can fix, each with a `/seo-fix F-012` line to copy) and **Needs you** (up to 3 owner tasks or decisions). Every finding ends with its next step.
-- **The rest in tabs:** Findings and Decisions, then Search & AI, Speed, Links and Site & content, each only when it has data, then Since last audit (from the second audit on), Changes, Passed and Limits. Every finding says what's wrong, why it matters, how to fix it, and gives the evidence: URLs, files and line numbers.
+- **A 0–100 health score on a gauge,** with its band, the verdict, and where the points go, area by area, so you know where to start.
+- **In plain words:** what's wrong, why it matters and what to do next, three short sentences, then "Fix those 2 and your score jumps to 90": a blocker caps the score, and the report shows what fixing it unlocks.
+- **One to-do list,** worst first, the top 3 as cards. Each item says who does it (the agent, you or your host) and the points it gains, and the agent's carry their `/seo-fix F-012` line with a copy button.
+- **Owner's work is labelled.** Anything only the owner can do (content, CMS edits, business decisions) says "You" or "Your host", so it's clear what the agent will and won't change; every decision and task is on the Decisions tab.
+- **The rest in tabs:** Findings and Decisions, then Search & AI, Speed, Links and Site & content, each only when it has data and each opening with number tiles and charts (the longer detail sits in closed rows below), then Since last audit (from the second audit on), Fixed, Passing and Limits. Every finding says what's wrong, why it matters, how to fix it, and gives the evidence: URLs, files and line numbers.
 - **How long each fix takes:** findings can say roughly whether a fix is quick, an hour or two, or half a day.
 - **Traffic and speed when you have them:** Search Console clicks on the findings and plan rows they concern, with clicks and Core Web Vitals in the Overview's key numbers, and the detail on the Search & AI and Speed tabs.
 
 <p align="center">
-  <img src="docs/images/report-diff-dark.png" alt="The Since last audit tab: two regressions, one improvement linked to its finding, and one page added" width="900">
+  <img src="docs/images/report-diff.png" alt="The Since last audit tab: two regressions, one improvement linked to its finding, and one page added" width="900">
 </p>
 
 <p align="center">
-  <img src="docs/images/report-overview-light.png" alt="The same report in light mode" width="49%">
-  <img src="docs/images/report-finding-dark.png" alt="An expanded finding with what's wrong, why it matters, how to fix and the evidence" width="49%">
+  <img src="docs/images/report-overview-dark.png" alt="The same report in dark mode" width="49%">
+  <img src="docs/images/report-finding.png" alt="An expanded finding with what's wrong, why it matters, how to fix and the evidence" width="49%">
 </p>
 
 ## Optional: outside checks and Search Console

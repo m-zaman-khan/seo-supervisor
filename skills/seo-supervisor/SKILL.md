@@ -236,7 +236,7 @@ node <skill-dir>/scripts/render-report.mjs seo-audit/seo-audit.json
 ```
 
 This writes two files:
-- **`seo-audit.html`:** the Overview first: the verdict, the 0–100 health score and its band, Fix first (each with its `/seo-fix` line), Needs you, what's moving your score, the scope and the key numbers. Then the tabs, in this order: Plan (setup mode), Findings, Decisions, Search & AI, Speed, Links, Site & content, Since last audit (with a diff or a change check), Changes, Passed and Limits. The four topic tabs (Search & AI to Site & content) appear only when they have data.
+- **`seo-audit.html`:** the Overview first: the 0–100 health score on a gauge with its band and verdict, In plain words (`summaryParts`: what's wrong, why it matters, what to do next, and what fixing the blockers unlocks), one to-do list worst first, each item with who does it (the agent with its `/seo-fix` line, you, or your host) and what it gains, where the points go, the scope and the key numbers. Then the tabs, in this order: Plan (setup mode), Findings, Decisions, Search & AI, Speed, Links, Site & content, Since last audit (with a diff or a change check), Fixed, Passing and Limits. The four topic tabs (Search & AI to Site & content) appear only when they have data.
 - **`seo-audit.md`:** every finding in full, with all evidence.
 
 Add `--pdf` if the owner wants a PDF too (`seo-audit.pdf`, printed by the installed Chrome or Edge). The renderer ends with a short receipt: repeat it in chat.
@@ -250,7 +250,7 @@ The score is computed by the renderer from findings and passed rules; the model 
 - edits in a CMS or content database
 - business decisions
 - removing, holding or noindexing pages
-- production indexing settings (robots.txt, the robots tag), and anything under "Decisions needed"
+- production indexing settings (robots.txt, the robots tag), and anything under "Decisions"
 
 Set `fixBy: "host"` on every finding that's fixed in the server, host or CDN settings rather than in the site's code: certificates, http→https and other-host redirects, HSTS and other headers the edge adds, TLS versions, firewall and bot-protection rules. The crawler already sets it on its own findings of this kind.
 
@@ -270,7 +270,7 @@ In chat, give: the score and band, and while blockers are open, the score fixing
    - changing a live URL (it needs a redirect plan)
    - touching robots or noindex in production
    - setting AI crawler policy
-   - anything under "Decisions needed"
+   - anything under "Decisions"
 
    If you can't get an answer, leave the finding open with `fixBy: "owner"` and say in chat what fixing it unlocks. Don't get around it with a code change that has the same effect, such as a query filter that hides pages.
 4. **With the go-ahead and access:** for CMS content, write drafts where the CMS supports them, show the owner what changed (before and after), and publish only when they say so. Use only facts the owner gave you or that are already on the site. Never invent proof, reviews or numbers.

@@ -26,7 +26,7 @@ Use the **seo-supervisor** skill in **fix** mode for this project.
     - touching robots or noindex in production
     - setting AI crawler policy (which AI bots robots.txt lets in)
     - changing the title or H1 of a page in Search Console's top 3 for a search (name the searches it could lose, as "Defend the top 3" in `rewrite.md` says)
-    - anything under "Decisions needed"
+    - anything under "Decisions"
 
     Without an answer, leave the finding open as **Needs you**, and say what fixing it unlocks. Never get around it with a code change that has the same effect.
   - **Host or CDN** findings (`fixBy: "host"`) are never fixed by a code change alone. Change the setting where the project's files hold it, or give the owner the exact setting for their host or CDN, and leave the finding open until the deployed site passes the re-check.
