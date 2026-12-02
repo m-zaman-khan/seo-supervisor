@@ -1,7 +1,7 @@
 // @ts-check
 // The speed and image panels, with Lighthouse's details and accessibility checks.
-import { band } from "../../checks/speed.mjs";
-import { esc, fmtDate, inl, noteCode, noteMd, notePath, num, obj, plural } from "../format.mjs";
+import { BANDS, band, passes } from "../../checks/speed.mjs";
+import { ICON, esc, fmtDate, inl, noteCode, noteMd, notePath, num, obj, plural } from "../format.mjs";
 import { LCP_PART } from "../overview-lines.mjs";
 import { listedIn } from "../panel.mjs";
 
@@ -53,6 +53,7 @@ export function speedPanels({ raw, mdFile, lighthouse }) {
     lhRuns.length && {
       cls: "lhdetail",
       title: "Lighthouse details",
+      count: plural(lhRuns.length, "page"),
       blocks: [
         { p: LH_INTRO },
         ...lhRuns.map((x, i) => ({
@@ -261,6 +262,8 @@ export function speedPanels({ raw, mdFile, lighthouse }) {
       cls: "a11y",
       title: "Lighthouse's accessibility checks",
       summary: { html: `Lighthouse's accessibility checks · ${plural(a11yRuns.length, "page")} with failed checks` },
+      fold: { html: "Lighthouse's accessibility checks" },
+      count: plural(a11yRuns.length, "page"),
       blocks: [
         { p: A11Y_INTRO },
         ...a11yRuns.map((x, i) => ({
@@ -281,4 +284,69 @@ export function speedPanels({ raw, mdFile, lighthouse }) {
       ],
     };
   return { images, lighthouseDetail, speedDetails, a11y };
+}
+
+// Lighthouse's mobile bands for Total Blocking Time:
+// https://developer.chrome.com/docs/lighthouse/performance/lighthouse-total-blocking-time
+const TBT = [200, 600];
+const RATE = { good: ["Good", "b5"], "needs improvement": ["Needs improvement", "b3"], poor: ["Poor", "b1"] };
+const rateOf = (metric, v) =>
+  RATE[metric === "tbt" ? (v <= TBT[0] ? "good" : v <= TBT[1] ? "needs improvement" : "poor") : band(metric, v)];
+// Each metric's scale runs to half again its poor limit, so the marker has room past it.
+/** @type {[string, string, string, (v: number) => string[], (x: number) => string][]} */
+const VITALS = [
+  ["lcp", "LCP", "main content shows", v => [num(+(v / 1000).toFixed(1)), "s"], ms => `${num(ms / 1000)} s`],
+  ["inp", "INP", "reacts to taps", v => [num(Math.round(v)), "ms"], ms => `${num(ms)} ms`],
+  ["cls", "CLS", "layout stays still", v => [String(Math.round(v * 100) / 100), ""], x => String(x)],
+];
+/** Core Web Vitals for real visitors as three readings on their bands, then each page's lab test. */
+export function vitalsHtml(raw) {
+  const sp = obj(raw.speed);
+  const samples = (Array.isArray(sp?.samples) ? sp.samples : []).filter(obj);
+  const strategy = esc(sp?.strategy || "mobile");
+  const site = samples.find(x => obj(x.origin))?.origin;
+  const v = site || samples.find(x => obj(x.field))?.field;
+  const field = obj(v) && Number.isFinite(v.lcp);
+  const ok = field && passes(v);
+  const vitals = field
+    ? `<div class="pass-banner ${ok ? "b5" : "b1"}">${ok ? ICON.tick : ICON.info}<div><b>${ok ? "Passes" : "Fails"} Core Web Vitals</b><p>Real visitors (${strategy}) on ${site ? "the whole site" : "this page"}. ${ok ? "All three are in Google's good range." : "At least one is outside Google's good range."}</p></div></div>
+  <div class="vitals">${VITALS.filter(([k]) => Number.isFinite(v[k]))
+    .map(([k, name, says, fmt, lim]) => {
+      const [good, poor] = BANDS[k],
+        max = poor * 1.5,
+        [n, unit] = fmt(v[k]),
+        [word, cls] = rateOf(k, v[k]);
+      return `<div class="panel vital"><span class="eyebrow">${name} · ${says}</span><span class="v">${n}${unit ? `<small>${unit}</small>` : ""}</span><span class="chip ${cls}">${word}</span><div class="range" style="--g:${+((100 * good) / max).toFixed(2)}fr;--n:${+((100 * (poor - good)) / max).toFixed(2)}fr;--p:${+((100 * (max - poor)) / max).toFixed(2)}fr" aria-hidden="true"><i></i><i></i><i></i><b style="left:calc(${+((100 * Math.min(v[k], max)) / max).toFixed(1)}% - 2px)"></b></div><div class="range-l"><span>Good up to ${lim(good)}</span><span>Poor over ${lim(poor)}</span></div></div>`;
+    })
+    .join("")}</div>`
+    : "";
+  const labs = samples.filter(x => obj(x.lab) && Number.isFinite(x.lab.lcp)).slice(0, 3);
+  const path = u => {
+    try {
+      return new URL(u).pathname;
+    } catch {
+      return String(u || "");
+    }
+  };
+  const lab = labs.length
+    ? `<section class="panel labcard"><h2>Lab test</h2><p class="card-sub">Lighthouse (${strategy}, lab): one load per page, a guide to what changed rather than what visitors see.</p>${labs
+        .map(
+          x =>
+            `<div class="labrow">${labs.length > 1 || x.url ? `<code>${esc(path(x.url))}</code>` : ""}<dl class="labnums">${
+              /** @type {[string, string, string[]][]} */ ([
+                ["lcp", "LCP", [num(+(x.lab.lcp / 1000).toFixed(1)), "s"]],
+                ["cls", "CLS", [String(Math.round(x.lab.cls * 100) / 100), ""]],
+                ["tbt", "TBT (Total Blocking Time)", [num(Math.round(x.lab.tbt)), "ms"]],
+              ])
+                .filter(([k]) => Number.isFinite(x.lab[k]))
+                .map(([k, name, [n, unit]]) => {
+                  const [word, cls] = rateOf(k, x.lab[k]);
+                  return `<div><dt>${name}</dt><dd>${n}${unit ? `<small>${unit}</small>` : ""}</dd><span class="chip ${cls}">${word}</span></div>`;
+                })
+                .join("")
+            }</dl></div>`,
+        )
+        .join("")}</section>`
+    : "";
+  return vitals + lab;
 }

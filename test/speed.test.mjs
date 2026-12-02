@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { serve } from "./serve.mjs";
 import { labLcpBreakdown, labLcpParts } from "../skills/seo-supervisor/scripts/checks/speed.mjs";
 import { LCP_PART, overviewLines } from "../skills/seo-supervisor/scripts/report/overview-lines.mjs";
-import { ROOT, SKILL, SCRIPTS, node, tmp } from "./helpers.mjs";
+import { ROOT, SKILL, SCRIPTS, node, tmp, flat } from "./helpers.mjs";
 
 const fixture = name => readFileSync(join(ROOT, "test", "fixtures", name), "utf8");
 
@@ -114,7 +114,7 @@ test("the overview shows one line of real-user speed", async () => {
   writeFileSync(join(dir, "a.json"), JSON.stringify(data));
   await node([join(SCRIPTS, "render-report.mjs"), join(dir, "a.json"), "--out", join(dir, "r.html")]);
   assert.match(
-    readFileSync(join(dir, "r.html"), "utf8"),
+    flat(readFileSync(join(dir, "r.html"), "utf8")),
     /Real-user speed \(mobile\): LCP 2\.1 s \(good\) · INP 180 ms \(good\) · CLS 0\.05 \(good\), passes Core Web Vitals/,
   );
   data.speed.samples[0].origin = { lcp: 4200, inp: 180, cls: 0.3 };
@@ -122,7 +122,7 @@ test("the overview shows one line of real-user speed", async () => {
   await node([join(SCRIPTS, "render-report.mjs"), join(dir, "a.json"), "--out", join(dir, "r.html")]);
   const line =
     /Real-user speed \(mobile\): LCP 4\.2 s \(poor\) · INP 180 ms \(good\) · CLS 0\.3 \(poor\), fails Core Web Vitals/;
-  for (const f of ["r.html", "r.md"]) assert.match(readFileSync(join(dir, f), "utf8"), line, f);
+  for (const f of ["r.html", "r.md"]) assert.match(flat(readFileSync(join(dir, f), "utf8")), line, f);
 });
 
 test("when PageSpeed refuses (no key, quota used up), it stops asking and PERF-01 is not counted as passed", async () => {
@@ -303,7 +303,7 @@ const overview = async lcpBreakdown => {
   };
   writeFileSync(join(dir, "a.json"), JSON.stringify(data));
   await node([join(SCRIPTS, "render-report.mjs"), join(dir, "a.json"), "--out", join(dir, "r.html")]);
-  return { html: readFileSync(join(dir, "r.html"), "utf8"), md: readFileSync(join(dir, "r.md"), "utf8") };
+  return { html: flat(readFileSync(join(dir, "r.html"), "utf8")), md: readFileSync(join(dir, "r.md"), "utf8") };
 };
 
 test("the overview names each LCP delay part over a tenth of LCP, then the biggest part, with what to do", async () => {
@@ -374,5 +374,34 @@ test("the overview adds the trend to the speed line", async () => {
   };
   writeFileSync(join(dir, "a.json"), JSON.stringify(data));
   await node([join(SCRIPTS, "render-report.mjs"), join(dir, "a.json"), "--out", join(dir, "r.html")]);
-  assert.match(readFileSync(join(dir, "r.html"), "utf8"), /over 25 weeks: LCP 3\.1 → 2\.4 s \(better\)/);
+  assert.match(flat(readFileSync(join(dir, "r.html"), "utf8")), /over 25 weeks: LCP 3\.1 → 2\.4 s \(better\)/);
+});
+
+test("the Speed tab shows Core Web Vitals as three readings on Google's bands, then each page's lab test", async () => {
+  const { vitalsHtml } = await import("../skills/seo-supervisor/scripts/report/panels/speed-media.mjs");
+  const html = vitalsHtml({
+    speed: {
+      strategy: "mobile",
+      samples: [
+        {
+          url: "https://s.example/a/",
+          origin: { lcp: 2600, inp: 90, cls: 0.3 },
+          lab: { lcp: 1900, cls: 0.02, tbt: 700 },
+        },
+      ],
+    },
+  });
+  assert.match(html, /Fails Core Web Vitals/);
+  assert.match(
+    html,
+    /LCP · main content shows<\/span><span class="v">2\.6<small>s<\/small><\/span><span class="chip b3">Needs improvement/,
+  );
+  assert.match(
+    html,
+    /INP · reacts to taps<\/span><span class="v">90<small>ms<\/small><\/span><span class="chip b5">Good/,
+  );
+  assert.match(html, /CLS · layout stays still<\/span><span class="v">0\.3<\/span><span class="chip b1">Poor/);
+  assert.match(html, /<code>\/a\/<\/code>/);
+  assert.match(html, /TBT \(Total Blocking Time\)<\/dt><dd>700<small>ms<\/small><\/dd><span class="chip b1">Poor/);
+  assert.equal(vitalsHtml({}), "", "nothing without speed data");
 });

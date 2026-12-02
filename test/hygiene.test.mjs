@@ -907,7 +907,8 @@ test("the report lists app link files and PDFs as information, escaped, and neve
   const on = await renderReport(data),
     off = await renderReport(base);
   const panel = s =>
-    s.match(/\n {4}<details class="how hygiene">[\s\S]*?<\/details>(?=\n|$)/)?.[0] ?? assert.fail("no hygiene panel");
+    s.match(/\n {4}<details class="fold how hygiene">[\s\S]*?<\/details>(?=\n|$)/)?.[0] ??
+    assert.fail("no hygiene panel");
   const tabOf = (h, id) =>
     h.slice(h.indexOf(`id="p-${id}"`), h.indexOf('<section class="tp"', h.indexOf(`id="p-${id}"`)));
   assert.ok(tabOf(on.html, "site-content").includes(panel(on.html)), "on the Site & content tab");

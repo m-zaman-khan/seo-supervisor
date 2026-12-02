@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { SCRIPTS, SKILL, node, tmp } from "./helpers.mjs";
+import { SCRIPTS, SKILL, node, tmp, flat } from "./helpers.mjs";
 import { serve } from "./serve.mjs";
 import { fetchKeys } from "../skills/seo-supervisor/scripts/connect-keys.mjs";
 
@@ -1054,7 +1054,7 @@ test("Matomo and PostHog device and country splits are fetched and drawn as one 
     Object.assign(audit, { matomo: o.matomo, posthog: o.posthog });
     writeFileSync(join(dir, "a.json"), JSON.stringify(audit));
     await node([join(SCRIPTS, "render-report.mjs"), join(dir, "a.json"), "--out", join(dir, "r.html")]);
-    const html = readFileSync(join(dir, "r.html"), "utf8"),
+    const html = flat(readFileSync(join(dir, "r.html"), "utf8")),
       md = readFileSync(join(dir, "r.md"), "utf8"),
       when = ` (${day(92)} to ${day(3)})`;
     const lines = [
@@ -1064,10 +1064,7 @@ test("Matomo and PostHog device and country splits are fetched and drawn as one 
       `PostHog organic visits by country: US 20 · DE 4${when}`,
     ];
     for (const l of lines) {
-      assert.ok(
-        html.includes(`<p class="quiet">${l.replace(XSS, "&lt;img src=x onerror=alert(1)&gt;")}</p>`),
-        `HTML: ${l}`,
-      );
+      assert.ok(html.includes(`${l.replace(XSS, "&lt;img src=x onerror=alert(1)&gt;")}</span>`), `HTML: ${l}`);
       assert.ok(md.includes(`\n${l.replace(XSS, "\\<img src=x onerror=alert(1)\\>")}\n`), `Markdown: ${l}`);
     }
     assert.doesNotMatch(html, /<img src=x/);

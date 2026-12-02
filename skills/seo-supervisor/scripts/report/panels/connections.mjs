@@ -111,7 +111,14 @@ export function connectionPanels({ raw }) {
   };
   const connections = () => {
     const l = connLines();
-    return l.length && { cls: "conn", title: "From your connections", blocks: l.map(t => ({ quiet: t })) };
+    return (
+      l.length && {
+        cls: "conn",
+        title: "From your connections",
+        count: num(l.length),
+        blocks: l.map(t => ({ quiet: t })),
+      }
+    );
   };
 
   // changeCheck, from change-check.mjs: one clicks line, never offered as a cause. Numbers are validated; the callers
@@ -268,6 +275,7 @@ export function connectionPanels({ raw }) {
       tab: "search-ai",
       cls: "enginegaps",
       title: "Google vs Bing",
+      count: num(onGoogle.length + onBing.length + searchedGoogle.length + searchedBing.length),
       blocks: [
         {
           p: `Pages and searches with ${GAP_CLICKS} or more clicks on one engine (our own line) that the other engine's list doesn't have: Search Console${gWhen}, Bing Webmaster Tools${bWhen}. A page one engine sends people to and the other doesn't show is worth a look in the other's own tool; a search missing from the other's list may only be too rare there to make its top searches. Bing's results also feed ChatGPT search and Copilot. The totals aren't compared, as the engines count differently. Information only.`,

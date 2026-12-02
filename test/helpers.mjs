@@ -13,3 +13,6 @@ export const tmp = () => mkdtempSync(join(tmpdir(), "seo-supervisor-test-"));
 // Async on purpose: the fixture server runs in this process, so a sync child would deadlock it.
 const run = promisify(execFile);
 export const node = (args, opts = {}) => run(process.execPath, args, { maxBuffer: 32 * 1024 * 1024, ...opts });
+
+/** The report's labelled rows read back as their "Label: value" lines, so a test can match the sentence. */
+export const flat = html => html.replace(/<li class="kv"><b>(.*?)<\/b><span>/g, "$1: ");

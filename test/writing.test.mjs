@@ -177,7 +177,7 @@ test("writing notes and agent info never change the score", async () => {
   };
   const withInfo = await render(data),
     without = await render({ ...r, writingNotes: undefined, agents: undefined });
-  const panels = withInfo.html.match(/\n {4}<details class="how (agents|writing)">[\s\S]*?<\/details>/g) || [];
+  const panels = withInfo.html.match(/\n {4}<details class="fold how (agents|writing)">[\s\S]*?<\/details>/g) || [];
   assert.equal(panels.length, 2, "an AI agents and a Writing notes panel");
   const tabOf = (h, id) =>
     h.slice(h.indexOf(`id="p-${id}"`), h.indexOf('<section class="tp"', h.indexOf(`id="p-${id}"`)));
@@ -189,7 +189,7 @@ test("writing notes and agent info never change the score", async () => {
     );
   const sections = withInfo.md.match(/### (AI agents|Writing notes)\n[\s\S]*?\n\n(?=#{2,3} )/g) || [];
   assert.equal(sections.length, 2);
-  const beforeData = md => md.split(/\n## (?:Search & AI|Speed|Links|Site & content|Passed checks)\n/)[0];
+  const beforeData = md => md.split(/\n## (?:Search & AI|Speed|Links|Site & content|Passing)\n/)[0];
   assert.equal(beforeData(withInfo.md), beforeData(without.md), "the score, findings and decisions are the same");
   const writing = panels.find(p => p.includes("how writing"));
   assert.ok(

@@ -31,7 +31,7 @@ test("a site with no SEO work gets blockers for its missing basics and scores un
     assert.ok(!report.findings.some(f => f.check === key), `${key} is replaced by the site-wide finding`);
   const html = join(tmp(), "report.html");
   await node([join(SCRIPTS, "render-report.mjs"), out, "--out", html, "--no-md"]);
-  const score = Number(readFileSync(html, "utf8").match(/<span class="n">(\d+)<\/span>/)[1]);
+  const score = Number(readFileSync(html, "utf8").match(/<text class="num"[^>]*>(\d+)<\/text>/)[1]);
   assert.ok(score < 60, `score ${score} should be under 60`);
 });
 

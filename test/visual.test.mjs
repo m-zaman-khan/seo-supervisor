@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { launchChrome, containerArgs } from "../skills/seo-supervisor/scripts/lib/cdp.mjs";
-import { SKILL, SCRIPTS, node, tmp } from "./helpers.mjs";
+import { SKILL, SCRIPTS, node, tmp, flat } from "./helpers.mjs";
 
 test("Chrome gets --no-sandbox only as root on Linux or in a container", () => {
   const none = () => false,
@@ -40,6 +40,6 @@ test("the overview shows one line of indicative lab speed for the home page", as
   writeFileSync(join(dir, "a.json"), JSON.stringify(data));
   await node([join(SCRIPTS, "render-report.mjs"), join(dir, "a.json"), "--out", join(dir, "r.html")]);
   const line = /Lab speed, slow mobile \(indicative\): LCP 3\.2 s · CLS 0\.04 · TBT 450 ms on the home page/;
-  assert.ok(line.test(readFileSync(join(dir, "r.html"), "utf8")), "HTML overview");
+  assert.ok(line.test(flat(readFileSync(join(dir, "r.html"), "utf8"))), "HTML overview");
   assert.ok(line.test(readFileSync(join(dir, "r.md"), "utf8")), "Markdown overview");
 });

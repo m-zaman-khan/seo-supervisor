@@ -555,7 +555,7 @@ test("the report's Local business panel: the kind and its evidence, nearby place
       suggestGeo: false,
     },
   });
-  assert.match(html, /<details class="how local"><summary>Local business<\/summary>/);
+  assert.match(html, /<details class="fold how local"><summary><span>Local business details<\/span>/);
   assert.ok(!html.includes(XSS), "third-party text is escaped");
   assert.match(html, /usually goes to its customers/, "a plumber is a trade that goes to its customers");
   assert.match(html, /3 other places/);

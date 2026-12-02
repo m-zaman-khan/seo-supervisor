@@ -181,8 +181,12 @@ const base = {
   passed: [{ rule: "LINK-02", title: "No orphan pages", category: "Internal linking" }],
 };
 const panel = s =>
-  s.match(/\n {4}<details class="how linkstrength">[\s\S]*?<\/details>/)?.[0] ?? assert.fail("no panel");
-const text = s => panel(s).replaceAll("&#39;", "'"); // esc writes an apostrophe as &#39;
+  s.match(/\n {4}<details class="fold how linkstrength">[\s\S]*?<\/details>/)?.[0] ?? assert.fail("no panel");
+// The bars are a chart card at the top of the Links tab; the rest of the panel is a closed row.
+const card = s =>
+  s.match(/<article class="gcard[^"]*"><h3>Internal link strength<\/h3>[\s\S]*?<\/article>/)?.[0] ??
+  assert.fail("no card");
+const text = s => (card(s) + panel(s)).replaceAll("&#39;", "'"); // esc writes an apostrophe as &#39;
 const mdPart = s =>
   s.match(/### Internal link strength[\s\S]*?(?=\n#{2,3} |$)/)?.[0] ?? assert.fail("no Markdown section");
 
@@ -198,7 +202,7 @@ test("the report's panel: the 10 strongest pages with honest labels, escaped, an
       tabOf(off.html, t),
       `only the panel changes: the score and areas are the same (${t})`,
     );
-  assert.match(panel(on.html), /<summary>Internal link strength<\/summary>/);
+  assert.match(panel(on.html), /<summary><span>About link strength<\/span>/);
   for (const s of [text(on.html), mdPart(on.md)]) {
     assert.match(s, /our own measure/);
     assert.match(s, /PageRank formula/);
@@ -213,7 +217,7 @@ test("the report's panel: the 10 strongest pages with honest labels, escaped, an
     assert.doesNotMatch(s, /\/p7\//, "only 10");
     assert.doesNotMatch(s, /found in search/i, "no traffic, no traffic list");
   }
-  assert.ok(panel(on.html).indexOf("/services/") < panel(on.html).indexOf("/p0/"), "strongest first");
+  assert.ok(card(on.html).indexOf("/services/") < card(on.html).indexOf("/p0/"), "strongest first");
   assert.ok(
     !on.html.includes("<img src=x") && on.html.includes("&lt;img src=x onerror=alert(1)&gt;"),
     "crawled paths are escaped",

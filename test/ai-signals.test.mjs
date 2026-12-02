@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "./serve.mjs";
-import { SCRIPTS, SKILL, node, tmp } from "./helpers.mjs";
+import { SCRIPTS, SKILL, node, tmp, flat } from "./helpers.mjs";
 import { AI_BOTS, bingAiRules } from "../skills/seo-supervisor/scripts/checks/agents.mjs";
 import { CHECKS } from "../skills/seo-supervisor/scripts/crawl/catalog.mjs";
 
@@ -214,7 +214,7 @@ const render = async extra => {
     data = JSON.parse(readFileSync(join(SKILL, "examples", "sample-audit.json"), "utf8"));
   writeFileSync(join(dir, "a.json"), JSON.stringify({ ...data, ...extra }));
   await node([join(SCRIPTS, "render-report.mjs"), join(dir, "a.json"), "--out", join(dir, "r.html")]);
-  return { html: readFileSync(join(dir, "r.html"), "utf8"), md: readFileSync(join(dir, "r.md"), "utf8") };
+  return { html: flat(readFileSync(join(dir, "r.html"), "utf8")), md: readFileSync(join(dir, "r.md"), "utf8") };
 };
 
 test("the report shows the Googlebot fallback and the shared training opt-out, as information", async () => {

@@ -583,9 +583,9 @@ test("the report's More about links section shows the imported link data, escape
       domains: { "w3.org": 2, "wikipedia.org": 1 },
     };
   });
-  const det = html.match(/<details class="how morelinks">[\s\S]*?<\/details>/)?.[0];
+  const det = html.match(/<details class="fold how morelinks">[\s\S]*?<\/details>/)?.[0];
   assert.ok(det, "a collapsed section on the Overview");
-  assert.match(det, /<summary>More about links<\/summary>/);
+  assert.match(det, /<summary><span>More about links<\/span>/);
   assert.match(det, /2 new sites link to you since the last export \(1 Oct 2026\)/);
   assert.ok(det.includes("new&lt;img src=x onerror=alert(1)&gt;.example"));
   assert.match(det, /found after 1 Jul 2026/);
@@ -598,7 +598,7 @@ test("the report's More about links section shows the imported link data, escape
   // This site's own links out have their own panel and card.
   assert.doesNotMatch(det, /crawled pages links? to other sites/);
   assert.match(
-    html.match(/<details class="how outlinks">[\s\S]*?<\/details>/)?.[0] || "",
+    html.match(/<details class="fold how outlinks">[\s\S]*?<\/details>/)?.[0] || "",
     /1 of your 2 crawled pages links to other sites/,
   );
   assert.match(det, /isn(&#39;|')t a comprehensive list/, "how much the free data covers");

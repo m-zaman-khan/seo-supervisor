@@ -290,8 +290,8 @@ test("each page's failed Lighthouse accessibility audits show as information, la
   await node([join(SCRIPTS, "render-report.mjs"), file, "--out", join(dir, "r.html")]);
   const html = readFileSync(join(dir, "r.html"), "utf8"),
     md = readFileSync(join(dir, "r.md"), "utf8");
-  const panel = html.slice(html.indexOf('class="how a11y"'));
-  assert.ok(html.includes('class="how a11y"'));
+  const panel = html.slice(html.indexOf('class="fold how a11y"'));
+  assert.ok(html.includes('class="fold how a11y"'));
   assert.match(panel, /Lighthouse(?:'|&#39;)s accessibility checks/);
   assert.match(panel, /Accessibility 81/);
   assert.match(panel, /img\.hero&lt;script&gt;/);

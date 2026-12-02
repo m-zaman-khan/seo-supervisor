@@ -12,7 +12,7 @@ const render = async audiences => {
   await node([join(SCRIPTS, "render-report.mjs"), join(dir, "a.json"), "--out", join(dir, "a.html")]);
   return { html: readFileSync(join(dir, "a.html"), "utf8"), md: readFileSync(join(dir, "a.md"), "utf8") };
 };
-const panelOf = html => html.match(/\n {4}<details class="how audience">[\s\S]*?<\/details>/)?.[0];
+const panelOf = html => html.match(/\n {4}<details class="fold how audience">[\s\S]*?<\/details>/)?.[0];
 // A panel on a topic tab is a ### section in the Markdown, its own lists ####.
 const sectionOf = md => md.match(/### Audience check\n[\s\S]*?\n\n(?=#{2,3} )/)?.[0];
 const ADMINS = () => ({
@@ -58,7 +58,12 @@ test("the audience check renders on the Site & content tab and in the Markdown, 
   assert.equal(
     withIt.html
       .replace(det, "")
-      .replace('\n  <section class="panel topic"><h2>Content and writing</h2>\n  </section>', ""),
+      // its group, and "The details" when it was the only one
+      .replace(
+        '\n  <h2 class="gh">The details</h2>\n  <div class="folds"><h3 class="fg">Content and writing</h3>\n  </div></div>',
+        "</div>",
+      )
+      .replace('\n  <div class="folds"><h3 class="fg">Content and writing</h3>\n  </div>', ""),
     without.html,
     "the panel (in its card) is the only change",
   );

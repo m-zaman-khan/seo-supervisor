@@ -111,7 +111,7 @@ test("the shared score model gives the sample the report's numbers: 49 now, 90 o
 // ---------- the score explanation and the receipt ----------
 test("How this score works says the score is SEO Supervisor's own, not Google's, in the HTML and the Markdown", async () => {
   const { html, md } = await renderAudit(JSON.parse(readFileSync(SAMPLE, "utf8")));
-  assert.match(html, /How this score works<\/summary>\s*<p>[^<]*SEO Supervisor's own score, not Google's/);
+  assert.match(html, /How this score works[\s\S]*?<\/summary>[\s\S]*?<p>[^<]*SEO Supervisor's own score, not Google's/);
   assert.match(md, /## How the score works\n\n[^\n]*SEO Supervisor's own score, not Google's/);
 });
 
@@ -138,15 +138,15 @@ test("an open high keeps the band below Excellent, whatever the number", async (
 // ---------- page scores ----------
 test("each page with open findings gets its own score from the same model, labelled ours, and the site score doesn't move", async () => {
   const { html, md } = await renderAudit(PAGES_AUDIT);
-  assert.match(html, /<span class="n">59<\/span>/, "site: 77 before the blocker cap of 59");
-  const panel = html.match(/<details class="how pagescores">[\s\S]*?<\/details>/)?.[0];
-  assert.ok(panel, "a collapsed Page scores panel");
+  assert.match(html, /<text class="num"[^>]*>59<\/text>/, "site: 77 before the blocker cap of 59");
+  const panel = html.match(/<article class="gcard[^"]*"><h3>Page scores<\/h3>[\s\S]*?<\/article>/)?.[0];
+  assert.ok(panel, "a Page scores chart");
   assert.match(panel, /Page scores/);
   assert.match(panel, /SEO Supervisor's own score, not Google's/);
-  assert.match(panel, /<code>\/a\/<\/code><\/td><td>59<\/td>/, "/a/ has the blocker, so the cap applies");
+  assert.match(panel, /<code>\/a\/<\/code><\/span>[^]*?<b>59<\/b>/, "/a/ has the blocker, so the cap applies");
   assert.match(
     panel,
-    /<code>\/b\/\?x=1&amp;y=2<\/code><\/td><td>93<\/td>/,
+    /<code>\/b\/\?x=1&amp;y=2<\/code><\/span>[^]*?<b>93<\/b>/,
     "/b/ (www. is the same site) has one high finding: 93, escaped",
   );
   assert.ok(panel.indexOf("/a/") < panel.indexOf("/b/"), "lowest score first");

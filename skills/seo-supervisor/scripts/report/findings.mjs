@@ -1,5 +1,5 @@
 // @ts-check
-// The Findings, Decisions, Changes, Passed and Limits tabs.
+// The Findings, Decisions, Fixed, Passing and Limits tabs.
 import { SEV, isOpen } from "../lib/score.mjs";
 import { recheckOf, RECHECK_NOTE } from "../lib/recheck.mjs";
 import { pageTally } from "../lib/findings.mjs";
@@ -112,16 +112,18 @@ export function findingTabs(m, { trafficHtml, clarityHtml }) {
   // extra: panels render-report.mjs appends after the list.
   function findingsHtml(extra = "") {
     if (!findings.length)
-      return `<section class="panel empty-state"><h2>No findings</h2><p>Every checked rule passed. See Passed for what was checked and Limits for what wasn't.</p></section>${extra}`;
+      return `<section class="panel empty-state"><h2>No findings</h2><p>Every checked rule passed. See Passing for what was checked and Limits for what wasn't.</p></section>${extra}`;
     const sevPresent = SEV.filter(s => findings.some(f => f.severity === s));
     const areasPresent = [...new Set(findings.map(f => f.category))].sort();
     const statuses = [...new Set(findings.map(f => f.status))];
+    // The tab counts open findings; the list shows the fixed ones too, so the line says both.
+    const fixedN = findings.filter(f => f.status === "fixed").length;
     return `<div class="toolbar" role="group" aria-label="Filter findings">
       <label class="search">${ICON.search}<span class="sr">Search findings</span><input type="search" id="q" placeholder="Search title, rule or ID" autocomplete="off"></label>
       <div class="seg" role="group" aria-label="Severity"><button type="button" class="segb" data-sev="all" aria-pressed="true">All</button>${sevPresent.map(s => `<button type="button" class="segb" data-sev="${s}" aria-pressed="false">${dot(s)}${SEV_LABEL[s]}<span class="mono">${findings.filter(f => f.severity === s).length}</span></button>`).join("")}</div>
       <label class="sel"><span class="sr">Status</span><select id="fstatus"><option value="all">Any status</option>${statuses.map(s => `<option value="${esc(s)}">${esc(STATUS_LABEL[s] || s)}</option>`).join("")}</select></label>
       <label class="sel"><span class="sr">Area</span><select id="farea"><option value="all">All areas</option>${areasPresent.map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join("")}</select></label>
-      <p class="showing" id="showing" aria-live="polite">${findings.length} findings</p>
+      <p class="showing" id="showing" aria-live="polite">${findings.length} findings${fixedN ? ` · ${findings.length - fixedN} open, ${fixedN} fixed` : ""}</p>
     </div>
     <div class="flist" id="flist">${findings.map(findingHtml).join("")}</div>
     <p class="empty" id="fnone" hidden>No findings match these filters. <button type="button" class="link" id="freset">Clear filters</button></p>${extra}`;
@@ -129,52 +131,63 @@ export function findingTabs(m, { trafficHtml, clarityHtml }) {
 
   // Decisions, then the fixBy: "owner" tasks, so everything the Overview marks "Needs you" is on one tab.
   const { tasks } = actions(m);
+  const head = (h, sub) =>
+    `<div class="sec-head"><div><h2>${h}</h2>${sub ? `<p class="sub">${sub}</p>` : ""}</div></div>`;
   const tasksHtml = () =>
     tasks.length
-      ? `<section class="panel"><h2>Your tasks</h2><p class="quiet">Findings only you can resolve: a setting on your host or an account, your content or your facts. The agent won't change them without your go-ahead.</p><ul class="lim">${tasks.map(f => `<li><b><a href="#${esc(f.id)}">${esc(f.id)}</a></b><span>${inl(f.title)} · ${SEV_LABEL[f.severity]}</span></li>`).join("")}</ul></section>`
+      ? `<article class="panel qcard"><div class="qhead"><span class="qmark" aria-hidden="true">${ICON.user}</span><div><h3>Your tasks</h3><p class="ctx">Findings only you can resolve: a setting on your host or an account, your content or your facts. The agent won't change them without your go-ahead.</p></div></div><ul class="lim">${tasks.map(f => `<li><b><a href="#${esc(f.id)}">${esc(f.id)}</a></b><span><span class="chip s-${f.severity}">${SEV_LABEL[f.severity]}</span> ${inl(f.title)}</span></li>`).join("")}</ul></article>`
       : "";
+  // An option is marked recommended only when the recommendation opens with its words.
+  const words = x =>
+    String(x)
+      .toLowerCase()
+      .replace(/[^a-z0-9 ]+/g, " ")
+      .trim()
+      .split(/\s+/)
+      .slice(0, 3)
+      .join(" ");
+  const decisionHtml = (d, i) => {
+    const linked = d.id && findings.find(f => f.id === d.id);
+    const opts = Array.isArray(d.options) ? d.options : [];
+    const rec = isText(d.recommendation) ? d.recommendation : "";
+    return `<article class="panel qcard dcard">
+    <div class="qhead"><span class="qmark" aria-hidden="true">${i + 1}</span><div><h3>${inl(d.question)}</h3>${d.context ? `<p class="ctx">${inl(d.context)}</p>` : ""}</div>${d.id && !linked ? `<span class="mono idlink">${esc(d.id)}</span>` : ""}</div>
+    ${opts.length ? `<ul class="opts">${opts.map((o, k) => `<li class="opt${rec && words(rec).startsWith(words(o)) ? " rec" : ""}"><span class="tagrow"><span class="olbl">Option ${String.fromCharCode(65 + (k % 26))}</span>${rec && words(rec).startsWith(words(o)) ? `<span class="st ok">${ICON.tick}Recommended</span>` : ""}</span>${inl(o)}</li>`).join("")}</ul>` : ""}
+    ${rec ? `<p class="why-rec rec">${ICON.tick}<span><strong>Recommended:</strong> ${inl(rec)}</span></p>` : ""}${d.context || opts.length || rec ? "" : `<p class="quiet">Answer in your own words; the agent waits for your answer.</p>`}
+    ${linked ? `<p class="qfoot">From <a class="idlink" href="#${esc(linked.id)}">${esc(linked.id)} · ${inl(linked.title)}</a> (${SEV_LABEL[linked.severity]}).</p>` : ""}
+  </article>`;
+  };
   const decisionsHtml = () =>
     decisions.length || tasks.length
-      ? `${
-          decisions.length
-            ? `<div class="cards">${decisions
-                .map(
-                  d => `<article class="panel dcard">
-    ${d.id ? (findings.some(f => f.id === d.id) ? `<a class="mono idlink" href="#${esc(d.id)}">${esc(d.id)}</a>` : `<span class="mono idlink">${esc(d.id)}</span>`) : ""}
-    <h3>${inl(d.question)}</h3>${d.context ? `<p>${inl(d.context)}</p>` : ""}
-    ${(d.options || []).length ? `<ul class="opts">${d.options.map(o => `<li>${inl(o)}</li>`).join("")}</ul>` : ""}
-    ${d.recommendation ? `<p class="rec"><strong>Recommended</strong> ${inl(d.recommendation)}</p>` : ""}
-  </article>`,
-                )
-                .join("")}</div>`
-            : ""
-        }${tasksHtml()}`
+      ? `${head("Your decisions", "Only you can make these calls. The agent won't change them without your go-ahead.")}<div class="cards qcards">${decisions.map(decisionHtml).join("")}${tasksHtml()}</div>`
       : `<section class="panel empty-state"><h2>No decisions needed</h2><p>Nothing in this audit needs an owner's call.</p></section>`;
   const changesHtml = () =>
     fixed.length
-      ? `<ol class="changes">${fixed
+      ? `${head("Fixed and verified", `${plural(fixed.length, "fix", "fixes")} in this audit, each checked after the change.`)}<ol class="changes">${fixed
           .map(
-            f => `<li class="panel">
-    <span class="stamp">${ICON.check}Fixed</span>
-    <div><h3><a href="#${esc(f.id)}">${inl(f.title)}</a></h3>
+            f => `<li class="panel fixcard">
+    <div class="tags"><span class="st ok">${ICON.tick}Fixed</span><span class="chip s-${f.severity}">${SEV_LABEL[f.severity]}</span><span class="mono quiet">${esc(f.id)}${f.rule ? ` · ${esc(f.rule)}` : ""}</span></div>
+    <h3><a href="#${esc(f.id)}">${inl(f.title)}</a></h3>
     ${f.fixed?.summary ? `<p>${inl(f.fixed.summary)}</p>` : ""}
     ${(f.fixed?.files || []).length ? `<p class="files">${f.fixed.files.map(x => `<code>${esc(x)}</code>`).join(" ")}</p>` : ""}
-    ${verifiedOf(f.fixed) ? `<p class="quiet">${ICON.check} ${inl(verifiedOf(f.fixed))}</p>` : ""}</div>
-    <span class="mono quiet">${esc(f.id)}</span>
+    ${verifiedOf(f.fixed) ? `<p class="verified">${ICON.tick}<span><b>Verified:</b> ${inl(verifiedOf(f.fixed))}</span></p>` : ""}
   </li>`,
           )
           .join("")}</ol>`
-      : `<section class="panel empty-state"><h2>No changes yet</h2><p>Run <code>/seo-fix</code> to fix findings. Each fix is re-checked and listed here with the files it touched.</p></section>`;
+      : `<section class="panel empty-state"><h2>No fixes yet</h2><p>Run <code>/seo-fix</code> to fix findings. Each fix is re-checked and listed here with the files it touched.</p></section>`;
   function passedHtml() {
     const all = m.passing;
     if (!all.length)
       return `<section class="panel empty-state"><h2>No passed rules recorded</h2><p>This file lists findings only.</p></section>`;
     const groups = all.reduce((m, p) => ((m[p.category || "Other"] ||= []).push(p), m), {});
-    return `<div class="pgrid">${Object.entries(groups)
+    const rules = m.overall?.rules || all.length;
+    return `${head("Passing", "Rules this audit checked and found right, grouped by area.")}<div class="panel passhead" role="img" aria-label="${all.length} of ${rules} rules pass"><p><b>${all.length}</b> of ${plural(rules, "rule")} pass</p><span class="bar"><i style="width:${+((100 * all.length) / rules).toFixed(1)}%"></i></span></div><div class="pgrid">${Object.entries(
+      groups,
+    )
       .sort((a, b) => a[0].localeCompare(b[0]))
       .map(
         ([c, ps]) =>
-          `<section class="panel pgroup"><h3>${esc(c)}<span class="mono quiet">${ps.length}</span></h3><ul>${ps.map(p => `<li>${ICON.check}<span><span class="mono quiet">${esc(p.rule)}</span> ${inl(p.title)}${p.detail ? `<span class="quiet"> · ${inl(p.detail)}</span>` : ""}</span></li>`).join("")}</ul></section>`,
+          `<section class="panel pgroup"><h3>${esc(c)}<span class="chip b5">${ps.length}</span></h3><ul>${ps.map(p => `<li><span class="okc" aria-hidden="true">${ICON.tick}</span><span class="mono">${esc(p.rule)}</span><span>${inl(p.title)}${p.detail === "fixed" ? ` <span class="chip plain b5 fx">fixed</span>` : p.detail ? `<small>${inl(p.detail)}</small>` : ""}</span></li>`).join("")}</ul></section>`,
       )
       .join("")}</div>`;
   }

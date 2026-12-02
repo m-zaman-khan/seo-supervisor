@@ -422,9 +422,9 @@ test("the report's links section says how many known links are still there and l
   const { html, md } = await render(d => {
     d.backlinks = CHECK();
   });
-  const det = html.match(/<details class="how links">[\s\S]*?<\/details>/)?.[0];
+  const det = html.match(/<details class="fold how links">[\s\S]*?<\/details>/)?.[0];
   assert.ok(det, "the collapsed links section shows without Bing data");
-  assert.match(det, /<summary>Links from other sites<\/summary>/, "not labelled Bing when there's no Bing data");
+  assert.match(det, /<summary><span>Links from other sites<\/span>/, "not labelled Bing when there's no Bing data");
   assert.ok(det.includes(`<p>${LINE.replace("'", "&#39;")}</p>`));
   assert.ok(
     det.includes(
@@ -445,7 +445,7 @@ test("the report's links section says how many known links are still there and l
     d.backlinks = CHECK();
     d.bing = { backlinks: { pages: [{ url: "https://security.example/", count: 4 }], sample: [] } };
   });
-  assert.match(both.html, /<summary>Links from other sites \(Bing\)<\/summary><p>6 of 20/);
+  assert.match(both.html, /<summary><span>Links from other sites \(Bing\)<\/span>[\s\S]*?<div class="fb"><p>6 of 20/);
   assert.ok(both.html.includes("<span>4 links</span>"), "Bing's lists stay");
 
   const none = await render(() => {});

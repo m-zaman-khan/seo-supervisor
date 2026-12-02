@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "./serve.mjs";
 import { checkLighthouse, findLighthouse, runLighthouse } from "../skills/seo-supervisor/scripts/checks/lighthouse.mjs";
-import { ROOT, SKILL, SCRIPTS, node, tmp } from "./helpers.mjs";
+import { ROOT, SKILL, SCRIPTS, node, tmp, flat } from "./helpers.mjs";
 import { CHROME_FLAGS } from "../skills/seo-supervisor/scripts/lib/cdp.mjs";
 
 // Four category scores, the five metrics, and audits that pass, fail, weigh nothing or aren't scored.
@@ -237,11 +237,11 @@ test("Lighthouse detail lists each failed audit with its files, escaped", async 
   writeFileSync(join(dir, "a.json"), JSON.stringify(data));
   for (const f of ["plain", "a"])
     await node([join(SCRIPTS, "render-report.mjs"), join(dir, `${f}.json`), "--out", join(dir, `${f}.html`)]);
-  const html = readFileSync(join(dir, "a.html"), "utf8"),
+  const html = flat(readFileSync(join(dir, "a.html"), "utf8")),
     md = readFileSync(join(dir, "a.md"), "utf8");
   const has = (re, s) => assert.ok(re.test(s), String(re)); // the report is too long to print on a miss
-  has(/<details class="how lhdetail"><summary>Lighthouse details<\/summary>/, html);
-  has(/<details><summary><code>\/blog\/%3Cx%3E\/<\/code>/, html);
+  has(/<details class="fold how lhdetail"><summary><span>Lighthouse details<\/span>/, html);
+  has(/<details open><summary><code>\/blog\/%3Cx%3E\/<\/code>/, html);
   has(/<code>https:\/\/cdn\.example\/app\.js\?v=&lt;b&gt;1&lt;\/b&gt;<\/code>/, html);
   has(/Avoid <code>&lt;marquee&gt;<\/code>/, html);
   assert.ok(!/v=<b>|<marquee>|\/<x>\//.test(html), "escaped");
@@ -251,10 +251,10 @@ test("Lighthouse detail lists each failed audit with its files, escaped", async 
     /^- Avoid \\`\\<marquee\\>\\` \\\*\\\*now\\\*\\\* \(Best Practices\): `https:\/\/cdn\.example\/a\.js\?q= x \|y`$/m,
     md,
   );
-  const scoreOf = s => s.match(/<p class="big[^"]*"><span class="n">(\d+)/)[1];
+  const scoreOf = s => s.match(/<text class="num"[^>]*>(\d+)<\/text>/)[1];
   assert.equal(
     scoreOf(html),
-    scoreOf(readFileSync(join(dir, "plain.html"), "utf8")),
+    scoreOf(flat(readFileSync(join(dir, "plain.html"), "utf8"))),
     "information only: the score doesn't move",
   );
 });
@@ -469,7 +469,7 @@ test("the overview shows one Lighthouse line for the home page", async () => {
   writeFileSync(join(dir, "a.json"), JSON.stringify(data));
   await node([join(SCRIPTS, "render-report.mjs"), join(dir, "a.json"), "--out", join(dir, "r.html")]);
   const line = /Lighthouse \(mobile, home page\): Performance 72 · SEO 92 · Accessibility 88 · Best practices 96/;
-  assert.ok(line.test(readFileSync(join(dir, "r.html"), "utf8")), "HTML overview");
+  assert.ok(line.test(flat(readFileSync(join(dir, "r.html"), "utf8"))), "HTML overview");
   assert.ok(line.test(readFileSync(join(dir, "r.md"), "utf8")), "Markdown overview");
   assert.doesNotMatch(
     readFileSync(join(dir, "r.md"), "utf8"),
@@ -500,6 +500,6 @@ test("with more than five Lighthouse pages, the line adds the three with the low
   await node([join(SCRIPTS, "render-report.mjs"), join(dir, "a.json"), "--out", join(dir, "r.html")]);
   const line =
     /Lighthouse \(mobile, home page\): Performance 72 · SEO 92 · Accessibility 88 · Best practices 96\. Lowest performance of 6 pages: \/blog\/ 31 · \/shop\/ 38 · \/about\/ 45/; // a run with no score isn't counted
-  assert.ok(line.test(readFileSync(join(dir, "r.html"), "utf8")), "HTML overview");
+  assert.ok(line.test(flat(readFileSync(join(dir, "r.html"), "utf8"))), "HTML overview");
   assert.ok(line.test(readFileSync(join(dir, "r.md"), "utf8")), "Markdown overview");
 });

@@ -486,7 +486,7 @@ test("the AI panel shows Brave's fallback, Content-Usage lines, the sync block a
   const on = await renderReport(data),
     only = await renderReport({ ...base, aiBots });
   const panel = s =>
-    s.match(/\n {4}<details class="how aibots">[\s\S]*?<\/details>(?=\n|$)/)?.[0] ?? assert.fail("no AI panel");
+    s.match(/\n {4}<details class="fold how aibots">[\s\S]*?<\/details>(?=\n|$)/)?.[0] ?? assert.fail("no AI panel");
   assert.equal(
     on.html.replace(panel(on.html), ""),
     only.html.replace(panel(only.html), ""),

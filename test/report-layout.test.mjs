@@ -46,16 +46,17 @@ const finding = (id, severity, extra = {}) => ({
   ...extra,
 });
 
-test("the Overview holds, in order: verdict and score, Fix first, Needs you, what's moving, the scope line and the key numbers, and nothing else", () => {
+test("the Overview holds, in order: the score and verdict, the plain words with the unlock, the to-do list, where the points go, the scope line and the key numbers", () => {
   const { html } = draw(KITCHEN),
     ov = tabOf(html, "overview");
   const at = [
+    "Two problems are holding your site back",
     "Not ready: 2 blockers to fix first",
-    'class="unlock"',
-    'id="h-first"',
-    'id="h-you"',
-    'id="h-factors"',
-    'class="scope"',
+    'id="h-sum"',
+    'class="goal-strip"',
+    'id="h-todo"',
+    'id="h-points"',
+    'class="checked scope"',
     'id="h-keys"',
   ].map(s => ov.indexOf(s));
   assert.ok(
@@ -67,7 +68,10 @@ test("the Overview holds, in order: verdict and score, Fix first, Needs you, wha
     at,
     "in this order",
   );
-  assert.ok(ov.indexOf('class="big') < at[0] + 2000 && ov.indexOf('class="big') > 0, "the score sits with the verdict");
+  assert.ok(
+    ov.indexOf('class="gauge') < at[0] && at[0] - ov.indexOf('class="gauge') < 3000,
+    "the score sits with the verdict",
+  );
   assert.doesNotMatch(
     ov,
     /<details class="how [a-z]/,
@@ -79,7 +83,7 @@ test("the Overview holds, in order: verdict and score, Fix first, Needs you, wha
   );
   assert.match(
     ov,
-    /class="scope">Checked 1,240 pages against 33 rules · 5 checks couldn&#39;t run: see <a href="#p-limits">Limits<\/a>/,
+    /class="checked scope">Checked 1,240 pages against 33 rules · 5 checks couldn&#39;t run: see <a href="#p-limits">Limits<\/a>/,
     "TRUST-03's pass has no proof, so it moves to Limits, and so do the rules with no result",
   );
   assert.match(
@@ -87,11 +91,11 @@ test("the Overview holds, in order: verdict and score, Fix first, Needs you, wha
     /of the \d+ rules that apply/,
     "never 'every planned check ran' with rules unreported",
   );
-  for (const k of ["Pages checked", "Open issues", "Fixed", "Clicks from Google", "Core Web Vitals"])
-    assert.ok(ov.includes(`<h3>${k}</h3>`), k);
+  for (const k of ["Open issues", "Rules passing", "Pages checked", "Clicks from Google", "Core Web Vitals"])
+    assert.ok(ov.includes(`<h3 class="k">${k}</h3>`), k);
 });
 
-test("Fix first holds at most 5 code fixes, each with its /seo-fix line; Needs you at most 3 of the owner's; none in both", () => {
+test("the to-do list holds every open item once with who does it; the Markdown keeps Fix first at 5 and Needs you at 3", () => {
   const raw = {
     site: { name: "Caps", url: "https://caps.example" },
     run: { date: "2026-11-20", pagesCrawled: 9 },
@@ -107,21 +111,26 @@ test("Fix first holds at most 5 code fixes, each with its /seo-fix line; Needs y
   };
   const { html, md } = draw(raw),
     ov = tabOf(html, "overview");
-  const list = id => {
-    const s = ov.slice(ov.indexOf(`id="${id}"`));
-    return [...s.slice(0, s.indexOf("</section>")).matchAll(/<li><a href="#([^"]+)"/g)].map(x => x[1]);
-  };
-  const first = list("h-first"),
-    you = list("h-you");
-  assert.equal(first.length, 5, "5 at most");
-  assert.ok(
-    first.every(id => /^F-00[1-7]$/.test(id)),
-    "only what the agent can fix in code, and never a won't-fix",
+  // The page's to-do list holds every open item once, worst first, each with who does it.
+  const todo = [...ov.matchAll(/data-ref="([^"]*)" data-who="(\w+)"/g)].map(x => ({ id: x[1], who: x[2] }));
+  const agent = todo.filter(x => x.who === "agent").map(x => x.id),
+    yours = todo.filter(x => x.who !== "agent").map(x => x.id);
+  assert.deepEqual(
+    agent,
+    ["F-001", "F-002", "F-003", "F-004", "F-005", "F-006", "F-007"],
+    "the agent's, never a won't-fix",
   );
-  for (const id of first) assert.ok(ov.includes(`<code>/seo-fix ${id}</code>`), `${id} has its /seo-fix line`);
-  assert.deepEqual(you, ["F-008", "F-009", "F-010"], "3 at most: the owner's blockers, then the decision, by severity");
-  assert.ok(!first.some(id => you.includes(id)), "nothing in both");
-  assert.match(ov, /<a class="link" href="#p-decisions">All 5 in Decisions/, "see all points to Decisions");
+  for (const id of agent) assert.ok(ov.includes(`<code>/seo-fix ${id}</code>`), `${id} has its /seo-fix line`);
+  assert.deepEqual(
+    yours,
+    ["F-008", "F-009", "F-010", "", "F-011"],
+    "the owner's, by severity: the decisions before the medium",
+  );
+  assert.equal(todo.length, new Set(todo.map(x => x.id)).size, "nothing twice");
+  assert.equal((ov.match(/<li class="todo"/g) || []).length, 3, "the top 3 as cards");
+  assert.match(ov, /You · 5/, "the key counts the owner's items");
+  const first = agent.slice(0, 5),
+    you = ["F-008", "F-009", "F-010"];
   // Decisions lists everything Needs you counts, so "see all" is true.
   const dec = tabOf(html, "decisions");
   for (const s of ["Keep the old blog?", 'href="#F-008"', 'href="#F-009"', 'href="#F-011"', "F-010"])
@@ -182,9 +191,9 @@ test("the check settings join Limits", () => {
   const dir = tmp();
   writeFileSync(join(dir, "settings.json"), JSON.stringify({ checks: { off: ["title-long"] } }));
   const { html, md } = render(SAMPLE, { dir, mdFile: "seo-audit.md" });
-  assert.ok(tabOf(html, "limits").includes('<details class="how checksettings">'));
+  assert.ok(tabOf(html, "limits").includes('<details class="how checksettings" open>'));
   assert.ok(!tabOf(html, "overview").includes("checksettings"));
-  assert.ok(md.indexOf("### Check settings") > md.indexOf("## Limits of this audit\n"));
+  assert.ok(md.indexOf("### Check settings") > md.indexOf("## Limits\n"));
 });
 
 // Every panel the panel modules build for this audit, as each draws itself.
@@ -231,19 +240,21 @@ for (const [name, raw] of [
       { vms, grid } = everyPanel(raw);
     assert.ok(vms.length >= (raw === KITCHEN ? 31 : 1), `${vms.length} panels`);
     for (const p of vms) {
-      assert.ok(html.includes(panelHtml(p)), `${p.title} on the page`);
-      assert.ok(md.includes(panelMd(p, "###").join("\n")), `${p.title} in the Markdown`);
+      // A topic tab draws a panel as a closed row; the others as an open section.
+      assert.ok(html.includes(panelHtml(p)) || html.includes(panelHtml(p, true)), `${p.title} on the page`);
+      // The trust suggestions' Markdown is their part of the Score views section.
+      if (p.cls !== "trust") assert.ok(md.includes(panelMd(p, "###").join("\n")), `${p.title} in the Markdown`);
     }
     if (raw === KITCHEN) {
-      assert.ok(html.includes(grid.geoGridHtml()) && md.includes("### Local rank grid"), "the rank grid");
-      assert.ok(
-        tabOf(html, "site-content").indexOf("how local") < tabOf(html, "site-content").indexOf("how geogrid"),
-        "Local business sits next to the rank grid",
-      );
+      assert.ok(html.includes(grid.geoGridCard().body) && md.includes("### Local rank grid"), "the rank grid");
+      const site = tabOf(html, "site-content");
       assert.match(
-        tabOf(html, "site-content"),
-        /id="h-views">Score views<\/h2><span class="sub">Estimates, not part of the score/,
+        site.slice(site.indexOf('<article class="gcard')),
+        /^<article class="gcard s6"><h3>Where you show in Google Maps<\/h3>/,
+        "the rank grid is the first chart on Site & content",
       );
+      for (const k of ["Local SEO", "Trust signals", "Content quality"])
+        assert.ok(site.includes(`<span class="k">${k}</span>`), `the ${k} score view is a tile`);
       assert.match(md, /^### Score views\n\nEstimates, not part of the score\./m);
       const since = tabOf(html, "diff");
       assert.ok(
@@ -251,13 +262,13 @@ for (const [name, raw] of [
         "the audit timeline and the change check join Since last audit",
       );
       const ai = tabOf(html, "search-ai"),
-        card = ai.slice(ai.indexOf("<h2>AI crawlers, agents and answers</h2>"));
+        card = ai.slice(ai.indexOf('<h3 class="fg">AI crawlers, agents and answers</h3>'));
       assert.ok(
         card.indexOf("how aibots") > 0 &&
           card.indexOf("how agents") > 0 &&
-          card.indexOf("how aibots") < card.indexOf("</section>") &&
-          card.indexOf("how agents") < card.indexOf("</section>"),
-        "the two AI panels in one card",
+          card.indexOf("how aibots") < card.indexOf("\n  </div>") &&
+          card.indexOf("how agents") < card.indexOf("\n  </div>"),
+        "the two AI panels in one group",
       );
     }
   });
@@ -285,13 +296,13 @@ test("the Markdown follows the page: verdict, score, Fix first, Needs you, Findi
     "## Fix first\n",
     "## Needs you\n",
     "## Findings\n",
-    "## Decisions needed\n",
+    "## Decisions\n",
     "## Search & AI\n",
     "## Speed\n",
     "## Links\n",
     "## Site & content\n",
     "## Since last audit\n",
-    "## Limits of this audit\n",
+    "## Limits\n",
   ].map(s => md.indexOf(s));
   assert.ok(
     at.every(i => i >= 0),
@@ -351,4 +362,44 @@ test("the page's styles and script hold no comment (both are inlined and hashed)
   assert.doesNotMatch(js, /\/\*|^\s*\/\//m);
   assert.match(css, /\.tabs\{display:flex;flex-wrap:wrap/);
   assert.doesNotMatch(css, /\.tabs\{[^}]*overflow-x/, "a wrapped tab bar never makes the page scroll sideways");
+});
+
+test("a topic tab opens with tiles and charts, then every panel as a closed row with its count", () => {
+  const ai = tabOf(draw(KITCHEN).html, "search-ai");
+  const at = s => ai.indexOf(s);
+  assert.ok(
+    at('<div class="kpis">') < at('<div class="board">') && at('<div class="board">') < at("The details</h2>"),
+    "tiles, charts, then the details",
+  );
+  assert.match(
+    ai,
+    /<span class="k">Clicks from Google<\/span><span class="v">980<\/span><span class="chg dn">↓ 21% vs/,
+  );
+  // The widest chart takes the three small ones beside it; every row of the board is 6 columns wide.
+  assert.match(
+    ai,
+    /<div class="board"><article class="gcard s4 r3"><h3>Pages with the most clicks<\/h3>[\s\S]*?<\/article><article class="gcard s2"><h3>How high you show/,
+  );
+  assert.ok(!/<details class="fold[^"]*" open/.test(ai), "every row starts closed");
+  assert.match(ai, /<summary><span>Top searches and pages<\/span><span class="n">3 searches<\/span>/);
+  assert.match(
+    ai,
+    /<span>More search numbers<\/span><span class="n">Bing, Analytics, Matomo, PostHog, Clarity<\/span>/,
+  );
+  // A local business line saying what's missing gets a cross, not a tick.
+  const local = tabOf(
+    draw({
+      ...KITCHEN,
+      localBusiness: {
+        ...KITCHEN.localBusiness,
+        evidence: ["schema: Plumber on /", "no street address in the schema"],
+      },
+    }).html,
+    "site-content",
+  );
+  assert.match(local, /<li><svg[^>]*><path d="M5 12\.5[^"]*"\/><\/svg><span>schema: Plumber on \/<\/span><\/li>/);
+  assert.match(
+    local,
+    /<li class="no"><svg[^>]*><path d="M7 7[^"]*"\/><\/svg><span>no street address in the schema<\/span>/,
+  );
 });

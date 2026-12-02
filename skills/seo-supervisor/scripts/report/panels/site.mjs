@@ -1,6 +1,6 @@
 // @ts-check
 // The panels about the site itself: score views, HSTS preload, coverage, rendering, page scores and check settings.
-import { score, OWN_SCORE } from "../../lib/score.mjs";
+import { bandOf, score, OWN_SCORE } from "../../lib/score.mjs";
 import { cellMd, dot, esc, inl, mdSafe, noteMd, notePath, num, obj, plural, isCount } from "../format.mjs";
 
 export function sitePanels({ raw, mdFile, site, areas, overall, open, buildRules, checkSettings }) {
@@ -66,13 +66,32 @@ export function sitePanels({ raw, mdFile, site, areas, overall, open, buildRules
     ];
     const add = v.t.missing.length
       ? `
-      <details class="how"><summary>What to add for trust</summary><p>Suggestions, not findings: they never change the SEO health score, and not every signal fits every site.</p><ul class="lim">${v.t.missing.map(s => `<li><b>${esc(labelOf(s))}</b><span>${inl(s.add || "")}${s.rule ? ` See ${esc(s.rule)}.` : ""}</span></li>`).join("")}</ul></details>`
+      <details class="how" open><summary>What to add for trust</summary><p>Suggestions, not findings: they never change the SEO health score, and not every signal fits every site.</p><ul class="lim">${v.t.missing.map(s => `<li><b>${esc(labelOf(s))}</b><span>${inl(s.add || "")}${s.rule ? ` See ${esc(s.rule)}.` : ""}</span></li>`).join("")}</ul></details>`
       : "";
     return `
     <section class="panel factors" aria-labelledby="h-views">
       <div class="ph"><h2 id="h-views">Score views</h2><span class="sub">The audit read another way</span></div>
       <ol class="area-list">${rows.join("")}</ol>${add}
     </section>`;
+  };
+  // The trust suggestions as a closed row on the Site & content tab; the Markdown has them under Score views.
+  const trustAdd = () => {
+    const v = viewsOf();
+    return (
+      v?.t.missing.length && {
+        cls: "trust",
+        title: "What to add for trust",
+        count: num(v.t.missing.length),
+        blocks: [
+          {
+            p: "Suggestions, not findings: they never change the SEO health score, and not every signal fits every site.",
+          },
+          {
+            html: `<ul class="lim">${v.t.missing.map(s => `<li><b>${esc(labelOf(s))}</b><span>${inl(s.add || "")}${s.rule ? ` See ${esc(s.rule)}.` : ""}</span></li>`).join("")}</ul>`,
+          },
+        ],
+      }
+    );
   };
   const viewsMd = () => {
     const v = viewsOf();
@@ -147,6 +166,7 @@ export function sitePanels({ raw, mdFile, site, areas, overall, open, buildRules
       sections = siteSections.length > 1 && {
         cls: "sections",
         title: "Site sections",
+        count: plural(siteSections.length, "section"),
         blocks: [
           { p: SECTIONS_INTRO },
           {
@@ -159,7 +179,7 @@ export function sitePanels({ raw, mdFile, site, areas, overall, open, buildRules
     return (
       (lines.length || sections) && {
         title: "Crawl coverage",
-        blocks: [...lines.map(quiet => ({ quiet })), sections && { panel: sections }],
+        blocks: [...lines.map(quiet => ({ quiet, card: "coverage", role: "lede" })), sections && { panel: sections }],
       }
     );
   };
@@ -234,6 +254,7 @@ export function sitePanels({ raw, mdFile, site, areas, overall, open, buildRules
       (s || rows.length || chosenPage) && {
         cls: "render",
         title: "What the browser saw",
+        count: rows.length ? plural(rows.length, "page") : "",
         blocks: [
           { p: BROWSER_INTRO },
           s && { p: s },
@@ -291,8 +312,9 @@ export function sitePanels({ raw, mdFile, site, areas, overall, open, buildRules
       cls: "pagescores",
       title: "Page scores",
       blocks: [
-        { p: { html: PAGE_INTRO, md: PAGE_INTRO } },
+        { p: { html: PAGE_INTRO, md: PAGE_INTRO }, card: "pagescores", role: "lede" },
         {
+          card: "pagescores",
           head: ["Page", "Score", "Open findings"],
           align: ["---", "---:", "---"],
           cap: 10,
@@ -301,10 +323,18 @@ export function sitePanels({ raw, mdFile, site, areas, overall, open, buildRules
             { html: String(p.value), md: `${p.value}/100` },
             p.ids.flatMap((id, i) => (i ? [", ", { id }] : [{ id }])),
           ]),
+          bars: pageScores.map(p => ({
+            label: { code: p.path },
+            pct: p.value,
+            cls: bandOf(p.value)[2],
+            main: [{ b: String(p.value) }, "/100 ", ...p.ids.flatMap((id, i) => (i ? [", ", { id }] : [{ id }]))],
+          })),
         },
         pageScores.length > 10 &&
           mdFile && {
             page: [`The 10 lowest. All ${num(pageScores.length)} pages are listed in `, { code: mdFile }, "."],
+            card: "pagescores",
+            role: "note",
           },
       ],
     };
@@ -347,6 +377,8 @@ export function sitePanels({ raw, mdFile, site, areas, overall, open, buildRules
       ],
     };
   return {
+    views: viewsOf,
+    trustAdd,
     viewsHtml,
     viewsMd,
     hstsPreload,

@@ -81,6 +81,7 @@ export function localPanels({ raw }) {
       L.length && {
         cls: "local",
         title: "Local business",
+        fold: "Local business details",
         blocks: [
           { p: LOCAL_INTRO },
           ...L.flatMap(([t, list]) => [{ p: t }, { rows: list.map(([k, v]) => [k, v || undefined]) }]),
@@ -161,9 +162,12 @@ export function localPanels({ raw }) {
   };
   const gridSay = r =>
     r === "error" ? "not checked, the request failed" : r === null ? "not in the top 20" : `position ${r}`;
-  const geoGridHtml = () =>
-    grid
-      ? `\n    <details class="how geogrid"><summary>Local rank grid</summary><p>${esc(gridIntro())}</p>` +
+  // The grid as a chart card at the top of the Site & content tab: its intro, then the legend, the grids and the notes.
+  const geoGridCard = () =>
+    grid && {
+      lede: esc(gridIntro()),
+      body:
+        `<div class="geogrid">` +
         `<p class="gg-legend">${GRID_BANDS.filter(([b]) => b !== "err" || grid.keywords.some(k => k.failed))
           .map(([b, t]) => `<span><i class="gg-${b}" aria-hidden="true"></i>${esc(t)}</span>`)
           .join("")}</p><div class="gg-list">` +
@@ -185,8 +189,8 @@ export function localPanels({ raw }) {
               `</div><p class="gg-credit">Places data: Google Maps</p></figure>`,
           )
           .join("") +
-        `</div>${grid.notes.map(t => `<p>${esc(t)}</p>`).join("")}</details>`
-      : "";
+        `</div>${grid.notes.map(t => `<p class="cnote">${esc(t)}</p>`).join("")}</div>`,
+    };
   const geoGridMd = () =>
     grid
       ? [
@@ -217,5 +221,5 @@ export function localPanels({ raw }) {
           ...grid.notes.flatMap(t => [noteMd(t), ""]),
         ]
       : [];
-  return { local, geoGridHtml, geoGridMd };
+  return { local, geoGridCard, geoGridMd };
 }

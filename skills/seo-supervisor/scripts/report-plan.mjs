@@ -39,6 +39,9 @@ export function planStats(plan) {
   };
 }
 
+// The arrow that tells a row opens for its page's words.
+const CHEV = '<svg class="pchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+
 /**
  * @param {any} plan
  * @param {{ esc: (s: any) => string, inl: (s: any) => string, num: (n: any) => string, traffic?: (url: string) => string | null }} helpers
@@ -117,55 +120,62 @@ export function planHtml(plan, { esc, inl, num, traffic = () => null }) {
   const row = r => {
     const o = r.owner;
     return `<details class="prow" data-status="${esc(r.status)}">
-      <summary><span class="pu"><code>${esc(key(r))}</code>${r.pattern ? ` <span class="pcount">×${num(r.count || 0)}</span>` : ""}</span><span class="pt">${r.target ? esc(r.target) : `<span class="quiet">—</span>`}</span><span class="ptype">${esc(r.type || "")}</span><span class="pst">${chip(r.status)}${ownerOpen(r) ? `<span class="own">Needs you</span>` : ""}</span></summary>
+      <summary><span class="pu"><code>${esc(key(r))}</code>${r.pattern ? ` <span class="pcount">×${num(r.count || 0)}</span>` : ""}</span><span class="pt">${r.target ? esc(r.target) : `<span class="quiet">—</span>`}</span><span class="ptype">${esc(r.type || "")}</span><span class="pst">${chip(r.status)}${ownerOpen(r) ? `<span class="own">Needs you</span>` : ""}</span>${CHEV}</summary>
       <dl class="pd">${field("Intent", r.intent)}${r.url ? field("Search traffic", traffic(r.url)) : ""}${field("Other targets", r.secondary)}${field(r.pattern ? "Title template" : "Title", r.title)}${field(r.pattern ? "Description template" : "Description", r.description)}${field(r.pattern ? "H1 template" : "H1", r.h1)}${field("Intro", r.intro)}${field("Schema", r.schema)}${field("Parent", r.parent)}${field("Links to", r.linksTo)}${r.from ? field("Moves from", `${r.from} → ${key(r)}`) : ""}${r.pattern && r.count ? field("Built", `${num(r.status === "built" || r.status === "exists" ? r.count : Number(r.built) || 0)} of ${num(r.count)}`) : ""}${(r.samples || []).length ? `<dt>Examples</dt><dd><ul class="psamples">${r.samples.map(x => `<li><code>${esc(x.url)}</code>${x.title ? ` ${esc(x.title)}` : ""}</li>`).join("")}</ul></dd>` : ""}${o ? `<dt>${o.done === true ? "Done by you" : "Needs you"}</dt><dd>${esc(NEEDS[o.needs] || o.needs || "")}: ${inl(o.what || "")}${o.draft ? (draftHref(o.draft) ? ` · <a href="${esc(draftHref(o.draft))}">Read the draft</a>` : ` · Draft: <code>${esc(o.draft)}</code>`) : ""}</dd>` : ""}${r.finding ? `<dt>Finding</dt><dd><a href="#${esc(r.finding)}">${esc(r.finding)}</a></dd>` : ""}</dl>
     </details>`;
   };
   const present = STATUSES.filter(st => s.byStatus[st]);
   const tableHtml = `<section class="panel plan-pages" aria-labelledby="h-pages">
     <div class="ph"><h2 id="h-pages">Pages</h2><div class="seg" role="group" aria-label="Filter pages by status"><button type="button" class="segb" data-pstatus="all" aria-pressed="true">All</button>${present.map(st => `<button type="button" class="segb" data-pstatus="${st}" aria-pressed="false">${LABEL[st]}<span class="mono">${s.byStatus[st]}</span></button>`).join("")}</div></div>
-    <div class="prow-h" aria-hidden="true"><span>Page</span><span>Targets</span><span>Type</span><span>Status</span></div>
+    <div class="prow-h" aria-hidden="true"><span>Page</span><span>Targets</span><span>Type</span><span>Status</span><span></span></div>
     ${pages.map(row).join("")}
   </section>`;
   return `<div class="plan">${head}${yesHtml}${treeHtml}${tableHtml}</div>`;
 }
 
 export const PLAN_CSS = `
-.plan{display:grid;gap:18px}
-.plan-prog{display:grid;gap:8px;margin-top:14px}
-.plan-n{color:var(--mute);font-size:13.5px}.plan-n .n{font:700 34px/1 var(--display);letter-spacing:-.02em;color:var(--ink);margin-right:8px}
-.pbar{height:10px;border-radius:5px;background:var(--line2);overflow:hidden}.pbar i{display:block;height:100%;background:var(--pass)}
-.plan-counts{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13.5px}
+.plan{display:grid;gap:24px}
+.plan-sum h2{font-size:22px}
+.plan-prog{display:grid;gap:8px;margin-top:16px;max-width:640px}
+.plan-n{color:var(--ink-2);font-size:14px}.plan-n .n{font:750 32px/1 var(--display);letter-spacing:-.02em;color:var(--ink);margin-right:8px}
+.pbar{height:10px;border-radius:5px;background:var(--sunk);overflow:hidden}.pbar i{display:block;height:100%;border-radius:5px;background:var(--c5)}
+.plan-counts{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px}
 .plan-counts li{display:inline-flex;align-items:center;gap:6px}.plan-counts b{font:600 13px var(--mono);color:var(--ink)}
-.plan-summary{margin-top:14px;color:var(--ink2);max-width:78ch}
-.plan-fixes{margin-top:10px;color:var(--ink2);font-size:14px}
-.pchip{display:inline-block;font:600 12px/1.6 var(--sans);padding:0 9px;border-radius:999px;border:1px solid transparent;white-space:nowrap}
-.pchip.s-exists{color:var(--mute);border-color:var(--line2)}
-.pchip.s-to-build{color:var(--blue);background:var(--blue-soft)}
-.pchip.s-built{color:var(--b5-ink);background:var(--ok-soft)}
-.pchip.s-to-create{color:var(--ink2);border-color:var(--ink2)}
+.plan-summary{margin-top:16px;color:var(--ink-2);max-width:78ch}
+.plan-fixes{margin-top:12px;color:var(--ink-2);font-size:14px}
+.pchip{display:inline-flex;align-items:center;gap:6px;font:600 12px/1 var(--sans);padding:5px 9px 5px 8px;border-radius:999px;white-space:nowrap;background:var(--pw);color:var(--pt)}
+.pchip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--pt)}
+.pchip.s-exists{--pw:var(--w5);--pt:var(--t5)}
+.pchip.s-built{--pw:color-mix(in srgb,var(--link) 12%,transparent);--pt:var(--link)}
+.pchip.s-to-create{--pw:var(--w3);--pt:var(--t3)}
+.pchip.s-to-build{--pw:var(--sunk);--pt:var(--ink-2)}
+.plan .own{background:none;border:1px solid var(--line-2);color:var(--ink);padding:4px 9px}
 .plan-yes ol{margin:12px 0 0;padding-left:22px;display:grid;gap:8px}
 .plan-declined{margin-top:12px;font-size:14px}
-.plan-tree ul{list-style:none;margin:0;padding-left:20px;border-left:1px solid var(--line)}
-.plan-tree h2+ul{padding-left:0;border-left:0;margin-top:10px}
-.plan-tree li{padding:4px 0}.plan-tree li>ul{margin-top:4px}
+.plan-tree ul{list-style:none;margin:0 0 0 9px;padding-left:22px;border-left:1px dashed var(--line-2)}
+.plan-tree h2+ul{padding-left:0;margin-left:0;border-left:0;margin-top:12px}
+.plan-tree li{padding:5px 0}.plan-tree li>ul{margin-top:4px}
 .plan-tree code,.pu code,.psamples code{font:500 13px var(--mono);overflow-wrap:anywhere}
-.pcount{font:500 12px var(--mono);color:var(--mute)}
-.plan-pages .ph{flex-wrap:wrap;gap:10px}
-.prow-h,.prow>summary{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,2fr) minmax(0,1.3fr) minmax(150px,auto);gap:12px;align-items:center}
-.prow-h span:last-child{text-align:right}
-.prow-h{margin-top:12px;padding:8px 12px;font-size:12px;font-weight:600;color:var(--mute);border-bottom:1px solid var(--line)}
-.prow{border-bottom:1px solid var(--line)}.prow[hidden]{display:none}
-.prow>summary{padding:12px;cursor:pointer;list-style:none;border-radius:6px}
+.pcount{font:500 12px var(--mono);color:var(--ink-3)}
+.plan-pages .ph{flex-wrap:wrap;gap:12px}
+.plan-pages .ph h2{font-size:22px}
+.prow-h,.prow>summary{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.5fr) minmax(0,1fr) minmax(170px,auto) 18px;gap:16px;align-items:center}
+.pchev{width:18px;height:18px;fill:none;stroke:var(--ink-3);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s ease}
+.prow[open] .pchev{transform:rotate(180deg)}
+.prow>summary:hover .pchev{stroke:var(--ink)}
+.prow-h span:nth-child(4){text-align:right}
+.prow-h{margin-top:16px;padding:12px 8px;font:600 12px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.prow{border-top:1px solid var(--line)}.prow[hidden]{display:none}
+.prow>summary{padding:14px 8px;margin:0 -8px;cursor:pointer;list-style:none;border-radius:10px;font-size:14px;transition:background-color .15s ease}
 .prow>summary::-webkit-details-marker{display:none}
-.prow>summary:hover{background:var(--bg)}
-.prow>summary:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
-.pu{min-width:0}.pt{min-width:0;color:var(--ink2);font-size:14px;overflow-wrap:anywhere}.ptype{color:var(--mute);font-size:13.5px}
+.prow>summary:hover{background:var(--sunk)}
+.prow>summary:focus-visible{outline:2px solid var(--link);outline-offset:-2px}
+.pu{min-width:0}.pt{min-width:0;color:var(--ink-2);overflow-wrap:anywhere}.ptype{color:var(--ink-3)}
 .pst{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-.pd{display:grid;grid-template-columns:150px minmax(0,1fr);gap:6px 16px;margin:0;padding:4px 12px 16px;font-size:14px}
-.pd dt{color:var(--mute);font-weight:600;font-size:12.5px;padding-top:2px}.pd dd{margin:0;overflow-wrap:anywhere}
+.pd{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 16px;margin:0;padding:4px 8px 20px;font-size:14px;max-width:860px}
+.pd dt{color:var(--ink-3);font-weight:600;font-size:13px;padding-top:2px}.pd dd{margin:0;overflow-wrap:anywhere}
 .psamples{list-style:none;margin:0;padding:0;display:grid;gap:4px}
-@media (max-width:560px){.prow-h{display:none}.prow>summary{grid-template-columns:minmax(0,1fr);gap:4px}.pst{justify-content:flex-start}.pd{grid-template-columns:minmax(0,1fr);gap:2px}.pd dt{margin-top:8px}}
+@media (max-width:640px){.prow-h{display:none}.prow>summary{grid-template-columns:minmax(0,1fr) 18px;gap:6px 12px}.prow>summary>:not(.pchev){grid-column:1}.pchev{grid-column:2;grid-row:1}.pst{justify-content:flex-start}.pd{grid-template-columns:minmax(0,1fr);gap:2px}.pd dt{margin-top:8px}}
 `;
 
 // The audit findings setup fixes in code after approval (plan.alsoFixes), as one sentence.

@@ -509,7 +509,7 @@ test("the report shows the site's clicks around each update as timing, with what
     assert.ok(r.md.includes(want), want);
   assert.ok(r.html.includes("boiler &lt;b&gt;repair&lt;/b&gt;") && !r.html.includes("<b>repair</b>"), "escaped");
   const plain = await render({ from: "2026-03-01", to: "2026-11-19", updates: [] }),
-    score = h => h.match(/<span class="n">(\d+)<\/span>/)[1];
+    score = h => h.match(/<text class="num"[^>]*>(\d+)<\/text>/)[1];
   assert.equal(score(r.html), score(plain.html), "the score doesn't change");
   assert.doesNotMatch(plain.md, /Google updates and your clicks/);
 });

@@ -272,7 +272,7 @@ const signals = () =>
     evidence: MISSING.includes(s.id) ? null : "on /",
   }));
 const scores = ({ html, md }) => ({
-  overall: [md.match(/SEO health score: (\d+)\/100/)[1], html.match(/<span class="n">(\d+)<\/span>/)[1]],
+  overall: [md.match(/SEO health score: (\d+)\/100/)[1], html.match(/<text class="num"[^>]*>(\d+)<\/text>/)[1]],
   areas: md.split("\n").filter(l => /^\| [^|]+ \| \d+ \| \d+ \|/.test(l)),
   areaChips: [...html.matchAll(/class="ascore">(\d+)\/100/g)].map(m => m[1]),
 });
@@ -287,26 +287,26 @@ test("missing signals never change the overall score", async () => {
     /Score views/,
     "no trust data, no views panel: older audits render as before",
   );
-  for (const out of [visible(withTrust.html), withTrust.md]) {
-    assert.match(out, /73\/100/);
-    assert.match(out, /8 of 11 signals found · missing: author pages, sources cited, customer reviews/);
-  }
+  for (const out of [visible(withTrust.html), withTrust.md]) assert.match(out, /73\/100/);
+  // The page's Trust signals tile, and the Markdown's Score views line.
+  assert.match(visible(withTrust.html), /8 of 11 found · missing author pages, sources cited, customer reviews/);
+  assert.match(withTrust.md, /8 of 11 signals found · missing: author pages, sources cited, customer reviews/);
   // The findings end where the decisions and the data by topic begin.
   assert.ok(
     !JSON.stringify(
       withTrust.md
         .split("## Findings\n")[1]
-        .split(/\n## (?:Decisions needed|What was changed|Search & AI|Speed|Links|Site & content)\n/)[0],
+        .split(/\n## (?:Decisions|Fixed|Search & AI|Speed|Links|Site & content)\n/)[0],
     ).includes("Author pages"),
     "missing signals aren't findings",
   );
 });
 
-test("the trust view says it's SEO Supervisor's own check", async () => {
+test("the trust view says it's SEO Supervisor's own check, and the page lists what to add", async () => {
   const list = signals(),
     { html, md } = await render({ ...JSON.parse(readFileSync(SAMPLE, "utf8")), trustSignals: list });
   const shown = visible(html);
-  for (const out of [shown, md]) assert.match(out, /SEO Supervisor's own check, not a Google score/);
+  assert.match(md, /SEO Supervisor's own check, not a Google score/);
   for (const s of list.filter(s => !s.found)) {
     assert.ok(s.add, `${s.id} says what to add`);
     assert.ok(

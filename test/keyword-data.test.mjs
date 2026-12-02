@@ -557,9 +557,9 @@ const KD = {
 test("the report shows keyword data, the competitor's keywords and the volume beside each keyword idea", async () => {
   const before = await render({ keywordIdeas: IDEAS });
   assert.match(before.html, /There are no search volumes/);
-  assert.doesNotMatch(before.html, /<summary>Keyword data<\/summary>/);
+  assert.doesNotMatch(before.html, /<summary><span>Keyword data<\/span>/);
   const { html, md } = await render({ keywordIdeas: IDEAS, keywordData: KD });
-  assert.match(html, /<summary>Keyword data<\/summary>/);
+  assert.match(html, /<summary><span>Keyword data<\/span>/);
   assert.match(html, /From your DataForSEO account, for United States, in en/);
   for (const t of [
     "Searches a month",
@@ -627,5 +627,5 @@ test("the report reads keyword-data.json next to the audit, for the same site on
   const { html } = await render({}, { "keyword-data.json": KD });
   assert.match(html, /From keyword data \(keyword-data\.json, /);
   const other = await render({}, { "keyword-data.json": { ...KD, site: "https://other.example/" } });
-  assert.doesNotMatch(other.html, /<summary>Keyword data<\/summary>/);
+  assert.doesNotMatch(other.html, /<summary><span>Keyword data<\/span>/);
 });

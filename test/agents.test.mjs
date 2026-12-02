@@ -171,7 +171,7 @@ test("WebMCP tools, a UCP profile and agent files are listed, with no finding an
 
   const withInfo = await render(r),
     without = await render({ ...r, agents: undefined });
-  const det = withInfo.html.match(/\n {4}<details class="how agents">[\s\S]*?<\/details>/)?.[0];
+  const det = withInfo.html.match(/\n {4}<details class="fold how agents">[\s\S]*?<\/details>/)?.[0];
   const tabOf = (h, id) =>
     h.slice(h.indexOf(`id="p-${id}"`), h.indexOf('<section class="tp"', h.indexOf(`id="p-${id}"`)));
   assert.ok(det && tabOf(withInfo.html, "search-ai").includes(det), "an AI agents panel on the Search & AI tab");

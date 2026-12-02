@@ -71,7 +71,7 @@ const render = async diff => {
 
 test("the report shows a Since last audit tab with the regression count", async () => {
   const { html, md } = await render({ since: "2026-10-01T09:00:00.000Z", ...diffCrawls(read(OLD), read(NEW)) });
-  assert.match(html, /id="t-diff"[^>]*>Since last audit<span class="cnt">9<\/span>/);
+  assert.match(html, /id="t-diff"[^>]*>Since last audit<span class="cnt[^"]*">9<\/span>/);
   assert.match(html, /Now noindex/);
   for (const label of [
     "Description changed",

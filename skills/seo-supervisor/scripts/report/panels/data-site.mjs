@@ -4,7 +4,11 @@
 import { num, obj, plural, isText, notePath } from "../format.mjs";
 import { fromLine } from "../sources.mjs";
 
-export function schemaInventoryPanel({ raw }) {
+/**
+ * The crawled pages with structured data, the count of each type and of each set of types, most first; null when none.
+ * @param {any} raw
+ */
+export function schemaTypes(raw) {
   const list = x => (Array.isArray(x) ? x.filter(isText) : []);
   const pages = (Array.isArray(raw.pages) ? raw.pages : []).filter(p => obj(p) && isText(p.url));
   const typed = pages
@@ -18,15 +22,26 @@ export function schemaInventoryPanel({ raw }) {
     const k = p.types.join(", ");
     (bySet.get(k) || bySet.set(k, []).get(k)).push(p.path);
   }
-  const types = [...byType].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
-    sets = [...bySet].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  return {
+    pages: pages.length,
+    typed,
+    types: [...byType].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
+    sets: [...bySet].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])),
+  };
+}
+
+export function schemaInventoryPanel({ raw }) {
+  const s = schemaTypes(raw);
+  if (!s) return null;
+  const { typed, types, sets } = s;
   return {
     tab: "site-content",
     cls: "schemainventory",
     title: "Structured data on each page",
+    count: plural(sets.length, "kind"),
     blocks: [
       {
-        p: `${fromLine(raw, "pages")} ${plural(typed.length, "page")} of ${num(pages.length)} crawled ${typed.length === 1 ? "has" : "have"} structured data. By type: ${types
+        p: `${fromLine(raw, "pages")} ${plural(typed.length, "page")} of ${num(s.pages)} crawled ${typed.length === 1 ? "has" : "have"} structured data. By type: ${types
           .slice(0, 20)
           .map(([t, n]) => `${t} ${num(n)}`)
           .join(

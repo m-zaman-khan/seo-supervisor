@@ -422,7 +422,7 @@ test("the report lists pages with one incoming link, escaped, and the score does
   const on = await renderReport({ ...base, linkedOnce: { count: 25, pages } }),
     off = await renderReport(base);
   const panel = s =>
-    s.match(/\n {4}<details class="how linkedonce">[\s\S]*?<\/details>/)?.[0] ?? assert.fail("no panel");
+    s.match(/\n {4}<details class="fold how linkedonce">[\s\S]*?<\/details>/)?.[0] ?? assert.fail("no panel");
   const tabOf = (h, id) =>
     h.slice(h.indexOf(`id="p-${id}"`), h.indexOf('<section class="tp"', h.indexOf(`id="p-${id}"`)));
   assert.ok(tabOf(on.html, "links").includes(panel(on.html)), "on the Links tab");

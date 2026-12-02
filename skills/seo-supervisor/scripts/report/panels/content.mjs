@@ -27,6 +27,7 @@ export function contentPanels({ raw, mdFile }) {
     writingNotes.length && {
       cls: "writing",
       title: "Writing notes",
+      count: plural(writingNotes.length, "page"),
       blocks: [
         { p: WRITING_INTRO },
         { rows: writingNotes.map(n => [{ code: notePath(n.url) }, noteText(n)]), cap: 10 },
@@ -111,6 +112,12 @@ export function contentPanels({ raw, mdFile }) {
     (tdShare || kwCounts.length) && {
       cls: "content",
       title: "Descriptions and keyword use",
+      count: kwCounts.length
+        ? plural(
+            kwCounts.reduce((n, [, c]) => n + c, 0),
+            "page",
+          )
+        : plural(tdShare.pages, "description"),
       blocks: [
         { p: CONTENT_INTRO },
         tdShare && { p: tdText() },
@@ -141,6 +148,9 @@ export function contentPanels({ raw, mdFile }) {
     (appLinks.length || pdfLinks.length) && {
       cls: "hygiene",
       title: "App links and PDFs",
+      count: [appLinks.length && plural(appLinks.length, "app"), pdfLinks.length && plural(pdfLinks.length, "PDF")]
+        .filter(Boolean)
+        .join(" · "),
       blocks: [
         appLinks.length && { p: APP_INTRO },
         { rows: appLinks.map(a => [a.platform, [{ code: a.file }, " ", appTail(a)], ": "]) },
@@ -183,6 +193,7 @@ export function contentPanels({ raw, mdFile }) {
     audiences.length && {
       cls: "audience",
       title: "Audience check",
+      count: plural(audiences.length, "audience"),
       blocks: [
         { p: AUDIENCE_INTRO },
         ...audiences.flatMap(a => [

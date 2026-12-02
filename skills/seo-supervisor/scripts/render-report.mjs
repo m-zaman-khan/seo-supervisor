@@ -10,7 +10,7 @@ import { CHECKS } from "./crawl/catalog.mjs";
 import { isMain } from "./lib/is-main.mjs";
 import { Fail, annotation, runMain } from "./lib/cli.mjs";
 import { parseArgs } from "./lib/args.mjs";
-import { SEV_LABEL, esc, link, mdLink, noteMd } from "./report/format.mjs";
+import { SEV_LABEL, esc, link, mdLink, noteMd, plural } from "./report/format.mjs";
 import { buildModel, isRuleId } from "./report/model.mjs";
 import { loadSources } from "./report/sources.mjs";
 import { overviewLines } from "./report/overview-lines.mjs";
@@ -21,7 +21,7 @@ import { sitePanels } from "./report/panels/site.mjs";
 import { linkPanels } from "./report/panels/links.mjs";
 import { aiPanels } from "./report/panels/ai.mjs";
 import { contentPanels } from "./report/panels/content.mjs";
-import { speedPanels } from "./report/panels/speed-media.mjs";
+import { speedPanels, vitalsHtml } from "./report/panels/speed-media.mjs";
 import { localPanels } from "./report/panels/local.mjs";
 import { connectionPanels } from "./report/panels/connections.mjs";
 import {
@@ -41,7 +41,11 @@ import { schemaInventoryPanel } from "./report/panels/data-site.mjs";
 import { overviewHtml } from "./report/overview.mjs";
 import { pageHtml } from "./report/page.mjs";
 import { markdown } from "./report/markdown.mjs";
-import { byTab, deeper } from "./report/panel.mjs";
+import { byTab, cardParts, deeper, panelHtml, panelMd, topicHtml } from "./report/panel.mjs";
+import { glanceHtml } from "./report/glance.mjs";
+import { searchGlance } from "./report/glance-search.mjs";
+import { siteGlance } from "./report/glance-site.mjs";
+import { speedGlance, linksGlance } from "./report/glance-more.mjs";
 
 /**
  * Builds the report as text and writes nothing.
@@ -66,7 +70,8 @@ export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
     googleUpdatesText,
     desktopSpeedText,
   } = overviewLines(m);
-  const { linked, links, moreLinks, outLinks, linkIdeas, queryGaps, linkedOnce, linkStrength } = linkPanels(m);
+  const { linked, links, moreLinks, outLinks, linkIdeas, queryGaps, linkedOnce, linkStrength, strength } =
+    linkPanels(m);
   const {
     trafficFor,
     trafficOf,
@@ -79,6 +84,7 @@ export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
   } = searchTraffic(m, { linked });
   const {
     diff,
+    diffIntro,
     diffHtml,
     posts,
     timeline,
@@ -94,7 +100,8 @@ export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
     { trafficHtml, clarityHtml },
   );
   const {
-    viewsHtml,
+    views: viewsOf,
+    trustAdd,
     viewsMd,
     hstsPreload,
     crawlCoverage,
@@ -107,28 +114,65 @@ export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
   const { agents, aiCrawlers, aiAnswers } = aiPanels(m);
   const { writing, productData, descriptions, appsPdfs, audience } = contentPanels(m);
   const { images, lighthouseDetail, speedDetails, a11y } = speedPanels(m);
-  const { local, geoGridHtml, geoGridMd } = localPanels(m);
+  const { local, geoGridCard, geoGridMd } = localPanels(m);
   const { connections, changeCheck, newSearches, lostSearches, bingView, engineGaps, analyticsGaps } =
     connectionPanels(m);
 
-  // The one-line summaries, each topic's as one panel of quiet lines at the top of its tab.
-  const lines = (title, list) => () => {
-    const l = list().filter(Boolean);
-    return l.length && { title, blocks: l.map(quiet => ({ quiet })) };
-  };
-  const searchGlance = lines("Search at a glance", () => [
-    ...searchLines(),
-    positionsText(),
-    ...analyticsSplitLines(),
-    googleUpdatesText() && { html: googleUpdatesText(true), md: googleUpdatesText() },
-  ]);
-  const speedGlance = lines("Speed at a glance", () => [
-    speedText(),
-    desktopSpeedText(),
-    labSpeedText(),
-    lcpText(),
-    lighthouseText(),
-  ]);
+  // The one-line summaries, each topic's as one panel of quiet lines (a closed row on the page). A "Label: value" line
+  // reads as a labelled row on the page; the Markdown keeps the line as it is. count: the row's chip, from the lines.
+  const lines =
+    (title, list, count = l => "") =>
+    () => {
+      const l = list().filter(Boolean);
+      const kv = x => (typeof x === "string" ? /^([^\n]{2,60}?): (.+)$/s.exec(x) : null);
+      const blocks = [];
+      for (const x of l) {
+        const m = kv(x);
+        if (!m || /https?:/.test(m[1])) {
+          blocks.push({ quiet: x });
+          continue;
+        }
+        const row = `<li class="kv"><b>${esc(m[1])}</b><span>${esc(m[2])}</span></li>`;
+        const last = blocks.at(-1);
+        if (last?.rows) {
+          last.rows.push(row);
+          last.md.push(noteMd(x), "");
+        } else blocks.push({ rows: [row], md: [noteMd(x), ""] });
+      }
+      return (
+        l.length && {
+          title,
+          count: count(l),
+          blocks: blocks.map(b => (b.rows ? { html: `<ul class="lim">${b.rows.join("")}</ul>`, md: b.md } : b)),
+        }
+      );
+    };
+  // The sources the search lines come from, for the row's chip.
+  const SOURCES = [
+    ["Bing", "Bing"],
+    ["Google Analytics", "Analytics"],
+    ["Matomo", "Matomo"],
+    ["PostHog", "PostHog"],
+    ["Microsoft Clarity", "Clarity"],
+  ];
+  const searchLinesPanel = lines(
+    "Search at a glance",
+    () => [
+      ...searchLines(),
+      positionsText(),
+      ...analyticsSplitLines(),
+      googleUpdatesText() && { html: googleUpdatesText(true), md: googleUpdatesText() },
+    ],
+    l =>
+      SOURCES.filter(([s]) => l.some(x => typeof x === "string" && x.startsWith(s)))
+        .map(([, name]) => name)
+        .join(", "),
+  );
+  const speedLinesPanel = lines(
+    "Speed at a glance",
+    () => [speedText(), desktopSpeedText(), labSpeedText(), lcpText(), lighthouseText()],
+    l => String(l.length),
+  );
   // Ahrefs' licence requires its credit beside a Domain Rating.
   const credit = ahrefsCredit();
   const authority = lines("Authority", () => [
@@ -141,26 +185,23 @@ export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
   // the Markdown.
   const ESTIMATES = "Estimates, not part of the score";
   /** @type {[() => string, () => string[]]} */
+  // On the page the views are the Site & content tiles, and the trust suggestions are a row of their own.
   const views = [
-    () =>
-      viewsHtml().replace(
-        '<span class="sub">The audit read another way</span>',
-        `<span class="sub">${ESTIMATES}</span>`,
-      ),
+    () => "",
     () => {
       const v = viewsMd();
       return v.length ? ["### Score views", "", `${ESTIMATES}.`, "", ...v.slice(2)] : [];
     },
   ];
   /** @type {[() => string, () => string[]]} */
-  const grid = [geoGridHtml, () => deeper(geoGridMd(), 1)];
+  const grid = [() => "", () => deeper(geoGridMd(), 1)];
 
   // [tab, card, panel] rows. Panels that share a card render as one box. "since", "limits" and "findings" add to
   // those existing tabs.
   const [S, SP, L, SC] = ["search-ai", "speed", "links", "site-content"];
   const SPEED = m.lighthouse.length ? "Speed and Lighthouse" : "Speed"; // the card names Lighthouse only when it ran
   const tabs = byTab([
-    [S, "Search traffic", searchGlance],
+    [S, "Search traffic", searchLinesPanel],
     [S, "Search traffic", () => dropStartPanel(m)],
     [S, "Search traffic", () => changeByPanel(m)],
     [S, "Search traffic", () => updateImpactPanel(m)],
@@ -183,14 +224,15 @@ export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
     [S, "AI crawlers, agents and answers", agents],
     [S, "AI crawlers, agents and answers", () => logsPanel(m)],
     [S, "AI crawlers, agents and answers", aiAnswers],
-    [SP, SPEED, speedGlance],
+    [SP, null, [() => vitalsHtml(m.raw), () => []]],
+    [SP, SPEED, speedLinesPanel],
     [SP, SPEED, lighthouseDetail],
     [SP, SPEED, speedDetails],
     [SP, SPEED, images],
     [L, "Internal links", linkStrength],
     [L, "Internal links", linkedOnce],
     [L, "Internal links", linkIdeas],
-    [L, "Links from other sites", authority],
+    [L, "Links from other sites", [() => "", () => panelMd(authority(), "###")]], // a chart card on the page
     [L, "Links from other sites", links],
     [L, "Links from other sites", moreLinks],
     [L, "Links to other sites", outLinks],
@@ -202,6 +244,7 @@ export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
     [SC, "Content and writing", descriptions],
     [SC, "Content and writing", audience],
     [SC, "Content and writing", productData],
+    [SC, "Content and writing", [() => panelHtml(trustAdd(), true), () => []]],
     [SC, "Content and writing", pageScores],
     [SC, "Site hygiene", crawlCoverage],
     [SC, "Site hygiene", browser],
@@ -213,6 +256,23 @@ export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
     ["limits", "Check settings", checkSettingsPanel],
     ["findings", "Checking a fix yourself", recheckNote],
   ]);
+  // Each topic tab: its tiles and charts, then its rows. On Site & content the local business comes first and the schema
+  // inventory joins the content rows.
+  const GLANCE = {
+    [S]: () => searchGlance(m, cardParts(tabs[S])),
+    [SP]: () => speedGlance(m),
+    [L]: () => linksGlance(m, { strength, credit }, cardParts(tabs[L])),
+    [SC]: () => siteGlance(m, { views: viewsOf(), grid: geoGridCard() }, cardParts(tabs[SC])),
+  };
+  const TOPIC = {
+    [S]: { more: { "Search traffic": "More search numbers" } },
+    [SP]: { more: { [SPEED]: "All speed numbers" } },
+    [SC]: {
+      order: ["Local business", "Content and writing", "Site hygiene"],
+      alias: { "Structured data": "Content and writing" },
+    },
+  };
+  const topicTab = id => topicHtml(tabs[id], GLANCE[id] ? glanceHtml(GLANCE[id]()) : "", TOPIC[id]);
   // The topic tabs that have something to show, in this order.
   const topics = /** @type {[string, string][]} */ ([
     [S, "Search & AI"],
@@ -224,6 +284,7 @@ export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
   const html = pageHtml(m, {
     plan,
     diff,
+    diffIntro,
     diffHtml,
     trafficFor,
     findingsHtml,
@@ -234,6 +295,7 @@ export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
     limitsHtml,
     topics,
     tabs,
+    topicTab,
     overviewHtml: () => overviewHtml(m),
   });
   const md = mdFile
@@ -262,6 +324,9 @@ export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
     unlock &&
       `Fixing the ${openBlockers.length === 1 ? "blocker" : `${openBlockers.length} blockers`} raises it to ${unlock.value}/100 (${bandOf(unlock.value, unlock.highs)[1]}).`,
     `Open: ${open.length} (${SEV.map(s => `${countSev(s)} ${SEV_LABEL[s].toLowerCase()}`).join(", ")}) · fixed: ${fixed.length}${overall ? ` · rules passing: ${overall.passing} of ${overall.rules}` : ""}`,
+    diff &&
+      [diff.regressions, diff.improvements].some(l => Array.isArray(l) && l.length) &&
+      `Since last audit: ${plural(Array.isArray(diff.regressions) ? diff.regressions.length : 0, "regression")}, ${plural(Array.isArray(diff.improvements) ? diff.improvements.length : 0, "improvement")}.`,
     settingRows().length &&
       `Check settings (settings.json): ${settingsSummary()}. The score leaves turned-off checks out.`,
     ...checkSettings.warnings.map(w => `Settings warning: ${w}`),

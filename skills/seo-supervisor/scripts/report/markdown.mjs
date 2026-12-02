@@ -120,7 +120,7 @@ export function markdown(
       "",
       ...yours.map(item),
       "",
-      `All ${allYours.length} are under Decisions needed, below.`,
+      `All ${allYours.length} are under Decisions, below.`,
       "",
     );
   if (areas.length) {
@@ -131,7 +131,7 @@ export function markdown(
       );
     L.push("");
   }
-  if (overall) L.push(`${scopeText(m)} Limits of this audit, below.`, "");
+  if (overall) L.push(`${scopeText(m)} Limits, below.`, "");
   L.push(
     `Open: ${open.length} (${SEV.map(s => `${countSev(s)} ${SEV_LABEL[s].toLowerCase()}`).join(", ")}) · Fixed: ${fixed.length} · Rules passing: ${overall ? `${overall.passing} of ${overall.rules}` : "n/a"}`,
     "",
@@ -191,7 +191,7 @@ export function markdown(
   }
   L.push(...panels("findings"));
   if (decisions.length || tasks.length) {
-    L.push("## Decisions needed", "");
+    L.push("## Decisions", "");
     for (const d of decisions) {
       L.push(`### ${d.id ? `${noteMd(d.id)}: ` : ""}${mdSafe(d.question)}`, "");
       if (d.context) L.push(mdSafe(d.context), "");
@@ -228,7 +228,7 @@ export function markdown(
   }
   L.push(...panels("since"));
   if (fixed.length) {
-    L.push("## What was changed", "");
+    L.push("## Fixed", "");
     for (const f of fixed)
       L.push(
         `- **${noteMd(f.id)}** ${mdSafe(f.title)}${f.fixed?.summary ? `: ${mdSafe(f.fixed.summary)}` : ""}${(f.fixed?.files || []).length ? ` (${files(f.fixed.files)})` : ""}${verifiedOf(f.fixed) ? `. Verified: ${mdSafe(verifiedOf(f.fixed))}` : ""}`,
@@ -236,13 +236,13 @@ export function markdown(
     L.push("");
   }
   if (m.passing.length) {
-    L.push("## Passed checks", "");
+    L.push("## Passing", "");
     for (const p of m.passing)
       L.push(`- **${noteMd(p.rule)}** ${mdSafe(p.title)}${p.detail ? ` (${mdSafe(p.detail)})` : ""}`);
     L.push("");
   }
   if (notChecked.length || notes.length || notShown.length || tabs.limits) {
-    L.push("## Limits of this audit", "");
+    L.push("## Limits", "");
     for (const n of notChecked) L.push(`- **${noteMd(n.area || n.rule)}:** ${mdSafe(n.reason || "")}`);
     for (const n of notes) L.push(`- ${mdSafe(n)}`);
     L.push("");

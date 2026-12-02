@@ -1,6 +1,6 @@
 // @ts-check
 // The Since last audit tab and the parts the Markdown reuses, plus the Search Central posts and the audit timeline.
-import { esc, fmtDate, link, noteCode, noteMd, num, obj, isCount, isText } from "./format.mjs";
+import { ICON, esc, fmtDate, link, noteCode, noteMd, num, obj, isCount, isText } from "./format.mjs";
 
 export function diffParts({ raw, findings }, { googleUpdatesText }) {
   // links-import.mjs computes links-dropped, as only it has both audits' links.json summaries.
@@ -133,7 +133,7 @@ export function diffParts({ raw, findings }, { googleUpdatesText }) {
       ["Regressions", d.regressions],
       ["Improvements", d.improvements],
       ["Other changes", d.changed],
-    ].filter(([, list]) => (list || []).length);
+    ].filter(([, list]) => Array.isArray(list) && list.length);
   const diffText = c =>
     `${DIFF_KIND[c.kind]?.[0] || c.kind}${c.source ? ` (${c.source})` : ""}: ${c.detail ?? `${c.before ?? "none"} → ${c.after ?? "none"}`}`;
   // The finding on the same page and rule, if any.
@@ -235,14 +235,15 @@ export function diffParts({ raw, findings }, { googleUpdatesText }) {
           "",
         ]
       : [];
-  const diffHtml = () => `<div class="limits">
-  ${burstHtml()}<p class="quiet">Compared with the crawl of ${esc(fmtDate(diff.since))}. Pages are matched by path.${unknownLines(
-    diff,
-  )
-    .map(t => ` ${t}`)
-    .join(
-      "",
-    )}</p>${googleUpdatesText() ? `\n  <p class="quiet">${googleUpdatesText(true)}</p>` : ""}${googlePostsText() ? `\n  <p class="quiet">${googlePostsText(true)}</p>` : ""}${linksDroppedHtml()}
+  // The top of the tab, above the tiles: a burst of new pages first, then what this audit is compared with.
+  const diffIntro = () =>
+    `${burstHtml()}<p class="info">${ICON.info}Compared with the crawl of ${esc(fmtDate(diff.since))}. Pages are matched by path.${unknownLines(
+      diff,
+    )
+      .map(t => ` ${t}`)
+      .join("")}</p>`;
+  const diffHtml =
+    () => `<div class="limits">${googleUpdatesText() ? `\n  <p class="quiet">${googleUpdatesText(true)}</p>` : ""}${googlePostsText() ? `\n  <p class="quiet">${googlePostsText(true)}</p>` : ""}${linksDroppedHtml()}
   ${diffSections(diff)
     .map(
       ([h, list]) =>
@@ -269,6 +270,7 @@ export function diffParts({ raw, findings }, { googleUpdatesText }) {
 </div>`;
   return {
     diff,
+    diffIntro,
     diffHtml,
     posts,
     timeline,

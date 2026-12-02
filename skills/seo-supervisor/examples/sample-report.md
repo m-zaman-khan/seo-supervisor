@@ -25,7 +25,7 @@ Your call, your accounts or your go-ahead: the agent won't change these without 
 - **F-008** · Decision · robots.txt blocks OAI-SearchBot and PerplexityBot
 - Decision · Launch the 36 DNS tools now or after rewriting?
 
-All 3 are under Decisions needed, below.
+All 3 are under Decisions, below.
 
 ## Area scores
 
@@ -44,7 +44,7 @@ All 3 are under Decisions needed, below.
 | Structured data | 100 | 0 | All checks pass |
 | URLs & canonicals | 100 | 0 | All checks pass |
 
-Checked 214 pages against 21 rules · 3 checks couldn't run: see Limits of this audit, below.
+Checked 214 pages against 21 rules · 3 checks couldn't run: see Limits, below.
 
 Open: 7 (2 blocker, 1 high, 1 decision, 2 medium, 1 low) · Fixed: 2 · Rules passing: 14 of 21
 
@@ -245,7 +245,7 @@ Search Console: 960 clicks · 31,200 impressions (last 3 months) on `/tools/ssl-
 
 51 more cases not listed.
 
-## Decisions needed
+## Decisions
 
 ### Launch the 36 DNS tools now or after rewriting?
 
@@ -288,6 +288,20 @@ Google Search, last 3 months. Google hides searches very few people make, so the
 | `/tools/ssl-checker/` | 960 | 31,200 |
 | `/tools/mx-lookup/` | 120 | 9,800 |
 
+### AI crawlers and agents
+
+Information only: none of this changes the score. The table shows whether robots.txt lets each AI crawler in, by its own group or, when it has none, by the User-agent: * group. Fetchers for a user get a page a person asked for, and some vendors say robots.txt may not apply to them.
+
+| Crawler | Vendor | Kind | robots.txt |
+| --- | --- | --- | --- |
+| GPTBot | OpenAI | Training | Blocked |
+| OAI-SearchBot | OpenAI | AI search | Blocked |
+| ClaudeBot | Anthropic | Training | Blocked |
+| PerplexityBot | Perplexity | AI search | Blocked |
+| CCBot | Common Crawl | Other | Blocked |
+
+Brave Search's crawler has no user agent of its own, so robots.txt can't name it, and it won't crawl a page Googlebot can't. Brave says robots.txt doesn't keep a page out of its results: a `noindex` robots meta tag does, once Brave fetches the page again, which search.brave.com/submit-url asks it to do.
+
 ## Speed
 
 Information only: nothing here changes the score.
@@ -328,12 +342,12 @@ Compared with the crawl of 3 Nov 2026.
 
 - `/tools/dmarc-checker/`
 
-## What was changed
+## Fixed
 
 - **F-004** The sitemap listed localhost URLs: sitemap.ts uses the same SITE\_URL constant as the metadata helper. (`src/app/sitemap.ts`). Verified: re-crawl 17 Nov: all 214 URLs on `https://security.example`
 - **F-003** 52 canonicals pointed at the staging host: metadataBase now reads SITE\_URL, which fails the build if missing; production env updated. (`src/lib/seo.ts`, `next.config.ts`). Verified: re-crawl 17 Nov: 0 canonicals on the wrong host
 
-## Passed checks
+## Passing
 
 - **REND-01** Content is in the server HTML, not only in JavaScript (src/app/tools/\[slug\]/page.tsx is a server component)
 - **REND-02** Collapsed content stays in the HTML (src/components/Accordion.tsx renders every answer into the HTML)
@@ -350,7 +364,7 @@ Compared with the crawl of 3 Nov 2026.
 - **MAP-02** The sitemap listed localhost URLs (fixed)
 - **URL-04** 52 canonicals pointed at the staging host (fixed)
 
-## Limits of this audit
+## Limits
 
 - **Core Web Vitals field data:** The new build isn't live yet, so it has no real-user data. The speed line on the Overview is the current live site's; Lighthouse lab scores for the new build are in notes.
 - **CDN/WAF behaviour toward search and AI crawlers:** Can't be seen from a local crawl; check after launch with URL Inspection.

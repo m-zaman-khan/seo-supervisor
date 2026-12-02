@@ -209,7 +209,7 @@ test("the report lists the new searches as information, escaped, and nothing whe
   );
   for (const s of [html, md]) assert.match(s, /no impressions in the period before/);
   const plain = await render({}),
-    score = h => h.match(/<span class="n">(\d+)<\/span>/)[1];
+    score = h => h.match(/<text class="num"[^>]*>(\d+)<\/text>/)[1];
   assert.equal(score(html), score(plain.html), "the score doesn't change");
   const none = await render({ newQueries: [] });
   assert.doesNotMatch(none.html + none.md, /New searches/);
@@ -231,7 +231,7 @@ test("the report lists the searches that stopped as information, escaped, and no
   assert.ok(md.includes("## Searches that stopped"), md);
   for (const s of [html, md]) assert.match(s, /no impressions this period/);
   const plain = await render({}),
-    score = h => h.match(/<span class="n">(\d+)<\/span>/)[1];
+    score = h => h.match(/<text class="num"[^>]*>(\d+)<\/text>/)[1];
   assert.equal(score(html), score(plain.html), "the score doesn't change");
   const none = await render({ lostQueries: [] });
   assert.doesNotMatch(none.html + none.md, /Searches that stopped/);
@@ -253,7 +253,7 @@ test("the report shows rich results by search appearance with their top pages, e
   assert.ok(html.includes("&lt;b&gt;odd&lt;/b&gt;") && !html.includes("<b>odd</b>"), "escaped");
   assert.doesNotMatch(md, /\| Video \|/, "numbers that aren't numbers are left out");
   const plain = await render({}),
-    score = h => h.match(/<span class="n">(\d+)<\/span>/)[1];
+    score = h => h.match(/<text class="num"[^>]*>(\d+)<\/text>/)[1];
   assert.equal(score(html), score(plain.html), "the score doesn't change");
   assert.doesNotMatch(plain.html + plain.md, /Rich results in Google Search/);
 });
@@ -274,7 +274,7 @@ test("the report lists the sitemap pages Google didn't show with their links in,
   assert.ok(html.includes("/a&lt;b&gt;/") && !html.includes("/a<b>/"), "escaped");
   for (const s of [html, md]) assert.match(s, /not pages to delete/);
   const plain = await render({}),
-    score = h => h.match(/<span class="n">(\d+)<\/span>/)[1];
+    score = h => h.match(/<text class="num"[^>]*>(\d+)<\/text>/)[1];
   assert.equal(score(html), score(plain.html), "the score doesn't change");
   assert.doesNotMatch((await render({ neverShown: { sitemapPages: 3, pages: [] } })).md, /didn't show/);
 });
@@ -306,7 +306,7 @@ test("the report says when the drop started and what happened within 3 days, as 
   assert.match(unchecked.md, /Nothing we know of happened within 3 days/);
   assert.match(unchecked.md, /weren't compared/);
   const plain = await render({}),
-    score = h => h.match(/<span class="n">(\d+)<\/span>/)[1];
+    score = h => h.match(/<text class="num"[^>]*>(\d+)<\/text>/)[1];
   assert.equal(score(html), score(plain.html), "the score doesn't change");
   assert.doesNotMatch(plain.md, /When the drop started/);
 });

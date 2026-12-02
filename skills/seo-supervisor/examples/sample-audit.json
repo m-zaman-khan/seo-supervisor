@@ -17,6 +17,12 @@
     "auditor": "seo-supervisor"
   },
   "summary": "Close to launch-ready: the tool pages are server-rendered and well structured, but two blockers remain. Shareable scan reports are indexable, and 36 DNS-lookup tool pages share most of their text. Two earlier fixes (canonicals and the sitemap host) are in and verified.",
+  "summaryParts": {
+    "wrong": "Two blockers: 1,240 scan-report pages are open to Google, and 36 DNS tool pages repeat the same text.",
+    "why": "Thousands of look-alike pages can make Google trust the whole site less, and the reports show other companies’ data.",
+    "next": "Let the agent hide the scan reports (F-001), then decide how to rewrite the DNS pages (F-002).",
+    "good": "pages load fast for real visitors, and the two earlier fixes are in and verified"
+  },
   "findings": [
     {
       "id": "F-001",
@@ -537,5 +543,37 @@
       "position": 14.2
     }
   },
-  "trafficPeriod": "Last 3 months"
+  "trafficPeriod": "Last 3 months",
+  "aiBots": [
+    {
+      "bot": "GPTBot",
+      "vendor": "OpenAI",
+      "kind": "training",
+      "robots": "blocked"
+    },
+    {
+      "bot": "OAI-SearchBot",
+      "vendor": "OpenAI",
+      "kind": "search",
+      "robots": "blocked"
+    },
+    {
+      "bot": "ClaudeBot",
+      "vendor": "Anthropic",
+      "kind": "training",
+      "robots": "blocked"
+    },
+    {
+      "bot": "PerplexityBot",
+      "vendor": "Perplexity",
+      "kind": "search",
+      "robots": "blocked"
+    },
+    {
+      "bot": "CCBot",
+      "vendor": "Common Crawl",
+      "kind": "other",
+      "robots": "blocked"
+    }
+  ]
 }

@@ -479,7 +479,7 @@ test("report: the HSTS preload line says what the header lacks and that preloadi
   assert.match(md, /hstspreload\.org says HSTS is recommended but preloading isn't/);
   assert.doesNotMatch(html, /not ready yet|still needs|is optional/);
   assert.doesNotMatch(readFileSync(join(dir, "plain.html"), "utf8"), /HSTS preload/);
-  const scoreOf = s => s.match(/<p class="big[^"]*"><span class="n">(\d+)/)[1];
+  const scoreOf = s => s.match(/<text class="num"[^>]*>(\d+)<\/text>/)[1];
   assert.equal(scoreOf(html), scoreOf(readFileSync(join(dir, "plain.html"), "utf8")), "the score doesn't move");
 });
 

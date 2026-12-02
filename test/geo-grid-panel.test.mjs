@@ -46,9 +46,9 @@ const GRID = {
 
 test("the geo-grid panel draws each keyword's grid with positions, the centre outlined, a legend, the label and the Google Maps credit", async () => {
   const before = await render({});
-  assert.doesNotMatch(before.html + before.md, /Local rank grid/);
+  assert.doesNotMatch(before.html + before.md, /Local rank grid|Where you show in Google Maps/);
   const { html, md } = await render({ geoGrid: GRID });
-  assert.match(html, /<summary>Local rank grid<\/summary>/);
+  assert.match(html, /<h3>Where you show in Google Maps<\/h3>/);
   assert.match(html, /an approximation of Google Maps results, not a copy/);
   assert.equal((html.match(/class="gg-grid"/g) || []).length, 2, "one grid per keyword");
   assert.equal((html.match(/<span class="gg-c /g) || []).length, 50, "5×5 squares per keyword");
@@ -78,8 +78,8 @@ test("the geo-grid panel shows the run's notes, which carry any third-party cred
   const credit = `Google's results include data from ${XSS} (https://example.org/). Show this credit next to "Google Maps" wherever the grid is shown.`;
   const { html, md } = await render({ geoGrid: { ...GRID, notes: [credit, 42, "Stopped after 30 of 50 searches."] } });
   const panel = html.slice(
-    html.indexOf('class="how geogrid"'),
-    html.indexOf("</details>", html.indexOf('class="how geogrid"')),
+    html.indexOf('<div class="geogrid">'),
+    html.indexOf("</article>", html.indexOf('<div class="geogrid">')),
   );
   assert.match(panel, /Google&#39;s results include data from &lt;img src=x onerror=alert\(1\)&gt;/);
   assert.match(panel, /Stopped after 30 of 50 searches\./);
@@ -95,7 +95,11 @@ test("the geo-grid panel shows nothing for data it can't trust", async () => {
     "nope",
   ]) {
     const { html, md } = await render({ geoGrid });
-    assert.doesNotMatch(html + md, /Local rank grid/, JSON.stringify(geoGrid).slice(0, 60));
+    assert.doesNotMatch(
+      html + md,
+      /Local rank grid|Where you show in Google Maps/,
+      JSON.stringify(geoGrid).slice(0, 60),
+    );
   }
   const odd = await render({
     geoGrid: {
@@ -115,10 +119,10 @@ test("the geo-grid panel shows nothing for data it can't trust", async () => {
     },
   });
   const holes = await render({ geoGrid: { ...GRID, keywords: [{ keyword: "plumber", cells: cells(5).slice(1) }] } });
-  assert.doesNotMatch(holes.html, /Local rank grid/, "a grid with a missing square isn't drawn");
+  assert.doesNotMatch(holes.html, /Where you show in Google Maps/, "a grid with a missing square isn't drawn");
   const panel = odd.html.slice(
-    odd.html.indexOf('class="how geogrid"'),
-    odd.html.indexOf("</details>", odd.html.indexOf('class="how geogrid"')),
+    odd.html.indexOf('<div class="geogrid">'),
+    odd.html.indexOf("</article>", odd.html.indexOf('<div class="geogrid">')),
   );
   assert.match(
     panel,

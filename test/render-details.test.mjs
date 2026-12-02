@@ -338,9 +338,9 @@ test("the report shows what the browser saw on the render sample and the chosen 
       gate: null,
     };
   });
-  const det = html.match(/<details class="how render">[\s\S]*?<\/details>/)?.[0];
+  const det = html.match(/<details class="fold how render">[\s\S]*?<\/details>/)?.[0];
   assert.ok(det, "a collapsed section on the Site & content tab");
-  assert.match(det, /<summary>What the browser saw<\/summary>/);
+  assert.match(det, /<summary><span>What the browser saw<\/span>/);
   assert.match(
     det,
     /On a phone, the H1 is on the first screen on 1 of 2 pages and a button on 1 of 2; on desktop, 2 of 2 and 1 of 2/,

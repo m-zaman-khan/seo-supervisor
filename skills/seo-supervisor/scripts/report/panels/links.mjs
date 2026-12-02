@@ -64,6 +64,7 @@ export function linkPanels({ raw }) {
     (hasSc || bingLinks || linkCheckLine || looks.length) && {
       cls: "links",
       title: `Links from other sites${linkSources ? ` (${linkSources})` : ""}`,
+      count: scSites.length ? `${scUpTo(scSites.length)} site${scSites.length === 1 ? "" : "s"}` : "",
       blocks: [
         scLine() && { p: scLine() },
         scSites.length && { p: "The sites with the most links to you:" },
@@ -263,10 +264,11 @@ export function linkPanels({ raw }) {
   // Google uses links for relevance and to find pages; the query-gap idea is from Chen and Koudas, a preprint.
   // https://developers.google.com/search/docs/crawling-indexing/links-crawlable
   // https://arxiv.org/abs/2610.15033
-  const ideaPanel = (cls, title, intro, rows) =>
+  const ideaPanel = (cls, title, intro, rows, count) =>
     rows.length && {
       cls,
       title,
+      count,
       blocks: [
         { p: intro },
         { rows, cap: 10 },
@@ -298,6 +300,7 @@ export function linkPanels({ raw }) {
           }),
         ],
       ]),
+      num(rows.length),
     );
   };
   const queryGaps = () =>
@@ -309,6 +312,7 @@ export function linkPanels({ raw }) {
         { code: i.page },
         `shows for “${i.query}” (${plural(i.impressions, "impression")}), but doesn't use: ${i.missing.join(", ")}.`,
       ]),
+      plural(ideaRows("queryGaps", "missing").length, "page"),
     );
   // Indexable pages with exactly one internal link in: the first 20, capped when the crawl stopped at --max. Paths are
   // escaped.
@@ -325,6 +329,7 @@ export function linkPanels({ raw }) {
     linkedOnce?.pages.length && {
       cls: "linkedonce",
       title: "Pages with one incoming link",
+      count: num(linkedOnce.count),
       blocks: [
         { p: linkedOnceIntro() },
         {
@@ -372,9 +377,18 @@ export function linkPanels({ raw }) {
     strength && {
       cls: "linkstrength",
       title: "Internal link strength",
+      fold: "About link strength",
       blocks: [
         { p: strengthIntro() },
-        { rows: strength.pages.slice(0, 10).map(([u, v]) => [{ code: u }, `strength ${v}`]) },
+        {
+          card: "linkstrength",
+          rows: strength.pages.slice(0, 10).map(([u, v]) => [{ code: u }, `strength ${v}`]),
+          bars: strength.pages.slice(0, 10).map(([u, v]) => ({
+            label: { code: u },
+            pct: v,
+            main: [{ b: String(v) }, " strength"],
+          })),
+        },
         strength.weak.length && { p: weakIntro() },
         { rows: strength.weak.map(x => [{ code: x.u }, weakTail(x)]) },
       ],
@@ -388,5 +402,6 @@ export function linkPanels({ raw }) {
     queryGaps,
     linkedOnce: linkedOncePanel,
     linkStrength,
+    strength,
   };
 }

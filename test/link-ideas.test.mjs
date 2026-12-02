@@ -468,11 +468,11 @@ test("the report shows both lists, escaped, from the audit's linkIdeas and query
       { page: "/malformed-gap/", query: 7, impressions: 1, missing: ["a"] },
     ];
   });
-  const links = html.match(/<details class="how linkideas">[\s\S]*?<\/details>/)?.[0],
-    gaps = html.match(/<details class="how querygaps">[\s\S]*?<\/details>/)?.[0];
+  const links = html.match(/<details class="fold how linkideas">[\s\S]*?<\/details>/)?.[0],
+    gaps = html.match(/<details class="fold how querygaps">[\s\S]*?<\/details>/)?.[0];
   assert.ok(links && gaps, "two collapsed sections on the Overview");
-  assert.match(links, /<summary>Internal link ideas<\/summary>/);
-  assert.match(gaps, /<summary>Searches a page doesn(’|'|&#39;)t mention<\/summary>/);
+  assert.match(links, /<summary><span>Internal link ideas<\/span>/);
+  assert.match(gaps, /<summary><span>Searches a page doesn(’|'|&#39;)t mention<\/span>/);
   assert.ok(
     !html.includes(EVIL) && html.includes("&lt;img src=x onerror=alert(1)&gt;"),
     "Search Console and crawl text escaped",

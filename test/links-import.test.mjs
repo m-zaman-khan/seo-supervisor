@@ -473,13 +473,13 @@ const tab = (html, id) =>
 test("the report shows a link summary and the anchor mix, and Since last audit shows the drop", async () => {
   const none = await render(() => {}),
     r = await render(d => Object.assign(d, LINKS()));
-  const scoreOf = html => html.match(/<p class="big[^"]*"><span class="n">(\d+)<\/span>/)[1];
+  const scoreOf = html => html.match(/<text class="num"[^>]*>(\d+)<\/text>/)[1];
   assert.equal(scoreOf(r.html), scoreOf(none.html), "information only: the score is unchanged");
   assert.equal(r.md.match(/\*\*SEO health score: [^*]+\*\*/)[0], none.md.match(/\*\*SEO health score: [^*]+\*\*/)[0]);
 
-  const det = tab(r.html, "links").match(/<details class="how links">[\s\S]*?<\/details>/)?.[0];
+  const det = tab(r.html, "links").match(/<details class="fold how links">[\s\S]*?<\/details>/)?.[0];
   assert.ok(det, "on the Links tab");
-  assert.match(det, /<summary>Links from other sites \(Search Console\)<\/summary>/);
+  assert.match(det, /<summary><span>Links from other sites \(Search Console\)<\/span>/);
   assert.ok(det.includes("Search Console (export of 18 Nov 2026): 7 sites link to you · 2 of your pages have links"));
   assert.ok(
     det.includes("<li><b><code>&lt;img src=x onerror=alert(1)&gt;.example</code></b><span>1,200 links</span></li>"),
@@ -516,7 +516,7 @@ test("the report shows a link summary and the anchor mix, and Since last audit s
     Object.assign(d, LINKS());
     d.bing = { backlinks: { pages: [{ url: "https://security.example/", count: 4 }], sample: [] } };
   });
-  assert.match(both.html, /<summary>Links from other sites \(Search Console and Bing\)<\/summary>/);
+  assert.match(both.html, /<summary><span>Links from other sites \(Search Console and Bing\)<\/span>/);
   assert.ok(both.html.includes("<p>Your most-linked pages in Bing:</p>"), "Bing's list says it's Bing's");
 
   for (const junk of [
@@ -559,11 +559,11 @@ test("the Links panel lists links worth a look, escaped, and the score doesn't c
     r = await render(d => {
       d.worthALook = look;
     });
-  const scoreOf = html => html.match(/<p class="big[^"]*"><span class="n">(\d+)<\/span>/)[1];
+  const scoreOf = html => html.match(/<text class="num"[^>]*>(\d+)<\/text>/)[1];
   assert.equal(scoreOf(r.html), scoreOf(none.html), "information only: the score is unchanged");
   assert.equal(r.md.match(/\*\*SEO health score: [^*]+\*\*/)[0], none.md.match(/\*\*SEO health score: [^*]+\*\*/)[0]);
 
-  const det = tab(r.html, "links").match(/<details class="how links">[\s\S]*?<\/details>/)?.[0];
+  const det = tab(r.html, "links").match(/<details class="fold how links">[\s\S]*?<\/details>/)?.[0];
   assert.ok(det, "the Links panel shows");
   assert.match(
     det,

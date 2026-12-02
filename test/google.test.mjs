@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { connect } from "node:net";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { SCRIPTS, SKILL, node, tmp } from "./helpers.mjs";
+import { SCRIPTS, SKILL, node, tmp, flat } from "./helpers.mjs";
 import {
   challengeFor,
   pkce,
@@ -2293,7 +2293,7 @@ const renderWith = async extra => {
     data = JSON.parse(readFileSync(join(SKILL, "examples", "sample-audit.json"), "utf8"));
   writeFileSync(join(dir, "a.json"), JSON.stringify({ ...data, ...extra }));
   await node([join(SCRIPTS, "render-report.mjs"), join(dir, "a.json"), "--out", join(dir, "r.html")]);
-  return { html: readFileSync(join(dir, "r.html"), "utf8"), md: readFileSync(join(dir, "r.md"), "utf8") };
+  return { html: flat(readFileSync(join(dir, "r.html"), "utf8")), md: readFileSync(join(dir, "r.md"), "utf8") };
 };
 
 test("the Overview shows the change from the period before, the biggest drops, other Google results, devices, countries and Google's data anomalies", async () => {
@@ -2373,7 +2373,7 @@ test("the Overview shows the share of queries in the top 3, top 10 and beyond, e
   assert.ok(html.includes(line + "&lt;b&gt;)"), "HTML, escaped");
   assert.ok(md.includes(line + "\\<b\\>)"), "Markdown, escaped");
   const plain = await renderWith({ trafficPeriod: "Last 3 months <b>" }),
-    score = h => h.match(/<span class="n">(\d+)<\/span>/)[1];
+    score = h => h.match(/<text class="num"[^>]*>(\d+)<\/text>/)[1];
   assert.equal(score(html), score(plain.html), "the score doesn't change");
   assert.equal(
     html.match(/<article class="f /g).length,

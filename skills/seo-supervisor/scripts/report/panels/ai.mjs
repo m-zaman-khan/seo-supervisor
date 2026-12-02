@@ -29,6 +29,7 @@ export function aiPanels({ raw, lighthouse }) {
     agentRows.length && {
       cls: "agents",
       title: "AI agents",
+      count: num(agentRows.length),
       blocks: [{ p: AGENTS_INTRO }, { rows: agentRows.map(([where, what]) => [{ code: where }, what]) }],
     };
 
@@ -87,6 +88,7 @@ export function aiPanels({ raw, lighthouse }) {
     aiCrawlersOn() && {
       cls: "aibots",
       title: "AI crawlers and agents",
+      count: aiBots.length ? plural(aiBots.length, "crawler") : "",
       blocks: [
         aiBots.length && { p: { html: esc(AI_INTRO), md: AI_INTRO } },
         aiBots.length && {

@@ -56,6 +56,8 @@ export const firstSentence = s => {
   const m = String(s || "").match(/^.*?[.!?](\s|$)/);
   return m ? m[0].trim() : String(s || "");
 };
+// A 24px line icon; the stylesheet sets its stroke.
+const ic = (name, d) => `<svg class="ic i-${name}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 export const ICON = {
   chevron:
     '<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5 10 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -65,6 +67,26 @@ export const ICON = {
     '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   search:
     '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  agent: ic("agent", '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7.5 9.5l3 2.5-3 2.5M13 15h3.5"/>'),
+  user: ic("user", '<circle cx="12" cy="8" r="4"/><path d="M4.5 21c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/>'),
+  host: ic(
+    "host",
+    '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+  ),
+  copy: ic("copy", '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>'),
+  info: ic("info", '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
+  down: ic("down", '<path d="M6 9l6 6 6-6"/>'),
+  go: ic("go", '<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  tick: ic("tick", '<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  print: ic(
+    "print",
+    '<path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/>',
+  ),
+  sun: ic(
+    "sun",
+    '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+  ),
+  moon: ic("moon", '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
 };
 export const dot = s => `<i class="dot d-${s}" aria-hidden="true"></i>`;
 

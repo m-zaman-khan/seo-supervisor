@@ -464,7 +464,7 @@ test("the AI panel shows the bot table, landmarks and Lighthouse's agentic check
   };
   const withAi = await renderReport(data),
     without = await renderReport({ ...base, lighthouse: [{ ...data.lighthouse[0], agentic: undefined }] });
-  const panel = withAi.html.match(/\n {4}<details class="how aibots">[\s\S]*?<\/details>(?=\n|$)/)?.[0];
+  const panel = withAi.html.match(/\n {4}<details class="fold how aibots">[\s\S]*?<\/details>(?=\n|$)/)?.[0];
   assert.ok(panel, "an AI crawlers panel");
   const tabOf = (h, id) =>
     h.slice(h.indexOf(`id="p-${id}"`), h.indexOf('<section class="tp"', h.indexOf(`id="p-${id}"`)));

@@ -30,14 +30,12 @@ const audit = extra => ({
   passed: [],
   ...extra,
 });
-// The links of one Overview list (h-first: Fix first, h-you: Needs you), and the same list in the Markdown.
-const list = (html, h) => {
-  const ov = tabOf(html, "overview"),
-    i = ov.indexOf(`id="${h}"`);
-  if (i < 0) return [];
-  const s = ov.slice(i);
-  return [...s.slice(0, s.indexOf("</section>")).matchAll(/<li><a href="#([^"]+)"/g)].map(x => x[1]);
-};
+// The to-do list's items, the agent's (h-first, as Fix first) or the owner's and host's (h-you, as Needs you), in
+// order; the Markdown keeps the two lists.
+const list = (html, h) =>
+  [...tabOf(html, "overview").matchAll(/data-ref="([^"]*)" data-who="(\w+)"/g)]
+    .filter(x => (h === "h-first") === (x[2] === "agent"))
+    .map(x => x[1]);
 const mdList = (md, h) => {
   const i = md.indexOf(`## ${h}\n`);
   if (i < 0) return [];
@@ -73,7 +71,7 @@ test("a won't-fix finding of the owner's takes no Needs you slot", () => {
   });
   const { html, md } = draw(raw);
   assert.deepEqual(list(html, "h-you"), ["F-002", "F-004", "F-003"]);
-  assert.match(tabOf(html, "overview"), /All 3 in Decisions/);
+  assert.match(tabOf(html, "overview"), /You · 3/);
   assert.ok(!tabOf(html, "decisions").includes('href="#F-001"'), "not in Your tasks either");
   assert.deepEqual(mdList(md, "Needs you"), ["F-002", "F-004", "F-003"]);
 });
@@ -114,7 +112,9 @@ test("every Needs you and Decisions link lands on a tab or a finding card", () =
   const lands = h =>
     (h.startsWith("p-") && tabs.includes(h.slice(2)) && html.includes(`id="${h}"`)) ||
     new RegExp(`<article class="f [^"]*" id="${h}"`).test(html);
-  const links = [...list(html, "h-you"), ...[...tabOf(html, "decisions").matchAll(/href="#([^"]+)"/g)].map(x => x[1])];
+  const ov = tabOf(html, "overview"),
+    todo = ov.slice(ov.indexOf('id="todo"'), ov.indexOf('id="h-points"'));
+  const links = [todo, tabOf(html, "decisions")].flatMap(s => [...s.matchAll(/href="#([^"]+)"/g)].map(x => x[1]));
   assert.ok(links.length >= 3, `${links}`);
   for (const h of links) assert.ok(lands(h), `#${h} goes nowhere`);
   assert.ok(tabOf(html, "decisions").includes("D-1"), "the decision's id still shows");
@@ -134,12 +134,9 @@ test("a decision is counted once, even when the audit lists it again or a findin
   });
   const { html, md } = draw(raw),
     dec = tabOf(html, "decisions");
-  assert.equal((dec.match(/<article class="panel dcard">/g) || []).length, 3);
+  assert.equal((dec.match(/<article class="panel qcard dcard">/g) || []).length, 3);
   assert.match(html, /id="t-decisions"[^>]*>Decisions<span class="cnt">3<\/span>/);
-  const sec = md.slice(
-    md.indexOf("## Decisions needed\n"),
-    md.indexOf("\n## ", md.indexOf("## Decisions needed\n") + 3),
-  );
+  const sec = md.slice(md.indexOf("## Decisions\n"), md.indexOf("\n## ", md.indexOf("## Decisions\n") + 3));
   assert.equal((sec.match(/^### /gm) || []).length, 3);
 });
 
@@ -148,10 +145,10 @@ const HEAD = {
   plan: "## SEO plan\n",
   diff: "## Since last audit\n",
   findings: "## Findings\n",
-  decisions: "## Decisions needed\n",
-  changes: "## What was changed\n",
-  passed: "## Passed checks\n",
-  limits: "## Limits of this audit\n",
+  decisions: "## Decisions\n",
+  changes: "## Fixed\n",
+  passed: "## Passing\n",
+  limits: "## Limits\n",
   "search-ai": "## Search & AI\n",
   speed: "## Speed\n",
   links: "## Links\n",
@@ -199,16 +196,19 @@ const folder = files => {
   for (const [f, j] of Object.entries(files)) writeFileSync(join(d, f), JSON.stringify(j));
   return d;
 };
-// One panel: from its box to the next panel's (its own folded parts hold </details> too).
+// One panel: from its row to the next row (its own folded parts hold </details> too).
 const panelOf = (html, cls) => {
-  const i = html.indexOf(`class="how ${cls}`);
-  return i < 0 ? "" : html.slice(i, html.indexOf('<details class="how ', i + 1) >>> 0);
+  const i = html.indexOf(`class="fold how ${cls}"`);
+  return i < 0 ? "" : html.slice(i, html.indexOf('<details class="fold ', i + 1) >>> 0);
 };
+// Top searches with its pages, which are a chart card at the top of the tab.
+const topOf = html =>
+  panelOf(html, "topsearches") +
+  (html.match(/<article class="gcard[^"]*"><h3>Pages with the most clicks<\/h3>[\s\S]*?<\/article>/)?.[0] || "");
 test("Top searches takes its searches, pages and period from one source", () => {
   const dir = folder({ "google.json": google });
-  const mine = panelOf(
+  const mine = topOf(
     draw(audit({ findings: [], queries: [{ query: "audit search", clicks: 1, impressions: 2 }] }), dir).html,
-    "topsearches",
   );
   assert.match(mine, /audit search/);
   assert.doesNotMatch(
@@ -216,12 +216,11 @@ test("Top searches takes its searches, pages and period from one source", () => 
     /file-page|last 90 days|google\.json/,
     "not the file's pages or period beside the audit's searches",
   );
-  const theirs = panelOf(
+  const theirs = topOf(
     draw(
       audit({ findings: [], traffic: { "/audit-page": { clicks: 3, impressions: 4 } }, trafficPeriod: "Last 28 days" }),
       dir,
     ).html,
-    "topsearches",
   );
   assert.match(theirs, /file search/);
   assert.match(theirs, /file-page/);
@@ -329,10 +328,10 @@ test("the Passed tab and the Markdown list the same rules, and none with an open
     ],
   });
   const { html, md } = draw(raw),
-    ticked = [...tabOf(html, "passed").matchAll(/<span class="mono quiet">([A-Z]+-\d+)<\/span>/g)].map(x => x[1]);
+    ticked = [...tabOf(html, "passed").matchAll(/<span class="mono">([A-Z]+-\d+)<\/span>/g)].map(x => x[1]);
   assert.deepEqual(ticked.sort(), ["R-3", "R-9"]);
-  assert.match(html, /id="t-passed"[^>]*>Passed<span[^>]*>2</);
-  const mdPassed = md.slice(md.indexOf("## Passed checks"), md.indexOf("\n## ", md.indexOf("## Passed checks") + 1));
+  assert.match(html, /id="t-passed"[^>]*>Passing<span[^>]*>2</);
+  const mdPassed = md.slice(md.indexOf("## Passing"), md.indexOf("\n## ", md.indexOf("## Passing") + 1));
   assert.deepEqual([...mdPassed.matchAll(/^- \*\*([\w-]+)\*\*/gm)].map(x => x[1]).sort(), ["R-3", "R-9"]);
 });
 
@@ -357,4 +356,36 @@ test("an audit with no date shows none, not today's", () => {
   const { html } = draw(audit({ run: { pagesCrawled: 3 } }));
   const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   assert.ok(!html.includes(today), today);
+});
+
+test("In plain words uses the audit's own three answers, escaped, linking only IDs that exist; without them it reads the findings", () => {
+  const findings = [F("F-001", "blocker", { why: "Google drops the page. More text." }), F("F-002", "low")];
+  const given = draw(
+    audit({
+      findings,
+      summaryParts: { wrong: "Home <b>noindex</b>", why: "It hides F-001", next: "Fix F-001, not F-999", good: "fast" },
+    }),
+  ).html;
+  const sum = given.slice(given.indexOf('id="h-sum"'), given.indexOf('id="todo"'));
+  assert.match(sum, /<dt>What's wrong<\/dt><dd>Home &lt;b&gt;noindex&lt;\/b&gt;<\/dd>/);
+  assert.match(sum, /Fix <a href="#F-001">F-001<\/a>, not F-999/, "only a finding on the page becomes a link");
+  assert.match(sum, /<b>Going well:<\/b> fast\./);
+  const drawn = draw(audit({ findings })).html;
+  const own = drawn.slice(drawn.indexOf('id="h-sum"'), drawn.indexOf('id="todo"'));
+  assert.match(own, /1 blocker: Title F-001\./, "the blockers, by title");
+  assert.match(own, /Google drops the page\.<\/dd>/, "the worst finding's why, its first sentence");
+  assert.match(own, /Let the agent fix <a href="#F-001">F-001<\/a>/);
+});
+
+test("each to-do item shows what fixing it gains once the blockers are fixed; a blocker shows the unlock", () => {
+  const raw = audit({
+    findings: [F("F-001", "blocker"), F("F-002", "high"), F("F-003", "low")],
+    passed: [{ rule: "R-9", title: "ok", detail: "d" }],
+  });
+  const ov = tabOf(draw(raw).html, "overview");
+  const item = id => ov.slice(ov.indexOf(`data-ref="${id}"`), ov.indexOf("</li>", ov.indexOf(`data-ref="${id}"`)));
+  // 4 rules: once F-001 is fixed, 10 + 3 + 8 + 10 = 31 of 40 is 78; fixing F-002 makes it 38 of 40, 95.
+  assert.match(item("F-001"), /<b>\d+ → 78<\/b>/, "the blocker shows the score it unlocks");
+  assert.match(item("F-002"), /\+17 points/);
+  assert.match(item("F-003"), /\+5 points/);
 });

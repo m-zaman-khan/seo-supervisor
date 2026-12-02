@@ -833,7 +833,8 @@ const base = {
   findings: [],
   passed: [{ rule: "LINK-02", title: "No orphan pages", category: "Internal linking" }],
 };
-const panel = s => s.match(/\n {4}<details class="how aianswers">[\s\S]*?<\/details>/)?.[0] ?? assert.fail("no panel");
+const panel = s =>
+  s.match(/\n {4}<details class="fold how aianswers">[\s\S]*?<\/details>/)?.[0] ?? assert.fail("no panel");
 const mdPart = s => s.match(/### AI answer check[\s\S]*?(?=\n#{2,3} |$)/)?.[0] ?? assert.fail("no Markdown section");
 const aiAnswers = {
   source: "ai-answers",
@@ -898,7 +899,7 @@ test("the report's AI answer check: counts with the sample and date, rivals, pag
     );
   const html = panel(on.html),
     md = mdPart(on.md);
-  assert.match(html, /<summary>AI answer check<\/summary>/);
+  assert.match(html, /<summary><span>AI answer check<\/span>/);
   assert.doesNotMatch(html, /<img src=x/, "escaped");
   assert.doesNotMatch(
     md.replace(/`[^`\n]*`/g, ""),

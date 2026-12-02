@@ -32,9 +32,10 @@ const tabOf = (html, id) => {
   const i = html.indexOf(`id="p-${id}"`);
   return i < 0 ? "" : html.slice(i, html.indexOf('<section class="tp"', i + 1) >>> 0);
 };
+// A topic group's closed rows under "The details".
 const cardOf = (html, title) => {
-  const i = html.indexOf(`<section class="panel topic"><h2>${title}</h2>`);
-  return i < 0 ? "" : html.slice(i, html.indexOf("</section>", i));
+  const i = html.indexOf(`<div class="folds"><h3 class="fg">${title}</h3>`);
+  return i < 0 ? "" : html.slice(i, html.indexOf("\n  </div>", i));
 };
 const low = (id, rule, category, url) => ({
   id,
@@ -107,7 +108,7 @@ test("the score stops at 99 while any finding that isn't won't-fix is open, for 
   });
   const { html, md } = draw(raw),
     ov = tabOf(html, "overview");
-  assert.match(ov, /<p class="big b5-t"><span class="n">99<\/span>/);
+  assert.match(ov, /<svg class="gauge b5"[\s\S]*?<text class="num"[^>]*>99<\/text>/);
   assert.doesNotMatch(ov, /Blocker cap/, "no blocker, so no blocker row");
   assert.match(ov, /&lt;1<small>pts/);
   assert.doesNotMatch(html, />[^<]*<1<small>/, "no raw <1 in the HTML");
@@ -118,7 +119,7 @@ test("the score stops at 99 while any finding that isn't won't-fix is open, for 
   const done = draw(
     audit({ passed: passing(198), findings: [{ ...low("F-1", "X-01", "Alpha"), status: "wont-fix" }] }),
   ).html;
-  assert.match(tabOf(done, "overview"), /<span class="n">100<\/span>/);
+  assert.match(tabOf(done, "overview"), /<text class="num"[^>]*>100<\/text>/);
 });
 
 test("Bing's noarchive check skips noindex pages, also when --ignore-noindex checks them as indexable", () => {
@@ -149,12 +150,12 @@ test("image caching with nothing uncached says so, and the speed card is just Sp
   const { html, md } = draw(audit({ media }));
   assert.doesNotMatch(html + md, /0 of 37 images/);
   assert.match(html, /all 37 images checked are sent with a cache lifetime/);
-  assert.match(html, /<section class="panel topic"><h2>Speed<\/h2>/);
+  assert.match(html, /<h3 class="fg">Speed<\/h3>/);
   assert.doesNotMatch(html, /Speed and Lighthouse/);
   const lh = draw(
     audit({ media, lighthouse: [{ url: "https://www.acme.example/", scores: { performance: 80 } }] }),
   ).html;
-  assert.match(lh, /<section class="panel topic"><h2>Speed and Lighthouse<\/h2>/);
+  assert.match(lh, /<h3 class="fg">Speed and Lighthouse<\/h3>/);
 });
 
 test("a closed site: the Overview's scope line says most pages are noindex, with the --ignore-noindex hint", () => {
@@ -162,12 +163,12 @@ test("a closed site: the Overview's scope line says most pages are noindex, with
     "100% of pages are noindex. If the site is pre-launch, re-run with --ignore-noindex; per-page checks skipped those pages.",
   ];
   const { html, md } = draw(audit({ notes }));
-  const scope = tabOf(html, "overview").match(/<p class="scope">[\s\S]*?<\/p>/)?.[0] || "";
+  const scope = tabOf(html, "overview").match(/<p class="checked scope">[\s\S]*?<\/p>/)?.[0] || "";
   assert.match(scope, /100% of pages are noindex/);
   assert.match(scope, /--ignore-noindex/);
-  assert.match(md, /100% of pages are noindex[^\n]*--ignore-noindex[^\n]*Limits of this audit/);
+  assert.match(md, /100% of pages are noindex[^\n]*--ignore-noindex[^\n]*Limits/);
   assert.doesNotMatch(
-    tabOf(draw(audit()).html, "overview").match(/<p class="scope">[\s\S]*?<\/p>/)?.[0] || "",
+    tabOf(draw(audit()).html, "overview").match(/<p class="checked scope">[\s\S]*?<\/p>/)?.[0] || "",
     /noindex/,
   );
 });
@@ -207,7 +208,7 @@ test("LOCAL-05 is a Local business rule, so the Local SEO score view shows", () 
       ],
     }),
   );
-  assert.match(html, /<b>Local SEO<\/b>/);
+  assert.match(html, /<span class="k">Local SEO<\/span>/);
 });
 
 test("an HTML sitemap page is recognised by its path, H1 or title", () => {

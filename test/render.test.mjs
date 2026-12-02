@@ -5,19 +5,19 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromeError, renderAll, renderArgs } from "../skills/seo-supervisor/scripts/checks/render.mjs";
 import { serve } from "./serve.mjs";
-import { ROOT, SKILL, SCRIPTS, node, tmp } from "./helpers.mjs";
+import { ROOT, SKILL, SCRIPTS, node, tmp, flat } from "./helpers.mjs";
 
 const SAMPLE = join(SKILL, "examples", "sample-audit.json");
 
 test("the report renders the score, the unlock line and the owner labels, fully offline", async () => {
   const out = join(tmp(), "seo-audit.html");
   await node([join(SCRIPTS, "render-report.mjs"), SAMPLE, "--out", out]);
-  const html = readFileSync(out, "utf8");
+  const html = flat(readFileSync(out, "utf8"));
 
   assert.match(html, /<title>SEO report · Example Security \(sample data\)<\/title>/);
-  assert.match(html, /<span class="n">49<\/span>/, "two open blockers cap the score at 49");
-  assert.match(html, /score rises to/, "the panel shows what fixing the blockers unlocks");
-  assert.match(html, /class="to [^"]*">90</, "fixing both blockers takes the sample to 90");
+  assert.match(html, /<text class="num"[^>]*>49<\/text>/, "two open blockers cap the score at 49");
+  assert.match(html, /score jumps to 90/, "the panel shows what fixing the blockers unlocks");
+  assert.match(html, /class="to [^"]*"><b>90</, "fixing both blockers takes the sample to 90");
   assert.match(html, /Needs you/, "owner-only findings are labelled");
   assert.match(html, /class="theme-btn"/, "theme switch");
   assert.match(html, /@font-face\{font-family:"Geist"/, "fonts are embedded, not fetched");
@@ -35,28 +35,27 @@ const renderWithPlan = async plan => {
   else delete data.plan;
   writeFileSync(join(dir, "audit.json"), JSON.stringify(data));
   await node([join(SCRIPTS, "render-report.mjs"), join(dir, "audit.json"), "--out", join(dir, "audit.html")]);
-  return { html: readFileSync(join(dir, "audit.html"), "utf8"), md: readFileSync(join(dir, "audit.md"), "utf8") };
+  return { html: flat(readFileSync(join(dir, "audit.html"), "utf8")), md: readFileSync(join(dir, "audit.md"), "utf8") };
 };
 const twoRows = [
   { url: "/", type: "Home", status: "to-build" },
   { url: "/pricing", type: "Pricing page", status: "to-create", parent: "/" },
 ];
 
-test("a proposed plan opens the report on the Plan tab, first in the tab row", async () => {
+const tabOrder = html => [...html.matchAll(/role="tab" id="t-([\w-]+)"/g)].map(x => x[1]);
+test("a proposed plan opens the report on the Plan tab, first in the section list", async () => {
   const { html, md } = await renderWithPlan({ status: "proposed", pages: twoRows });
-  assert.match(html, /role="tablist"[^>]*><button[^>]*id="t-plan"/, "Plan is the first tab");
+  assert.equal(tabOrder(html)[0], "plan", "Plan is the first section");
   assert.match(html, /id="t-plan"[^>]*aria-selected="true"/);
   assert.match(html, /id="p-overview"[^>]*hidden/);
   assert.match(html, /var DEFAULT_TAB='plan'/);
   assert.match(md, /^## SEO plan$/m);
 });
 
-test("an approved or built plan keeps Overview first, with Plan next to it", async () => {
+test("an approved or built plan keeps the Summary first, with Plan next to it", async () => {
   const { html } = await renderWithPlan({ status: "built", pages: twoRows });
-  assert.match(
-    html,
-    /role="tablist"[^>]*><button[^>]*id="t-overview"[^>]*aria-selected="true"[^>]*>.*?<\/button><button[^>]*id="t-plan"/,
-  );
+  assert.deepEqual(tabOrder(html).slice(0, 2), ["overview", "plan"]);
+  assert.match(html, /id="t-overview"[^>]*aria-selected="true"/);
   assert.match(html, /id="p-plan"[^>]*hidden/);
 });
 
@@ -111,9 +110,14 @@ const renderAuthority = async (authority, attribution) => {
   else delete data.attribution;
   writeFileSync(join(dir, "a.json"), JSON.stringify(data));
   await node([join(SCRIPTS, "render-report.mjs"), join(dir, "a.json"), "--out", join(dir, "r.html")]);
-  return { html: readFileSync(join(dir, "r.html"), "utf8"), md: readFileSync(join(dir, "r.md"), "utf8") };
+  return { html: flat(readFileSync(join(dir, "r.html"), "utf8")), md: readFileSync(join(dir, "r.md"), "utf8") };
 };
 const AHREFS_LINK = /<a href="https:\/\/ahrefs\.com\/"[^>]*>Domain Rating by Ahrefs<\/a>/;
+// The Links tab's Authority chart: one bar list per scale, the site first as "You".
+const authorityCard = html =>
+  html.match(/<article class="gcard[^"]*"><h3>Authority<\/h3>[\s\S]*?<\/article>/)?.[0] ?? "";
+const bars = html =>
+  [...html.matchAll(/<span class="l">([^<]*)<\/span>[\s\S]*?<b>([^<]*)<\/b>/g)].map(m => `${m[1]} ${m[2]}`);
 
 test("authority scores show on the Overview, with Ahrefs' required credit next to its numbers", async () => {
   const { html, md } = await renderAuthority(
@@ -123,12 +127,14 @@ test("authority scores show on the Overview, with Ahrefs' required credit next t
     ],
     { text: "Domain Rating by Ahrefs", url: "https://ahrefs.com/" },
   );
+  const card = authorityCard(html);
+  assert.deepEqual(bars(card), ["You 3.6", "rival.example 5.1", "You 21", "rival.example 40"], "each scale, each site");
   assert.match(
-    html,
-    /Authority: Open PageRank 3\.6 · Domain Rating 21; rival\.example: Open PageRank 5\.1 · Domain Rating 40/,
-    "each rival's scores are labelled",
+    card,
+    /Open PageRank, 0 to 10<\/p>[\s\S]*Domain Rating, 0 to 100 · <a href="https:\/\/ahrefs/,
+    "labelled",
   );
-  assert.match(html, AHREFS_LINK);
+  assert.match(card, AHREFS_LINK);
   assert.match(md, /\[Domain Rating by Ahrefs\]\(https:\/\/ahrefs\.com\/\)/);
 });
 
@@ -137,8 +143,9 @@ test("the Ahrefs credit shows whenever a Domain Rating does, even without the at
     { domain: "security.example", openPageRank: null, ahrefsDR: null },
     { domain: "rival.example", openPageRank: null, ahrefsDR: 40 },
   ]);
-  assert.match(html, /Authority: rival\.example: Domain Rating 40/);
-  assert.match(html, AHREFS_LINK);
+  const card = authorityCard(html);
+  assert.deepEqual(bars(card), ["rival.example 40"]);
+  assert.match(card, AHREFS_LINK);
   assert.match(md, /\[Domain Rating by Ahrefs\]\(https:\/\/ahrefs\.com\/\)/);
 });
 
@@ -147,7 +154,8 @@ test("the authority line is hidden when every score is empty, and Open PageRank 
     { domain: "security.example", openPageRank: null, ahrefsDR: null },
     { domain: "rival.example", openPageRank: null, ahrefsDR: null },
   ]);
-  assert.doesNotMatch(empty.html + empty.md, /Authority:/);
+  assert.doesNotMatch(empty.md, /Authority:/);
+  assert.equal(authorityCard(empty.html), "", "no Authority chart");
   const opr = await renderAuthority(
     [
       { domain: "security.example", openPageRank: 3.62, ahrefsDR: null },
@@ -155,7 +163,7 @@ test("the authority line is hidden when every score is empty, and Open PageRank 
     ],
     { text: "Domain Rating by Ahrefs", url: "https://ahrefs.com/" },
   );
-  assert.match(opr.html, /Authority: Open PageRank 3\.6</, "a rival without scores is left out");
+  assert.deepEqual(bars(authorityCard(opr.html)), ["You 3.6"], "a rival without scores is left out");
   assert.doesNotMatch(opr.html, AHREFS_LINK);
 });
 
@@ -165,7 +173,7 @@ const renderEdited = async edit => {
   edit(data);
   writeFileSync(join(dir, "a.json"), JSON.stringify(data));
   await node([join(SCRIPTS, "render-report.mjs"), join(dir, "a.json"), "--out", join(dir, "r.html")]);
-  return { html: readFileSync(join(dir, "r.html"), "utf8"), md: readFileSync(join(dir, "r.md"), "utf8") };
+  return { html: flat(readFileSync(join(dir, "r.html"), "utf8")), md: readFileSync(join(dir, "r.md"), "utf8") };
 };
 
 test("a finding's title and what's-wrong text are escaped in the Markdown: Google's rich-result messages go there", async () => {
@@ -357,10 +365,7 @@ test("Matomo and PostHog device and country lines show only real counts, the top
     d.posthog = { period: null, byDevice: {}, byCountry: "not a map" };
   });
   const device = "Matomo organic visits by device: desktop 3 (2026-08-20 to 2026-11-16)";
-  assert.ok(
-    html.includes(`<p class="quiet">${device}</p>`) && md.includes(`\n${device}\n`),
-    "only the device with a real count",
-  );
+  assert.ok(html.includes(`${device}</span>`) && md.includes(`\n${device}\n`), "only the device with a real count");
   for (const s of [html, md]) {
     assert.ok(
       s.includes(
@@ -368,7 +373,7 @@ test("Matomo and PostHog device and country lines show only real counts, the top
       ),
       "the 10 with the most visits, most first",
     );
-    assert.doesNotMatch(s, /PostHog organic visits|<b>9/);
+    assert.doesNotMatch(s, /PostHog organic visits|[Tt]ablet/);
   }
 });
 
@@ -376,7 +381,7 @@ test("the links list shows Bing's 10 most-linked pages and 5 sample links, escap
   const { html, md } = await renderEdited(d => {
     d.bing = BING();
   });
-  const det = html.match(/<details class="how links">[\s\S]*?<\/details>/)?.[0];
+  const det = html.match(/<details class="fold how links">[\s\S]*?<\/details>/)?.[0];
   assert.ok(det, "a collapsed details");
   assert.ok(
     html.indexOf(det) > html.indexOf('id="p-links"') && html.indexOf(det) < html.indexOf('id="p-changes"'),
@@ -434,8 +439,8 @@ test("a report without Search Console, Bing or Analytics data has no traffic or 
   );
   assert.match(
     ov,
-    /<\/ol>\n    <\/section>\n    <p class="scope">.*\n    <section class="panel stats"[\s\S]*<\/section>\n    <\/div>\n  <\/div>\n<\/section>\s*$/,
-    "nothing but the scope and the key numbers after the score factors",
+    /<p class="checked scope">.*<\/p>\s*<section aria-labelledby="h-keys">[\s\S]*<\/section>\s*<\/section>\s*$/,
+    "nothing but the scope line and the key numbers after where the points go",
   );
   assert.doesNotMatch(ov, /Clicks from Google/);
   assert.doesNotMatch(none.md, /\n\n\n/, "no empty lines");

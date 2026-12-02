@@ -8,7 +8,7 @@ import { serve } from "./serve.mjs";
 import { checkJsonLd } from "../skills/seo-supervisor/scripts/schema-check.mjs";
 import { band } from "../skills/seo-supervisor/scripts/checks/speed.mjs";
 import { diffCrawls } from "../skills/seo-supervisor/scripts/seo-diff.mjs";
-import { ROOT, SKILL, SCRIPTS, node, tmp } from "./helpers.mjs";
+import { ROOT, SKILL, SCRIPTS, node, tmp, flat } from "./helpers.mjs";
 
 const DATA = JSON.parse(readFileSync(join(SCRIPTS, "data", "google-rich-results.json"), "utf8"));
 const VOCAB = JSON.parse(readFileSync(join(SCRIPTS, "data", "schema-vocab.json"), "utf8"));
@@ -261,7 +261,7 @@ test("with --outside --desktop, PageSpeed is asked for desktop, and the report s
     await node([join(SCRIPTS, "render-report.mjs"), join(dir, "a.json"), "--out", join(dir, "r.html")]);
     const line =
       /Real-user speed \(desktop\): LCP 2\.6 s \(needs improvement\) · INP 520 ms \(poor\) · CLS 0\.05 \(good\) · over 25 weeks: LCP 1\.9 → 1\.5 s \(better\)/;
-    for (const f of ["r.html", "r.md"]) assert.match(readFileSync(join(dir, f), "utf8"), line, f);
+    for (const f of ["r.html", "r.md"]) assert.match(flat(readFileSync(join(dir, f), "utf8")), line, f);
   } finally {
     await psi.close();
     await crux.close();

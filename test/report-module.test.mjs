@@ -19,6 +19,9 @@ test("render() writes nothing and returns the page, the Markdown and the receipt
   assert.equal(got.html, readFileSync(out, "utf8"));
   assert.equal(got.md, readFileSync(md, "utf8"));
   assert.equal(stdout.trimEnd(), [...got.receipt, `Wrote: ${out}, ${md}`].join("\n"));
+  assert.ok(got.receipt.includes("Since last audit: 11 regressions, 5 improvements."), "the receipt names regressions");
+  const noDiff = render({ ...raw, diff: { regressions: [], improvements: "x" } }, { dir: GOLDEN });
+  assert.ok(!noDiff.receipt.some(l => l.startsWith("Since last audit")), "no line without a change");
   const plain = render(raw, { dir: GOLDEN });
   assert.equal(plain.md, null, "no Markdown file, no Markdown");
   assert.doesNotMatch(plain.html, /r\.md/);

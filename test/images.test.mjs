@@ -220,7 +220,7 @@ test("the images table is ranked by saving, escaped and not scored", async () =>
   ];
   const withInfo = await render({ ...report, images }),
     without = await render({ ...report, images: undefined });
-  const panels = withInfo.html.match(/\n {4}<details class="how images">[\s\S]*?<\/details>/g) || [];
+  const panels = withInfo.html.match(/\n {4}<details class="fold how images">[\s\S]*?<\/details>/g) || [];
   assert.equal(panels.length, 1, "one collapsed Images panel");
   const tabOf = (h, id) =>
     h.slice(h.indexOf(`id="p-${id}"`), h.indexOf('<section class="tp"', h.indexOf(`id="p-${id}"`)));
@@ -232,7 +232,7 @@ test("the images table is ranked by saving, escaped and not scored", async () =>
       `the panel is the only change: the score and areas are the same (${t})`,
     );
   const p = panels[0];
-  assert.match(p, /<summary>Images by possible saving<\/summary>/);
+  assert.match(p, /<summary><span>Images by possible saving<\/span>/);
   assert.equal((p.match(/<tr>/g) || []).length - 1, 15, "the top 15 rows under the header");
   const hero = p.indexOf("/img/hero.jpg"),
     bad = p.indexOf("&lt;img src=x"),

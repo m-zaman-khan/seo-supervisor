@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, SKILL, node, tmp } from "./helpers.mjs";
+import { ROOT, SKILL, node, tmp, flat } from "./helpers.mjs";
 import { render } from "../skills/seo-supervisor/scripts/render-report.mjs";
 import { summaryOf } from "../skills/seo-supervisor/scripts/dashboard.mjs";
 import { SCORE_HOW } from "../skills/seo-supervisor/scripts/report/overview.mjs";
@@ -17,7 +17,10 @@ const KITCHEN = JSON.parse(readFileSync(join(ROOT, "test", "golden", "kitchen-si
 const SAMPLE = JSON.parse(readFileSync(join(SKILL, "examples", "sample-audit.json"), "utf8"));
 const copy = x => JSON.parse(JSON.stringify(x));
 /** @param {any} raw @param {string | null} [mdFile] */
-const rend = (raw, mdFile = "r.md") => render(copy(raw), { dir: tmp(), mdFile });
+const rend = (raw, mdFile = "r.md") => {
+  const r = render(copy(raw), { dir: tmp(), mdFile });
+  return { ...r, html: flat(r.html) };
+};
 
 // Runs fn with the machine's time zone set to each zone in turn (Node applies a new TZ at once).
 function inZones(zones, fn) {
@@ -49,7 +52,7 @@ test("dates are the same day west and east of UTC, in the report and the dashboa
   };
   inZones(["America/Los_Angeles", "Asia/Karachi", "UTC"], tz => {
     const { html, md } = rend(audit);
-    assert.match(html, /<span>17 Nov 2026<\/span>/, `${tz}: the header's date`);
+    assert.match(html, /<li>17 Nov 2026<\/li>/, `${tz}: the header's date`);
     assert.match(html, / · 17 Nov 2026<\/span><\/div><\/footer>/, `${tz}: the footer's date`);
     assert.match(html, /Compared with the crawl of 1 Oct 2026\./, `${tz}: since last audit`);
     assert.match(html, /changed on 3 Sept? 2026/, `${tz}: the change check's day`);
@@ -62,12 +65,12 @@ test("dates are the same day west and east of UTC, in the report and the dashboa
         crawledAt: "2026-11-20T02:00:00.000Z",
         findings: [],
       }).html,
-      /<span>20 Nov 2026<\/span>/,
+      /<li>20 Nov 2026<\/li>/,
       `${tz}: a crawl's time`,
     );
     assert.match(
       rend({ ...audit, run: { date: "2026-11-20T23:30:00-08:00" } }).html,
-      /<span>20 Nov 2026<\/span>/,
+      /<li>20 Nov 2026<\/li>/,
       `${tz}: a time with an offset`,
     );
     assert.equal(summaryOf(dir).date, "17 Nov 2026", `${tz}: the dashboard`);
@@ -77,7 +80,7 @@ test("dates are the same day west and east of UTC, in the report and the dashboa
 test('"How this score works" is written once: the page and the Markdown say the same words', () => {
   const { html, md } = rend(SAMPLE);
   assert.match(SCORE_HOW, /^Every checked rule is worth 10 points\..* not Google's: .*search engines don't use it\.$/);
-  assert.ok(html.includes(`<summary>How this score works</summary>\n        <p>${SCORE_HOW}</p>`));
+  assert.ok(html.includes(`<p>${SCORE_HOW}</p>`) && html.includes("How this score works"));
   assert.ok(md?.includes(`## How the score works\n\n${SCORE_HOW}\n`));
 });
 
@@ -113,8 +116,8 @@ test("each failed Lighthouse audit is listed once, and odd runs in the file are 
     assert.equal((md ?? "").split(t).length - 1, 1, `${t}: once in the Markdown`);
   }
   const details = html.slice(
-    html.indexOf('class="how lhdetail"'),
-    html.indexOf('class="how', html.indexOf('class="how lhdetail"') + 1),
+    html.indexOf('class="fold how lhdetail"'),
+    html.indexOf('class="fold how', html.indexOf('class="fold how lhdetail"') + 1),
   );
   assert.match(details, /The accessibility ones are under Lighthouse(&#39;|')s accessibility checks/);
   assert.doesNotMatch(
@@ -197,7 +200,7 @@ test("a javascript:, data: or protocol-relative URL never becomes a link, in the
   );
   assert.match(html, /<td>javascript:alert\(document\.domain\)\/\/<\/td>/, "the sitemap URL shows as text");
   assert.match(html, /<td>data:text\/html,&lt;script&gt;alert\(1\)&lt;\/script&gt;<\/td>/);
-  assert.match(html, /<span>javascript:alert\(1\)<\/span>/, "the site's address shows as text in the header");
+  assert.match(html, /<li>javascript:alert\(1\)<\/li>/, "the site's address shows as text in the header");
   assert.match(html, / · Domain Rating by Ahrefs<\/p>/, "the credit shows, unlinked");
   assert.match(html, /Core update \(5–20 Oct\)/);
   assert.doesNotMatch(md ?? "", /\]\((?!https:\/\/ok)/, "no Markdown link but to a web address");
@@ -424,9 +427,9 @@ test("one view model draws a panel on the page and in the Markdown, escaped the 
   };
   assert.equal(
     panelHtml(vm),
-    `\n    <details class="how x"><summary>Things · 2</summary><p>Intro &lt;i&gt;</p><ul class="lim"><li><b><code>/a_b</code></b><span>one *two*</span></li><li><b>Warning</b><span>w</span></li></ul>` +
+    `\n    <details class="how x" open><summary>Things · 2</summary><p>Intro &lt;i&gt;</p><ul class="lim"><li><b><code>/a_b</code></b><span>one *two*</span></li><li><b>Warning</b><span>w</span></li></ul>` +
       `<div class="tablewrap"><table><thead><tr><th scope="col">Page</th><th scope="col">N</th></tr></thead><tbody><tr><td><code>/p|q</code></td><td>5</td></tr></tbody></table></div><p>Only here <code>f.md</code></p>` +
-      `<details><summary><code>/s</code> · 1 item</summary><ul class="lim"><li><b><a href="#F-001">F-001</a></b><span>a <code>b</code></span></li></ul></details>\n    <p class="quiet">q</p></details>`,
+      `<details open><summary><code>/s</code> · 1 item</summary><ul class="lim"><li><b><a href="#F-001">F-001</a></b><span>a <code>b</code></span></li></ul></details>\n    <p class="quiet">q</p></details>`,
   );
   assert.deepEqual(panelMd(vm), [
     "## Things",
@@ -499,5 +502,5 @@ test("a page finds its Search Console row with tracking parameters dropped and e
 test("the page's styles have no dead .as.b3-t,.as.b4-t rule", () => {
   const { html } = rend(KITCHEN);
   assert.doesNotMatch(html, /\.as\.b[34]-t/);
-  assert.match(html, /\.as\{font:600 16px var\(--mono\);text-align:right\}/, "the .as rule itself stays");
+  assert.match(html, /\.as\{font:700 16px var\(--display\);text-align:right\}/, "the .as rule itself stays");
 });

@@ -54,6 +54,7 @@ export function logsPanel({ raw }) {
     tab: "search-ai",
     cls: "logs",
     title: "Server logs",
+    count: bots.length ? plural(bots.length, "bot") : "",
     blocks: [
       {
         p: `${fromLine(raw, "logScan")}${when} User agents can be spoofed, so each count is requests claiming to be that bot. Information only: none of this changes the score.`.trim(),
@@ -173,6 +174,7 @@ export function brandTrendPanel({ raw }) {
     tab: "search-ai",
     cls: "brandtrend",
     title: "Brand and other searches over time",
+    count: "2 periods",
     blocks: [
       {
         p: `${fromLine(raw, "brandSplit")} ${brandLabel(b)}: ${move("branded")}; other searches: ${move("nonBranded")}. Growth that comes only from people who already know the brand isn't new reach.${byBrandNames(b) ? " It counts only the searches Search Console lists, so the two sides don't add up to the site's total." : ""} Information only.`.trim(),
@@ -208,6 +210,7 @@ export function topSearchesPanel({ raw }) {
     tab: "search-ai",
     cls: "topsearches",
     title: "Top searches and pages",
+    count: searches.length ? plural(searches.length, "search", "searches") : plural(pages.length, "page"),
     blocks: [
       {
         p: `${fromLine(raw, of)}${isText(period) ? ` Google Search, ${period.charAt(0).toLowerCase()}${period.slice(1)}.` : ""} Google hides searches very few people make, so the searches add up to fewer clicks than the pages. Information only.`.trim(),
@@ -231,10 +234,17 @@ export function topSearchesPanel({ raw }) {
         heading: "Pages with the most clicks",
         blocks: [
           {
+            card: "pages",
             head: ["Page", "Clicks", "Impressions"],
             align: ["---", "---:", "---:"],
             cap: 10,
             rows: pages.slice(0, MD_MAX).map(t => [{ code: t.path }, num(t.clicks), num(t.impressions)]),
+            bars: pages.slice(0, 10).map(t => ({
+              label: { code: t.path },
+              pct: (100 * t.clicks) / (pages[0].clicks || 1),
+              main: [{ b: num(t.clicks) }, " clicks"],
+              sub: `${num(t.impressions)} impressions`,
+            })),
           },
         ],
       },
@@ -304,6 +314,7 @@ export function keywordIdeasPanel({ raw }) {
     tab: "search-ai",
     cls: "keywordideas",
     title: "Keyword ideas",
+    count: num(groups.reduce((n, [, , list]) => n + list.length, 0)),
     blocks: [
       {
         p: `${fromLine(raw, "keywordIdeas")} From Search Console${arr(k?.siteSearch).length ? " and the site's own search, as Google Analytics records it" : ""}. You pick which ideas become targets. ${volumes} Information only.`.trim(),
@@ -450,6 +461,7 @@ export function indexVerdictPanel({ raw }) {
     tab: "search-ai",
     cls: "indexverdict",
     title: "Google's index verdict on key pages",
+    count: plural(pages.length, "page"),
     blocks: [
       {
         p: `${fromLine(raw, "inspection")} Search Console's URL Inspection, for ${plural(pages.length, "page")}: ${count}. ${labelled ? "Each page Google left out is checked against the crawl and marked fix, check or expected (our own labels); the ones to fix are also findings." : "Pages Google hasn't indexed are also findings."} Information only.`.trim(),

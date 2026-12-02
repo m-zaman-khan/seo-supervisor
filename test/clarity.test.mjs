@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { SCRIPTS, SKILL, node, tmp } from "./helpers.mjs";
+import { SCRIPTS, SKILL, node, tmp, flat } from "./helpers.mjs";
 import { fetchKeys } from "../skills/seo-supervisor/scripts/connect-keys.mjs";
 
 const KEYS = join(SCRIPTS, "connect-keys.mjs");
@@ -255,7 +255,7 @@ const render = async extra => {
     data = JSON.parse(readFileSync(join(SKILL, "examples", "sample-audit.json"), "utf8"));
   writeFileSync(join(dir, "a.json"), JSON.stringify({ ...data, ...extra }));
   await node([join(SCRIPTS, "render-report.mjs"), join(dir, "a.json"), "--out", join(dir, "r.html")]);
-  return { html: readFileSync(join(dir, "r.html"), "utf8"), md: readFileSync(join(dir, "r.md"), "utf8") };
+  return { html: flat(readFileSync(join(dir, "r.html"), "utf8")), md: readFileSync(join(dir, "r.md"), "utf8") };
 };
 
 test("the report shows Clarity on the page's findings and one Overview line, escaped, and nothing without it", async () => {

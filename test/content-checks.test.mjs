@@ -698,13 +698,16 @@ test("report: the templated share with its verdict and keyword use show in one p
   };
   const withInfo = await render(data),
     without = await render({ ...r, templatedDescriptions: undefined, keywordUse: undefined });
-  const panel = withInfo.html.match(/\n {4}<details class="how content">[\s\S]*?<\/details>/)?.[0] || "";
+  const panel = withInfo.html.match(/\n {4}<details class="fold how content">[\s\S]*?<\/details>/)?.[0] || "";
   assert.ok(panel, "a Descriptions and keyword use panel");
-  assert.equal(
-    withInfo.html.replace(panel, ""),
-    without.html,
-    "the panel is the only change: the score and areas are the same",
-  );
+  const tabOf = (h, id) =>
+    h.slice(h.indexOf(`id="p-${id}"`), h.indexOf('<section class="tp"', h.indexOf(`id="p-${id}"`)));
+  for (const t of ["overview", "findings", "limits"])
+    assert.equal(
+      tabOf(withInfo.html, t),
+      tabOf(without.html, t),
+      `the panel and its charts are the only change: the score and areas are the same (${t})`,
+    );
   assert.match(panel, /3 of 11 descriptions \(27%\)/);
   assert.match(panel, /Verdict: a cluster\. Most are in <code>\/areas\/<\/code> \(3 of 3 pages\)/);
   assert.match(panel, /4 natural · 1 missing · 0 repetitive · 1 forced/);

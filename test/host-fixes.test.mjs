@@ -24,11 +24,6 @@ const draw = findings =>
     { site: { name: "S", url: "https://example.com" }, run: { date: "2026-11-20" }, passed: [], findings },
     { dir: tmp(), mdFile: "seo-audit.md" },
   );
-const section = (html, id) => {
-  const s = html.slice(html.indexOf(`id="${id}"`));
-  return s.slice(0, s.indexOf("</section>"));
-};
-
 test("the host and CDN list names only real checks, and only ones fixed outside the site's code", () => {
   assert.deepEqual(
     [...HOST_OR_CDN].filter(k => !CHECKS[k]),
@@ -47,15 +42,14 @@ test("the report labels host or CDN work, keeps it out of Fix first, and never c
     F("F-002", "high", { rule: "CRAWL-07", category: "Crawling & indexing" }),
     F("F-003", "medium", { fixBy: "owner" }),
   ]);
-  assert.doesNotMatch(section(html, "h-first"), /F-001/, "Fix first is what the agent can fix in code");
-  assert.match(section(html, "h-you"), /href="#F-001"/);
+  assert.match(html, /data-ref="F-001" data-who="host"/, "the to-do list gives host work to the host, not the agent");
   const card = html.slice(html.indexOf('id="F-001"'), html.indexOf('id="F-002"'));
   assert.match(card, /class="own">Host or CDN</);
   assert.doesNotMatch(card, /Needs you/);
   assert.match(card, /host or CDN settings/);
   assert.match(card, /deployed site passes the re-check/);
   assert.match(html.slice(html.indexOf('id="F-003"')), /class="own">Needs you</, "owner findings keep their label");
-  assert.match(section(html, "h-score"), /F-001<\/a> needs a change in the host or CDN settings/);
+  assert.match(html, /score jumps to \d+\.<\/b><span>It needs a change in the host or CDN settings\.<\/span>/);
   assert.match(md, /### F-001 · Blocker · Host or CDN · The HTTPS certificate has expired/);
   assert.match(md, /F-001 needs a change in the host or CDN settings/);
   assert.match(md, /### F-003 · Medium · Needs you ·/);

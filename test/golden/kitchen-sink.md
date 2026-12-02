@@ -26,7 +26,7 @@ Your call, your accounts or your go-ahead: the agent won't change these without 
 - **F-007** · Decision · robots.txt blocks OAI-SearchBot and PerplexityBot
 - Decision · Keep the 80 town pages live while they're rewritten?
 
-All 5 are under Decisions needed, below.
+All 5 are under Decisions, below.
 
 ## Area scores
 
@@ -49,7 +49,7 @@ All 5 are under Decisions needed, below.
 | Sitemaps & robots | 100 | 0 | All checks pass |
 | URLs & canonicals | 100 | 0 | All checks pass |
 
-Checked 1,240 pages against 33 rules · 5 checks couldn't run: see Limits of this audit, below.
+Checked 1,240 pages against 33 rules · 5 checks couldn't run: see Limits, below.
 
 Open: 12 (2 blocker, 2 high, 1 decision, 3 medium, 4 low) · Fixed: 2 · Rules passing: 21 of 33
 
@@ -369,7 +369,7 @@ Search Console: 0 clicks · 2,400 impressions (last 3 months) on `/heat-pumps/`
 
 Some findings show a command to check the fix yourself, once it's live. They're for a terminal: macOS, Linux, Git Bash or WSL. Windows 10 and 11 have curl built in: in PowerShell, type curl.exe instead of curl (plain curl there is a different command), and run the ones with grep in Git Bash or WSL. Nothing runs them for you.
 
-## Decisions needed
+## Decisions
 
 ### Keep the 80 town pages live while they're rewritten?
 
@@ -1351,12 +1351,12 @@ Every crawl filed in seo-audit/history, newest first, each compared with the one
 
 Change check, 3 pages changed on 1 Oct 2026, 28 days before and after: Google Search clicks likely up, about +18% compared with 20 similar unchanged pages (likely range +5% to +33%). This shows what happened to the numbers, not why. Information only.
 
-## What was changed
+## Fixed
 
 - **F-006** The sitemap listed localhost URLs: sitemap.ts uses the same SITE\_URL constant as the metadata helper. (`src/app/sitemap.ts`). Verified: re-crawl 20 Nov: all 1,240 URLs on `https://www.example.com`
 - **F-005** 52 canonicals pointed at the staging host: metadataBase now reads SITE\_URL, which fails the build if missing; production env updated. (`src/lib/seo.ts`, `next.config.ts`). Verified: re-crawl 20 Nov: 0 canonicals on the wrong host
 
-## Passed checks
+## Passing
 
 - **REND-01** Content is in the server HTML, not only in JavaScript (src/app/\[slug\]/page.tsx is a server component)
 - **REND-02** Collapsed content stays in the HTML (src/components/Tabs.tsx renders every panel into the HTML)
@@ -1380,7 +1380,7 @@ Change check, 3 pages changed on 1 Oct 2026, 28 days before and after: Google Se
 - **MAP-02** The sitemap listed localhost URLs (fixed)
 - **URL-04** 52 canonicals pointed at the staging host (fixed)
 
-## Limits of this audit
+## Limits
 
 - **Core Web Vitals for the town pages:** Too few Chrome visits for field data; the lab numbers are on the Overview.
 - **SHOP-05:** Merchant Center feed: no access to the account.
