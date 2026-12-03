@@ -181,10 +181,12 @@ export function createFetcher({
   dns = lookup,
   headers: SITE = {},
   polite = false,
+  fresh = false, // --fresh: ask caches for a fresh copy, for a recheck after a fix
 }) {
   const blocked = new Map(); // URL -> why it wasn't fetched
   // Sent to the crawled origin only. Redirects are followed by hand, so they never carry them to another host.
-  const withSite = (url, h) => (urlOr(url)?.origin === START_ORIGIN ? { ...SITE, ...h } : h);
+  const FRESH = fresh ? { "cache-control": "no-cache", pragma: "no-cache" } : {};
+  const withSite = (url, h) => (urlOr(url)?.origin === START_ORIGIN ? { ...SITE, ...FRESH, ...h } : h);
   // Their values, as written and JSON-escaped, are hidden wherever a page echoes them back. Parts under 8 characters
   // stay, since they'd match ordinary text.
   const secrets = [
@@ -540,9 +542,9 @@ export const sameSite = (a, b) =>
 /** Where the start URL's redirects lead off its own origin, or null. The crawl follows links on one origin only, so a
  * start URL that moves to www or https would otherwise give one page. HEAD asks no page body; another site is named,
  * not asked, and an address that doesn't answer or that the private-address guard refuses counts as no redirect.
- * @param {URL} start @param {{ ua: string, headers?: Record<string, string> }} o */
-export async function landing(start, { ua, headers }) {
-  const { get } = createFetcher({ startOrigin: start.origin, ua, toCrawl: u => u, headers });
+ * @param {URL} start @param {{ ua: string, headers?: Record<string, string>, fresh?: boolean }} o */
+export async function landing(start, { ua, headers, fresh = false }) {
+  const { get } = createFetcher({ startOrigin: start.origin, ua, toCrawl: u => u, headers, fresh });
   let u = start;
   for (let hop = 0; hop < 10; hop++) {
     const r = await get(u.href, { method: "HEAD", text: false });

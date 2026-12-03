@@ -735,3 +735,20 @@ test("a crawl that read no page says why first: a refusal, or an address nothing
   const dead = JSON.parse(readFileSync(out, "utf8"));
   assert.match(dead.notes[0], /didn't answer/);
 });
+
+test("--fresh asks caches for a fresh copy and names the pages a cache still answered", async () => {
+  const seen = [];
+  const r = await crawlSite(
+    { "": politePage("Home", '<a href="/cached/">C</a>'), cached: politePage("Cached") },
+    {
+      args: ["--fresh"],
+      headers: { "/cached/": { Age: "120", "cf-cache-status": "HIT" } },
+      before: req => (seen.push(req.headers["cache-control"] || ""), false),
+    },
+  );
+  assert.ok(seen.length && seen.every(h => h === "no-cache"), "every request asked for a fresh copy");
+  assert.ok(
+    r.notes.some(n => /cache still answered 1 page/.test(n) && /\/cached\//.test(n)),
+    r.notes.join("\n"),
+  );
+});

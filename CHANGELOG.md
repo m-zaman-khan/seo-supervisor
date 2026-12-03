@@ -36,6 +36,7 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **Content the site's own security policy blocks** (`csp-blocks`): analytics, embeds or images that the Content-Security-Policy stops in Chrome, by directive and host.
 - **Keys in source maps.** The leaked-key scan also reads a script's source map on the same site.
 - **Product schema only JavaScript adds** now carries Google's warning that it makes Shopping crawls less frequent and less reliable.
+- **Rechecks that skip the cache.** `seo-crawl.mjs --fresh` asks caches for a fresh copy and names the pages a cache answered anyway (an Age header, or cf-cache-status or x-cache saying HIT). The "check the fix yourself" commands ask for a fresh copy too, and print those headers.
 - **Why a crawl read nothing.** When no page could be read, the first note says why: no answer, a 401 or 403, a bot challenge, a 429 or a non-HTML start page, each with what to do.
 
 ### Audit any site from its address

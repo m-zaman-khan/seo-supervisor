@@ -6,9 +6,13 @@
 // Windows PowerShell aliases "curl" to Invoke-WebRequest, so Windows gets curl.exe, which ships with Windows 10 and 11.
 // The grep commands need a POSIX shell.
 // https://curl.se/windows/microsoft.html
+// Asks caches for a fresh copy, so a fix isn't judged on an old one; CDNs may still answer from cache, so the grep
+// commands also print Age, cf-cache-status and x-cache, which show when one did.
+const FRESH = "-H 'Cache-Control: no-cache'",
+  CACHED = "-e '^(age|cf-cache-status|x-cache):.*'";
 const KINDS = /** @type {[(u: string) => string, string, string[]][]} */ ([
   [
-    u => `curl -sI '${u}'`,
+    u => `curl -sI ${FRESH} '${u}'`,
     "It prints the status and the response headers. After the fix, the header or status this finding names is right.",
     [
       "no-hsts",
@@ -28,7 +32,7 @@ const KINDS = /** @type {[(u: string) => string, string, string[]][]} */ ([
     ],
   ],
   [
-    u => `curl -sIL '${u}'`,
+    u => `curl -sIL ${FRESH} '${u}'`,
     "It prints each redirect in turn. After the fix, one permanent redirect (301 or 308) goes straight to the final address, which answers 200.",
     [
       "redirect-chain",
@@ -43,7 +47,7 @@ const KINDS = /** @type {[(u: string) => string, string, string[]][]} */ ([
     ],
   ],
   [
-    u => `curl -si '${new URL(u).origin}/robots.txt'`,
+    u => `curl -si ${FRESH} '${new URL(u).origin}/robots.txt'`,
     "It prints robots.txt with its status. After the fix, it answers 200 and its rules say what you meant.",
     [
       "robots-blocks-all",
@@ -62,7 +66,7 @@ const KINDS = /** @type {[(u: string) => string, string, string[]][]} */ ([
     ],
   ],
   [
-    u => `curl -s -D - '${u}' | grep -ioE -e '^link:.*canonical.*' -e '<link[^>]*canonical[^>]*>'`,
+    u => `curl -s -D - ${FRESH} '${u}' | grep -ioE -e '^link:.*canonical.*' -e '<link[^>]*canonical[^>]*>' ${CACHED}`,
     "It prints the page's canonical. After the fix, there's exactly one, naming the URL you want in search.",
     [
       "canonical-missing",
@@ -74,7 +78,8 @@ const KINDS = /** @type {[(u: string) => string, string, string[]][]} */ ([
     ],
   ],
   [
-    u => `curl -s -D - '${u}' | grep -ioE -e '^x-robots-tag:.*' -e '<meta[^>]*(robots|googlebot)[^>]*>'`,
+    u =>
+      `curl -s -D - ${FRESH} '${u}' | grep -ioE -e '^x-robots-tag:.*' -e '<meta[^>]*(robots|googlebot)[^>]*>' ${CACHED}`,
     "It prints the robots meta tags and any X-Robots-Tag header. After the fix, none of them carries the rule this finding names.",
     [
       "home-noindex",
@@ -110,4 +115,4 @@ export function recheckOf(f) {
   return url ? { command: k.cmd(url), hint: k.hint } : null;
 }
 export const RECHECK_NOTE =
-  "Some findings show a command to check the fix yourself, once it's live. They're for a terminal: macOS, Linux, Git Bash or WSL. Windows 10 and 11 have curl built in: in PowerShell, type curl.exe instead of curl (plain curl there is a different command), and run the ones with grep in Git Bash or WSL. Nothing runs them for you.";
+  "Some findings show a command to check the fix yourself, once it's live. They're for a terminal: macOS, Linux, Git Bash or WSL. Windows 10 and 11 have curl built in: in PowerShell, type curl.exe instead of curl (plain curl there is a different command), and run the ones with grep in Git Bash or WSL. Nothing runs them for you. Each asks caches for a fresh copy; if the answer still shows an Age header, or cf-cache-status or x-cache saying HIT, a cache answered: purge it, or wait for it to expire, and run the command again.";

@@ -29,6 +29,8 @@ Scope
   --exclude <paths>          skip these sections, like /blog/tag/
   --include-query            crawl addresses with a ?query as pages of their own
                              (a page number alone, like ?page=2, always is)
+  --fresh                    a recheck after a fix: ask caches for a fresh copy, and name the pages
+                             a cache still answered
   --polite                   a site you don't own: obey its robots.txt, at most 200 pages (unless
                              --max), 2 requests at a time, and give up if it keeps refusing
 
@@ -121,4 +123,5 @@ export const BOOLEANS = [
   "clean-screenshots",
   "include-query",
   "polite",
+  "fresh",
 ];

@@ -146,3 +146,25 @@ export function emptyCrawlNote(home, crawler, UA) {
   if (s >= 300) return null; // a redirect: the start-URL note says where it went
   return `${lead} the start page isn't an HTML page (${home.headers?.get?.("content-type") || "no content type"}).`;
 }
+
+/** With --fresh: the pages a cache answered anyway (an Age header, or cf-cache-status or x-cache saying HIT), or
+ * null. A fix there may not show until the cache is purged or expires. @param {any[]} pages */
+export function cacheNote(pages) {
+  const hit = pages.filter(p => {
+    const h = p.headers;
+    return (
+      h &&
+      (Number(h.get("age")) > 0 ||
+        /^(?:hit|stale)/i.test(h.get("cf-cache-status") || "") ||
+        /\bhit\b/i.test(h.get("x-cache") || ""))
+    );
+  });
+  if (!hit.length) return null;
+  const h = hit[0].headers,
+    shown = [
+      h.get("age") && `Age ${h.get("age")}`,
+      h.get("cf-cache-status") && `cf-cache-status ${h.get("cf-cache-status")}`,
+      h.get("x-cache") && `x-cache ${h.get("x-cache")}`,
+    ].filter(Boolean);
+  return `Asked with Cache-Control: no-cache, but a cache still answered ${hit.length} page(s), e.g. ${quote(hit[0].url)} (${shown.join(", ")}). A fix there may not show yet: purge the cache, or wait for it to expire, and crawl again.`;
+}

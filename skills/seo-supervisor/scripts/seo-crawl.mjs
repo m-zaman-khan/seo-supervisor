@@ -79,7 +79,7 @@ import { sampleUrls, speedTrend, labLcpBreakdown } from "./checks/speed.mjs";
 import { findBrowser } from "./checks/render.mjs";
 import { siteTrust } from "./checks/trust.mjs";
 import { checkBusinessType, detectBusinessType } from "./checks/business-type.mjs";
-import { blockNotes, emptyCrawlNote, rateLimited, slowNote } from "./checks/crawl.mjs";
+import { blockNotes, cacheNote, emptyCrawlNote, rateLimited, slowNote } from "./checks/crawl.mjs";
 import { maskKeys } from "./checks/hygiene.mjs";
 import { realUserSpeed, renderChecks, browserLoads, lighthouseRun } from "./crawl/outside.mjs";
 import { markNotChecked } from "./crawl/not-checked.mjs";
@@ -169,7 +169,7 @@ const flag = k => (typeof args[k] === "string" ? args[k] : fromProfile[k]);
 const DIR = typeof args.dir === "string" ? args.dir : null;
 const folder = DIR ? await serveFolder(DIR) : null; // up until the crawl file is written
 const GIVEN = new URL(folder ? folder.origin + "/" : args.url);
-const LANDED = folder ? null : await landing(GIVEN, { ua: UA, headers: HEADERS || {} });
+const LANDED = folder ? null : await landing(GIVEN, { ua: UA, headers: HEADERS || {}, fresh: !!args.fresh });
 // The start URL's path on the origin it lands on, which then redirects within its own origin as usual.
 const START = LANDED && sameSite(GIVEN, LANDED) ? new URL(GIVEN.pathname + GIVEN.search, LANDED.origin) : GIVEN;
 const START_ORIGIN = START.origin;
@@ -200,6 +200,7 @@ const toCrawl = u => mapOrigin(u, SITE_ORIGIN, START_ORIGIN);
 const { get, follow, firstBytes, fetchSitemap, xRobotsLines, blocked, slow, withSite, hideSent, polite } =
   createFetcher({
     polite: !!args.polite,
+    fresh: !!args.fresh,
     startOrigin: START_ORIGIN,
     ua: UA,
     toCrawl,
@@ -338,6 +339,7 @@ const smSet = checkSitemapEntries(sm, firstSm, {
 await crawler.run();
 const { fetched, capped } = crawler; // final from here: the queue runs no more
 if (polite) notes.push(...politeNotes(polite, crawler, robotsRes.status));
+if (args.fresh) notes.push(...[cacheNote([...pages.values()])].filter(Boolean)); // --fresh
 notes.unshift(...[emptyCrawlNote(pages.get(START.href), crawler, UA)].filter(Boolean));
 // A page over the read limit (crawl/queue.mjs) isn't read, but it's surely past Googlebot's 2 MB too (REND-08).
 for (const p of pages.values())

@@ -27,23 +27,23 @@ const HSTS = {
 // ---------- re-check commands ----------
 test("a re-check command is the check's own one-liner, filled with the first evidence URL, single-quoted", () => {
   assert.deepEqual(Object.keys(recheckOf(HSTS)).sort(), ["command", "hint"]);
-  assert.equal(recheckOf(HSTS).command, "curl -sI 'https://www.example.com/'");
+  assert.equal(recheckOf(HSTS).command, "curl -sI -H 'Cache-Control: no-cache' 'https://www.example.com/'");
   assert.equal(
     recheckOf({ check: "robots-blocks-all", evidence: [{ url: "https://www.example.com/robots.txt" }] }).command,
-    "curl -si 'https://www.example.com/robots.txt'",
+    "curl -si -H 'Cache-Control: no-cache' 'https://www.example.com/robots.txt'",
   );
   assert.equal(
     recheckOf({ check: "sitemap-not-in-robots", evidence: [{ url: "https://www.example.com/blog/" }] }).command,
-    "curl -si 'https://www.example.com/robots.txt'",
+    "curl -si -H 'Cache-Control: no-cache' 'https://www.example.com/robots.txt'",
     "robots.txt checks use the site's own robots.txt",
   );
   assert.match(
     recheckOf({ check: "redirect-chain", evidence: [{ url: "http://example.com/a" }] }).command,
-    /^curl -sIL 'http:\/\/example\.com\/a'$/,
+    /^curl -sIL -H 'Cache-Control: no-cache' 'http:\/\/example\.com\/a'$/,
   );
   assert.match(
     recheckOf({ check: "canonical-missing", evidence: [{ url: "https://www.example.com/p?a=1&b=2" }] }).command,
-    /^curl -s -D - 'https:\/\/www\.example\.com\/p\?a=1&b=2' \| grep -ioE /,
+    /^curl -s -D - -H 'Cache-Control: no-cache' 'https:\/\/www\.example\.com\/p\?a=1&b=2' \| grep -ioE .*-e '\^\(age\|cf-cache-status\|x-cache\):\.\*'$/,
   );
   assert.match(
     recheckOf({ check: "home-noindex", evidence: [{ url: "https://www.example.com/" }] }).command,
@@ -54,7 +54,7 @@ test("a re-check command is the check's own one-liner, filled with the first evi
       check: "no-hsts",
       evidence: [{ file: "next.config.ts", line: 3 }, { url: "https://www.example.com/later" }],
     }).command,
-    "curl -sI 'https://www.example.com/later'",
+    "curl -sI -H 'Cache-Control: no-cache' 'https://www.example.com/later'",
     "the first evidence item with a URL",
   );
   assert.equal(
@@ -243,8 +243,11 @@ test("the finding card and the Markdown show the re-check command, and an unsafe
   await node([join(SCRIPTS, "render-report.mjs"), file, "--out", join(dir, "r.html")]);
   const html = readFileSync(join(dir, "r.html"), "utf8"),
     md = readFileSync(join(dir, "r.md"), "utf8");
-  assert.match(html, /<code>curl -sI &#39;https:\/\/www\.example\.com\/&#39;<\/code>/);
-  assert.match(md, /`curl -sI 'https:\/\/www\.example\.com\/'`/);
+  assert.match(
+    html,
+    /<code>curl -sI -H &#39;Cache-Control: no-cache&#39; &#39;https:\/\/www\.example\.com\/&#39;<\/code>/,
+  );
+  assert.match(md, /`curl -sI -H 'Cache-Control: no-cache' 'https:\/\/www\.example\.com\/'`/);
   assert.doesNotMatch(html + md, /curl[^\n]*touch pwned/);
   assert.match(html, /curl\.exe/, "the Windows note");
 });

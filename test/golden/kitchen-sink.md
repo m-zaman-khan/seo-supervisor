@@ -141,7 +141,7 @@ Microsoft Clarity (the 3 days before 20 Nov 2026): 120 sessions · average scrol
 
 **Next step.** `/seo-fix F-002` fixes it and checks the fix.
 
-**Check the fix yourself.** `curl -s -D - 'https://www.example.com/' | grep -ioE -e '^x-robots-tag:.*' -e '<meta[^>]*(robots|googlebot)[^>]*>'` It prints the robots meta tags and any X-Robots-Tag header. After the fix, none of them carries the rule this finding names.
+**Check the fix yourself.** `curl -s -D - -H 'Cache-Control: no-cache' 'https://www.example.com/' | grep -ioE -e '^x-robots-tag:.*' -e '<meta[^>]*(robots|googlebot)[^>]*>' -e '^(age|cf-cache-status|x-cache):.*'` It prints the robots meta tags and any X-Robots-Tag header. After the fix, none of them carries the rule this finding names.
 
 ### F-004 · High · The combi-boiler page fails Core Web Vitals (LCP 4.6 s)
 
@@ -184,7 +184,7 @@ Microsoft Clarity (the 3 days before 20 Nov 2026): 120 sessions · average scrol
 
 **Next step.** `/seo-fix F-003` fixes it and checks the fix.
 
-**Check the fix yourself.** `curl -sI 'https://www.example.com/'` It prints the status and the response headers. After the fix, the header or status this finding names is right.
+**Check the fix yourself.** `curl -sI -H 'Cache-Control: no-cache' 'https://www.example.com/'` It prints the status and the response headers. After the fix, the header or status this finding names is right.
 
 ### F-007 · Decision · robots.txt blocks OAI-SearchBot and PerplexityBot
 
@@ -363,11 +363,11 @@ Search Console: 0 clicks · 2,400 impressions (last 3 months) on `/heat-pumps/`
 
 51 more cases not listed.
 
-**Check the fix yourself.** `curl -s -D - 'https://www.example.com/heat-pumps/' | grep -ioE -e '^link:.*canonical.*' -e '<link[^>]*canonical[^>]*>'` It prints the page's canonical. After the fix, there's exactly one, naming the URL you want in search.
+**Check the fix yourself.** `curl -s -D - -H 'Cache-Control: no-cache' 'https://www.example.com/heat-pumps/' | grep -ioE -e '^link:.*canonical.*' -e '<link[^>]*canonical[^>]*>' -e '^(age|cf-cache-status|x-cache):.*'` It prints the page's canonical. After the fix, there's exactly one, naming the URL you want in search.
 
 ### Checking a fix yourself
 
-Some findings show a command to check the fix yourself, once it's live. They're for a terminal: macOS, Linux, Git Bash or WSL. Windows 10 and 11 have curl built in: in PowerShell, type curl.exe instead of curl (plain curl there is a different command), and run the ones with grep in Git Bash or WSL. Nothing runs them for you.
+Some findings show a command to check the fix yourself, once it's live. They're for a terminal: macOS, Linux, Git Bash or WSL. Windows 10 and 11 have curl built in: in PowerShell, type curl.exe instead of curl (plain curl there is a different command), and run the ones with grep in Git Bash or WSL. Nothing runs them for you. Each asks caches for a fresh copy; if the answer still shows an Age header, or cf-cache-status or x-cache saying HIT, a cache answered: purge it, or wait for it to expire, and run the command again.
 
 ## Decisions
 
