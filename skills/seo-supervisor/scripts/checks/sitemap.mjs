@@ -295,6 +295,40 @@ export async function findSitemaps(
   return sm;
 }
 
+// The site's base domain: its last two labels, or three under a country's co/com/org-style level (example.co.uk).
+// A local heuristic, not the Public Suffix List; a miss only means a host isn't asked.
+const baseOf = host => {
+  const l = host.split(".");
+  const three = l.length > 2 && /^(co|com|org|net|ac|gov|edu)$/.test(l[l.length - 2]) && l[l.length - 1].length === 2;
+  return l.slice(three ? -3 : -2).join(".");
+};
+/**
+ * Same-site hosts whose robots.txt names one of our sitemap files, so listing their URLs is a valid cross-submit.
+ * Twins (www/apex, http) never count; other sites aren't asked. https://www.sitemaps.org/protocol.html#sitemaps_cross_submits
+ * @param {{ entries: { loc: string }[], files: { url: string }[] }} sm @param {string} expectOrigin
+ * @param {(url: string) => Promise<{ status: number, body?: string }>} fetchText @param {boolean} [ask]
+ */
+export async function crossDeclared({ entries, files }, expectOrigin, fetchText, ask = true) {
+  if (!ask) return null;
+  const ours = files.map(f => f.url);
+  const own = new URL(expectOrigin).hostname,
+    twin = h => h.replace(/^www\./, "") === own.replace(/^www\./, ""),
+    hosts = new Set();
+  for (const e of entries)
+    try {
+      const u = new URL(e.loc);
+      if (u.origin !== expectOrigin && !twin(u.hostname) && baseOf(u.hostname) === baseOf(own)) hosts.add(u.origin);
+    } catch {}
+  const out = new Set(),
+    mine = new Set(ours);
+  for (const origin of [...hosts].slice(0, 10)) {
+    const r = await fetchText(`${origin}/robots.txt`).catch(() => null);
+    if (r?.status !== 200) continue;
+    if ([...String(r.body || "").matchAll(/^\s*sitemap\s*:\s*(\S+)/gim)].some(m => mine.has(m[1]))) out.add(origin);
+  }
+  return out;
+}
+
 // Findings on the sitemap files themselves, and a missing sitemap.
 export function checkSitemapFiles(sm, smUrls, { add, findings, evaluated, skip }) {
   for (const f of sm.files) {
@@ -333,6 +367,7 @@ export function checkSitemapEntries(
     add,
     notes,
     evalRules,
+    declared = null,
     expectOrigin: EXPECT_ORIGIN,
     startOrigin: START_ORIGIN,
     toCrawl,
@@ -366,7 +401,7 @@ export function checkSitemapEntries(
       add("sitemap-url-invalid", e.sitemap, e.loc.slice(0, 200));
       continue;
     }
-    if (o !== EXPECT_ORIGIN) add("sitemap-origin", e.loc, `expected ${EXPECT_ORIGIN}`);
+    if (o !== EXPECT_ORIGIN && !declared?.has(o)) add("sitemap-origin", e.loc, `expected ${EXPECT_ORIGIN}`);
     const c = clean(toCrawl(e.loc));
     if (!c) continue;
     smSet.set(c, e);

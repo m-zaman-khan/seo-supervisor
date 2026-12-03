@@ -187,11 +187,84 @@ test("the AI search lines follow Google's pages, and the rendering line claims n
   const training = ai.find(l => l.includes("**Training** crawlers")) || "";
   assert.match(training, /support\.google\.com\/webmasters\/answer\/16908024/);
   assert.match(training, /doesn't remove the site from AI Overviews or AI Mode/);
-  const preferred = ai.find(l => l.includes("preferred sources")) || "";
-  assert.match(preferred, /Search generative AI/);
-  assert.match(preferred, /subdomain/);
+  const favorites = ai.find(l => l.includes("**News publishers, Favorites")) || "";
+  assert.match(favorites, /appearance\/favorites/);
+  assert.match(favorites, /formerly preferred sources/);
+  assert.match(favorites, /Search generative AI/);
+  assert.match(favorites, /subdomain/);
+  // Google folded its "AI features" page into the AI optimization guide on 2 Dec 2026; the old URL only redirects.
+  assert.doesNotMatch(ai.join("\n"), /appearance\/ai-features/);
+  assert.match(ai.find(l => l.includes("**AI Overviews vs AI Mode")) || "", /fundamentals\/ai-optimization-guide/);
   assert.doesNotMatch(
     readFileSync(join(SKILL, "rules", "rendering.md"), "utf8").split("\n")[2],
     /don't render it at all/,
   );
+});
+
+test("log-scan names Google's other crawlers and fetchers by their own row, and the three other search engines", () => {
+  // log-scan's rule: the first row whose name is in the user agent, case aside.
+  const who = ua => DATA.filter(b => b.group).find(b => ua.toLowerCase().includes(b.name.toLowerCase()))?.name;
+  const cases = {
+    "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)": "Googlebot",
+    "Googlebot-Image/1.0": "Googlebot",
+    "Mozilla/5.0 (Linux; Android 6.0.1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/W.X.Y.Z Mobile Safari/537.36 (compatible; GoogleOther)":
+      "GoogleOther",
+    "Mozilla/5.0 (X11; Linux x86_64; Storebot-Google/1.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/W.X.Y.Z Safari/537.36":
+      "Storebot-Google",
+    "Mozilla/5.0 (compatible; Google-InspectionTool/1.0;)": "Google-InspectionTool",
+    "AdsBot-Google (+http://www.google.com/adsbot.html)": "AdsBot-Google",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 14_7_1 like Mac OS X) (compatible; AdsBot-Google-Mobile; +http://www.google.com/mobile/adsbot.html)":
+      "AdsBot-Google-Mobile",
+    "Mediapartners-Google": "Mediapartners-Google",
+    "FeedFetcher-Google; (+http://www.google.com/feedfetcher.html)": "FeedFetcher-Google",
+    "APIs-Google (+https://developers.google.com/webmasters/APIs-Google.html)": "APIs-Google",
+    "Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/W.X.Y.Z Mobile Safari/537.36 Chrome-Lighthouse":
+      "Chrome-Lighthouse",
+    "Mozilla/5.0 (compatible; Baiduspider/2.0; +http://www.baidu.com/search/spider.html)": "Baiduspider",
+    "Mozilla/5.0 (compatible; Yeti/1.1; +https://naver.me/spd)": "Yeti",
+    "Mozilla/5.0 (compatible; SeznamBot/4.0; +https://o-seznam.cz/napoveda/vyhledavani/en/seznambot-crawler/)":
+      "SeznamBot",
+  };
+  for (const [ua, name] of Object.entries(cases)) assert.equal(who(ua), name, ua);
+  const RANGES = "https://developers.google.com/static/crawling/ipranges/";
+  const lists = n => DATA.find(b => b.name === n)?.ips || [];
+  assert.deepEqual(lists("Storebot-Google"), [`${RANGES}common-crawlers.json`]);
+  assert.deepEqual(lists("AdsBot-Google"), [`${RANGES}special-crawlers.json`]);
+  // Moved from the special-case list to the user-triggered fetchers on 23 Nov 2026.
+  assert.ok(lists("APIs-Google").every(u => u.includes("user-triggered-fetchers")) && lists("APIs-Google").length);
+  for (const b of DATA.filter(b => b.vendor === "Google" && b.group))
+    assert.ok(b.ips?.length && b.ips.every(u => u.startsWith(RANGES)), `${b.name} is checked against Google's lists`);
+});
+
+test("robots.txt that keeps other search engines out of the whole site is noted, by their own group or User-agent: *", async () => {
+  const { otherEnginesBlocked } = await import("../skills/seo-supervisor/scripts/checks/robots.mjs");
+  const { parseRobots } = await import("../skills/seo-supervisor/scripts/lib/robots.mjs");
+  const blocked = txt => {
+    const r = parseRobots(txt);
+    return otherEnginesBlocked(r);
+  };
+  assert.deepEqual(blocked("User-agent: *\nAllow: /\n"), []);
+  assert.deepEqual(blocked("User-agent: Baiduspider\nDisallow: /\n\nUser-agent: Yandex\nDisallow: /\n"), [
+    "YandexBot (User-agent: Yandex)",
+    "Baiduspider (its own group)",
+  ]);
+  // Google's own group lets it in; everyone else falls back to the blocking * group.
+  assert.deepEqual(blocked("User-agent: Googlebot\nAllow: /\n\nUser-agent: *\nDisallow: /\n"), [
+    "YandexBot (User-agent: *)",
+    "Baiduspider (User-agent: *)",
+    "Yeti (User-agent: *)",
+    "SeznamBot (User-agent: *)",
+    "DuckDuckBot (User-agent: *)",
+    "PetalBot (User-agent: *)",
+  ]);
+  const noteFor = txt => {
+    const notes = [];
+    aiBotAccess(
+      { robots: parseRobots(txt), robotsRes: { body: txt }, star: null },
+      { add() {}, extra: {}, notes, startOrigin: "https://site.example" },
+    );
+    return notes.join(" ");
+  };
+  assert.match(noteFor("User-agent: Baiduspider\nDisallow: /\n"), /Baiduspider \(its own group\).*Baidu: China/);
+  assert.equal(noteFor("User-agent: *\nDisallow: /\n"), "", "Googlebot shut out too is robots-blocks-all's job");
 });

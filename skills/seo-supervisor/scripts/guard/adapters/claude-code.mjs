@@ -16,6 +16,9 @@ export function toActions(input, event, cwd) {
   const tool = input?.tool_name,
     ti = input?.tool_input || {};
   if (tool === "Bash" || tool === "PowerShell") return [{ kind: "bash", command: str(ti.command) }];
+  // Grep without a path searches the working folder, which is never the key store.
+  if (tool === "Read" || tool === "Grep")
+    return str(ti.file_path || ti.path) ? [{ kind: "read", file: resolve(cwd, str(ti.file_path || ti.path)) }] : [];
   // MultiEdit is legacy but the permissions page still names it, so its edits list is read when present.
   if (!["Write", "Edit", "MultiEdit"].includes(tool) || !str(ti.file_path)) return [];
   const file = resolve(cwd, ti.file_path);

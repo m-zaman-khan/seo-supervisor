@@ -196,7 +196,7 @@ export function searchGlance({ raw, findings }, parts) {
       pages = Object.entries(obj(r?.pages) || {})
         .filter(([, v]) => n(v, key) > 0)
         .sort((a, b) => n(b[1], key) - n(a[1], key));
-    return r && n(r, key) > 0 ? { total: n(r, key), pages } : null;
+    return r && n(r, key) > 0 ? { total: n(r, key), pages, clicks: isCount(r.clicks) ? r.clicks : null } : null;
   };
   const gAi = report(raw.aiReports?.google, "impressions"),
     bAi = report(raw.aiReports?.bing, "citations");
@@ -353,8 +353,13 @@ export function searchGlance({ raw, findings }, parts) {
               bAi.pages.slice(0, 3).map(([p, v]) => ({ l: code(p), v: n(v, "citations") })),
               { c: COL.t, stack: true },
             )}`,
-        note:
-          gAi && bAi ? `Bing AI answers cited ${plural(bAi.pages.length, "page")} ${plural(bAi.total, "time")}.` : "",
+        note: [
+          gAi?.clicks != null &&
+            `${plural(gAi.clicks, "click")} from them, ${((100 * gAi.clicks) / gAi.total).toFixed(1)}% of the times shown.`,
+          gAi && bAi && `Bing AI answers cited ${plural(bAi.pages.length, "page")} ${plural(bAi.total, "time")}.`,
+        ]
+          .filter(Boolean)
+          .join(" "),
         span: 3,
       },
       (ai.length || gaAiBy.length) && {

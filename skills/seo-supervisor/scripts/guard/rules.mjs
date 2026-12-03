@@ -1,7 +1,8 @@
 // @ts-check
 // The guard's rules: what an agent is about to do, checked against the actions that need a yes first. Adapters turn
 // their payloads into { kind: "bash", command } (Bash or PowerShell), { kind: "edit", file, before, after } (whole
-// texts; a new file's before is ""), { kind: "delete", file } (removed or moved) or { kind: "prompt", text }.
+// texts; a new file's before is ""), { kind: "delete", file } (removed or moved), { kind: "read", file } or
+// { kind: "prompt", text }.
 // No network access; the disk is read only to look inside a folder about to be deleted.
 import { existsSync, globSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -9,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { allowedBy, groupFor, groupOf, parseRobots } from "../lib/robots.mjs";
 import { modeOf } from "./mode.mjs";
 import { HEX, KEY_HINT, keyPiece, promptHit } from "./prompt.mjs";
+import { keyStoreCommand, keyStoreRead } from "./key-store.mjs";
 
 const ALLOW = Object.freeze({ decision: "allow" });
 const SCRIPTS = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -18,14 +20,16 @@ export function checkAction(action, { mode = "ask", settings = {}, cwd = process
   if (mode === "off" || !action || typeof action !== "object") return ALLOW;
   const hit =
     action.kind === "bash"
-      ? bashHit(String(action.command ?? ""), settings || {}, cwd)
+      ? keyStoreCommand(String(action.command ?? "")) || bashHit(String(action.command ?? ""), settings || {}, cwd)
       : action.kind === "edit"
         ? editHit(action, cwd)
         : action.kind === "delete"
           ? deleteHit(String(action.file ?? ""), cwd)
           : action.kind === "prompt"
             ? promptHit(String(action.text ?? ""))
-            : null;
+            : action.kind === "read"
+              ? keyStoreRead(String(action.file ?? ""))
+              : null;
   if (!hit) return ALLOW;
   // A key is refused in every mode but off: pausing to ask would leave it in the conversation either way.
   return { decision: hit.rule === "key" || mode === "block" ? "deny" : "ask", reason: hit.reason, rule: hit.rule };

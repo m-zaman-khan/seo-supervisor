@@ -287,9 +287,33 @@ export function versionedNote(robots, notes) {
 // The group naming the bot, or the second name its vendor accepts.
 const ownGroup = (robots, bot, alias) => groupFor(robots, bot) || (alias ? groupFor(robots, alias) : null);
 
+// Search engines besides Google and Bing, each with the name its vendor's robots.txt help uses, as "Bot (group)" when
+// robots.txt keeps it out of the whole site. Information only: it matters only for sites aiming at their markets.
+// YandexBot reads its own group, else `User-agent: Yandex`, else `*`. https://yandex.com/support/webmaster/en/robot-workings/user-agent
+// https://www.baidu.com/search/spider.html https://naver.me/spd https://o-seznam.cz/napoveda/vyhledavani/en/crawling-control/
+// https://duckduckgo.com/duckduckgo-help-pages/results/duckduckbot https://webmaster.petalsearch.com/site/petalbot
+const ENGINES = [["YandexBot", "Yandex"], ["Baiduspider"], ["Yeti"], ["SeznamBot"], ["DuckDuckBot"], ["PetalBot"]];
+export function otherEnginesBlocked(robots) {
+  if (!robots) return [];
+  const star = groupFor(robots, "*");
+  return ENGINES.flatMap(([bot, alias]) => {
+    const own = groupFor(robots, bot),
+      g = own || (alias && groupFor(robots, alias)) || star;
+    if (!g || allowedBy(g, "/")) return [];
+    return [`${bot} (${own ? "its own group" : g === star ? "User-agent: *" : `User-agent: ${alias}`})`];
+  });
+}
+
 // Each AI bot's access: its own group, else `User-agent: *`. Also flags Content-Signal lines crawlers won't read.
 // https://www.rfc-editor.org/rfc/rfc9309#section-2.2.1
-export function aiBotAccess({ robots, robotsRes, star }, { add, extra, startOrigin: START_ORIGIN }) {
+export function aiBotAccess({ robots, robotsRes, star }, { add, extra, notes = [], startOrigin: START_ORIGIN }) {
+  const others = otherEnginesBlocked(robots),
+    google = robots && groupOf(robots.google, "googlebot");
+  // Googlebot shut out too is robots-blocks-all, which says more.
+  if (others.length && (!google || allowedBy(google, "/")))
+    notes.push(
+      `robots.txt keeps these search engines out of the whole site: ${others.join(", ")}. Fine if the site doesn't aim at their markets (Yandex: Russia; Baidu: China; Naver: South Korea; Seznam: Czechia; Petal Search: Huawei phones); otherwise allow them.`,
+    );
   if (robots) {
     // Applebot falls back to Googlebot's group when it isn't named (https://support.apple.com/en-us/119829), and
     // YandexAdditional reads only its own group, never `*`.

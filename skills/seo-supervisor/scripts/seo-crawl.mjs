@@ -39,7 +39,7 @@ import {
   bingDelay,
   groupOf,
 } from "./checks/robots.mjs";
-import { findSitemaps, checkSitemapFiles, checkSitemapEntries } from "./checks/sitemap.mjs";
+import { findSitemaps, checkSitemapFiles, checkSitemapEntries, crossDeclared } from "./checks/sitemap.mjs";
 import { probeSite } from "./checks/probes.mjs";
 import { checkPages } from "./checks/site-pages.mjs";
 import { checkAssets, imageList, schemaImages, mediaData } from "./checks/assets.mjs";
@@ -319,6 +319,7 @@ if (SITE_ORIGIN && SITE_ORIGIN !== START_ORIGIN)
   notes.push(`Public origin ${SITE_ORIGIN} was mapped onto ${START_ORIGIN} for crawling.`);
 const smSet = checkSitemapEntries(sm, firstSm, {
   add,
+  declared: await crossDeclared(sm, EXPECT_ORIGIN, fetchSitemap, OUTSIDE || !loopback(START.hostname)),
   notes,
   evalRules,
   expectOrigin: EXPECT_ORIGIN,
@@ -709,7 +710,7 @@ checkCoverage(site, {
   section: SECTION,
   include: INCLUDE,
   exclude: EXCLUDE,
-  crawler: { seen, fetched, capped },
+  crawler: { seen, fetched, capped, challenges: crawler.challenges },
   sm,
   gscIndexing: args["gsc-indexing"],
 });
@@ -764,7 +765,7 @@ checkCoverage(site, {
   }
 }
 
-aiBotAccess({ robots, robotsRes, star }, { add, extra, startOrigin: START_ORIGIN });
+aiBotAccess({ robots, robotsRes, star }, { add, extra, notes, startOrigin: START_ORIGIN });
 bingAiPrefs(site);
 // Comment links, Back traps, paywalls, late head tags, site identity.
 pageSignals(site, { capped, section: SECTION });

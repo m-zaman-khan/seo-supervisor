@@ -1071,6 +1071,27 @@ test("gsc-import reads Search Console's Generative AI and Bing's AI Performance 
   );
 });
 
+test("gsc-import reads the AI export's clicks (since Dec 2026) and its daily chart beside the pages file", async () => {
+  const dir = tmp(),
+    out = join(dir, "ai.json");
+  // The download's own layout: Pages.csv and Chart.csv side by side, CTR as text, no Position column.
+  writeFileSync(
+    join(dir, "Pages.csv"),
+    "Top pages,Clicks,Impressions,CTR\nhttps://www.example.com/a/,40,1200,3.33%\nhttps://www.example.com/b/,0,300,0%\n",
+  );
+  writeFileSync(join(dir, "Chart.csv"), "Date,Clicks,Impressions,CTR\n2026-09-02,8,308,2.6%\n2026-09-01,5,276,1.81%\n");
+  await node([GSC, "--ai-google", join(dir, "Pages.csv"), "--site-origin", SITE, "--out", out]);
+  const g = JSON.parse(readFileSync(out, "utf8")).aiReports.google;
+  assert.equal(g.impressions, 1500);
+  assert.equal(g.clicks, 40);
+  assert.deepEqual(g.pages["/a/"], { impressions: 1200, clicks: 40 });
+  assert.deepEqual(g.pages["/b/"], { impressions: 300, clicks: 0 });
+  assert.deepEqual(g.daily, [
+    { date: "2026-09-01", clicks: 5, impressions: 276 },
+    { date: "2026-09-02", clicks: 8, impressions: 308 },
+  ]);
+});
+
 // ---------- the report ----------
 const render = async extra => {
   const dir = tmp(),
@@ -1123,7 +1144,7 @@ test("the report shows these connections as information-only lines, escaped, and
     },
     posthog: { byReferrer: { "www.google.com": { visits: 50 }, $direct: { visits: 30 } }, referrersCaptured: false },
     aiReports: {
-      google: { impressions: 2510, pages: { "/b/": { impressions: 1300 } } },
+      google: { impressions: 2510, clicks: 40, pages: { "/b/": { impressions: 1300, clicks: 30 } } },
       bing: { citations: 35, pages: { [`/${XSS}`]: { citations: 30 } } },
     },
     bing: { sister: { site: "https://sister.example.org/", onlySister: ["sister-fan.example.net", XSS], shared: 1 } },
@@ -1141,7 +1162,7 @@ test("the report shows these connections as information-only lines, escaped, and
     "Matomo search visits by search engine: Google 250",
     "PostHog visits by referrer: www.google.com 50 · direct 30",
     "PostHog: no visit in this period has a referrer, so it can't tell visits from search apart. Its zero visits from search may be wrong.",
-    "Google AI Overviews and AI Mode: 2,510 impressions on 1 page (top: /b/ 1,300)",
+    "Google AI Overviews and AI Mode: 2,510 impressions and 40 clicks on 1 page (top: /b/ 1,300)",
     `Bing AI answers: 35 citations of 1 page (top: /${XSS} 30)`,
     `Bing: 2 sites link to sister.example.org but not to this site: sister-fan.example.net, ${XSS}`,
   ];
@@ -1207,4 +1228,13 @@ test("on a domain property, every Search Console read is kept to the site's own 
     assert.ok(re.test("https://www.example.com/a/") && re.test("https://example.com/"), host.expression);
     assert.ok(!re.test("https://docs.example.com/x"), "another subdomain is left out");
   }
+});
+
+test("the AI answers card adds the clicks Google's AI report gives, as a share of the times shown", async () => {
+  const { html } = await render({
+    aiReports: { google: { impressions: 2500, clicks: 40, pages: { "/b/": { impressions: 1300, clicks: 30 } } } },
+  });
+  assert.match(html, /40 clicks from them, 1\.6% of the times shown\./);
+  const old = await render({ aiReports: { google: { impressions: 2500, pages: { "/b/": { impressions: 1300 } } } } });
+  assert.doesNotMatch(old.html, /clicks from them/);
 });

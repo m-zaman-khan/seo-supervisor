@@ -25,6 +25,17 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **A question with no options still says what to do.** "Answer in your own words; the agent waits for your answer."
 - **The receipt names regressions.** With a diff, it adds "Since last audit: N regressions, M improvements." A malformed diff list no longer stops the page.
 
+### Safer keys, truer findings
+
+- **Saved keys stay out of the chat.** The guard now refuses the agent's own reads of the saved logins and keys (`~/.seo-supervisor`, or `SEO_SUPERVISOR_HOME`): a shell command that prints, copies or searches them, and in Claude Code a Read or Grep there. The add-ons in its `tools` folder stay readable, and the scripts read the keys for you.
+- **Clicks from Google's AI answers.** `gsc-import.mjs --ai-google` reads the clicks Search Console's Generative AI report has had since 1 Dec 2026, and the daily trend from the download's `Chart.csv`. The connections line and the "Shown in AI answers" card show them.
+- **Every Google crawler named in your logs.** `log-scan.mjs` now tells apart GoogleOther, Storebot-Google, Google-InspectionTool, AdsBot-Google, Mediapartners-Google, FeedFetcher-Google, APIs-Google, Chrome-Lighthouse and the other crawlers and fetchers on Google's crawler pages (23 Nov 2026), each checked against its own IP list, plus Baiduspider, Naver's Yeti and SeznamBot.
+- **Other search engines kept out.** When robots.txt shuts YandexBot, Baiduspider, Yeti, SeznamBot, DuckDuckBot or PetalBot out of the whole site while Google may crawl, the crawl says so: fine unless the site aims at their markets.
+- **Sitemaps shared across a site's hosts.** `sitemap-origin` no longer flags another host of the same site (say `blog.example.com` in `www.example.com`'s sitemap) when that host's robots.txt names the sitemap, as the sitemaps protocol allows.
+- **No false orphans.** When pages answered 429 or a bot challenge, their links weren't read, so the orphan check is listed as not checked instead of naming pages that may well be linked.
+- **Google's new names.** "Preferred sources" is now Favorites (Dec 2026), and the AI rules cite Google's AI optimization guide, which replaced the "AI features and your website" page on 2 Dec 2026.
+- **Tests clean up after themselves.** Each test run left about 700 folders in the system's temp folder; they're now removed when the run ends.
+
 ### Site moves
 
 - **Old URLs sent to the home page.** `--urls` flags each old URL that redirects to the home page (`old-url-to-home`, URL-07), and a page taking the redirects of 5 or more old URLs (`old-urls-same-target`, our own line).

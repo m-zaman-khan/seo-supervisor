@@ -54,7 +54,7 @@ export function connectionPanels({ raw }) {
       return (
         r &&
         n(r[k]) > 0 &&
-        `${what}: ${plural(n(r[k]), k.slice(0, -1))} ${on} ${plural(pages, "page")}${pages ? ` (top: ${top(r.pages, k, 3)})` : ""}`
+        `${what}: ${plural(n(r[k]), k.slice(0, -1))}${isCount(r.clicks) ? ` and ${plural(r.clicks, "click")}` : ""} ${on} ${plural(pages, "page")}${pages ? ` (top: ${top(r.pages, k, 3)})` : ""}`
       );
     };
     return [

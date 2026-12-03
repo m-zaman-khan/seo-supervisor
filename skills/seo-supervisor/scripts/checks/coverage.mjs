@@ -25,7 +25,7 @@ export function checkCoverage(
     indexable,
     canonicalFor,
   } = site;
-  const { seen, fetched, capped } = crawler;
+  const { seen, fetched, capped, challenges = [] } = crawler;
   // A parameter page whose clean URL was also crawled, with no canonical dropping the parameters, is an indexable copy.
   // Tracking and paging parameters are skipped: Google wants paginated pages to stay indexable.
   // https://developers.google.com/search/docs/specialty/ecommerce/pagination-and-incremental-page-loading
@@ -118,6 +118,13 @@ export function checkCoverage(
         "Only part of the site was crawled (--include or --exclude), so links from the pages left out aren't known. Crawl the whole site to check this.",
       );
   }
+  // Pages answered with 429 or a bot challenge were never read, so a page they link to may only look unlinked.
+  const unread = site.busy.length + challenges.length;
+  if (unread && !capped && !SECTION)
+    unjudged(
+      "LINK-02",
+      `${unread} address(es) couldn't be read (429 too many requests, or a bot challenge), so the links on them aren't known and a page may only look unlinked. Crawl again later, or with a lower --concurrency, to check this.`,
+    );
   // Past --max, the unread pages may link to any page read. Depth still holds: links are followed breadth first.
   if (capped && !SECTION)
     unjudged(

@@ -610,3 +610,31 @@ test("an empty robots.txt is a valid file that allows everything, not a missing 
   assert.ok(!findingOf(r, "robots-missing"), JSON.stringify(findingOf(r, "robots-missing")?.evidence));
   assert.ok(!findingOf(r, "robots-blocks-all"));
 });
+
+test("orphans aren't judged when a page that may link to them couldn't be read (429 or a bot challenge)", async () => {
+  const page = (title, body = "") =>
+    `<!doctype html><html lang="en"><head><title>${title}</title><meta name="description" content="${title} page"></head><body><h1>${title}</h1>${body}</body></html>`;
+  const r = await crawlSite(
+    {
+      "": page("Home", '<a href="/hub/">Hub</a>'),
+      hub: page("Hub", '<a href="/deep/">Deep</a>'),
+      deep: page("Deep"),
+    },
+    {
+      robots: `User-agent: *\nAllow: /\nSitemap: ${ORIGIN}/sitemap.xml\n`,
+      files: {
+        "/sitemap.xml": {
+          type: "application/xml",
+          body: `<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${ORIGIN}/</loc></url><url><loc>${ORIGIN}/hub/</loc></url><url><loc>${ORIGIN}/deep/</loc></url></urlset>`,
+        },
+      },
+      before: (req, res) => {
+        if (!req.url.startsWith("/hub")) return false;
+        res.writeHead(429, { "Retry-After": "1" }).end("busy");
+        return true;
+      },
+    },
+  );
+  assert.equal(findingOf(r, "orphan"), undefined, "/deep/ is linked from /hub/, which the crawl couldn't read");
+  assert.ok(r.notChecked.some(n => n.rule === "LINK-02" && /couldn't be read|429/.test(n.reason)));
+});

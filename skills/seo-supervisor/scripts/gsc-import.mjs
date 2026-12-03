@@ -341,14 +341,15 @@ function crawlStatus(traffic, urls, crawl, notes, finding, fmtN) {
     );
 }
 
-// Search Console's AI export has the page column, then Impressions, with "~" and "-" downloaded as zeros. Bing doesn't
-// document its columns, so the number is the column named like `metric`, else the first number column after the pages.
+// Search Console's AI export has the page column, then Impressions (and Clicks and CTR since Dec 2026), with "~" and "-"
+// downloaded as zeros. Bing doesn't document its columns, so the number is the column named like `metric`, else the
+// first number column after the pages. `extra` is a second count kept when its column is there (Google's clicks).
 // https://support.google.com/webmasters/answer/16984139
 const toCount = s => {
   const d = String(s ?? "").replace(/\D/g, "");
   return d ? Number(d) : NaN;
 };
-function aiReport(rows, metric, host) {
+function aiReport(rows, metric, host, extra = null) {
   const cols = Object.keys(rows[0] || {}),
     isUrl = v => /^https?:\/\//i.test(v || "");
   const page = cols.find(c => rows.some(r => isUrl(r[c])));
@@ -356,6 +357,7 @@ function aiReport(rows, metric, host) {
     cols.find(c => c !== page && new RegExp(metric, "i").test(c)) ||
     cols.slice(cols.indexOf(page) + 1).find(c => rows.every(r => !r[c] || !isNaN(toCount(r[c]))));
   if (!page || !value) return null;
+  const more = extra && cols.find(c => c !== page && c !== value && new RegExp(extra, "i").test(c));
   const pages = {};
   for (const r of rows) {
     let u;
@@ -364,12 +366,35 @@ function aiReport(rows, metric, host) {
     } catch {
       continue;
     }
-    const n = toCount(r[value]);
-    if (n > 0 && (!host || u.hostname.replace(/^www\./, "") === host))
-      pages[u.pathname + u.search] = { [metric]: (pages[u.pathname + u.search]?.[metric] || 0) + n };
+    const n = toCount(r[value]),
+      key = u.pathname + u.search;
+    if (n > 0 && (!host || u.hostname.replace(/^www\./, "") === host)) {
+      const was = pages[key];
+      pages[key] = { [metric]: (was?.[metric] || 0) + n };
+      if (more) pages[key][extra] = (was?.[extra] || 0) + (toCount(r[more]) || 0);
+    }
   }
-  const sorted = Object.entries(pages).sort((a, b) => b[1][metric] - a[1][metric]);
-  return { [metric]: sorted.reduce((s, [, v]) => s + v[metric], 0), pages: Object.fromEntries(sorted) };
+  const sorted = Object.entries(pages).sort((a, b) => b[1][metric] - a[1][metric]),
+    sum = k => sorted.reduce((s, [, v]) => s + v[k], 0);
+  return { [metric]: sum(metric), ...(more && { [extra]: sum(extra) }), pages: Object.fromEntries(sorted) };
+}
+
+// The export's Chart.csv beside the pages file: one row a day, oldest first, for the AI trend.
+function aiDaily(pagesFile) {
+  const file = join(dirname(resolve(pagesFile)), "Chart.csv");
+  if (!existsSync(file)) return null;
+  const rows = parseCsv(readFileSync(file, "utf8")),
+    cols = Object.keys(rows[0] || {}),
+    col = re => cols.find(c => re.test(c));
+  const date = col(/date/i),
+    clicks = col(/click/i),
+    impressions = col(/impression/i);
+  if (!date || !impressions) return null;
+  const days = rows
+    .filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r[date] || ""))
+    .map(r => ({ date: r[date], clicks: toCount(r[clicks]) || 0, impressions: toCount(r[impressions]) || 0 }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  return days.length ? days : null;
 }
 
 // --site is the other scripts' name for --site-origin.
@@ -406,12 +431,18 @@ function main(argv) {
   const aiReports = AI.length
     ? Object.fromEntries(
         AI.map(([flag, id, metric, what, cols]) => {
-          const r = aiReport(parseCsv(readFileSync(args[flag], "utf8")), metric, host);
+          const r = aiReport(
+            parseCsv(readFileSync(args[flag], "utf8")),
+            metric,
+            host,
+            id === "google" ? "clicks" : null,
+          );
           if (!r)
             throw new Fail(
               `gsc-import: ${args[flag]} isn't a ${what} export of pages. Expected a column of page addresses ${cols}, as the report's download writes them.`,
             );
-          return [id, r];
+          const daily = id === "google" && aiDaily(args[flag]);
+          return [id, daily ? { ...r, daily } : r];
         }),
       )
     : null;

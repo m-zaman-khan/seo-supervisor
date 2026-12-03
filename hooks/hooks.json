@@ -1,5 +1,5 @@
 {
-  "description": "SEO Supervisor: asks the owner before risky SEO actions, stops API keys pasted in chat, checks structured data after edits, and suggests /seo-review when SEO files changed.",
+  "description": "SEO Supervisor: asks the owner before risky SEO actions, stops API keys pasted in chat or read from the saved keys, checks structured data after edits, and suggests /seo-review when SEO files changed.",
   "hooks": {
     "UserPromptSubmit": [
       { "hooks": [
@@ -9,6 +9,10 @@
     "PreToolUse": [
       { "matcher": "Bash|PowerShell", "hooks": [
         { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/skills/seo-supervisor/scripts/guard.mjs", "--agent", "claude-code"], "timeout": 10 }
+      ] },
+      { "matcher": "Read|Grep", "hooks": [
+        { "type": "command", "if": "Read(~/.seo-supervisor/**)", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/skills/seo-supervisor/scripts/guard.mjs", "--agent", "claude-code"], "timeout": 10 },
+        { "type": "command", "if": "Grep(~/.seo-supervisor/**)", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/skills/seo-supervisor/scripts/guard.mjs", "--agent", "claude-code"], "timeout": 10 }
       ] },
       { "matcher": "Edit|Write|MultiEdit", "hooks": [
         { "type": "command", "if": "Edit(**/*.html)", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/skills/seo-supervisor/scripts/guard.mjs", "--agent", "claude-code"], "timeout": 10 },

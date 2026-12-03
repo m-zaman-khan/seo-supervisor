@@ -223,10 +223,9 @@ test("pinnedGet: redirects followed by hand, each hop checked; the address each 
 });
 
 test("writePrivate: an atomic write only this user can read, in a folder whose path has a space; locked says whether that held", async () => {
-  const { mkdtempSync, readdirSync, readFileSync, statSync } = await import("node:fs");
-  const { tmpdir } = await import("node:os");
+  const { readdirSync, readFileSync, statSync } = await import("node:fs");
   const { join } = await import("node:path");
-  const dir = join(mkdtempSync(join(tmpdir(), "seo tools ")), "Sam Lee", ".seo-supervisor"),
+  const dir = join(tmp("seo tools "), "Sam Lee", ".seo-supervisor"),
     file = join(dir, "google.json");
   const r = writePrivate(file, '{"a":1}');
   assert.equal(readFileSync(file, "utf8"), '{"a":1}');

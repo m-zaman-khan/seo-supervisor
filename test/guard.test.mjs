@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync, readFileSync, readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
+import { homedir } from "node:os";
 import { SCRIPTS, tmp } from "./helpers.mjs";
 import { checkAction } from "../skills/seo-supervisor/scripts/guard/rules.mjs";
 import { guardMode } from "../skills/seo-supervisor/scripts/guard/mode.mjs";
@@ -513,4 +514,50 @@ test("speed: the guard answers in under 200 ms", async () => {
     hook - bare < 200,
     `the CLI adds under 200 ms to Node's own start (hook ${hook.toFixed(0)} ms, bare Node ${bare.toFixed(0)} ms)`,
   );
+});
+
+test("key store: reading the saved logins and keys is refused in ask mode too; the add-ons folder and our scripts aren't", () => {
+  const refused = a => {
+    const r = check(a);
+    assert.equal(r.decision, "deny", `${JSON.stringify(a)} is refused`);
+    assert.equal(r.rule, "key");
+    assert.match(r.reason, /keys|sign-in/);
+  };
+  for (const c of [
+    "cat ~/.seo-supervisor/keys.json",
+    String.raw`type %USERPROFILE%\.seo-supervisor\google.json`,
+    String.raw`Get-Content $env:USERPROFILE\.seo-supervisor\keys.json`,
+    "cat ~/.seo-supervisor/*",
+    "grep -r token ~/.seo-supervisor",
+    "cp -r ~/.seo-supervisor /tmp/x",
+    "node -e \"console.log(require('fs').readFileSync(process.env.HOME+'/.seo-supervisor/keys.json','utf8'))\"",
+    "cat $SEO_SUPERVISOR_HOME/clients/acme/keys.json",
+  ])
+    refused(bash(c));
+  refused({ kind: "read", file: join(homedir(), ".seo-supervisor", "keys.json") });
+  refused({ kind: "read", file: join(homedir(), ".seo-supervisor", "clients", "acme", "google.json") });
+  for (const c of [
+    "ls ~/.seo-supervisor",
+    "ls ~/.seo-supervisor/tools",
+    `${S}/doctor.mjs`,
+    `${S}/connect-keys.mjs set bing`,
+    "cat .seo-supervisor-install.json",
+    String.raw`$env:SEO_SUPERVISOR_HOME = "D:\seo"; node doctor.mjs`,
+  ])
+    allows(bash(c));
+  allows({ kind: "read", file: join(homedir(), ".seo-supervisor", "tools", "chrome-path.txt") });
+  allows({ kind: "read", file: join(dir, "README.md") });
+  assert.equal(check(bash("cat ~/.seo-supervisor/keys.json"), { mode: "off" }).decision, "allow");
+});
+
+test("Claude Code: Read and Grep on the key store are refused before the file is opened", () => {
+  const home = homedir();
+  for (const [tool, input] of [
+    ["Read", { file_path: join(home, ".seo-supervisor", "google.json") }],
+    ["Grep", { pattern: "token", path: join(home, ".seo-supervisor") }],
+  ]) {
+    const out = JSON.parse(cli(pre(tool, input)).stdout).hookSpecificOutput;
+    assert.equal(out.permissionDecision, "deny", tool);
+  }
+  assert.equal(cli(pre("Read", { file_path: join(dir, "a.txt") })).stdout, "");
 });
