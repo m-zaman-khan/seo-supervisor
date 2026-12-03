@@ -1,5 +1,6 @@
 // @ts-check
 // The report's model: the audit read once, with check settings applied and the score worked out.
+import { inTopic, topicLabel, topicOf } from "../lib/topics.mjs";
 import { readdirSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { EARN, isOpen, buildRules as rulesOf, score, scoreSummary } from "../lib/score.mjs";
@@ -36,7 +37,7 @@ const idsIn = s =>
  * The rules that apply but appear nowhere in passed, findings or notChecked: every rule in rules/, and those of the
  * site types the audit names in site.siteTypes. @param {any} raw
  */
-export function unreported(raw) {
+export function unreported(raw, topic = null) {
   const arr = v => (Array.isArray(v) ? v : []);
   const said = new Set(
     [...arr(raw.passed), ...arr(raw.findings), ...arr(raw.notChecked)]
@@ -44,7 +45,7 @@ export function unreported(raw) {
       .flatMap(idsIn),
   );
   const types = new Set(arr(raw.site?.siteTypes));
-  const apply = ruleIdsOf().filter(r => !r.type || types.has(r.type));
+  const apply = ruleIdsOf().filter(r => (!r.type || types.has(r.type)) && (!topic || inTopic(r.id, topic)));
   const ids = apply.filter(r => !said.has(r.id)).map(r => r.id);
   return { ids: ids.sort((a, b) => a.localeCompare(b, "en", { numeric: true })), total: apply.length };
 }
@@ -79,6 +80,18 @@ export const ownLabel = f => (!needsYou(f) ? "" : f.fixBy === "host" ? "Host or 
  */
 export function buildModel(raw, dir) {
   raw = shaped(raw);
+  // A topic check ("just check my schema") keeps that area's rules only, everywhere the report reads them.
+  const topic = topicOf(raw.run?.topic);
+  if (topic) {
+    const keep = x => !x?.rule || inTopic(x.rule, topic),
+      arr = v => (Array.isArray(v) ? v : []);
+    raw = {
+      ...raw,
+      findings: arr(raw.findings).filter(keep),
+      passed: arr(raw.passed).filter(keep),
+      notChecked: arr(raw.notChecked).filter(keep),
+    };
+  }
   const isCrawl = raw.tool === "seo-supervisor-crawler";
   const isScan = raw.tool === "seo-supervisor-content-scan";
   const host = () => {
@@ -112,7 +125,7 @@ export function buildModel(raw, dir) {
           .sort((a, b) => byStake(a.s, b.s))
           .map(x => x.e);
   // Every rule that applies should end in passed, findings or notChecked; review mode checks only what changed.
-  const notReported = !isCrawl && !isScan && run.mode !== "review" ? unreported(raw) : { ids: [], total: 0 };
+  const notReported = !isCrawl && !isScan && run.mode !== "review" ? unreported(raw, topic) : { ids: [], total: 0 };
   // An audit of the live site alone: what it couldn't judge needs the code or content files, which it never had.
   const live = run.scope === "live";
   const notChecked = [
@@ -142,9 +155,11 @@ export function buildModel(raw, dir) {
     ? "Crawler checks only: this isn't the site's full score. A full audit adds the code and content checks."
     : isScan
       ? "Content scan only: this isn't the site's full score."
-      : live
-        ? "Live site only: this scores what the live pages show. An audit with the site's code adds the code and content checks."
-        : "";
+      : topic
+        ? `${topicLabel(topic)} only: this scores that area's rules alone, not the site's score. A full audit checks everything.`
+        : live
+          ? "Live site only: this scores what the live pages show. An audit with the site's code adds the code and content checks."
+          : "";
   const notes = raw.notes || [];
   // Lighthouse runs, validated once for every panel; each failed audit keeps up to 10 of the items it names.
   const lighthouse = (Array.isArray(raw.lighthouse) ? raw.lighthouse : [])

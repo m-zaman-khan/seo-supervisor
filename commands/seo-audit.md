@@ -1,6 +1,6 @@
 ---
 description: "Audit this site's SEO (read-only) and write the HTML report. Answers: what's wrong with my SEO?, why aren't my pages indexed or ranking?, what should I fix first?, is ChatGPT or AI search citing me?, where do I rank locally? Given a page URL: what's wrong with this page? For a change or PR, use /seo-review; for fixing, use /seo-fix."
-argument-hint: "[site or page URL, or notes]"
+argument-hint: "[site or page URL, a topic like schema or local, or notes]"
 allowed-tools:
   - Bash(node ${CLAUDE_PLUGIN_ROOT}/skills/seo-supervisor/scripts/update-check.mjs)
   - Bash(node ${CLAUDE_PLUGIN_ROOT}/skills/seo-supervisor/scripts/doctor.mjs *)
@@ -19,6 +19,7 @@ allowed-tools:
 Use the **seo-supervisor** skill in **audit** mode for this project. Follow its SKILL.md exactly: change no source, content or config; crawl the site, inspect the code and content data, then write `seo-audit/seo-audit.json` and render it, which produces `seo-audit/seo-audit.html` and `seo-audit/seo-audit.md`.
 
 - **One page:** when the user gives a URL with a path (`https://www.example.com/pricing/`), check that one page only. Crawl it with `seo-crawl.mjs --url <that URL> --max 1 --out seo-audit/page/seo-crawl.json` and skip the history step, so the full audit's files stay as they are. Report only the findings whose evidence is that URL, and say "one page only" in the answer. A URL without a path (or none) audits the whole site.
+- **One topic:** when the user names one area (`schema`, `local`, `hreflang`, `speed` and the rest in SKILL.md step 2, **One topic**), check that area only, in `seo-audit/topic/`, and say "<topic> only" in the answer.
 - **Live site only:** when the address isn't this project's site, or this folder has no website code, audit the live site alone (SKILL.md step 2, **Live site only**): crawl it with `--polite`, skip the code steps, and set `run.scope` to `"live"`. When it's the project's own site and its code is here, ask once: "Check the code here and the live site, or the live site only?"
 - **A static site with no server running:** crawl its build folder with `seo-crawl.mjs --dir <folder>` (`out/`, `dist/`, `_site/`). The host's headers, redirects and HTTPS are then listed as not checked.
 - **AI search and local results** are part of the audit: the AI crawler table and AI referrals, and for a local business, the local checks.

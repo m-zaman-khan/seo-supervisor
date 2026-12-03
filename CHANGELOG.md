@@ -32,6 +32,7 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **A fix kit instead of code edits.** `fix-kit.mjs` turns such an audit into files to paste into the website builder: the pages whose titles and descriptions need work, the redirects to set, the findings and pages as spreadsheets, and the steps for WordPress (with Yoast SEO or Rank Math), Shopify, Wix, Squarespace or Webflow, each with its sources. The builder is recognised from the site's own tags, as a guess the owner confirms.
 - **Spreadsheets of the findings and pages.** `render-report.mjs --csv <folder>` writes `findings.csv` and `pages.csv`, readable by Excel, with page text a spreadsheet would run as a formula kept as text.
 - **robots.txt matching that can't hang.** Wildcard rules are matched in linear time; a hostile rule like `/a*a*a*…b` could stall the old matcher on a long address.
+- **Check one topic.** "Just check my schema", or `/seo-audit schema`: local, hreflang, AI search, speed, links, content, metadata, indexing, URLs, trust and shop work the same way. `rules-digest.mjs --topic` gives the agent that area's rules alone, and the report keeps only them, with a score labelled as the area's, not the site's. It writes to `seo-audit/topic/`, so the full audit stays as it was.
 - **Shopify rate limits.** When a Shopify store answers 429, the crawl points to its crawler signature, which `--header-file` already sends.
 
 ### Safer keys, truer findings

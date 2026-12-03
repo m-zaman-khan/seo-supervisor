@@ -5,6 +5,7 @@
 // the rules the crawl checked, the notes on crawler checks that found nothing (the rule still applies; there's
 // nothing to explain). A rule the crawl couldn't check stays in full.
 // With --rules, only those rules, in full: for fix and review mode.
+import { TOPICS, inTopic, topicOf } from "./lib/topics.mjs";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { isMain } from "./lib/is-main.mjs";
@@ -13,11 +14,12 @@ import { Fail, runMain } from "./lib/cli.mjs";
 import { CHECKS } from "./crawl/catalog.mjs";
 
 const USAGE = `usage: node rules-digest.mjs [--crawl seo-audit/seo-crawl.json] [--site-types tools,content]
-       [--rules META-01,URL-04] [--out seo-audit/rules.md]
+       [--rules META-01,URL-04] [--topic schema] [--out seo-audit/rules.md]
 Writes the rule text this job needs to one file, and prints what it left out.
   --crawl       the crawl: notes on its crawler checks that found nothing are left out
   --site-types  the site's types, from site-types/: tools, local-business, content, services, ecommerce
   --rules       only these rules, in full (fix and review mode)
+  --topic       only one area's rules, like schema, local or speed ("just check my schema")
   --out         where to write it (default seo-audit/rules.md)`;
 
 const SKILL = new URL("../", import.meta.url);
@@ -78,12 +80,32 @@ const list = v =>
     : [];
 
 function main(argv) {
-  const args = parseArgs(argv, { flags: ["crawl", "site-types", "rules", "out"], positionals: 0, usage: USAGE });
+  const args = parseArgs(argv, {
+    flags: ["crawl", "site-types", "rules", "topic", "out"],
+    positionals: 0,
+    usage: USAGE,
+  });
   const types = list(args["site-types"]);
   const unknown = types.filter(t => !TYPES.includes(t));
   if (unknown.length)
     throw new Fail(`rules-digest: no site type ${unknown.join(", ")}. The types: ${TYPES.join(", ")}.`);
-  const rules = list(args.rules).length ? new Set(list(args.rules).map(r => r.toUpperCase())) : null;
+  const topic = typeof args.topic === "string" ? topicOf(args.topic) : null;
+  if (typeof args.topic === "string" && !topic)
+    throw new Fail(`rules-digest: no topic "${args.topic}". The topics: ${Object.keys(TOPICS).join(", ")}.`);
+  const rules = topic
+    ? new Set(
+        ["rules", "site-types"]
+          .flatMap(d =>
+            readdirSync(new URL(d + "/", SKILL))
+              .filter(f => f.endsWith(".md"))
+              .map(f => `${d}/${f}`),
+          )
+          .flatMap(f => [...read(f).matchAll(/^### ([A-Z]+-\d+) ·/gm)].map(m => m[1]))
+          .filter(id => inTopic(id, topic)),
+      )
+    : list(args.rules).length
+      ? new Set(list(args.rules).map(r => r.toUpperCase()))
+      : null;
   let fired = null,
     judged = new Set();
   if (typeof args.crawl === "string") {
