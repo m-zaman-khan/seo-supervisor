@@ -4,7 +4,7 @@ import { AI_BOTS, signalPlacement, aiRobots } from "./agents.mjs";
 import { quote } from "../lib/findings.mjs";
 import { pathKey } from "../crawl/fetch.mjs";
 import { allowedBy, googleField, groupFor, groupOf, keyAndValue, parseRobots } from "../lib/robots.mjs";
-export { allowedBy, groupFor, groupOf, parseRobots, ruleRe } from "../lib/robots.mjs";
+export { allowedBy, groupFor, groupOf, parseRobots } from "../lib/robots.mjs";
 
 /** A redirect chain that never ended: "a redirect loop: A → B → A", or "more than <max> redirects: A → … → Z". */
 export function endlessRedirect(chain, max) {

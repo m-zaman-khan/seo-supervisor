@@ -25,7 +25,7 @@ export function checkCoverage(
     indexable,
     canonicalFor,
   } = site;
-  const { seen, fetched, capped, challenges = [] } = crawler;
+  const { seen, fetched, capped, challenges = [], keptOut = false } = crawler;
   // A parameter page whose clean URL was also crawled, with no canonical dropping the parameters, is an indexable copy.
   // Tracking and paging parameters are skipped: Google wants paginated pages to stay indexable.
   // https://developers.google.com/search/docs/specialty/ecommerce/pagination-and-incremental-page-loading
@@ -118,7 +118,15 @@ export function checkCoverage(
         "Only part of the site was crawled (--include or --exclude), so links from the pages left out aren't known. Crawl the whole site to check this.",
       );
   }
-  // Pages answered with 429 or a bot challenge were never read, so a page they link to may only look unlinked.
+  // --polite with an unreadable robots.txt read nothing else, so only the robots.txt finding stands.
+  if (keptOut)
+    for (const rule of [...evaluated].filter(r => r !== "CRAWL-01"))
+      unjudged(
+        rule,
+        "robots.txt couldn't be read, so the crawl kept out of the site (RFC 9309) and checked nothing else.",
+      );
+  // Pages answered with 429 or a bot challenge, or kept out by robots.txt under --polite, were never read, so a page
+  // they link to may only look unlinked.
   const unread = site.busy.length + challenges.length;
   if (unread && !capped && !SECTION)
     unjudged(

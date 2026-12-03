@@ -41,6 +41,7 @@ const SOURCES = /** @type {[string, string, string[][]][]} */ ([
       ["linksToOtherSites"],
       ["appLinks", "pdfLinks"],
       ["pages"],
+      ["platform"],
     ],
   ],
   ["seo-diff.json", "the history check", [["diff=*"]]],

@@ -113,6 +113,8 @@ export function buildModel(raw, dir) {
           .map(x => x.e);
   // Every rule that applies should end in passed, findings or notChecked; review mode checks only what changed.
   const notReported = !isCrawl && !isScan && run.mode !== "review" ? unreported(raw) : { ids: [], total: 0 };
+  // An audit of the live site alone: what it couldn't judge needs the code or content files, which it never had.
+  const live = run.scope === "live";
   const notChecked = [
     ...(raw.notChecked || []),
     ...unproven
@@ -127,8 +129,10 @@ export function buildModel(raw, dir) {
       ? [
           {
             rule: null,
-            area: `${notReported.ids.length} of the ${notReported.total} rules that apply`,
-            reason: `The audit has no result for them (a pass, a finding or a reason it couldn't check), so they weren't checked in this run and the score leaves them out: ${notReported.ids.slice(0, 20).join(", ")}${notReported.ids.length > 20 ? `, and ${notReported.ids.length - 20} more` : ""}.`,
+            area: live
+              ? `${notReported.ids.length} of the ${notReported.total} rules that need the code or content files`
+              : `${notReported.ids.length} of the ${notReported.total} rules that apply`,
+            reason: `${live ? "Live site only: the site's code and content files weren't read, so these rules weren't checked" : "The audit has no result for them (a pass, a finding or a reason it couldn't check), so they weren't checked in this run"} and the score leaves them out: ${notReported.ids.slice(0, 20).join(", ")}${notReported.ids.length > 20 ? `, and ${notReported.ids.length - 20} more` : ""}.`,
           },
         ]
       : []),
@@ -138,7 +142,9 @@ export function buildModel(raw, dir) {
     ? "Crawler checks only: this isn't the site's full score. A full audit adds the code and content checks."
     : isScan
       ? "Content scan only: this isn't the site's full score."
-      : "";
+      : live
+        ? "Live site only: this scores what the live pages show. An audit with the site's code adds the code and content checks."
+        : "";
   const notes = raw.notes || [];
   // Lighthouse runs, validated once for every panel; each failed audit keeps up to 10 of the items it names.
   const lighthouse = (Array.isArray(raw.lighthouse) ? raw.lighthouse : [])

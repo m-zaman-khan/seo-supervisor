@@ -147,7 +147,7 @@ test("--sitemap writes every URL in the old sitemaps, read from robots.txt, as a
     await site.close();
   }
   const text = readFileSync(out, "utf8");
-  assert.match(text, /^old,new,clicks\n/);
+  assert.match(text, /^﻿old,new,clicks\n/, "with the BOM Excel needs for UTF-8");
   assert.deepEqual(
     parseCsv(text).map(r => [r.old.replace(site.url, ""), r.new, r.clicks]),
     [
@@ -434,7 +434,7 @@ test("--ga4 adds the old host's GA4 landing pages from every channel, by session
       "every channel, to yesterday",
     );
     assert.equal(r.counts.ga4, 1);
-    assert.match(csvOf(r.rows), /^old,new,clicks,sessions\nhttps:\/\/www\.example\.com\/a\/,,5,9\n/);
+    assert.match(csvOf(r.rows), /^﻿old,new,clicks,sessions\nhttps:\/\/www\.example\.com\/a\/,,5,9\n/);
     await assert.rejects(
       oldUrlList({ site: SITE, ga4: "123", home: signedIn(), endpoints: g.endpoints }),
       /Google Analytics wasn't included when you signed in/,

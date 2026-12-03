@@ -27,6 +27,7 @@ import {
   sameSite,
   urlOr,
 } from "./crawl/fetch.mjs";
+import { POLITE, politeNotes, politeRules } from "./crawl/polite.mjs";
 import { createCrawler } from "./crawl/queue.mjs";
 import { serveFolder } from "./crawl/folder.mjs";
 import {
@@ -77,7 +78,7 @@ import { sampleUrls, speedTrend, labLcpBreakdown } from "./checks/speed.mjs";
 import { findBrowser } from "./checks/render.mjs";
 import { siteTrust } from "./checks/trust.mjs";
 import { checkBusinessType, detectBusinessType } from "./checks/business-type.mjs";
-import { rateLimited, slowNote } from "./checks/crawl.mjs";
+import { blockNotes, rateLimited, slowNote } from "./checks/crawl.mjs";
 import { maskKeys } from "./checks/hygiene.mjs";
 import { realUserSpeed, renderChecks, browserLoads, lighthouseRun } from "./crawl/outside.mjs";
 import { markNotChecked } from "./crawl/not-checked.mjs";
@@ -171,7 +172,7 @@ const LANDED = folder ? null : await landing(GIVEN, { ua: UA, headers: HEADERS |
 // The start URL's path on the origin it lands on, which then redirects within its own origin as usual.
 const START = LANDED && sameSite(GIVEN, LANDED) ? new URL(GIVEN.pathname + GIVEN.search, LANDED.origin) : GIVEN;
 const START_ORIGIN = START.origin;
-const MAX = Number(args.max || 1000);
+const MAX = Number(args.max || (args.polite ? POLITE.max : 1000)); // --polite: a site you don't own, crawl/polite.mjs
 const IGNORE_NOINDEX = !!args["ignore-noindex"];
 const BANNED = flag("banned") ? new RegExp(flag("banned"), "i") : null;
 const VERIFY = flag("verify") ? new RegExp(flag("verify"), "i") : null;
@@ -180,7 +181,7 @@ const NEXT_MANIFEST = typeof args["next-manifest"] === "string" ? args["next-man
 const REDIRECT_RULES = typeof args["redirect-rules"] === "string" ? args["redirect-rules"] : null;
 const OLD_ORIGIN = typeof args["old-origin"] === "string" ? new URL(args["old-origin"]).origin : null;
 // Locally the server's own speed is the limit, so 8 at once; 4 against any other server.
-const CONC = Number(args.concurrency || (loopback(START.hostname) ? 8 : 4));
+const CONC = Math.min(Number(args.concurrency || (loopback(START.hostname) ? 8 : 4)), args.polite ? POLITE.conc : 64);
 const SLASH = ["always", "never"].includes(flag("trailing-slash")) ? flag("trailing-slash") : "auto";
 const BRAND = flag("brand") || "";
 const INCLUDE_QUERY = !!args["include-query"];
@@ -195,12 +196,14 @@ let SITE_ORIGIN = typeof args["site-origin"] === "string" ? new URL(args["site-o
 // Public-origin URLs mapped onto the crawl origin. SITE_ORIGIN may still be found while the crawl runs (robots.txt's
 // Sitemap: line, the sitemap, the home page's canonical), so every module gets this function, never the value.
 const toCrawl = u => mapOrigin(u, SITE_ORIGIN, START_ORIGIN);
-const { get, follow, firstBytes, fetchSitemap, xRobotsLines, blocked, slow, withSite, hideSent } = createFetcher({
-  startOrigin: START_ORIGIN,
-  ua: UA,
-  toCrawl,
-  headers: HEADERS || {},
-});
+const { get, follow, firstBytes, fetchSitemap, xRobotsLines, blocked, slow, withSite, hideSent, polite } =
+  createFetcher({
+    polite: !!args.polite,
+    startOrigin: START_ORIGIN,
+    ua: UA,
+    toCrawl,
+    headers: HEADERS || {},
+  });
 const notes = [];
 const profileUsed = Object.keys(fromProfile).filter(k => typeof args[k] !== "string");
 if (profileUsed.length)
@@ -271,6 +274,7 @@ const crawler = createCrawler({
   page,
   toCrawl,
   notes,
+  ...(polite && { allowed: u => polite.allow(u), stopped: () => polite.gaveUp }),
 });
 const { pages, queue, seen, enqueue } = crawler;
 
@@ -278,6 +282,8 @@ const { pages, queue, seen, enqueue } = crawler;
 const t0 = Date.now();
 const robotsRes = await follow(START_ORIGIN + "/robots.txt", undefined, 5); // Google stops after 5 hops here, 10 for pages
 const { robots, robotsDown, star } = checkRobots(robotsRes, { add, evalRules, startOrigin: START_ORIGIN });
+if (polite)
+  Object.assign(polite, (({ allow, delay, keepOut }) => ({ allow, gap: delay, keepOut }))(politeRules(robotsRes)));
 const smUrls = robots && robots.sitemaps.length ? robots.sitemaps : [START_ORIGIN + "/sitemap.xml"];
 const firstSm = smUrls[0];
 // Guess the public origin only for a crawl of another host; on the public site, another form of it is a finding.
@@ -330,28 +336,11 @@ const smSet = checkSitemapEntries(sm, firstSm, {
 });
 await crawler.run();
 const { fetched, capped } = crawler; // final from here: the queue runs no more
+if (polite) notes.push(...politeNotes(polite, crawler, robotsRes.status));
 // A page over the read limit (crawl/queue.mjs) isn't read, but it's surely past Googlebot's 2 MB too (REND-08).
 for (const p of pages.values())
   if (p.over) add("html-over-2mb", p.finalUrl, `over ${PAGE_MAX / 1048576} MB once unpacked, so it wasn't read`);
-// Pages a bot challenge or a firewall block answered instead (crawl/queue.mjs): not checked, and not reported as
-// broken either.
-{
-  const who = list => new Intl.ListFormat("en-GB").format([...new Set(list.map(c => c.by))].sort()),
-    challenged = crawler.challenges.filter(c => !c.block),
-    blocked = crawler.challenges.filter(c => c.block);
-  if (challenged.length)
-    notes.push(
-      `${challenged.length} page(s) answered with a bot challenge (from ${who(challenged)}) instead of the page, e.g. ${quote(challenged[0].url)}, so they weren't checked. Let the crawler through (allow this machine's address, or the user agent ${UA}) or crawl a staging copy, then run it again.`,
-    );
-  if (blocked.length)
-    notes.push(
-      `${blocked.length} page(s) were blocked by ${who(blocked)} instead of answering, e.g. ${quote(blocked[0].url)}, so they weren't checked, nor reported as broken. Find the rule that blocked them (Cloudflare's Security Events list each block by its Ray ID; Vercel's Firewall tab lists denied requests), let this machine's address or the user agent ${UA} through, then run it again.`,
-    );
-}
-if (crawler.actions.length)
-  notes.push(
-    `${crawler.actions.length} link(s) look like actions rather than pages (log out, delete or remove, add to cart, a one-time token), e.g. ${quote(crawler.actions[0])}, so the crawler didn't open them: a visit could change the site or end the login it crawls with.`,
-  );
+notes.push(...blockNotes(crawler, UA));
 
 // Soft 404, llms.txt, Markdown, security.txt and the home page's security headers.
 const { mdHome, llmsMarkdown } = await probeSite({
@@ -451,6 +440,7 @@ const indexable = p =>
 const bareHost = h => h.replace(/^www\./, "");
 const selfHosts = new Set([START_ORIGIN, EXPECT_ORIGIN].map(o => bareHost(new URL(o).host)));
 const extra = {}; // data for the report, filled by the site-wide checks below
+if (crawler.platform) extra.platform = crawler.platform; // a guess the owner confirms (checks/platform.mjs)
 // Shared context for the site-wide checks. From here on only the page records' own fields, `all` (old URLs join it),
 // extra, notes, notChecked and the finding store change.
 const site = {
@@ -529,7 +519,7 @@ const redirectSources = await oldUrls(site, {
 });
 if (site.busy.length)
   notes.push(
-    `${site.busy.length} address(es) still answered 429 (too many requests), or 503 with Retry-After (server busy), after the crawler paused and asked again, e.g. ${quote(site.busy[0])}, so they weren't checked and aren't reported as broken. Run the crawl again later, or with a lower --concurrency.`,
+    `${site.busy.length} address(es) still answered 429 (too many requests), or 503 with Retry-After (server busy), after the crawler paused and asked again, e.g. ${quote(site.busy[0])}, so they weren't checked and aren't reported as broken. Run the crawl again later, or with a lower --concurrency.${crawler.platform?.name === "Shopify" ? " Shopify gives crawlers that don't sign their requests its strictest limits: the store's owner can create a crawler signature (Online Store > Preferences > Crawler access) and pass its three headers with --header-file." : ""}`,
   );
 if (OLD_ORIGIN) oldDomainNamed(site, OLD_ORIGIN);
 
@@ -710,7 +700,13 @@ checkCoverage(site, {
   section: SECTION,
   include: INCLUDE,
   exclude: EXCLUDE,
-  crawler: { seen, fetched, capped, challenges: crawler.challenges },
+  crawler: {
+    seen,
+    fetched,
+    capped,
+    challenges: [...crawler.challenges, ...crawler.disallowed],
+    keptOut: polite?.keepOut,
+  },
   sm,
   gscIndexing: args["gsc-indexing"],
 });
@@ -912,6 +908,7 @@ const report = {
     detectedSlashStyle: style,
     includeQuery: INCLUDE_QUERY,
     brand: BRAND || null,
+    polite: !!polite,
   },
   // capped: stopped at --max. sitemapComplete: every sitemap file answered 200 and none went unread past a limit.
   // seo-diff.mjs compares internal links and sitemap listing only when they say the crawl and the sitemap were whole.

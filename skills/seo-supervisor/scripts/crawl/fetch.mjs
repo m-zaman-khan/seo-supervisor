@@ -9,6 +9,7 @@ import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { guarded, isPublic, loopback } from "../lib/net.mjs";
 import { bodyUpTo, retryAfter } from "../lib/http.mjs";
 import { brake, sleep } from "../checks/crawl.mjs";
+import { POLITE } from "./polite.mjs";
 
 export const TEMPORARY = new Set([302, 303, 307]); // redirects that tell search engines the old URL may come back
 // A redirect between URLs that differ only by a trailing slash counts under URL-02.
@@ -173,7 +174,14 @@ export function decodeAs(b, ct = "") {
   }
 }
 
-export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns = lookup, headers: SITE = {} }) {
+export function createFetcher({
+  startOrigin: START_ORIGIN,
+  ua: UA,
+  toCrawl,
+  dns = lookup,
+  headers: SITE = {},
+  polite = false,
+}) {
   const blocked = new Map(); // URL -> why it wasn't fetched
   // Sent to the crawled origin only. Redirects are followed by hand, so they never carry them to another host.
   const withSite = (url, h) => (urlOr(url)?.origin === START_ORIGIN ? { ...SITE, ...h } : h);
@@ -215,7 +223,31 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
   }
   // Off-site requests connect to the address the guard checked, so a name can't resolve differently the second time
   // (DNS rebinding).
-  const request = (url, init) => (onSite(new URL(url)) ? fetch(url, init) : pinnedFetch(url, init, dns));
+  // --polite: robots.txt decides what may be opened (crawl/polite.mjs sets allow and gap once it's read), the site
+  // itself must be on a public address unless it's this computer, and refusals in a row back off further.
+  const P = polite
+    ? { allow: (/** @type {string} */ u) => true, gap: 0, next: 0, streak: 0, gaveUp: false, keepOut: false }
+    : null;
+  const guardOwn = !!P && !loopback(new URL(START_ORIGIN).hostname);
+  const request = (url, init) => (onSite(new URL(url)) && !guardOwn ? fetch(url, init) : pinnedFetch(url, init, dns));
+  // After giving up, nothing more is asked of the site, by the crawl or any later check.
+  const keptOut = url => !!P && urlOr(url)?.origin === START_ORIGIN && (P.gaveUp || !P.allow(url));
+  const KEPT_OUT = () => ({
+    status: 0,
+    error: P?.gaveUp ? "the crawler gave up on the site" : "robots.txt keeps the crawler out",
+    refused: true,
+    kept: true,
+    headers: new Headers(),
+    ct: "",
+    body: "",
+  });
+  // Crawl-delay: each request takes the next slot.
+  const spaced = async () => {
+    if (!P?.gap) return;
+    const at = Math.max(Date.now(), P.next);
+    P.next = at + P.gap;
+    if (at > Date.now()) await sleep(at - Date.now());
+  };
   // A 429 pauses every request to the site for its Retry-After (local cap 30 s, 2 s when absent), then retries once.
   // Own-site requests also pause on a 503, Google's other temporary brake, and for 2 s on no answer. Bot comparisons
   // retry busy answers themselves, and a 503 to a bot may be a firewall, so only a 429 pauses them. brake() caps the
@@ -224,7 +256,11 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
   const slow = brake();
   const slowDown = res => {
     slow.busy++;
-    slow.pause(Math.min(retryAfter(res.headers.get("retry-after")) ?? 2000, 30000));
+    const asked = retryAfter(res.headers.get("retry-after"));
+    if (!P) return slow.pause(Math.min(asked ?? 2000, 30000));
+    // 2, 4, 8, 16 s, or longer when the site asks, then give up: our own steps for someone else's site.
+    if (++P.streak >= POLITE.giveUp) P.gaveUp = true;
+    slow.pause(Math.min(Math.max(asked ?? 0, 2000 * 2 ** (P.streak - 1)), 60000));
   };
   // manual: false goes through follow(), so each hop passes the guard. text is the content-type pattern of 2xx bodies
   // to read (true: HTML, XML, plain text). A body over max comes back empty and marked `over`, and an unread body is
@@ -245,6 +281,7 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
     } = {},
   ) {
     if (!manual) return follow(url, ua);
+    if (keptOut(url)) return KEPT_OUT();
     const own = ua === UA && urlOr(url)?.origin === START_ORIGIN;
     const headers = withSite(url, {
       "user-agent": ua,
@@ -258,6 +295,7 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         if (slow.until > Date.now()) await sleep(slow.until - Date.now());
+        await spaced();
         const t = performance.now(); // time to the response headers, in ms
         const res = await request(url, {
           method,
@@ -272,6 +310,7 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
           await bodyUpTo(res, PAGE_MAX).catch(() => {});
           continue;
         }
+        if (P && own && res.status !== 429) P.streak = 0;
         const ms = Math.round(performance.now() - t),
           ct = res.headers.get("content-type") || "";
         const want = text === true ? /html|xml|text\/plain/ : text;
@@ -360,6 +399,7 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
     return starts.get(k) ?? starts.set(k, readStart(url, max)).get(k);
   };
   async function readStart(url, max) {
+    if (keptOut(url)) return null;
     try {
       let waited = false;
       for (let hop = 0; hop < 5; hop++) {
@@ -416,6 +456,7 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
   // Gunzips by the magic bytes, whatever the content type says: fetch undoes only Content-Encoding, and a .gz file may
   // be compressed twice. Redirects are followed by hand, 5 at most, so each hop passes the guard.
   async function fetchSitemap(url, retry = true) {
+    if (P?.keepOut) return KEPT_OUT(); // sitemaps a robots.txt lists stay readable, unless it couldn't be read
     try {
       let res,
         waited = false;
@@ -486,7 +527,7 @@ export function createFetcher({ startOrigin: START_ORIGIN, ua: UA, toCrawl, dns 
       );
       req.on("timeout", () => req.destroy(new Error("timeout"))).on("error", () => ok(null));
     });
-  return { get, follow, firstBytes, fetchSitemap, xRobotsLines, blocked, slow, withSite, hideSent };
+  return { get, follow, firstBytes, fetchSitemap, xRobotsLines, blocked, slow, withSite, hideSent, polite: P };
 }
 
 /** The same site on another origin: www added or dropped, http upgraded to https, or another address on this computer.

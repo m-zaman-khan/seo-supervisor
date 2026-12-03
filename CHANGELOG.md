@@ -25,6 +25,15 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **A question with no options still says what to do.** "Answer in your own words; the agent waits for your answer."
 - **The receipt names regressions.** With a diff, it adds "Since last audit: N regressions, M improvements." A malformed diff list no longer stops the page.
 
+### Audit any site from its address
+
+- **Live site only.** An audit of a site whose code isn't in the folder, or of someone else's site, runs on the live pages alone. The report says "Live site only" and lists the rules that need the code as not checked, instead of leaving them out silently. When the address is the project's own site and its code is here, the agent asks once which you want.
+- **A polite crawler for sites you don't own.** `seo-crawl.mjs --polite` obeys the site's robots.txt (and keeps out when it can't be read, as RFC 9309 asks), stops at 200 pages, asks 2 at a time, waits out Crawl-delay, backs off further after each refusal and gives up after five in a row.
+- **A fix kit instead of code edits.** `fix-kit.mjs` turns such an audit into files to paste into the website builder: the pages whose titles and descriptions need work, the redirects to set, the findings and pages as spreadsheets, and the steps for WordPress (with Yoast SEO or Rank Math), Shopify, Wix, Squarespace or Webflow, each with its sources. The builder is recognised from the site's own tags, as a guess the owner confirms.
+- **Spreadsheets of the findings and pages.** `render-report.mjs --csv <folder>` writes `findings.csv` and `pages.csv`, readable by Excel, with page text a spreadsheet would run as a formula kept as text.
+- **robots.txt matching that can't hang.** Wildcard rules are matched in linear time; a hostile rule like `/a*a*a*…b` could stall the old matcher on a long address.
+- **Shopify rate limits.** When a Shopify store answers 429, the crawl points to its crawler signature, which `--header-file` already sends.
+
 ### Safer keys, truer findings
 
 - **Saved keys stay out of the chat.** The guard now refuses the agent's own reads of the saved logins and keys (`~/.seo-supervisor`, or `SEO_SUPERVISOR_HOME`): a shell command that prints, copies or searches them, and in Claude Code a Read or Grep there. The add-ons in its `tools` folder stay readable, and the scripts read the keys for you.

@@ -10,7 +10,7 @@ import { createGunzip } from "node:zlib";
 import { isMain } from "./lib/is-main.mjs";
 import { parseArgs } from "./lib/args.mjs";
 import { Fail, runMain, warnProxy } from "./lib/cli.mjs";
-import { parseCsv } from "./lib/csv.mjs";
+import { parseCsv, toCsv } from "./lib/csv.mjs";
 import { parseRobots } from "./lib/robots.mjs";
 import { createFetcher, mapOrigin, slashOnly, urlOr } from "./crawl/fetch.mjs";
 import { findSitemaps } from "./checks/sitemap.mjs";
@@ -324,17 +324,15 @@ export async function oldUrlList({
   return { rows, counts, notes, incomplete };
 }
 
-const cell = s => (/[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 // The old site's own redirect target wins over a suggestion.
 const newOf = r => r.to ?? (r.suggested ? `suggested: ${r.suggested}` : "");
+// The old URLs may come from server logs, so the shared writer's formula guard applies.
 export const csvOf = rows => {
   const ga = rows.some(r => r.sessions != null);
-  return (
-    [
-      ga ? "old,new,clicks,sessions" : "old,new,clicks",
-      ...rows.map(r => `${cell(r.url)},${cell(newOf(r))},${r.clicks ?? ""}${ga ? `,${r.sessions ?? ""}` : ""}`),
-    ].join("\n") + "\n"
-  );
+  return toCsv([
+    ga ? ["old", "new", "clicks", "sessions"] : ["old", "new", "clicks"],
+    ...rows.map(r => [r.url, newOf(r), r.clicks ?? "", ...(ga ? [r.sessions ?? ""] : [])]),
+  ]);
 };
 
 if (isMain(import.meta.url))

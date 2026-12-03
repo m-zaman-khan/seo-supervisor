@@ -1,4 +1,15 @@
 // @ts-check
+// A spreadsheet runs a cell starting with = + - @, a tab or a return as a formula, so page text gets a leading ' there.
+// https://owasp.org/www-community/attacks/CSV_Injection
+const cell = v => {
+  if (v == null) return "";
+  let s = String(v);
+  if (typeof v !== "number" && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+/** Rows to CSV text, the first row its header. The BOM makes Excel read it as UTF-8. @param {unknown[][]} rows */
+export const toCsv = rows => "﻿" + rows.map(r => r.map(cell).join(",")).join("\n") + "\n";
+
 // CSV to an array of objects keyed by the first row. Handles quotes, doubled quotes, CRLF and a leading BOM.
 export function parseCsv(txt) {
   txt = txt.replace(/^﻿/, "");

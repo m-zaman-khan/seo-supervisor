@@ -60,15 +60,30 @@ function readRobots(txt, google) {
     });
   return { groups, sitemaps, versioned, loose };
 }
-// "*" matches anything, a "$" at the end anchors the path, and a "$" anywhere else is a plain character.
-export const ruleRe = p =>
-  new RegExp(
-    "^" +
-      p
-        .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
-        .replace(/\*/g, ".*")
-        .replace(/\\\$$/, "$"),
-  );
+// "*" matches anything, a "$" at the end anchors the path, and a "$" anywhere else is a plain character. Greedy
+// two-pointer matching, not a regex: a rule like /a*a*a*…b would make a backtracking regex hang on a long path.
+export function ruleMatches(rule, path) {
+  const end = rule.endsWith("$"),
+    p = end ? rule.slice(0, -1) : rule + "*"; // an unanchored rule matches any path it starts
+  let i = 0,
+    j = 0,
+    star = -1,
+    mark = 0;
+  while (j < path.length) {
+    if (i < p.length && p[i] !== "*" && p[i] === path[j]) {
+      i++;
+      j++;
+    } else if (i < p.length && p[i] === "*") {
+      star = i++;
+      mark = j;
+    } else if (star >= 0) {
+      i = star + 1;
+      j = ++mark;
+    } else return false;
+  }
+  while (p[i] === "*") i++;
+  return i === p.length;
+}
 // Rules and paths are compared percent-encoded: raw UTF-8 is encoded, hex digits uppercased, and an encoded unreserved
 // character (%62 is "b") decoded.
 // https://www.rfc-editor.org/rfc/rfc9309#section-2.2.2
@@ -87,7 +102,7 @@ export function allowedBy(group, path) {
   for (const r of group.rules) {
     if (!r.path) continue;
     const rule = encoded(r.path);
-    if (ruleRe(rule).test(p) && (!best || rule.length > len || (rule.length === len && r.allow))) {
+    if (ruleMatches(rule, p) && (!best || rule.length > len || (rule.length === len && r.allow))) {
       best = r;
       len = rule.length;
     }

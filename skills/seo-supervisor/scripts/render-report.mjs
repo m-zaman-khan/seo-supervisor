@@ -4,7 +4,7 @@
 // requests, plus a Markdown copy with every finding in full. The JSON shape and score model are in ../report-format.md.
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { dirname, resolve, basename } from "node:path";
+import { dirname, resolve, basename, join } from "node:path";
 import { SEV, bandOf, isOpen, knownChecks } from "./lib/score.mjs";
 import { CHECKS } from "./crawl/catalog.mjs";
 import { isMain } from "./lib/is-main.mjs";
@@ -13,6 +13,7 @@ import { parseArgs } from "./lib/args.mjs";
 import { SEV_LABEL, esc, link, mdLink, noteMd, plural } from "./report/format.mjs";
 import { buildModel, isRuleId } from "./report/model.mjs";
 import { loadSources } from "./report/sources.mjs";
+import { csvFiles } from "./report/csv-export.mjs";
 import { overviewLines } from "./report/overview-lines.mjs";
 import { searchTraffic } from "./report/traffic.mjs";
 import { diffParts } from "./report/diff.mjs";
@@ -415,7 +416,9 @@ async function printPdf(htmlPath, pdf) {
 
 // Exits 0 when written, 1 when only the PDF failed, 2 on a usage error or an input that's missing or isn't JSON.
 // --fail-on adds 1 for what it gates and 2 for an audit that couldn't run; the report is written first either way.
-const USAGE = `Usage: node render-report.mjs <audit.json|seo-crawl.json|content-scan.json> [--out report.html] [--md report.md] [--no-md] [--pdf] [--fail-on <level,IDs> [--format github]]
+const USAGE = `Usage: node render-report.mjs <audit.json|seo-crawl.json|content-scan.json> [--out report.html] [--md report.md] [--no-md] [--pdf] [--csv <folder>] [--fail-on <level,IDs> [--format github]]
+
+--csv <folder>   also write findings.csv and pages.csv there, for a spreadsheet
 
 --fail-on high   for CI: exit 1 when a finding at that level or worse is open (blocker, high, medium
                  or low), or when a rule (TRUST-07) or check (cert-expired) it names is open or
@@ -425,13 +428,13 @@ const USAGE = `Usage: node render-report.mjs <audit.json|seo-crawl.json|content-
 async function main(argv) {
   // The input file is the one word that isn't an option, wherever it sits (--out x.html audit.json works too).
   const args = parseArgs(argv, {
-      flags: ["out", "md", "fail-on", "format"],
+      flags: ["out", "md", "fail-on", "format", "csv"],
       booleans: ["no-md", "pdf"],
       positionals: 1,
       usage: USAGE,
     }),
     inPath = args._[0];
-  if (!inPath || args.out === true || args.md === true || args["fail-on"] === true)
+  if (!inPath || args.out === true || args.md === true || args["fail-on"] === true || args.csv === true)
     throw new Fail(USAGE.slice(0, USAGE.indexOf("\n")));
   // A word shaped like a rule ID is one, unless it's a check id with digits (soft-404).
   const known = knownChecks(),
@@ -472,6 +475,11 @@ async function main(argv) {
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, html);
   if (mdPath) writeFileSync(mdPath, md);
+  const csvDir = typeof args.csv === "string" ? resolve(args.csv) : null;
+  if (csvDir) {
+    mkdirSync(csvDir, { recursive: true });
+    for (const [name, csv] of Object.entries(csvFiles(model, model.raw))) writeFileSync(join(csvDir, name), csv);
+  }
   const pdfPath = args.pdf ? outPath.replace(/\.html?$/i, "") + ".pdf" : null;
   const pdfError = pdfPath
     ? await printPdf(outPath, pdfPath).then(
@@ -480,7 +488,10 @@ async function main(argv) {
       )
     : null;
   console.log(
-    [...receipt, `Wrote: ${[outPath, mdPath, pdfPath && !pdfError && pdfPath].filter(Boolean).join(", ")}`]
+    [
+      ...receipt,
+      `Wrote: ${[outPath, mdPath, pdfPath && !pdfError && pdfPath, csvDir && join(csvDir, "*.csv")].filter(Boolean).join(", ")}`,
+    ]
       .filter(Boolean)
       .join("\n"),
   );

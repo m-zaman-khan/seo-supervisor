@@ -638,3 +638,85 @@ test("orphans aren't judged when a page that may link to them couldn't be read (
   assert.equal(findingOf(r, "orphan"), undefined, "/deep/ is linked from /hub/, which the crawl couldn't read");
   assert.ok(r.notChecked.some(n => n.rule === "LINK-02" && /couldn't be read|429/.test(n.reason)));
 });
+
+// ---------- --polite: a site you don't own ----------
+const politePage = (title, body = "") =>
+  `<!doctype html><html lang="en"><head><title>${title}</title></head><body><h1>${title}</h1>${body}</body></html>`;
+
+test("--polite obeys robots.txt, stops at 200 pages and asks at most 2 at a time", async () => {
+  const r = await crawlSite(
+    {
+      "": politePage("Home", '<a href="/open/">Open</a> <a href="/private/">Private</a>'),
+      open: politePage("Open"),
+      private: politePage("Private"),
+    },
+    { robots: "User-agent: *\nDisallow: /private/\nCrawl-delay: 1\n", args: ["--polite"] },
+  );
+  assert.deepEqual(crawledPaths(r), ["/", "/open/"]);
+  assert.equal(r.options.polite, true);
+  assert.equal(r.options.max, 200);
+  assert.ok(r.options.concurrency <= 2);
+  assert.ok(
+    r.notes.some(n => /robots\.txt/.test(n) && /1 address/.test(n) && /Crawl-delay/.test(n)),
+    r.notes.join("\n"),
+  );
+});
+
+test("--polite keeps out when robots.txt can't be read (5xx), as RFC 9309 asks", async () => {
+  const r = await crawlSite(
+    { "": politePage("Home", '<a href="/a/">A</a>'), a: politePage("A") },
+    {
+      args: ["--polite"],
+      before: (req, res) => {
+        if (req.url !== "/robots.txt") return false;
+        res.writeHead(503).end("down");
+        return true;
+      },
+    },
+  );
+  assert.deepEqual(r.pages, []);
+  assert.ok(
+    r.notes.some(n => /robots\.txt/.test(n) && /kept out|keep out/.test(n)),
+    r.notes.join("\n"),
+  );
+});
+
+test("--polite backs off further after each 429 in a row and gives up after five", async () => {
+  const links = Array.from({ length: 12 }, (_, i) => `<a href="/p${i}/">P${i}</a>`).join(" ");
+  const pages = { "": politePage("Home", links) };
+  for (let i = 0; i < 12; i++) pages[`p${i}`] = politePage(`P${i}`);
+  let asked = 0;
+  const r = await crawlSite(pages, {
+    args: ["--polite"],
+    before: (req, res) => {
+      if (!/^\/p\d/.test(req.url)) return false;
+      asked++;
+      res.writeHead(429).end("slow down");
+      return true;
+    },
+  });
+  assert.ok(asked < 24, `stopped asking (${asked} requests)`);
+  assert.ok(
+    r.notes.some(n => /gave up/.test(n)),
+    r.notes.join("\n"),
+  );
+});
+
+test("a Shopify store that rate-limits the crawl is pointed to its crawler signature", async () => {
+  const r = await crawlSite(
+    { "": politePage("Shop", '<a href="/p/">P</a>'), p: politePage("P") },
+    {
+      headers: { "/": { "x-shopid": "12345" } },
+      before: (req, res) => {
+        if (!req.url.startsWith("/p")) return false;
+        res.writeHead(429).end("busy");
+        return true;
+      },
+    },
+  );
+  assert.deepEqual(r.platform, { name: "Shopify" });
+  assert.ok(
+    r.notes.some(n => /429/.test(n) && /Crawler access/.test(n) && /--header-file/.test(n)),
+    r.notes.join("\n"),
+  );
+});

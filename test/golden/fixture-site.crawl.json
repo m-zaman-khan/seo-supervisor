@@ -15,7 +15,8 @@
     "trailingSlash": "auto",
     "detectedSlashStyle": "always",
     "includeQuery": false,
-    "brand": null
+    "brand": null,
+    "polite": false
   },
   "stats": {
     "fetched": 18,

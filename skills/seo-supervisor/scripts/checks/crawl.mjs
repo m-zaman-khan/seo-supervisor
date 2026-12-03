@@ -1,5 +1,7 @@
 // @ts-check
-// Links to a #name the target page lacks, and the crawler's back-off when a site asks it to slow down.
+// Links to a #name the target page lacks, the crawler's back-off when a site asks it to slow down, and the notes on
+// pages it couldn't read.
+import { quote } from "../lib/findings.mjs";
 
 export const CHECKS = {
   "link-fragment-missing": [
@@ -97,4 +99,27 @@ export function slowNote({ busy, silent, ms, full }) {
     .join(", and ");
   const time = ms >= 1000 ? `${Math.round(ms / 1000)} s` : "under a second";
   return `The crawler slowed down: ${why}. It paused every request to the site for ${time} in all, then asked each of those pages once more${full ? `. The pauses stopped at ${PAUSE_CAP / 60000} minutes in all, our own limit, so later ones were asked again at once` : ""}. ${busy ? "A page still answering 429, or 503 with Retry-After, isn't reported as broken (another note lists them); one that failed another way is a server error." : "A page that still failed is reported as a server error."}${busy ? " Google says to answer 429 or 503 only for a short time (a few hours, 1 to 2 days at most), so if this happens on the live site, check the server's or CDN's rate limits." : ""}`;
+}
+
+// Pages a bot challenge or a firewall block answered instead (crawl/queue.mjs): not checked, and not reported as
+// broken either. Also the action links the crawler left unopened.
+/** @param {{ challenges: { url: string, by: string, block?: boolean }[], actions: string[] }} crawler @param {string} UA */
+export function blockNotes(crawler, UA) {
+  const notes = [];
+  const who = list => new Intl.ListFormat("en-GB").format([...new Set(list.map(c => c.by))].sort()),
+    challenged = crawler.challenges.filter(c => !c.block),
+    blocked = crawler.challenges.filter(c => c.block);
+  if (challenged.length)
+    notes.push(
+      `${challenged.length} page(s) answered with a bot challenge (from ${who(challenged)}) instead of the page, e.g. ${quote(challenged[0].url)}, so they weren't checked. Let the crawler through (allow this machine's address, or the user agent ${UA}) or crawl a staging copy, then run it again.`,
+    );
+  if (blocked.length)
+    notes.push(
+      `${blocked.length} page(s) were blocked by ${who(blocked)} instead of answering, e.g. ${quote(blocked[0].url)}, so they weren't checked, nor reported as broken. Find the rule that blocked them (Cloudflare's Security Events list each block by its Ray ID; Vercel's Firewall tab lists denied requests), let this machine's address or the user agent ${UA} through, then run it again.`,
+    );
+  if (crawler.actions.length)
+    notes.push(
+      `${crawler.actions.length} link(s) look like actions rather than pages (log out, delete or remove, add to cart, a one-time token), e.g. ${quote(crawler.actions[0])}, so the crawler didn't open them: a visit could change the site or end the login it crawls with.`,
+    );
+  return notes;
 }

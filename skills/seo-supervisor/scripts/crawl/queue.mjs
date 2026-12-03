@@ -1,5 +1,6 @@
 // @ts-check
 // The crawl queue. seo-crawl.mjs runs it twice: the start page first, then the sitemap's URLs and every link found.
+import { platformOf } from "../checks/platform.mjs";
 import { FILE_EXT, tagsOf } from "../lib/html.mjs";
 import { quote } from "../lib/findings.mjs";
 import { PAGE_MAX, clean, pageOf, urlOr } from "./fetch.mjs";
@@ -47,6 +48,7 @@ export function actionLink(u) {
 
 /**
  * @param {{ start: URL, startOrigin: string, max: number, conc: number, includeQuery: boolean, inSection: (path: string) => boolean,
+ *   allowed?: (url: string) => boolean, stopped?: () => boolean,
  *   fetcher: { follow: Function, xRobotsLines: Function }, page: any, toCrawl: (u: string) => string, notes: string[] }} o
  */
 export function createCrawler({
@@ -60,14 +62,18 @@ export function createCrawler({
   page,
   toCrawl,
   notes,
+  allowed = () => true, // --polite: what robots.txt lets the crawler open
+  stopped = () => false, // --polite: the site kept refusing
 }) {
   const pages = new Map(); // requested crawl URL -> record
   const queue = [];
   const seen = new Set(),
     challenges = [], // { url, by, block? }: the URLs a bot challenge or a firewall block answered, and who sent it
-    actions = []; // action links left unasked
+    actions = [], // action links left unasked
+    disallowed = []; // URLs robots.txt keeps the crawler out of (--polite)
   let fetched = 0,
-    capped = false;
+    capped = false,
+    platform = /** @type {{ name: string, plugin?: string } | null} */ (null);
   function enqueue(u, from) {
     const c = clean(u, from);
     if (!c) return;
@@ -101,6 +107,10 @@ export function createCrawler({
   ];
   async function crawlOne(u) {
     const r = await follow(u);
+    if (r.kept) {
+      disallowed.push(u); // --polite: robots.txt, or the crawler gave up
+      return;
+    }
     // A bot challenge or a firewall's block page isn't the page, so it stays out of the records and is never reported
     // as broken; seo-crawl.mjs notes it as not checked.
     const by = challengeOf(r),
@@ -120,6 +130,8 @@ export function createCrawler({
       offSite: !!r.offSite, // redirects to another site, which wasn't asked
     };
     pages.set(u, rec);
+    // The builder the site runs on, from the start page alone, for the fix kit (checks/platform.mjs).
+    if (u === clean(START.href) && r.status === 200) platform = platformOf(r.body || "", r.headers);
     if (r.status === 200 && /html/.test(r.ct) && /\S/.test(r.body)) {
       // Only a crawler prefix makes the joined header ambiguous, so the lines are read apart only then.
       const xrt = r.headers.get("x-robots-tag");
@@ -179,11 +191,15 @@ export function createCrawler({
     await new Promise(done => {
       let active = 0;
       const pump = () => {
-        while (active < CONC && queue.length && fetched < MAX) {
+        while (active < CONC && queue.length && fetched < MAX && !stopped()) {
           const u = queue.shift();
           // Here rather than in enqueue: sitemap entries join the queue directly.
           if (actionLink(u)) {
             actions.push(u);
+            continue;
+          }
+          if (!allowed(u)) {
+            disallowed.push(u);
             continue;
           }
           active++;
@@ -196,7 +212,7 @@ export function createCrawler({
             });
         }
         if (fetched >= MAX && queue.length) capped = true;
-        if (active === 0 && (!queue.length || fetched >= MAX)) done();
+        if (active === 0 && (!queue.length || fetched >= MAX || stopped())) done();
       };
       pump();
     });
@@ -207,6 +223,7 @@ export function createCrawler({
     seen,
     challenges,
     actions,
+    disallowed,
     enqueue,
     run: runQueue,
     get fetched() {
@@ -214,6 +231,9 @@ export function createCrawler({
     },
     get capped() {
       return capped;
+    },
+    get platform() {
+      return platform;
     },
   };
 }

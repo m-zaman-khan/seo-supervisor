@@ -29,6 +29,8 @@ Scope
   --exclude <paths>          skip these sections, like /blog/tag/
   --include-query            crawl addresses with a ?query as pages of their own
                              (a page number alone, like ?page=2, always is)
+  --polite                   a site you don't own: obey its robots.txt, at most 200 pages (unless
+                             --max), 2 requests at a time, and give up if it keeps refusing
 
 Outside checks (each contacts more than the server being crawled, so each needs the owner's yes)
   --check-live               live site only: the certificate, the http-to-https and www/bare-domain
@@ -118,4 +120,5 @@ export const BOOLEANS = [
   "ai-bot-probe",
   "clean-screenshots",
   "include-query",
+  "polite",
 ];

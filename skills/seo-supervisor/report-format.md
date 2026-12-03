@@ -150,6 +150,8 @@ Consequences for the JSON:
 
 `seo-audit/settings.json` (beside the audit file) may hold `"checks": { "off": ["check-id"], "severity": { "check-id": "medium" } }`. The renderer, the dashboard and `issues.mjs` apply it to every finding with that `check` before anything else: a check that's off is left out of the findings and the score (as if it hadn't run), and a severity counts at its new value. A finding that's a blocker stays as it is. The report lists every setting in a collapsed "Check settings" panel on the Limits tab (a section in the Markdown) with how many findings each changed, and the receipt repeats it. Unknown check ids, severities that aren't `blocker`, `high`, `needs-decision`, `medium` or `low`, a wrong shape and a file that isn't JSON each give a plain warning there. A setting that names a check's old id still applies, with a warning asking to rename it.
 
+**Live site only.** `"run": { "scope": "live" }` marks an audit of the live site without its code (SKILL.md step 2, **Live site only**). The rules it has no result for are listed in Limits as needing the code or content files, and the score note says "Live site only".
+
 **Re-check commands.** Findings whose `check` a one-line command can prove (headers and HSTS, redirects, robots.txt, canonicals, noindex) show "Check the fix yourself" with a `curl` command built from the first evidence URL, on the card and in the Markdown. A URL that isn't plain http(s) ASCII, or has a quote, `` ` ``, `$`, `\` or `{}[]`, gets no command. One note on the Findings tab says how to run them (on Windows, `curl.exe` in PowerShell).
 
 ## Optional data (each one adds to the report only when present)
