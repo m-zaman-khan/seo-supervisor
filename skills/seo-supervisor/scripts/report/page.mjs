@@ -26,9 +26,9 @@ const CLIENT_JS = readFileSync(new URL("./client.js", import.meta.url), "utf8").
 // Applies a saved dark theme before the first paint; light is the default.
 const HEAD_JS =
   "(function(h){h.classList.add('js');try{if(localStorage.getItem('seo-report-theme')==='dark')h.dataset.theme='dark'}catch(e){}})(document.documentElement)";
-// A small gauge, the report's mark.
+// The SEO Supervisor logo, as on the website: a magnifier whose ring holds the score's five band colours.
 const BRAND =
-  '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 22a11 11 0 0 1 22 0" fill="none" stroke="var(--c2)" stroke-width="4" stroke-linecap="round"/><path d="M16 22l4.5-7.5" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round"/><circle cx="16" cy="22" r="2.6" fill="var(--ink)"/></svg>';
+  '<svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="104" fill="#1c2a39"/><g fill="none" stroke-width="50"><path d="M278.9 336.8A140.1 140.1 0 0 1 134.8 329.2" stroke="#ef6464"/><path d="M126.8 323.5A140.1 140.1 0 0 1 75.1 188.8" stroke="#f38b4a"/><path d="M77.2 179.2A140.1 140.1 0 0 1 179.2 77.2" stroke="#efb93b"/><path d="M188.8 75.1A140.1 140.1 0 0 1 323.5 126.8" stroke="#86c873"/><path d="M329.2 134.8A140.1 140.1 0 0 1 336.8 278.9" stroke="#45b97a"/></g><circle cx="278.9" cy="336.8" r="25" fill="#ef6464"/><circle cx="336.8" cy="278.9" r="25" fill="#45b97a"/><path d="M319.3 319.3L423.2 423.2" stroke="#e9eef5" stroke-width="70" stroke-linecap="round"/><path d="M150.9 217.6L196.1 262.8L278.6 172.4" fill="none" stroke="#e9eef5" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 // A trailing note in brackets, "(sample data)", reads quieter than the name.
 const nameHtml = n => {
   const m = /^(.*\S)\s*(\([^()]*\))$/.exec(String(n));

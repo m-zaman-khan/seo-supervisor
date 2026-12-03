@@ -79,9 +79,11 @@ test("the live demo shows a built plan on a Plan tab next to Overview", () => {
 
 test("the live demo and the bundled sample are up to date (run `npm run demo` after changing the renderer)", async () => {
   const dir = tmp();
-  // docs/index.html is rendered without the Markdown twin; the bundled sample comes with sample-report.md.
-  await node([join(SCRIPTS, "render-report.mjs"), SAMPLE, "--out", join(dir, "index.html"), "--no-md"]);
-  await node([join(SCRIPTS, "render-report.mjs"), SAMPLE, "--out", join(dir, "sample-report.html")]);
+  // Both come from the complete local-business sample. docs/index.html is rendered without the Markdown twin; the
+  // bundled sample comes with sample-report.md.
+  const LOCAL = join(SKILL, "examples", "local-business-audit.json");
+  await node([join(SCRIPTS, "render-report.mjs"), LOCAL, "--out", join(dir, "index.html"), "--no-md"]);
+  await node([join(SCRIPTS, "render-report.mjs"), LOCAL, "--out", join(dir, "sample-report.html")]);
   const pairs = [
     [join(ROOT, "docs", "index.html"), join(dir, "index.html")],
     [join(SKILL, "examples", "sample-report.html"), join(dir, "sample-report.html")],
