@@ -242,7 +242,7 @@ New site, or an old app that never had any SEO? Run `/seo-setup`. It plans first
 Run `/seo-setup` again at any point and it continues where it stopped.
 
 <p align="center">
-  <img src="docs/images/report-plan.png" alt="The Plan tab: 83% of the agent's work done, the site structure as a tree, and every planned page with its target phrase and status" width="900">
+  <img src="docs/images/report-plan.png" alt="The Plan tab: 57% of the agent's work done, what needs the owner's yes, and every planned page with its target phrase and status" width="900">
 </p>
 
 ## The report
@@ -258,7 +258,16 @@ One HTML file that works offline, written for an owner who isn't an SEO. It open
 - **Traffic and speed when you have them:** Search Console clicks on the findings and plan rows they concern, with clicks and Core Web Vitals in the Overview's key numbers, and the detail on the Search & AI and Speed tabs.
 
 <p align="center">
-  <img src="docs/images/report-diff.png" alt="The Since last audit tab: two regressions, one improvement linked to its finding, and one page added" width="900">
+  <img src="docs/images/report-search.png" alt="The Search & AI tab: clicks, impressions and visits as tiles with how they moved, then charts of the pages with the most clicks, positions, top searches and devices" width="900">
+</p>
+
+<p align="center">
+  <img src="docs/images/report-local.png" alt="The Site & content tab: score tiles, then the local rank grid showing where the business appears in Google Maps around its address" width="49%">
+  <img src="docs/images/report-speed.png" alt="The Speed tab: Lighthouse score rings, the slowest pages, and how many real visits were fast for each Core Web Vital" width="49%">
+</p>
+
+<p align="center">
+  <img src="docs/images/report-diff.png" alt="The Since last audit tab: 11 regressions, 5 improvements and 5 pages added since the last crawl, with Google's ranking updates in the period" width="900">
 </p>
 
 <p align="center">
