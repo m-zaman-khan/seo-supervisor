@@ -4,6 +4,7 @@ Google renders JavaScript, but later and not always. OpenAI, Anthropic, Perplexi
 
 ### REND-01 · Content is in the server HTML, not only in JavaScript · blocker
 - **Check:** crawler `client-rendered` (not on noindex pages, such as an app behind a login), plus words per page in `seo-crawl.json`. Spot-check the H1, H2s, JSON-LD and an FAQ answer with the curl commands in `examples/snippets.md`.
+- **Product markup only JavaScript adds:** `render-adds-content` says so: Google says JavaScript-made Product markup "can make Shopping crawls less frequent and less reliable" (developers.google.com/search/docs/appearance/structured-data/generate-structured-data-with-javascript).
 - **Pass:** the H1, intro, main copy, FAQ, links and JSON-LD are all in the HTML response. Only interactive widgets need client JavaScript.
 - **Fix:** use server rendering or static generation (see the framework file). Never disable SSR for components that contain text.
 - **Crawler (outside checks):** `render-adds-text` (medium) flags a sample page whose rendered text has at least twice the words of its server HTML and at least 200 more (our own lines; a consent banner or a small widget adds less). Consent tools and chat widgets aren't counted, and pages already flagged `client-rendered` are left to that check. So is `render-adds-content`: a page the crawler reports `client-rendered` gets that one REND-01 finding.
@@ -54,6 +55,7 @@ Google renders JavaScript, but later and not always. OpenAI, Anthropic, Perplexi
 
 ### REND-09 · Pages declare a doctype, a charset and a mobile viewport · medium
 - **Check:** the crawler: `<!doctype html>` first, a charset (meta tag or Content-Type header) and `<meta name="viewport" content="width=device-width, …">`.
+- **Zoom (crawler):** `zoom-blocked` (medium): a viewport with `user-scalable=no` or a `maximum-scale` under 2. WCAG 2.2 success criterion 1.4.4 asks that text can be resized to 200%; Lighthouse's accessibility check fails a viewport that blocks zooming or caps it under 5.
 - **Pass:** every page has all three, from the shared layout.
 - **Fix:** add them to the root layout. Without a doctype browsers use quirks mode; without a viewport phones show a zoomed-out desktop page, and Google indexes the mobile version.
 - **Charset mismatch:** `charset-mismatch` (medium) flags a page whose Content-Type header and meta charset name different encodings. Names are compared as browsers read them, so `latin1`, `iso-8859-1` and `windows-1252` agree. The header wins, so text saved in the meta tag's encoding comes out garbled; serve and declare UTF-8 in both.

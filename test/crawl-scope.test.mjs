@@ -720,3 +720,18 @@ test("a Shopify store that rate-limits the crawl is pointed to its crawler signa
     r.notes.join("\n"),
   );
 });
+
+test("a crawl that read no page says why first: a refusal, or an address nothing answers at", async () => {
+  const r = await crawlSite(
+    { "": politePage("Home") },
+    { before: (req, res) => (req.url === "/robots.txt" ? false : (res.writeHead(403).end("Forbidden"), true)) },
+  );
+  assert.equal(r.stats.htmlPages, 0);
+  assert.match(r.notes[0], /no page/i);
+  assert.match(r.notes[0], /403/);
+  assert.match(r.notes[0], /--header-file/);
+  const out = join(tmp(), "c.json");
+  await node([join(SCRIPTS, "seo-crawl.mjs"), "--url", "http://127.0.0.1:9/", "--out", out]).catch(() => {});
+  const dead = JSON.parse(readFileSync(out, "utf8"));
+  assert.match(dead.notes[0], /didn't answer/);
+});

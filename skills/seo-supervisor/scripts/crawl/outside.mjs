@@ -2,7 +2,7 @@
 import { RULES } from "./catalog.mjs";
 import { isPublic, urlOr } from "./fetch.mjs";
 import { checkSpeed, sampleUrls, PSI_ENDPOINT, speedTrend, CRUX_HISTORY_ENDPOINT } from "../checks/speed.mjs";
-import { openSession, renderPage, renderFindings, renderAll, scriptRedirect } from "../checks/render.mjs";
+import { cspDetail, openSession, renderPage, renderFindings, renderAll, scriptRedirect } from "../checks/render.mjs";
 import { dirname, resolve } from "node:path";
 import { checkPages as browserChecks } from "../checks/visual.mjs";
 import { checkLighthouse, findLighthouse, ALL_CAP } from "../checks/lighthouse.mjs";
@@ -153,9 +153,10 @@ export async function renderChecks({
       for (const u of renderList) {
         try {
           const navigated = [],
+            blocked = [],
             [rawRes, dom] = await Promise.all([
               get(u, { manual: false }),
-              renderPage(browser, u, { navigated }, session),
+              renderPage(browser, u, { navigated, blocked }, session),
             ]);
           if (rawRes.status !== 200 || !rawRes.body) {
             renderFailure ||= `the raw HTML of ${u} couldn't be fetched again`;
@@ -166,6 +167,7 @@ export async function renderChecks({
           const moved = scriptRedirect(u, navigated);
           if (moved) add("js-redirect", u, `a script sends it to ${moved}`);
           else renderFindings(u, rawRes.body, dom, { add, clientRendered: !!byPage.get(u)?.clientOnly });
+          if (blocked.length) add("csp-blocks", u, cspDetail(blocked));
         } catch (e) {
           renderFailure ||= String(e.message).split("\n")[0].slice(0, 120);
         }

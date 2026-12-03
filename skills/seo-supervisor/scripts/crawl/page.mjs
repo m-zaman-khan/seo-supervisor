@@ -28,6 +28,7 @@ import { agentFeatures, bingAiRules } from "../checks/agents.mjs";
 import { writingText, writingFeatures } from "../checks/writing.mjs";
 import { linkHreflang, mergeHreflang, languageFeatures } from "../checks/hreflang.mjs";
 import { insecureResources } from "../checks/technical.mjs";
+import { errorTraceOf } from "../checks/serving.mjs";
 import {
   ugcLinks,
   affiliateLinks,
@@ -478,6 +479,9 @@ export function analyze(url, html, headers, xRobotsLines, site) {
       metas.some(m => m.charset || /charset=/i.test(m.content || "")) ||
       /charset=/i.test(headers.get("content-type") || ""),
     viewport: /width\s*=\s*device-width/i.test(meta("viewport") || ""),
+    viewportContent: meta("viewport") ?? null,
+    ogType: meta("og:type")?.trim() || null,
+    errorTrace: errorTraceOf(bodyRaw),
     refreshTo: refresh?.url ?? null,
     refreshDelay: refresh?.url ? refresh.delay : null,
     robotsMeta,
@@ -990,10 +994,3 @@ export function analyze(url, html, headers, xRobotsLines, site) {
 
   return rec;
 }
-// Product schema images, for the pixel size Google recommends (SHOP-05).
-export const productImages = html =>
-  jsonLdNodes(html)
-    .nodes.filter(n => typesOf(n).includes("Product"))
-    .flatMap(n => [].concat(n.image || []))
-    .map(i => (typeof i === "string" ? i : i?.contentUrl || i?.url))
-    .filter(i => typeof i === "string");

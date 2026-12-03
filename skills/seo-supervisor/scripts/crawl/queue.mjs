@@ -4,7 +4,8 @@ import { platformOf } from "../checks/platform.mjs";
 import { FILE_EXT, tagsOf } from "../lib/html.mjs";
 import { quote } from "../lib/findings.mjs";
 import { PAGE_MAX, clean, pageOf, urlOr } from "./fetch.mjs";
-import { agentRule, analyze, productImages } from "./page.mjs";
+import { agentRule, analyze } from "./page.mjs";
+import { productImages } from "../checks/media.mjs";
 import { blockOf, challengeOf } from "../checks/bots.mjs";
 
 /** Runs fn over items, at most conc at once, so the checks' own requests keep to --concurrency. Results come back in

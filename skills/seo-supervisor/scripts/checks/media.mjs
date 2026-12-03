@@ -1,6 +1,6 @@
 // @ts-check
 // Image and DOM shape checks on the HTML and headers the crawler already fetched.
-import { attrs, stripNonContent, tagsOf } from "../lib/html.mjs";
+import { attrs, jsonLdNodes, stripNonContent, tagsOf, typesOf } from "../lib/html.mjs";
 
 export const CHECKS = {
   "img-alt-quality": [
@@ -267,3 +267,11 @@ export function uncached(h) {
   const age = /(?:^|[,\s])max-age\s*=\s*(\d+)/.exec(cc)?.[1];
   return age != null ? Number(age) === 0 : !h.has("expires");
 }
+
+// Product schema images, for the pixel size Google recommends (SHOP-05).
+export const productImages = html =>
+  jsonLdNodes(html)
+    .nodes.filter(n => typesOf(n).includes("Product"))
+    .flatMap(n => [].concat(n.image || []))
+    .map(i => (typeof i === "string" ? i : i?.contentUrl || i?.url))
+    .filter(i => typeof i === "string");

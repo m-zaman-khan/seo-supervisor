@@ -16,6 +16,7 @@ import { CHECKS as CONTENT_CHECKS } from "../checks/content.mjs";
 import { CHECKS as PAGE_CHECKS } from "../checks/page.mjs";
 import { CHECKS as CRAWL_CHECKS } from "../checks/crawl.mjs";
 import { CHECKS as HYGIENE_CHECKS } from "../checks/hygiene.mjs";
+import { CHECKS as SERVING_CHECKS } from "../checks/serving.mjs";
 
 // Old check ids -> current ones, so settings.json lists and findings filed before a rename (won't-fix ones too) keep
 // working. A split check maps to all its new ids, and a setting for the old id applies to each.
@@ -1751,7 +1752,7 @@ RULES["CONTENT-12"] ??= ["Dates change only with real edits", "Headings & conten
 Object.assign(CHECKS, PAGE_CHECKS);
 RULES["CONTENT-11"] ??= ["Nothing breaks Google's spam policies", "Headings & content"]; // never passed: see NOT_CRAWLABLE
 Object.assign(CHECKS, CRAWL_CHECKS);
-Object.assign(CHECKS, HYGIENE_CHECKS);
+Object.assign(CHECKS, HYGIENE_CHECKS, SERVING_CHECKS);
 // Raised by checks/assets.mjs. Error pages aren't indexed, images included, and Google indexes the page as rendered
 // with its scripts and stylesheets. Medium is a local choice.
 // https://developers.google.com/search/docs/appearance/google-images

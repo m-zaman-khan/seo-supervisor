@@ -123,3 +123,26 @@ export function blockNotes(crawler, UA) {
     );
   return notes;
 }
+
+/**
+ * Why a crawl read no page, from what the start page answered, or null when it read one. First among the notes, since
+ * nothing else in the report means much without it.
+ * @param {any} home the start page's record @param {{ challenges: { url: string, by: string }[] }} crawler @param {string} UA
+ */
+export function emptyCrawlNote(home, crawler, UA) {
+  if (!home || home.html) return null;
+  const s = home.status,
+    lead = "The crawl read no page, so nothing below judges the site:";
+  const by = crawler.challenges[0]?.by;
+  if (by)
+    return `${lead} the start page answered with a bot challenge or a block from ${by}. Let the crawler through (this machine's address, or the user agent ${UA}) or crawl a staging copy.`;
+  if (!s)
+    return `${lead} the start address didn't answer (${home.error || "no answer"}). Check the address, that the server is running, and the network or proxy.`;
+  if (rateLimited(home))
+    return `${lead} the site answered ${s} (too many requests) from the start. Try again later, or with --concurrency 1.`;
+  if (s === 401 || s === 403)
+    return `${lead} the start page answered ${s} (${s === 401 ? "a login is needed" : "access refused"}). For a site behind a login, pass its login header with --header-file; for a firewall, allow this machine's address or the user agent ${UA}.`;
+  if (s >= 400) return `${lead} the start page answered ${s}. Check the address, or crawl a page that answers 200.`;
+  if (s >= 300) return null; // a redirect: the start-URL note says where it went
+  return `${lead} the start page isn't an HTML page (${home.headers?.get?.("content-type") || "no content type"}).`;
+}

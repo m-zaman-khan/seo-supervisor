@@ -1703,6 +1703,26 @@
       "id": "C-066"
     },
     {
+      "check": "sitemap-private-path",
+      "rule": "MAP-02",
+      "severity": "low",
+      "category": "Sitemaps & robots",
+      "title": "1 sitemap URL(s) look like admin, staging or draft pages",
+      "what": "Found on `http://127.0.0.1:<port>/private/page/` (in the sitemap, answers 200).",
+      "why": "The sitemap lists addresses with a path part such as admin, staging, draft or private, and they answer 200. A sitemap asks search engines to index what it lists, so a page that isn't meant to be public can end up in search. The pattern is our own, so check each one.",
+      "fix": "If the page isn't meant to be public, take it out of the sitemap and put it behind a login (or noindex it); if it is public, leave it.",
+      "count": 1,
+      "evidence": [
+        {
+          "url": "http://127.0.0.1:<port>/private/page/",
+          "detail": "in the sitemap, answers 200"
+        }
+      ],
+      "source": "crawler",
+      "status": "open",
+      "id": "C-067"
+    },
+    {
       "check": "head-tags-late",
       "rule": "REND-08",
       "severity": "low",
@@ -1720,7 +1740,7 @@
       ],
       "source": "crawler",
       "status": "open",
-      "id": "C-067"
+      "id": "C-068"
     }
   ],
   "passed": [

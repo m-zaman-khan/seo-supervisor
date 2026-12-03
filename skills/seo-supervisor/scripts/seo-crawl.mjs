@@ -71,6 +71,7 @@ import {
   localData,
 } from "./checks/site-content.mjs";
 import { hygieneChecks, markdownCheck, markdownCopies } from "./checks/site-hygiene.mjs";
+import { privateSitemapPaths, servingChecks } from "./checks/serving.mjs";
 import { checkCoverage } from "./checks/coverage.mjs";
 import { checkLanguages, otherSiteTargets, linksBack } from "./checks/hreflang.mjs";
 import { checkLive } from "./checks/tls.mjs";
@@ -78,7 +79,7 @@ import { sampleUrls, speedTrend, labLcpBreakdown } from "./checks/speed.mjs";
 import { findBrowser } from "./checks/render.mjs";
 import { siteTrust } from "./checks/trust.mjs";
 import { checkBusinessType, detectBusinessType } from "./checks/business-type.mjs";
-import { blockNotes, rateLimited, slowNote } from "./checks/crawl.mjs";
+import { blockNotes, emptyCrawlNote, rateLimited, slowNote } from "./checks/crawl.mjs";
 import { maskKeys } from "./checks/hygiene.mjs";
 import { realUserSpeed, renderChecks, browserLoads, lighthouseRun } from "./crawl/outside.mjs";
 import { markNotChecked } from "./crawl/not-checked.mjs";
@@ -337,6 +338,7 @@ const smSet = checkSitemapEntries(sm, firstSm, {
 await crawler.run();
 const { fetched, capped } = crawler; // final from here: the queue runs no more
 if (polite) notes.push(...politeNotes(polite, crawler, robotsRes.status));
+notes.unshift(...[emptyCrawlNote(pages.get(START.href), crawler, UA)].filter(Boolean));
 // A page over the read limit (crawl/queue.mjs) isn't read, but it's surely past Googlebot's 2 MB too (REND-08).
 for (const p of pages.values())
   if (p.over) add("html-over-2mb", p.finalUrl, `over ${PAGE_MAX / 1048576} MB once unpacked, so it wasn't read`);
@@ -763,6 +765,8 @@ checkCoverage(site, {
 
 aiBotAccess({ robots, robotsRes, star }, { add, extra, notes, startOrigin: START_ORIGIN });
 bingAiPrefs(site);
+servingChecks(site);
+await privateSitemapPaths(site);
 // Comment links, Back traps, paywalls, late head tags, site identity.
 pageSignals(site, { capped, section: SECTION });
 

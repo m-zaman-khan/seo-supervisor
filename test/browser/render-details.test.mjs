@@ -254,3 +254,37 @@ test(
     assert.ok(existsSync(join(out, "..", "screenshots", "chosen-mobile-full.jpg")));
   },
 );
+
+test(
+  "Chrome: what the page's own Content-Security-Policy blocks is read back from the render",
+  { skip, timeout: 180000 },
+  async t => {
+    const { openSession, cspDetail } = await import("../../skills/seo-supervisor/scripts/checks/render.mjs");
+    const dir = tmp();
+    mkdirSync(join(dir, "csp"));
+    writeFileSync(
+      join(dir, "csp", "index.html"),
+      doc(
+        `<main><h1>CSP</h1><p>${words(50)}</p><img src="https://cdn.example.net/a.png" alt="x"></main><script>window.x = 1;</script>`,
+      ),
+    );
+    const site = await serve(dir, {
+      headers: { "/csp/": { "Content-Security-Policy": "default-src 'self'; img-src 'self'; script-src 'self'" } },
+    });
+    let session;
+    try {
+      session = await openSession(browser, `${site.url}/csp/`);
+      const blocked = [];
+      await renderPage(browser, `${site.url}/csp/`, { blocked }, session);
+      const detail = cspDetail(blocked);
+      assert.match(detail, /img-src blocked https:\/\/cdn\.example\.net/);
+      assert.match(detail, /script-src(?:-elem)? blocked inline/);
+    } catch (e) {
+      if (/sandbox/i.test(`${e.message} ${e.stderr || ""}`)) return t.skip("Chrome sandbox unavailable here");
+      throw e;
+    } finally {
+      await session?.close();
+      await site.close();
+    }
+  },
+);

@@ -95,8 +95,8 @@ export async function hygieneChecks(site, UA) {
     );
   // Builds often bake a server setting into the scripts browsers get. Each on-site script is read once, most-loaded
   // first, without following redirects, so no other host is asked; an HTML answer (an app shell served for every path)
-  // is skipped, and source maps aren't read. JS_CAPS are local limits. A script that redirects isn't read; follow
-  // on-site hops if that turns up.
+  // is skipped, and a source map beside a script is read too (below). JS_CAPS are local limits. A script that
+  // redirects isn't read; follow on-site hops if that turns up.
   const scripts = new Map(); // crawl URL -> the pages that load it
   for (const p of read)
     for (const s of p.hygieneSignals.js) (scripts.get(s) || scripts.set(s, []).get(s)).push(p.finalUrl);
@@ -109,12 +109,19 @@ export async function hygieneChecks(site, UA) {
     const r = await get(src, { accept: "*/*", text: /^(?!text\/html)/i, max: JS_CAPS.each }),
       bytes = r.over ? JS_CAPS.each : Buffer.byteLength(r.body);
     spent += bytes;
-    return {
-      status: r.status,
-      bytes,
-      over: r.over,
-      keys: r.over ? [] : [...new Set(secretsIn(r.body).map(k => `${k.label} (${k.shown})`))],
-    };
+    const keys = r.over ? [] : secretsIn(r.body).map(k => `${k.label} (${k.shown})`);
+    // A source map ships the original source, so a key a build step left out of the script can still be in it.
+    // Only one on the script's own origin, under the same size cap.
+    const mapRef = !r.over && /\/[/*]# sourceMappingURL=([^\s*]+)/.exec(r.body.slice(-2000))?.[1];
+    if (mapRef && !/^data:/i.test(mapRef)) {
+      const u = new URL(mapRef, src);
+      if (u.origin === new URL(src).origin) {
+        const m = await get(u.href, { accept: "*/*", text: /^(?!text\/html)/i, max: JS_CAPS.each });
+        if (m.status === 200 && !m.over)
+          keys.push(...secretsIn(m.body).map(k => `${k.label} (${k.shown}) in ${pathKey(u.href)}`));
+      }
+    }
+    return { status: r.status, bytes, over: r.over, keys: [...new Set(keys)] };
   });
   let jsRead = 0,
     jsBytes = 0,

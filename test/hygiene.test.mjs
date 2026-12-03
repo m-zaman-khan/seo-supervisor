@@ -969,3 +969,24 @@ test("a linked PDF over Googlebot's 64 MB is flagged from a HEAD request, withou
   const md = readFileSync(join(SCRIPTS, "..", "rules", "rendering.md"), "utf8");
   assert.match(md.split("### REND-08")[1].split("\n### ")[0], /`pdf-over-64mb`/);
 });
+
+test("a key a build left in the site's own source map is found too, and never written out", async () => {
+  const map = JSON.stringify({
+    version: 3,
+    sources: ["src/pay.js"],
+    sourcesContent: [`const key = "${STRIPE_SECRET}";`],
+    mappings: "",
+  });
+  const { r, text } = await crawlSite(
+    { "/": page("Boiler repairs", { head: '<script src="/app.js"></script>' }) },
+    {
+      "/app.js": {
+        type: "application/javascript",
+        body: Buffer.from("console.log(1);\n//# sourceMappingURL=app.js.map\n"),
+      },
+      "/app.js.map": { type: "application/json", body: Buffer.from(map) },
+    },
+  );
+  assert.match(Object.values(byPath(r, "secret-key-exposed")).join(), /Stripe live secret key .*app\.js\.map/);
+  assert.ok(!text.includes(STRIPE_SECRET));
+});

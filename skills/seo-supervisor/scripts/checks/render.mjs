@@ -35,6 +35,13 @@ export const CHECKS = {
     "Google runs the page's JavaScript and uses what it sets, and says setting or changing the title or meta description this way is fine. Crawlers that don't run JavaScript, most AI crawlers among them, only ever see the server's title, description and H1, so they get a different summary of the page.",
     "If the server HTML's title, description or H1 is a placeholder or out of date, output the final one in the server HTML. If both versions are fine, nothing needs to change.",
   ],
+  "csp-blocks": [
+    "TRUST-01",
+    "medium",
+    n => `${n} page(s) have parts the site's own security policy blocks`,
+    "While the page loaded in Chrome, its Content-Security-Policy blocked scripts, images, frames or connections the page asks for. What it blocks never works for visitors either: analytics that never count, embeds and maps that stay blank, images that don't show.",
+    "Add each blocked address to the directive that names it (for example `script-src https://www.googletagmanager.com`), or remove the code that loads it if it isn't wanted.",
+  ],
   "render-adds-content": [
     "REND-01",
     "medium",
@@ -280,6 +287,10 @@ export async function startGuard(siteUrl, { dns = lookup, env = process.env } = 
 // WebSockets stay for Chrome's back/forward cache test. Cross-site frames and WebSockets, which the tab doesn't see,
 // go through the guard's proxy instead.
 const NO_SW = "delete Navigator.prototype.serviceWorker";
+// What the site's own Content-Security-Policy blocks while the page loads: the directive and the blocked address, up to
+// 50. https://developer.mozilla.org/en-US/docs/Web/API/SecurityPolicyViolationEvent
+const CSP_WATCH =
+  'window.__seoCsp = []; document.addEventListener("securitypolicyviolation", e => { if (window.__seoCsp.length < 50) window.__seoCsp.push([e.effectiveDirective, e.blockedURI]); });';
 export async function guardTab(page, checkAddress) {
   page.on("Fetch.requestPaused", ({ requestId, request }) => {
     const u = new URL(request.url);
@@ -294,6 +305,7 @@ export async function guardTab(page, checkAddress) {
   });
   await page.send("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: NO_SW });
+  await page.send("Page.addScriptToEvaluateOnNewDocument", { source: CSP_WATCH });
 }
 
 /** One guarded Chrome for a site's whole outside check: the renders and visual.mjs's phone and desktop loads.
@@ -324,7 +336,7 @@ export async function openSession(browser, siteUrl, { dns } = {}) {
 const CMP_ROOT =
   /onetrust|cookiebot|cybot|didomi|usercentrics|qc-cmp|truste-|teconsent|cmplz|cky-|osano|termly|iubenda/i;
 
-async function renderIn(session, url, timeoutMs, dns, navigated = []) {
+async function renderIn(session, url, timeoutMs, dns, navigated = [], blocked = []) {
   const checkAddress = session.checkAddress || (await addressCheck(url, { dns }));
   const page = await session.newPage({ isolated: true });
   let timer;
@@ -360,6 +372,9 @@ async function renderIn(session, url, timeoutMs, dns, navigated = []) {
       (await page.send("Runtime.evaluate", { expression: "document.documentElement.outerHTML", returnByValue: true }))
         .result?.value ?? "",
     );
+    const csp = (await page.send("Runtime.evaluate", { expression: "window.__seoCsp || []", returnByValue: true }))
+      .result?.value;
+    if (Array.isArray(csp)) blocked.push(...csp);
     const why = chromeError(dom),
       gate = why ? null : gateOf(dom);
     if (why) throw new Error(redact(`Chrome couldn't load ${url}: ${why}`));
@@ -377,10 +392,11 @@ async function renderIn(session, url, timeoutMs, dns, navigated = []) {
 /**
  * @param {string} browser
  * @param {string} url
- * @param {{ timeoutMs?: number, dns?: typeof lookup, navigated?: string[] }} [options] navigated: filled in a session only
+ * @param {{ timeoutMs?: number, dns?: typeof lookup, navigated?: string[], blocked?: [string, string][] }} [options]
+ *   navigated and blocked (what the page's CSP stopped): filled in a session only
  * @param {Awaited<ReturnType<typeof launchChrome>> & { checkAddress?: (host: string) => Promise<string[] | null> } | null} [session] */
-export async function renderPage(browser, url, { timeoutMs = 20000, dns, navigated } = {}, session = null) {
-  if (session) return renderIn(session, url, timeoutMs, dns, navigated);
+export async function renderPage(browser, url, { timeoutMs = 20000, dns, navigated, blocked } = {}, session = null) {
+  if (session) return renderIn(session, url, timeoutMs, dns, navigated, blocked);
   const profile = quietProfile(mkdtempSync(join(tmpdir(), "seo-supervisor-render-")));
   const guard = await startGuard(url, { dns });
   const args = renderArgs(profile, url, {}, guard?.args);
@@ -528,7 +544,18 @@ export function renderFindings(url, rawHtml, renderedHtml, { add, clientRendered
   // The crawler flags what the server HTML shows, on pages it doesn't call client-rendered.
   const routed = hashRoutes(renderedHtml);
   if (routed && (clientRendered || !hashRoutes(rawHtml))) add("hash-routing", url, `after JavaScript runs: ${routed}`);
-  if (body.length && !clientRendered) add("render-adds-content", url, body.map(say).join("; "));
+  // Google: JavaScript-made Product markup "can make Shopping crawls less frequent and less reliable".
+  // https://developers.google.com/search/docs/appearance/structured-data/generate-structured-data-with-javascript
+  const lateProduct = body.some(x => x.field === "jsonld-types" && /\bProduct(?:Group)?\b/.test(String(x.rendered)));
+  if (body.length && !clientRendered)
+    add(
+      "render-adds-content",
+      url,
+      body.map(say).join("; ") +
+        (lateProduct
+          ? ". Product markup added by JavaScript can make Google's Shopping crawls less frequent and less reliable"
+          : ""),
+    );
 }
 
 // A login screen or paywall where the page should be, or null; never filled in or clicked through. A login needs the
@@ -560,4 +587,19 @@ export function gateOf(html) {
   if (/<[a-z][^>]*\s(?:id|class)\s*=\s*["'][^"']*\b(?:paywall|regwall|tp-modal|tp-backdrop)\b/i.test(markup))
     return "a paywall";
   return null;
+}
+
+/** The CSP findings' words: each directive with the hosts it blocked. @param {[string, string][]} blocked */
+export function cspDetail(blocked) {
+  const by = new Map();
+  for (const [dir, uri] of blocked) {
+    let what = String(uri || "");
+    try {
+      what = /^https?:/.test(what) ? new URL(what).origin : what || "inline";
+    } catch {}
+    (by.get(dir) || by.set(dir, new Set()).get(dir)).add(what);
+  }
+  return [...by]
+    .map(([dir, s]) => `${dir} blocked ${[...s].slice(0, 3).join(", ")}${s.size > 3 ? ` and ${s.size - 3} more` : ""}`)
+    .join("; ");
 }

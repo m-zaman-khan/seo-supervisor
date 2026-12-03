@@ -25,6 +25,19 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **A question with no options still says what to do.** "Answer in your own words; the agent waits for your answer."
 - **The receipt names regressions.** With a diff, it adds "Since last audit: N regressions, M improvements." A malformed diff list no longer stops the page.
 
+### New checks
+
+- **Error pages shown to visitors** (`error-page-shown`, high): a live page that answers 200 with a PHP warning, a Python traceback, a database error or a framework's error page in its text. Code samples in `pre` and `code` don't count.
+- **Maintenance answered the wrong way:** a "back soon" page sent with 200 (`maintenance-page`), and a 503 with no Retry-After (`maintenance-no-retry`), against Google's advice for pausing a site.
+- **Redirects whose target says otherwise:** to a page whose canonical names the old URL (`redirect-canonical-loop`), or to a noindex page (`redirect-to-noindex`).
+- **Zoom blocked on phones** (`zoom-blocked`): `user-scalable=no` or a `maximum-scale` under 2, on every page, not just those Lighthouse samples.
+- **og:type the Open Graph protocol doesn't define** (`og-type-unknown`, low).
+- **Admin, staging or draft pages in the sitemap** (`sitemap-private-path`): they answer 200 and the sitemap asks search engines to index them. One made-up address is asked first, so a site that answers 200 to anything isn't flagged.
+- **Content the site's own security policy blocks** (`csp-blocks`): analytics, embeds or images that the Content-Security-Policy stops in Chrome, by directive and host.
+- **Keys in source maps.** The leaked-key scan also reads a script's source map on the same site.
+- **Product schema only JavaScript adds** now carries Google's warning that it makes Shopping crawls less frequent and less reliable.
+- **Why a crawl read nothing.** When no page could be read, the first note says why: no answer, a 401 or 403, a bot challenge, a 429 or a non-HTML start page, each with what to do.
+
 ### Audit any site from its address
 
 - **Live site only.** An audit of a site whose code isn't in the folder, or of someone else's site, runs on the live pages alone. The report says "Live site only" and lists the rules that need the code as not checked, instead of leaving them out silently. When the address is the project's own site and its code is here, the agent asks once which you want.
