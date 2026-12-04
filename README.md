@@ -36,6 +36,7 @@ npx seo-supervisor        # then, in Claude Code: /seo-audit
 - [Install](#install)
 - [Commands](#commands)
 - [Starting from zero](#starting-from-zero)
+- [Auditing a site from its address](#auditing-a-site-from-its-address)
 - [The report](#the-report)
 - [Optional: outside checks and Search Console](#optional-outside-checks-and-search-console)
 - [What it checks](#what-it-checks)
@@ -244,6 +245,16 @@ Run `/seo-setup` again at any point and it continues where it stopped.
 <p align="center">
   <img src="docs/images/report-plan.png" alt="The Plan tab: 57% of the agent's work done, what needs the owner's yes, and every planned page with its target phrase and status" width="900">
 </p>
+
+## Auditing a site from its address
+
+No code in the folder, or someone else's site? Give `/seo-audit` the address and it audits the live pages alone.
+
+- **The report says "Live site only"** and lists the rules that need the code, so a missing check never reads as a pass.
+- **A polite crawl.** `--polite` obeys the site's robots.txt (and keeps out when it can't be read), stops at 200 pages, asks 2 at a time, waits as the site asks and gives up if it keeps refusing.
+- **A fix kit instead of code edits.** `fix-kit.mjs` writes the titles and descriptions to change, the redirects to set, and every finding and page as a spreadsheet, with paste steps for WordPress (with Yoast or Rank Math), Shopify, Wix, Squarespace and Webflow when it can tell which one runs the site.
+- **Spreadsheets.** `render-report.mjs --csv <folder>` writes `findings.csv` and `pages.csv` for Excel.
+- **One topic at a time.** "Just check my schema", or `/seo-audit schema`: local, hreflang, AI search, speed, links, content, metadata, indexing, URLs, trust and shop work the same way, and the score says it covers that topic only.
 
 ## The report
 
