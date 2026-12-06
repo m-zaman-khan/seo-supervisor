@@ -88,3 +88,34 @@ test("--rules gives only those rules, in full, wherever they are; an unknown rul
     e => e.code === 2 && /no site type shop\. The types: /.test(e.stderr),
   );
 });
+
+test("rules-digest --audit: only the rules the audit hasn't judged, split into balanced groups for helpers", async () => {
+  const { writeFileSync, readFileSync, readdirSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { SCRIPTS, node, tmp } = await import("./helpers.mjs");
+  const dir = tmp();
+  writeFileSync(
+    join(dir, "seo-audit.json"),
+    JSON.stringify({
+      site: { siteTypes: [] },
+      run: { mode: "audit" },
+      findings: [{ rule: "META-01", severity: "low" }],
+      passed: [{ rule: "URL-04", source: "crawler" }],
+      notChecked: [{ rule: "PERF-01", reason: "no key" }],
+    }),
+  );
+  const r = await node([join(SCRIPTS, "rules-digest.mjs"), "--audit", join(dir, "seo-audit.json"), "--split", "3"]);
+  assert.match(r.stdout, /not judged yet/);
+  const files = readdirSync(dir)
+    .filter(f => /^rules-\d\.md$/.test(f))
+    .sort();
+  assert.deepEqual(files, ["rules-1.md", "rules-2.md", "rules-3.md"]);
+  const all = files.map(f => readFileSync(join(dir, f), "utf8")).join("\n");
+  for (const done of ["META-01", "URL-04", "PERF-01"]) assert.doesNotMatch(all, new RegExp(`### ${done} `), done);
+  assert.match(all, /### TRUST-04 /);
+  const listed = files.flatMap(f => /^Rules: (.*)$/m.exec(readFileSync(join(dir, f), "utf8"))[1].split(", "));
+  assert.equal(new Set(listed).size, listed.length, "no rule in two groups");
+  await assert.rejects(
+    node([join(SCRIPTS, "rules-digest.mjs"), "--audit", join(dir, "seo-audit.json"), "--split", "9"]),
+  );
+});

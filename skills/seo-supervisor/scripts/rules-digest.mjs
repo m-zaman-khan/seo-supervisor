@@ -7,19 +7,23 @@
 // With --rules, only those rules, in full: for fix and review mode.
 import { TOPICS, inTopic, topicOf } from "./lib/topics.mjs";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { isMain } from "./lib/is-main.mjs";
 import { parseArgs } from "./lib/args.mjs";
 import { Fail, runMain } from "./lib/cli.mjs";
 import { CHECKS } from "./crawl/catalog.mjs";
+import { unreported } from "./report/model.mjs";
 
 const USAGE = `usage: node rules-digest.mjs [--crawl seo-audit/seo-crawl.json] [--site-types tools,content]
-       [--rules META-01,URL-04] [--topic schema] [--out seo-audit/rules.md]
+       [--rules META-01,URL-04] [--topic schema] [--audit seo-audit/seo-audit.json [--split 3]]
+       [--out seo-audit/rules.md]
 Writes the rule text this job needs to one file, and prints what it left out.
   --crawl       the crawl: notes on its crawler checks that found nothing are left out
   --site-types  the site's types, from site-types/: tools, local-business, content, services, ecommerce
   --rules       only these rules, in full (fix and review mode)
   --topic       only one area's rules, like schema, local or speed ("just check my schema")
+  --audit       only the rules this audit hasn't judged yet (not in passed, findings or notChecked), in full
+  --split       with --audit: that many group files (rules-1.md, rules-2.md …), one per helper agent
   --out         where to write it (default seo-audit/rules.md)`;
 
 const SKILL = new URL("../", import.meta.url);
@@ -79,12 +83,58 @@ const list = v =>
         .filter(Boolean)
     : [];
 
+// The rules an audit hasn't judged yet, in full: one file, or groups for helper agents. A rule file's rules stay in one
+// group, and the groups are balanced by size.
+function unjudged(args) {
+  const file = resolve(args.audit);
+  let raw;
+  try {
+    raw = JSON.parse(readFileSync(file, "utf8"));
+  } catch (e) {
+    throw new Fail(`rules-digest: can't read ${args.audit} (${e.message}).`);
+  }
+  const n = args.split === undefined ? 1 : Number(args.split);
+  if (!Number.isInteger(n) || n < 1 || n > 8) throw new Fail("rules-digest: --split takes a number from 1 to 8.");
+  const ids = new Set(unreported(raw, topicOf(String(raw.run?.topic ?? ""))).ids);
+  if (!ids.size) {
+    console.log("rules-digest: every rule that applies is judged; nothing to write.");
+    return 0;
+  }
+  const files = ["rules", "site-types"].flatMap(d =>
+    readdirSync(new URL(d + "/", SKILL))
+      .filter(f => f.endsWith(".md"))
+      .sort()
+      .map(f => `${d}/${f}`),
+  );
+  const parts = files.map(f => ({ f, text: digestOf(f, { rules: ids }).text })).filter(p => p.text);
+  const groups = Array.from({ length: Math.min(n, parts.length) }, () => ({ parts: [], size: 0 }));
+  for (const p of [...parts].sort((a, b) => b.text.length - a.text.length)) {
+    const g = groups.reduce((a, b) => (b.size < a.size ? b : a));
+    g.parts.push(p);
+    g.size += p.text.length;
+  }
+  const out = resolve(typeof args.out === "string" ? args.out : join(dirname(file), "rules.md"));
+  mkdirSync(dirname(out), { recursive: true });
+  const written = groups.map((g, i) => {
+    const rules = g.parts.flatMap(p => (p.text.match(/^### [A-Z]+-\d+/gm) || []).map(h => h.slice(4)));
+    const path = groups.length > 1 ? `${out.replace(/\.md$/, "")}-${i + 1}.md` : out;
+    writeFileSync(
+      path,
+      `# Rules to judge${groups.length > 1 ? `, group ${i + 1} of ${groups.length}` : ""}\n\nRules: ${rules.join(", ")}\n\nThe audit has no result for these yet. Judge each one: passed with its proof, a finding, or notChecked with the reason. Each heading names its file and line.\n\n${g.parts.map(p => `<!-- ${p.f} -->\n${p.text}`).join("\n\n")}\n`,
+    );
+    return `${path} (${rules.length})`;
+  });
+  console.log(`rules-digest: ${ids.size} rule(s) not judged yet: ${written.join(", ")}.`);
+  return 0;
+}
+
 function main(argv) {
   const args = parseArgs(argv, {
-    flags: ["crawl", "site-types", "rules", "topic", "out"],
+    flags: ["crawl", "site-types", "rules", "topic", "audit", "split", "out"],
     positionals: 0,
     usage: USAGE,
   });
+  if (typeof args.audit === "string") return unjudged(args);
   const types = list(args["site-types"]);
   const unknown = types.filter(t => !TYPES.includes(t));
   if (unknown.length)

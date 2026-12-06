@@ -752,3 +752,20 @@ test("--fresh asks caches for a fresh copy and names the pages a cache still ans
     r.notes.join("\n"),
   );
 });
+
+test("a capped crawl takes one page from each sitemap file in turn, so every kind of page is reached", async () => {
+  const models = Array.from({ length: 8 }, (_, i) => `/models/m${i}/`),
+    compare = ["/compare/x-vs-y/", "/compare/y-vs-z/"];
+  const pages = { "/": page("Refurbished phones") };
+  for (const p of [...models, ...compare]) pages[p] = page(`Page ${p}`);
+  const index = xml(
+    `<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>${ORIGIN}/sitemaps/models.xml</loc></sitemap><sitemap><loc>${ORIGIN}/sitemaps/compare.xml</loc></sitemap></sitemapindex>`,
+  );
+  const r = await crawlSite(pages, {
+    files: { "/sitemap.xml": index, "/sitemaps/models.xml": urlset(models), "/sitemaps/compare.xml": urlset(compare) },
+    args: ["--max", "5"],
+  });
+  const got = crawledPaths(r);
+  assert.equal(got.length, 5, got.join(" "));
+  assert.ok(got.filter(p => p.startsWith("/compare/")).length === 2, `both comparison pages: ${got.join(" ")}`);
+});

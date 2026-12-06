@@ -134,9 +134,9 @@ test("hooks.json: the if filters start the guard for what it guards and not for 
     assert.ok(!fires("Edit", f), `PreToolUse not for: ${f}`);
 });
 
-test("agents: two subagents with a clear description, limited tools, maxTurns, and the skill referred to, not copied", () => {
+test("agents: three subagents with a clear description, limited tools, maxTurns, and the skill referred to, not copied", () => {
   const files = readdirSync(join(ROOT, "agents")).sort();
-  assert.deepEqual(files, ["seo-auditor.md", "seo-reviewer.md"]);
+  assert.deepEqual(files, ["seo-auditor.md", "seo-reviewer.md", "seo-rule-judge.md"]);
   const TOOLS = new Set(["Read", "Grep", "Glob", "Bash", "Write", "Edit", "PowerShell", "WebFetch", "WebSearch"]);
   // The fields plugin agents support; hooks, mcpServers, permissionMode and initialPrompt are ignored there.
   // https://code.claude.com/docs/en/plugins-reference

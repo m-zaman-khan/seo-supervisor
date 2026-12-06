@@ -32,6 +32,8 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **You beside a rival.** `compare.mjs` puts your crawl beside one rival's (crawled with `--polite`, with your yes) on numbers both measured the same way, as a table on the Site tab.
 - **A one-page summary for a potential client.** `prospect.mjs --prepared-by "<name>"` writes the score, the verdict and the first five fixes on one page, with your name and contact.
 - **The Markdown has the plain-words card too.** "In plain words" (what's wrong, why it matters, what to do next, what's going well) now opens the Markdown as it opens the page.
+- **Every rule is judged.** An audit no longer ends with rules left out. `rules-digest.mjs --audit --split 4` writes the rules the audit has no result for as group files, a new `seo-rule-judge` helper judges each group in its own context (several at once), and `merge-judged.mjs` merges their results, refusing anything without proof, until every rule is passed, a finding or not checked with a reason. The crawl and the rule text stay out of the main conversation.
+- **Capped crawls reach every kind of page.** Sitemap pages are queued one from each sitemap file in turn, so a crawl stopped by `--max` or `--polite` still checks each template, not just the first sitemap's.
 - **The receipt names regressions.** With a diff, it adds "Since last audit: N regressions, M improvements." A malformed diff list no longer stops the page.
 
 ### New checks

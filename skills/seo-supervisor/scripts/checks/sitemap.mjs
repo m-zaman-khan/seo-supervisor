@@ -376,6 +376,7 @@ export function checkSitemapEntries(
   },
 ) {
   const smSet = new Map(); // crawl URL -> entry
+  const byFile = new Map(); // sitemap file -> its pages to crawl, in order
   evalRules("MAP-02", "MAP-04");
   // Google asks to keep session IDs out of URLs: the common names and ASP.NET's (S(…)) path form.
   // https://developers.google.com/search/docs/crawling-indexing/url-structure
@@ -407,8 +408,17 @@ export function checkSitemapEntries(
     smSet.set(c, e);
     if (new URL(c).origin === START_ORIGIN && !seen.has(c) && inSection(new URL(c).pathname)) {
       seen.add(c);
-      queue.push(c);
+      (byFile.get(e.sitemap) || byFile.set(e.sitemap, []).get(e.sitemap)).push(c);
     }
+  }
+  // One page from each sitemap file in turn, so a crawl capped by --max or --polite reaches every kind of page.
+  for (let i = 0, more = true; more; i++) {
+    more = false;
+    for (const list of byFile.values())
+      if (i < list.length) {
+        queue.push(list[i]);
+        more = true;
+      }
   }
   // 90% or more of the dates on one day (a local threshold) reads as a build date, not real edits. News entries are all
   // from the last two days, and a year or month alone names no day.
