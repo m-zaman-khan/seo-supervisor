@@ -30,7 +30,7 @@ import {
   writeRecord,
 } from "./extras.mjs";
 import { multiSelect, select } from "./prompt.mjs";
-import { browserFile, toolsDir } from "../skills/seo-supervisor/scripts/lib/settings-dir.mjs";
+import { browserFile, findLighthouse, toolsDir } from "../skills/seo-supervisor/scripts/lib/settings-dir.mjs";
 
 const NAME = "seo-supervisor";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -394,7 +394,12 @@ try {
       });
     } else keys = opts.agents ? [...fallback, "other"] : fallback;
   } else if (opts.agents && !keys.includes("other")) keys.push("other");
-  if (opts.lighthouse === undefined && interactive && !existsSync(join(TOOLS, "node_modules", "lighthouse"))) {
+  // A Lighthouse already on this computer is used as it is, so the download is offered only without one.
+  const haveLighthouse =
+    opts.lighthouse === undefined && interactive && findLighthouse(c.env, c.home, process.platform, c.cwd);
+  if (haveLighthouse)
+    console.log(`Lighthouse is already on this computer (${show(haveLighthouse)}); the crawler will use it.`);
+  else if (opts.lighthouse === undefined && interactive) {
     opts.lighthouse = await select({
       message: `Add Lighthouse for speed and quality scores? It's optional, about 170 MB, installed in ${show(TOOLS)} (not your project).`,
       items: [

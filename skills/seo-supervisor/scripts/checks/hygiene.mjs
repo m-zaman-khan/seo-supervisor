@@ -50,7 +50,7 @@ export const CHECKS = {
     "low",
     n => `${n} page(s) hide links to other sites with CSS`,
     `These pages hold ${HIDDEN_MIN} or more links to other sites inside an element hidden by its own style: display:none, visibility:hidden, a font size or opacity of 0, or moved far off the screen (${HIDDEN_MIN} is our own cut-off). Google's spam policies name hidden links added with CSS as one way hackers inject content into a site, and hidden links meant for search engines break Google's rules whoever added them. This is only a possible issue: it's fine if it's a menu, tab or panel that visitors can open. The page's topic plays no part, only where the links are.`,
-    "Look at the links in the page source. If you didn't add them, the site may have been hacked: check Search Console's Security issues report and follow Google's guide at web.dev/articles/hacked, remove the code, then find how it got in (an old plugin or theme, a weak password) and update everything. If it's your own menu or panel, nothing needs to change.",
+    "Find the links the evidence names in the page source. If you didn't add them, the site may have been hacked: check Search Console's Security issues report and follow Google's guide at web.dev/articles/hacked, remove the code, then find how it got in (an old plugin or theme, a weak password) and update everything. If it's your own menu or panel, nothing needs to change.",
   ],
   // Google's spam policies count attempts to manipulate generative AI responses in Search as spam; Bing's guidelines
   // cover prompt injection (the page needs JavaScript, so it's cited as Bing publishes it).

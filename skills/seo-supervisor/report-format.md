@@ -346,5 +346,17 @@ Shown as a collapsed "Audience check" panel on the Site & content tab (a section
 - One word for one thing: pick one verb for one action and keep it.
 - Link a decision to its finding: give it the finding's `id`, or write "See F-003." in `context`.
 - Numbers over adjectives: "38 of 40 pages" rather than "most pages".
+- **Name the thing.** A fix or a next step is unfinished until it names what to change: the new title, or the words it must hold; the section to add; the search phrase; the file. "Improve the product titles" isn't a step. "Put the model and storage first in each product title, as in `iPhone 16 128 GB, refurbished`" is.
 - One problem per finding. When one helper causes three symptoms, write one finding and list the symptoms in `what`.
 - `wont-fix` needs a reason in `fixed.summary` or `notes`, and the matching accepted exception goes in the SEO profile.
+
+**Clean the copy, last.** Before rendering, read each piece of text you wrote (`summary`, `summaryParts`, the `what`, `why` and `fix` you wrote or rewrote, `decisions`, `notes`) next to what the report prints beside it, and walk this ladder. Stop at the first step that fires:
+
+1. Would the owner ever have wondered about this? If not, delete it: it plants a question they didn't have.
+2. Does it repeat its label, or a number printed beside it? Delete the repeat. A bare number still keeps its unit.
+3. Does it rule out a worry nobody raised ("this won't change your prices", "results may take time")? Delete it.
+4. Rewrite without the part that fired. If nothing is left, delete the sentence, and a list item or heading it leaves empty.
+
+Keep what the owner can't act without: a consequence at the moment they choose, a fact they can't see, what an empty result means, and units on a bare number. Cut whole clauses, not single words, and leave text that passes alone.
+
+The pass changes words only. Copy `seo-audit.json` to `seo-audit/before-copy.json` first, then run `node <skill-dir>/scripts/copy-check.mjs --before seo-audit/before-copy.json --after seo-audit/seo-audit.json`. It fails when anything but wording changed (an id, rule, severity, count, piece of evidence, pass or data field), or when the text gained a number, address or `code` span it didn't have. Deleting one is fine.

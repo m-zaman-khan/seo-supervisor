@@ -4,7 +4,7 @@
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, normalize } from "node:path";
+import { delimiter, dirname, isAbsolute, join, normalize } from "node:path";
 
 // ~ is expanded here, since GitHub Actions, .env files and PowerShell don't. A relative path is refused: it would put
 // logins and keys inside whatever folder a script runs from, usually the project, where a commit could take them.
@@ -21,6 +21,29 @@ export function settingsDir(env = process.env, home = homedir()) {
   return normalize(p);
 }
 export const toolsDir = (env = process.env, home = homedir()) => join(settingsDir(env, home), "tools");
+
+/**
+ * A Lighthouse already on this computer: LIGHTHOUSE_PATH, then the installer's copy in the tools folder, then one on
+ * PATH (npm i -g), then the project's own node_modules; null if none. Chrome's DevTools Lighthouse tab can't be run
+ * from a script, so it doesn't count.
+ */
+export function findLighthouse(env = process.env, home = homedir(), platform = process.platform, cwd = process.cwd()) {
+  const exe = platform === "win32" ? "lighthouse.cmd" : "lighthouse";
+  const path = (env.PATH ?? env.Path ?? "")
+    .split(delimiter)
+    .filter(Boolean)
+    .map(d => join(d, exe));
+  const tools = (() => {
+    try {
+      return join(toolsDir(env, home), "node_modules", ".bin", exe);
+    } catch {
+      return null;
+    }
+  })(); // a bad SEO_SUPERVISOR_HOME: no add-on, no crash
+  return (
+    [env.LIGHTHOUSE_PATH, tools, ...path, join(cwd, "node_modules", ".bin", exe)].find(p => p && existsSync(p)) || null
+  );
+}
 
 // A client name is one folder name: letters, digits, - and _, so it can never point outside the settings folder.
 export function loginDir(env = process.env, home = homedir()) {

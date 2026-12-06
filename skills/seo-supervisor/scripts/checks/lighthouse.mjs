@@ -4,13 +4,12 @@
 // covers its accessibility or best-practices audits.
 import { execFile } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { labLcpParts, labLcpElement } from "./speed.mjs";
 import { CHROME_FLAGS, containerArgs, ownProxyArgs, quietProfile } from "../lib/cdp.mjs";
 import { redact } from "../lib/redact.mjs";
 import { startGuard } from "./render.mjs";
-import { toolsDir } from "../lib/settings-dir.mjs";
 
 const CATEGORIES = {
   performance: "performance",
@@ -26,22 +25,7 @@ const METRICS = {
   speedIndex: "speed-index",
 };
 
-/** LIGHTHOUSE_PATH, then the installer's copy in the settings tools folder, then lighthouse on PATH; null if none. */
-export function findLighthouse(env = process.env, home = homedir(), platform = process.platform) {
-  const exe = platform === "win32" ? "lighthouse.cmd" : "lighthouse";
-  const path = (env.PATH ?? env.Path ?? "")
-    .split(delimiter)
-    .filter(Boolean)
-    .map(d => join(d, exe));
-  const tools = (() => {
-    try {
-      return join(toolsDir(env, home), "node_modules", ".bin", exe);
-    } catch {
-      return null;
-    }
-  })(); // a bad SEO_SUPERVISOR_HOME: no add-on, no crash
-  return [env.LIGHTHOUSE_PATH, tools, ...path].find(p => p && existsSync(p)) || null;
-}
+export { findLighthouse } from "../lib/settings-dir.mjs";
 
 // Windows can't start a .cmd without a shell, so an npm shim is followed to its script, run with this Node. Other .cmd
 // wrappers fail to start; pointing LIGHTHOUSE_PATH at the script itself gets around that.

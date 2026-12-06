@@ -202,3 +202,13 @@ test("crawler: a year the page doesn't live up to, a title and a description cut
     assert.deepEqual([f.rule, f.severity], [rule, "low"], check);
   }
 });
+
+test("every check's fix opens with a concrete step, never a vague verb like improve, optimise, consider or review", () => {
+  // A step that says "improve" or "review" is unfinished until it names the thing to change (report-format.md).
+  const VAGUE = /^(improve|optimi[sz]e|consider|ensure|make sure|review|enhance|look at)\b/i;
+  const vague = Object.entries(CHECKS)
+    .filter(([, v]) => VAGUE.test(String(v[4] ?? "").trim()))
+    .map(([k]) => k);
+  assert.ok(Object.keys(CHECKS).length > 300, "every module's checks are in the catalog");
+  assert.deepEqual(vague, []);
+});

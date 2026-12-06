@@ -100,7 +100,7 @@ function renew(E, s) {
   });
 }
 
-// Authorized JSON calls: renews an expired token first, renews once more on a 401, retries a 429 once.
+// Authorized JSON calls: renews an expired token first, renews once more on a 401, retries a 429 twice.
 /** @param {{ home?: string, endpoints?: any }} [opts] */
 export function session({ home, endpoints } = {}) {
   const E = endpointsFrom(endpoints),
@@ -116,7 +116,7 @@ export function session({ home, endpoints } = {}) {
   };
   async function call(url, body, method = body ? "POST" : "GET") {
     let renewed = false,
-      retried = false;
+      retries = 0;
     for (;;) {
       if (!s.access_token || Date.now() > s.expires_at - 60000) await refresh();
       const r = await fetch(url, {
@@ -135,11 +135,12 @@ export function session({ home, endpoints } = {}) {
         await refresh();
         continue;
       }
-      // Retry-After in seconds or as a date (lib/http.mjs); 2 s when it's missing or unreadable, 30 s at most.
-      if (r.status === 429 && !retried) {
-        retried = true;
+      // Google can refuse a burst of reports for a few seconds, so a 429 waits and tries again twice: Retry-After in
+      // seconds or as a date (lib/http.mjs), else 2 s then 4 s, 30 s at most.
+      if (r.status === 429 && retries < 2) {
         await r.text();
-        await sleep(Math.min(retryAfter(r.headers.get("retry-after")) ?? 2000, 30000));
+        await sleep(Math.min(retryAfter(r.headers.get("retry-after")) ?? 2000 * 2 ** retries, 30000));
+        retries++;
         continue;
       }
       const j = /** @type {any} */ (await r.json().catch(() => ({})));

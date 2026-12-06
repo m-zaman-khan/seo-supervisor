@@ -39,7 +39,7 @@ export const CHECKS = {
     "low",
     n => `${n} guide(s) were last dated over a year ago`,
     "CONTENT-07 asks for guides to be reviewed every 6 to 12 months, and this guide's newest date (schema dateModified or datePublished, a <time> tag, or a visible “updated” or “published” date) is older than that. Readers take an old date as a sign the advice may be out of date. The 12-month line is our own, not Google's.",
-    "Review the guide. If it changed, update it and its date; if it's still right, add a “last reviewed” date. Never move a date without a real review (CONTENT-12).",
+    "Check each fact, price and step in the guide against today. If one changed, update it and the page's date; if all still hold, add a “last reviewed” date. Never move a date without a real review (CONTENT-12).",
   ],
   // Sources at pageDates.
   "date-mismatch": [

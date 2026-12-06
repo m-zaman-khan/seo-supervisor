@@ -34,7 +34,7 @@ export const MORE_CHECKS = {
     "low",
     n => `${n} page(s) may hide text from visitors in ways Google's spam policies name`,
     "Chrome loaded these pages at desktop size and found text visitors can't see because of how it's styled: the same colour as the background (a contrast under 1.1:1, our own line), a font size or opacity of 0, or placed off the screen with CSS. Google's spam policies name each of these as hidden text when it's there to manipulate search engines. This is only a possible issue: it counts from 20 words (our own line), and accordions, tabs, sliders, menus, tooltips and text for screen readers aren't counted, as Google allows them, nor is text that fades in as the page scrolls or that sits over an image.",
-    "Look at the text named. If it's there for search engines, remove it or show it to visitors. If it's a design slip (a colour that matches the background only in this layout, a label meant for screen readers), restyle it so visitors can read it, or use a screen-reader-only class (`sr-only`, `visually-hidden`).",
+    "Find the text the evidence names in the page or its template. If it's there for search engines, remove it or show it to visitors. If it's a design slip (a colour that matches the background only in this layout, a label meant for screen readers), restyle it so visitors can read it, or use a screen-reader-only class (`sr-only`, `visually-hidden`).",
   ],
 };
 

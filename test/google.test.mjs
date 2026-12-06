@@ -1497,7 +1497,7 @@ test("fetch: a note says when Search Console rows hit the 25,000-row cap", async
   }
 });
 
-test("fetch: a 403 explains the account has no access to the property; a 429 is retried once, then noted", async () => {
+test("fetch: a 403 explains the account has no access to the property; a 429 is retried twice, then noted", async () => {
   const SITE = "/webmasters/v3/sites/sc-domain:example.com";
   let busy = 0;
   const g = await fakeGoogle(
@@ -1534,7 +1534,7 @@ test("fetch: a 403 explains the account has no access to the property; a 429 is 
   );
   try {
     const r = await fetchWith(g2, home, { ga4Property: "222" });
-    assert.equal(g2.hits.filter(h => h.path.endsWith(":runReport")).length, 2, "retried once");
+    assert.equal(g2.hits.filter(h => h.path.endsWith(":runReport")).length, 3, "retried twice");
     assert.ok(
       r.notes.some(n => /too many requests/i.test(n) && /Analytics/.test(n)),
       r.notes.join("\n"),
@@ -2237,7 +2237,7 @@ test("fetch: a URL Inspection error drops only that page, with a note; a 429 sto
       r.inspection.map(i => new URL(i.url).pathname),
       ["/1/", "/2/"],
     );
-    assert.deepEqual(inspected(busy), ["/1/", "/2/", "/3/", "/3/"], "retried once, then stopped");
+    assert.deepEqual(inspected(busy), ["/1/", "/2/", "/3/", "/3/", "/3/"], "retried twice, then stopped");
     assert.ok(
       r.notes.some(n => /too many requests/i.test(n) && /2 of 5/.test(n)),
       r.notes.join("\n"),

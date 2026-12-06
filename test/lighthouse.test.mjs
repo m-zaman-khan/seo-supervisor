@@ -292,7 +292,7 @@ test("an npm .cmd shim is followed to the script it starts (Windows can't run on
   assert.equal(lh.calls().length, 1);
 });
 
-test("findLighthouse: LIGHTHOUSE_PATH, then ~/.seo-supervisor/tools, then PATH, else null", () => {
+test("findLighthouse: LIGHTHOUSE_PATH, then ~/.seo-supervisor/tools, then PATH, then the project's own, else null", () => {
   const home = tmp(),
     onPath = tmp(),
     own = join(tmp(), "lh.mjs");
@@ -306,6 +306,17 @@ test("findLighthouse: LIGHTHOUSE_PATH, then ~/.seo-supervisor/tools, then PATH, 
   writeFileSync(join(bin, exe), "");
   assert.equal(findLighthouse({ PATH: onPath }, home), join(bin, exe), "the installer's copy beats PATH");
   assert.equal(findLighthouse({ PATH: onPath, LIGHTHOUSE_PATH: own }, home), own, "LIGHTHOUSE_PATH beats both");
+  // A project that already has Lighthouse (a devDependency) needs no download; any other copy comes first.
+  const project = tmp(),
+    projectBin = join(project, "node_modules", ".bin");
+  mkdirSync(projectBin, { recursive: true });
+  writeFileSync(join(projectBin, exe), "");
+  assert.equal(
+    findLighthouse({ PATH: "" }, tmp(), process.platform, project),
+    join(projectBin, exe),
+    "the project's own",
+  );
+  assert.equal(findLighthouse({ PATH: onPath }, tmp(), process.platform, project), join(onPath, exe), "PATH beats it");
 });
 
 test("checkLighthouse runs up to five pages, home first, and notes the ones that fail", async () => {

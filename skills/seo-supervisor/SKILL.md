@@ -243,6 +243,8 @@ Copying information-only data is now optional. For whatever the audit lacks, the
 
 **Summary for a potential client:** `node <skill-dir>/scripts/prospect.mjs --audit seo-audit/seo-audit.json --prepared-by "<name>"` (add `--contact "<email or site>"`) writes `seo-audit/prospect.html`: the score, the verdict and the first five fixes, on one page. Ask the owner for the name to put on it; never guess one.
 
+**Clean the copy** last, as report-format.md says under **Writing well**: a words-only pass over the text you wrote, checked with `copy-check.mjs`.
+
 **Writing notes and the AI agents note** are information only. Don't recommend adding WebMCP: it's a Chrome experiment. Give each finding an `effort` when you can judge it: `quick`, `hours` or `half-day`. Then render it:
 
 ```bash
