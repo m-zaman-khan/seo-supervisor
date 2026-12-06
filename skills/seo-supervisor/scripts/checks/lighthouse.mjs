@@ -3,11 +3,11 @@
 // No findings: its SEO audits repeat the crawler's, its lab metrics aren't the field data PERF-01 asks for, and no rule
 // covers its accessibility or best-practices audits.
 import { execFile } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { labLcpParts, labLcpElement } from "./speed.mjs";
-import { CHROME_FLAGS, containerArgs, ownProxyArgs, quietProfile } from "../lib/cdp.mjs";
+import { CHROME_FLAGS, containerArgs, ownProxyArgs, quietProfile, removeProfile } from "../lib/cdp.mjs";
 import { redact } from "../lib/redact.mjs";
 import { startGuard } from "./render.mjs";
 
@@ -175,9 +175,7 @@ export async function runLighthouse(bin, url, { chromePath, timeoutMs = 90000, h
         try {
           lhr = JSON.parse(readFileSync(report, "utf8"));
         } catch {}
-        try {
-          rmSync(dir, { recursive: true, force: true });
-        } catch {}
+        removeProfile(dir);
         const why = lhr?.runtimeError?.message || (err && (String(stderr).trim().split("\n").pop() || err.message));
         if (why || !lhr) fail(new Error(redact(String(why || "Lighthouse wrote no report")).slice(0, 200)));
         else {

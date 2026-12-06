@@ -3,11 +3,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ChildProcess, execFile } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CHROME_FLAGS, launchChrome } from "../../skills/seo-supervisor/scripts/lib/cdp.mjs";
+import { CHROME_FLAGS, launchChrome, removeProfile } from "../../skills/seo-supervisor/scripts/lib/cdp.mjs";
 import {
   compareRendered,
   findBrowser,
@@ -105,7 +105,7 @@ test(
       const once = (args, profile) =>
         new Promise(ok =>
           execFile(/** @type {string} */ (browser), args, { timeout: 30000 }, () => {
-            rmSync(profile, { recursive: true, force: true });
+            removeProfile(profile); // retried: Chrome's helpers may still be writing to it
             ok(undefined);
           }),
         );

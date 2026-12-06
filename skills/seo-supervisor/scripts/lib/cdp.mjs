@@ -70,6 +70,15 @@ export function quietProfile(dir) {
   return dir;
 }
 
+// Chrome's helper processes can still write to the profile for a moment after the browser exits (Linux), and Windows
+// keeps its files locked, so the delete is retried; a profile it still can't remove never stops the run.
+/** @param {string} dir */
+export function removeProfile(dir) {
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  } catch {}
+}
+
 // args: extra Chrome flags, added after the standard ones (none by default).
 export async function launchChrome(browserPath, { headless = true, timeoutMs = 30000, args: extra = [] } = {}) {
   const profile = quietProfile(mkdtempSync(join(tmpdir(), "seo-supervisor-cdp-")));
@@ -112,9 +121,7 @@ export async function launchChrome(browserPath, { headless = true, timeoutMs = 3
   };
   const onExit = () => {
     kill();
-    try {
-      rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-    } catch {}
+    removeProfile(profile);
   };
   // Ctrl+C or a kill: close as usual, then let the signal end the process as it would have, unless the caller handles
   // it. A second Ctrl+C meanwhile exits at once, and the exit handler still cleans up.
@@ -198,9 +205,7 @@ export async function launchChrome(browserPath, { headless = true, timeoutMs = 3
     }
     process.off("exit", onExit);
     unhookSignals();
-    try {
-      rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
-    } catch {} // Windows keeps files locked for a moment
+    removeProfile(profile);
   };
   try {
     await send("Browser.getVersion");

@@ -3,12 +3,12 @@
 // analytics included, run behind a guard that keeps them off private addresses.
 import { execFile } from "node:child_process";
 import { lookup } from "node:dns";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
 import { createServer, request as httpRequest } from "node:http";
 import { connect, isIP } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CHROME_FLAGS, containerArgs, launchChrome, ownProxyArgs, quietProfile } from "../lib/cdp.mjs";
+import { CHROME_FLAGS, containerArgs, launchChrome, ownProxyArgs, quietProfile, removeProfile } from "../lib/cdp.mjs";
 import { chromeProxyArgs } from "../lib/proxy.mjs";
 import { redact } from "../lib/redact.mjs";
 import { installedBrowser } from "../lib/settings-dir.mjs";
@@ -416,9 +416,7 @@ export async function renderPage(browser, url, { timeoutMs = 20000, dns, navigat
       }),
     );
   } finally {
-    try {
-      rmSync(profile, { recursive: true, force: true });
-    } catch {}
+    removeProfile(profile);
     await guard?.close();
   }
 }

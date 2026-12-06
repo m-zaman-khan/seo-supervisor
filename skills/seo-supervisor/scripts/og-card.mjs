@@ -11,7 +11,7 @@ import { isMain } from "./lib/is-main.mjs";
 import { parseArgs } from "./lib/args.mjs";
 import { Fail, runMain } from "./lib/cli.mjs";
 import { findBrowser } from "./checks/render.mjs";
-import { CHROME_FLAGS, quietProfile } from "./lib/cdp.mjs";
+import { CHROME_FLAGS, containerArgs, quietProfile, removeProfile } from "./lib/cdp.mjs";
 
 const W = 1200,
   H = 630;
@@ -103,6 +103,7 @@ export const shotArgs = (page, png, profile, extra = []) => [
   "--no-default-browser-check",
   "--disable-extensions",
   ...CHROME_FLAGS,
+  ...containerArgs(), // as root or in a container, Chrome won't start without them
   ...extra,
   `--screenshot=${png}`,
   `--user-data-dir=${profile}`,
@@ -114,9 +115,7 @@ function shoot(browser, page, png, extra = []) {
   const profile = quietProfile(mkdtempSync(join(tmpdir(), "seo-supervisor-og-profile-")));
   return new Promise(ok =>
     execFile(browser, shotArgs(page, png, profile, extra), { timeout: 30000 }, (err, stdout, stderr) => {
-      try {
-        rmSync(profile, { recursive: true, force: true });
-      } catch {}
+      removeProfile(profile);
       ok(err ? Object.assign(err, { stderr }) : null);
     }),
   );
