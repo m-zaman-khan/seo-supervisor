@@ -11,6 +11,7 @@ npm test               # Node 22+, no dependencies to install
 npm run typecheck      # needs `npm ci` once, for TypeScript (dev only)
 npm run test:browser   # the tests that launch Chrome or Edge (slow; Chrome must be installed)
 npm run test:slow      # npm test plus its slow cases (every shell with odd folder names); run it when you change the installer
+npm run ci:docker      # CI's jobs in Docker, on Linux with GitHub's 2 CPUs and 7 GB (Docker must be running; about 40 min)
 claude plugin eval .   # does the skill run on plain owner questions (evals/)? Calls the model on your own account
 ```
 
@@ -61,6 +62,6 @@ Run `npm run demo` afterwards. It refreshes `docs/index.html` (the live demo) an
 
 - Keep each one focused, and add a line to `CHANGELOG.md`.
 - Write the commit message as a short, plain summary of the change, in the imperative ("Add a check for …").
-- `npm test` must pass (CI runs it on Node 22, 24 and 26). Run `npm run test:browser` when you change Chrome code.
+- `npm test` must pass (CI runs it on Node 22, 24 and 26). Run `npm run test:browser` when you change Chrome code, and `npm run ci:docker` before you push to `main`: it runs the same jobs on Linux, so a failure shows up on your machine first. `npm run ci:docker -- offline --node 22` is the quick one.
 
 Report security problems privately, as [SECURITY.md](SECURITY.md) describes. Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
