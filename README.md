@@ -255,6 +255,12 @@ No code in the folder, or someone else's site? Give `/seo-audit` the address and
 - **A fix kit instead of code edits.** `fix-kit.mjs` writes the titles and descriptions to change, the redirects to set, and every finding and page as a spreadsheet, with paste steps for WordPress (with Yoast or Rank Math), Shopify, Wix, Squarespace and Webflow when it can tell which one runs the site.
 - **Spreadsheets.** `render-report.mjs --csv <folder>` writes `findings.csv` and `pages.csv` for Excel.
 - **One topic at a time.** "Just check my schema", or `/seo-audit schema`: local, hreflang, AI search, speed, links, content, metadata, indexing, URLs, trust and shop work the same way, and the score says it covers that topic only.
+- **You beside a rival.** With your yes, crawl one competitor politely, then `compare.mjs` puts the two crawls side by side on the Site & content tab: numbers both sites were measured on the same way, never a guess at their traffic.
+- **A one-page summary for a potential client.** `prospect.mjs --prepared-by "Your name"` writes the score, the verdict and the first five fixes on one page, with your name and contact.
+
+<p align="center">
+  <img src="docs/images/report-prospect.png" alt="The one-page summary: the site's name, the score on its gauge, the verdict and the first fixes, prepared by the sender" width="900">
+</p>
 
 ## The report
 
@@ -267,9 +273,17 @@ One HTML file that works offline, written for an owner who isn't an SEO. It open
 - **The rest in tabs:** Findings and Decisions, then Search & AI, Speed, Links and Site & content, each only when it has data and each opening with number tiles and charts (the longer detail sits in closed rows below), then Since last audit (from the second audit on), Fixed, Passing and Limits. Every finding says what's wrong, why it matters, how to fix it, and gives the evidence: URLs, files and line numbers.
 - **How long each fix takes:** findings can say roughly whether a fix is quick, an hour or two, or half a day.
 - **Traffic and speed when you have them:** Search Console clicks on the findings and plan rows they concern, with clicks and Core Web Vitals in the Overview's key numbers, and the detail on the Search & AI and Speed tabs.
+- **Early warnings:** searches slipping off page one before the clicks go, pages people click more often than your other pages at the same position, and the clicks from Google's AI answers week by week.
+- **Every broken address in one table,** with its search clicks, its links from other sites and the page to send it to, beside a checklist for links from other sites: our own check, which never calls a link toxic or asks you to disavow one.
+- **When to look again:** each fix says when to check Search Console for its effect, or to re-crawl with `--fresh` once it's live.
 
 <p align="center">
   <img src="docs/images/report-search.png" alt="The Search & AI tab: clicks, impressions and visits as tiles with how they moved, then charts of the pages with the most clicks, positions, top searches and devices" width="900">
+</p>
+
+<p align="center">
+  <img src="docs/images/report-search-signals.png" alt="Search &amp; AI: searches slipping off page one, a page clicked more often than usual at its position, and AI-answer clicks by week" width="49%">
+  <img src="docs/images/report-links.png" alt="The Links tab: every broken address in one table with its clicks, links from other sites and where to send it, and the checklist for links from other sites" width="49%">
 </p>
 
 <p align="center">
@@ -339,16 +353,16 @@ Logins and keys stay in `~/.seo-supervisor/` on your computer, never in your pro
 
 | Area | Rules | Examples |
 | --- | ---: | --- |
-| Crawling & indexing | 12 | robots.txt, noindex, soft 404s, status codes, redirect chains, AI crawlers |
+| Crawling & indexing | 12 | robots.txt, noindex, soft 404s, status codes, redirect chains, maintenance pages answered the wrong way, error pages shown to visitors, AI crawlers |
 | URLs & canonicals | 9 | one URL per page, trailing slashes, canonicals on the right host, old URLs with 301s |
-| Rendering | 11 | content in the server HTML, not only in JavaScript; links crawlers can follow; doctype, charset and mobile viewport; obsolete tags; phone menus and ads |
+| Rendering | 11 | content in the server HTML, not only in JavaScript; links crawlers can follow; doctype, charset and mobile viewport; obsolete tags; phone menus and ads; pages that block zoom |
 | Metadata | 10 | titles (and whether they match the page), descriptions, Open Graph, robots meta, the favicon in results |
 | Headings & content | 13 | one H1, heading order, thin or templated pages, placeholder text, banned claims, plain language |
 | Structured data | 8 | valid JSON-LD that matches the page; which rich results still exist |
-| Sitemaps & robots | 8 | sitemap host and status, lastmod, llms.txt (and why Google ignores it) |
+| Sitemaps & robots | 8 | sitemap host and status, lastmod, staging or admin pages in the sitemap, llms.txt (and why Google ignores it) |
 | Internal linking | 10 | orphans, click depth, hubs and circular linking, anchor text, earning links from other sites |
 | Performance | 10 | Core Web Vitals (LCP, INP, CLS) and what slows LCP, the first image, image weight and format, page size, next-page preloading, instant Back and Forward |
-| Trust & security | 7 | security headers, security.txt, who's behind the site, the HTTPS certificate |
+| Trust & security | 7 | security headers and content the site's own security policy blocks, security.txt, keys leaked in source maps, who's behind the site, the HTTPS certificate |
 | AI search | 6 | being cited in ChatGPT, Perplexity and Google's AI answers, and what doesn't work |
 | Media | 7 | alt text, file names, video and image discovery, image credits and AI labels |
 | Launch & monitoring | 8 | the indexing switch, Search Console, post-deploy checks |

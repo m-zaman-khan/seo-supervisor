@@ -3,7 +3,9 @@
 import { esc, fmtDate, link, num, obj, plural, isCount, isText, notePath } from "./format.mjs";
 import { band } from "../checks/speed.mjs";
 import { LCP_PART } from "./overview-lines.mjs";
-import { COL, bandCol, split, mbars, ba, donut, kpi } from "./glance.mjs";
+import { COL, bandCol, split, mbars, ba, donut, kpi, ticks } from "./glance.mjs";
+import { linkChecks } from "./links-checklist.mjs";
+import { deadUrls } from "./dead-urls.mjs";
 
 const arr = x => (Array.isArray(x) ? x.filter(obj) : []);
 const fin = Number.isFinite;
@@ -149,7 +151,9 @@ export function speedGlance({ raw, lighthouse }) {
  * @param {{ strength: any, credit: { url: string, text: string } | null }} from the link strength and Ahrefs' credit
  * @param {Record<string, any>} parts blocks the panels sent to the board
  */
-export function linksGlance({ raw }, from, parts) {
+export function linksGlance({ raw, findings = [] }, from, parts) {
+  const checks = linkChecks(raw, findings),
+    dead = deadUrls(findings);
   const sc = obj(raw.links),
     rows = (k, f) => arr(sc?.[k]).filter(x => isText(x[f])),
     sites = rows("sites", "domain"),
@@ -211,6 +215,27 @@ export function linksGlance({ raw }, from, parts) {
       ideas.length && kpi({ k: "Link ideas", v: num(ideas.length), ctx: "Pages that mention a search but don't link" }),
     ].filter(Boolean),
     cards: [
+      dead.length && {
+        t: "Broken addresses, in one place",
+        id: "broken-addresses",
+        lede: "Every address that's gone, from each check that found it, with its search clicks and links from other sites. Send each one to the closest live page with a 301.",
+        body: `<div class="tablewrap"><table><thead><tr><th scope="col">Address</th><th scope="col">Where it shows</th><th scope="col" class="nw">Clicks</th><th scope="col" class="nw">Links in</th><th scope="col" class="nw">Code</th><th scope="col">Send it to</th></tr></thead><tbody>${dead
+          .slice(0, 20)
+          .map(
+            d =>
+              `<tr><td><code>${esc(notePath(d.url))}</code></td><td>${esc(d.where.join("; "))}</td><td class="nw">${d.clicks == null ? "" : num(d.clicks)}</td><td class="nw">${d.links == null ? "" : num(d.links)}</td><td class="nw">${esc(d.status)}</td><td class="nw">${d.to ? `<code>${esc(notePath(d.to))}</code>` : ""}</td></tr>`,
+          )
+          .join("")}</tbody></table></div>`,
+        note: dead.length > 20 ? `And ${dead.length - 20} more in the findings.` : "",
+        span: 6,
+      },
+      checks.length && {
+        t: "Links from other sites",
+        id: "links-checklist",
+        body: `<p class="big">${checks.filter(c => c.ok).length}<small>of ${checks.length} checks met</small></p>${ticks(checks.map(c => ({ ok: c.ok, t: esc(c.t) })))}`,
+        note: "Our own checklist, from the link data you connected. Google ignores spammy links on its own, so nothing here asks you to disavow any.",
+        span: 3,
+      },
       parts.linkstrength && {
         t: "Internal link strength",
         lede: "How much of the site's own linking reaches each page, 0 to 100. Our own measure, not Google's.",

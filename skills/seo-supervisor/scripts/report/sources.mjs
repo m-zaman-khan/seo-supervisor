@@ -59,6 +59,7 @@ const SOURCES = /** @type {[string, string, string[][]][]} */ ([
       ["missingVisits"],
       ["newQueries"],
       ["lostQueries"],
+      ["slippingQueries"],
       ["searchAppearance"],
       ["neverShown"],
       ["dropStart"],
@@ -76,6 +77,7 @@ const SOURCES = /** @type {[string, string, string[][]][]} */ ([
   ["geo-grid.json", "the local rank grid", [["geoGrid=*"]]],
   ["ai-answers.json", "the AI answer check", [["aiAnswers=*"]]],
   ["change-check.json", "the change check", [["changeCheck=*"]]],
+  ["compare.json", "the comparison with a rival", [["compare"]]],
 ]);
 
 // Where a file-supplied field came from. json is the whole file, for a panel that needs a companion field from it.

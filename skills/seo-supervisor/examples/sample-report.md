@@ -8,7 +8,14 @@ Not ready: two blockers hold the score down, the 80 town pages that only swap th
 
 2 rules with a blocker hold the score at 49 until fixed.
 
-**Fix the 2 blockers and the score rises to 88/100 (Good).** The 2 fixes earned **4** points. You'll see them once the blockers are fixed. F-001 needs you: the agent won't change it without your go-ahead.
+**Fix the 2 blockers and the score rises to 86/100 (Good).** The 2 fixes earned **4** points. You'll see them once the blockers are fixed. F-001 needs you: the agent won't change it without your go-ahead.
+
+## In plain words
+
+- **What's wrong:** 2 blockers: 80 town pages differ only by the town name and The home page is noindex.
+- **Why it matters:** Google treats pages that only swap a place name as doorway pages and can filter them or hold down the whole site.
+- **What to do next:** Let the agent fix F-002, then give your go-ahead on F-001.
+- **Going well:** 4 areas pass in full, and 2 earlier fixes are in and checked.
 
 ## Fix first
 
@@ -17,6 +24,7 @@ What the agent can fix in code. Each line fixes one.
 - **F-002** · Blocker · The home page is noindex · `/seo-fix F-002`
 - **F-003** · High · HSTS max-age is one day · `/seo-fix F-003`
 - **F-004** · High · The combi-boiler page fails Core Web Vitals (LCP 4.6 s) · `/seo-fix F-004`
+- **F-015** · High · 2 pages that get search clicks now answer 404 or 410 · `/seo-fix F-015`
 
 ## Needs you
 
@@ -36,6 +44,7 @@ All 5 are under Decisions, below.
 | Trust & security | 55 | 2 | HSTS max-age is one day |
 | Local business | 59 | 1 | 80 town pages differ only by the town name |
 | Performance | 65 | 1 | The combi-boiler page fails Core Web Vitals (LCP 4.6 s) |
+| URLs & canonicals | 77 | 2 | 2 pages that get search clicks now answer 404 or 410 |
 | Accessibility | 80 | 1 | The booking form's date field has no label |
 | AI search | 80 | 1 | robots.txt blocks OAI-SearchBot and PerplexityBot |
 | Images & media | 80 | 1 | Gallery images use “image1.jpg”-style names and empty alt text |
@@ -47,11 +56,10 @@ All 5 are under Decisions, below.
 | Rendering | 100 | 0 | All checks pass |
 | Services | 100 | 0 | All checks pass |
 | Sitemaps & robots | 100 | 0 | All checks pass |
-| URLs & canonicals | 100 | 0 | All checks pass |
 
 Checked 1,240 pages against 33 rules · 5 checks couldn't run: see Limits, below.
 
-Open: 12 (2 blocker, 2 high, 1 decision, 3 medium, 4 low) · Fixed: 2 · Rules passing: 21 of 33
+Open: 14 (2 blocker, 3 high, 1 decision, 4 medium, 4 low) · Fixed: 2 · Rules passing: 20 of 33
 
 Clicks from Google: 4,180 (last 3 months) · Core Web Vitals (real visitors, mobile): pass
 
@@ -164,6 +172,23 @@ Microsoft Clarity (the 3 days before 20 Nov 2026): 40 sessions · average scroll
 
 **Next step.** `/seo-fix F-004` fixes it and checks the fix.
 
+### F-015 · High · 2 pages that get search clicks now answer 404 or 410
+
+Status: Open · Area: URLs & canonicals · Rule: URL-07 · Cases: 2
+
+**What's wrong.** Found on 2 pages, for example `https://www.limmat-plumbing.example/boiler-service-plans/`.
+
+**Why it matters.** Search Console shows clicks to these pages, but the crawl found them dead. Every visitor from search now lands on an error, and the page's rankings fade.
+
+**How to fix.** Bring the page back, or 301 it to its closest live page, never just the home page.
+
+| Where | Detail |
+| --- | --- |
+| `https://www.limmat-plumbing.example/boiler-service-plans/` | answers 404 · 86 clicks in Search Console · suggested: `https://www.limmat-plumbing.example/boilers/servicing/` |
+| `https://www.limmat-plumbing.example/offers/winter-2025/` | answers 410 · 12 clicks in Search Console |
+
+**Next step.** `/seo-fix F-015` fixes it and checks the fix.
+
 ### F-003 · High · HSTS max-age is one day
 
 Status: Open · Area: Trust & security · Rule: TRUST-01 · Effort: under 30 minutes
@@ -244,6 +269,22 @@ Status: In progress · Area: Metadata · Rule: META-01 · Cases: 14 · Effort: a
 12 more cases not listed.
 
 **Next step.** `/seo-fix F-008` fixes it and checks the fix.
+
+### F-016 · Medium · 1 page other sites link to is broken
+
+Status: Open · Area: URLs & canonicals · Rule: URL-07 · Cases: 1
+
+**What's wrong.** Found on 1 page: `https://www.limmat-plumbing.example/boiler-service-plans/`.
+
+**Why it matters.** Other sites link to this page, but it now returns 404. Visitors who follow those links land on an error, and the links' value is lost.
+
+**How to fix.** Redirect it with a 301 to the closest live page, never just the home page.
+
+| Where | Detail |
+| --- | --- |
+| `https://www.limmat-plumbing.example/boiler-service-plans/` | returns 404 · 5 links from other sites (Search Console) · suggested: `https://www.limmat-plumbing.example/boilers/servicing/` |
+
+**Next step.** `/seo-fix F-016` fixes it and checks the fix.
 
 ### F-009 · Medium · The heat-pump guide lost its H1
 
@@ -335,7 +376,7 @@ Status: Fixed · Area: Sitemaps & robots · Rule: MAP-02 · Cases: 1240
 
 **How to fix.** Build sitemap URLs from the production origin.
 
-**What was done.** sitemap.ts uses the same SITE\_URL constant as the metadata helper. Files: `src/app/sitemap.ts`. Verified: re-crawl 20 Nov: all 1,240 URLs on `https://www.limmat-plumbing.example`.
+**What was done.** sitemap.ts uses the same SITE\_URL constant as the metadata helper. Files: `src/app/sitemap.ts`. Verified: re-crawl 20 Nov: all 1,240 URLs on `https://www.limmat-plumbing.example` · checked on this computer only. Once it's live, re-crawl the live site with --fresh, then look again in Search Console two weeks later.
 
 | Where | Detail |
 | --- | --- |
@@ -353,7 +394,7 @@ Status: Fixed · Area: URLs & canonicals · Rule: URL-04 · Cases: 52
 
 **How to fix.** Set the production origin in one place and use it for `metadataBase`.
 
-**What was done.** metadataBase now reads SITE\_URL, which fails the build if missing; production env updated. Files: `src/lib/seo.ts`, `next.config.ts`. Verified: re-crawl 20 Nov: 0 canonicals on the wrong host.
+**What was done.** metadataBase now reads SITE\_URL, which fails the build if missing; production env updated. Files: `src/lib/seo.ts`, `next.config.ts`. Verified: re-crawl 20 Nov: 0 canonicals on the wrong host · checked on the live site. Look again in Search Console from 4 Dec 2026: Google recrawls a changed page within a few days to a few weeks.
 
 Search Console: 0 clicks · 2,400 impressions (last 3 months) on `/heat-pumps/`
 
@@ -402,6 +443,25 @@ Findings only you can resolve: a setting on your host or an account, your conten
 ## Search & AI
 
 Information only: nothing here changes the score.
+
+### Clicks from Google's AI answers, by week
+
+Weeks from 24 Oct: 30, 42, 58, 80 clicks.
+
+### Slipping in search
+
+Searches where you were on page one and are now 3 or more places lower: our own warning. The position is Google's average over every time you showed.
+
+| Search | Was | Now | Clicks then, now |
+| --- | ---: | ---: | --- |
+| boiler repair zürich | 3.4 | 8.1 | 64, 21 |
+| combi boiler service | 6.2 | 11.5 | 18, 4 |
+
+### Clicked more than usual
+
+Pages people click more often than your other pages at the same position: our own measure, from Search Console.
+
+- `/burst-pipe/` · position 6 to 10 · 6.7% of the times shown, usual 3.1%
 
 ### Search at a glance
 
@@ -464,6 +524,7 @@ Google Search, last 3 months. Google hides searches very few people make, so the
 | `/boilers/combi/` | 420 | 18,000 |
 | `/plumber-zurich/` | 310 | 9,800 |
 | `/emergency/` | 260 | 7,400 |
+| `/burst-pipe/` | 240 | 3,600 |
 | `/blog/boiler-sizes/` | 120 | 9,800 |
 | `/plumber-winterthur/` | 120 | 5,100 |
 | `/pricing/` | 90 | 3,300 |
@@ -515,7 +576,7 @@ Matomo search visits by search engine: Google 3,300 · Bing 180 · DuckDuckGo 40
 
 PostHog visits by referrer: www.google.com 600 · direct 300 · www.bing.com 12 (2026-08-22 to 2026-11-19)
 
-Google AI Overviews and AI Mode: 3,400 impressions on 4 pages (top: / 2,000 · /boilers/ 900 · /heat-pumps/ 300)
+Google AI Overviews and AI Mode: 3,400 impressions and 210 clicks on 4 pages (top: / 2,000 · /boilers/ 900 · /heat-pumps/ 300)
 
 Bing AI answers: 120 citations of 2 pages (top: /blog/boiler-sizes/ 80 · / 40)
 
@@ -530,6 +591,7 @@ Pages and searches with 10 or more clicks on one engine (our own line) that the 
 - `/boilers/combi/` 420 clicks · 18,000 impressions on Google
 - `/plumber-zurich/` 310 clicks · 9,800 impressions on Google
 - `/emergency/` 260 clicks · 7,400 impressions on Google
+- `/burst-pipe/` 240 clicks · 3,600 impressions on Google
 - `/blog/boiler-sizes/` 120 clicks · 9,800 impressions on Google
 - `/plumber-winterthur/` 120 clicks · 5,100 impressions on Google
 - `/pricing/` 90 clicks · 3,300 impressions on Google
@@ -815,6 +877,23 @@ A rough estimate of what WebP and resizing to 1,600 px wide would save: Google m
 
 Information only: nothing here changes the score.
 
+### Broken addresses, in one place
+
+| Address | Where it shows | Clicks | Links in | Code | Send it to |
+| --- | --- | ---: | ---: | --- | --- |
+| `/boiler-service-plans/` | Google still shows it; other sites link to it | 86 | 5 | 404 | `/boilers/servicing/` |
+| `/offers/winter-2025/` | Google still shows it | 12 |  | 410 |  |
+
+### Links from other sites: 1 of 5 checks met
+
+- [ ] 1 page other sites link to doesn't load
+- [x] Pages beyond the home page get links
+- [ ] Sites linking to you fell from 120 to 70 since the last import
+- [ ] heizungsblog.example gives 51% of your links
+- [ ] 2 of the 40 known links are gone
+
+Our own checklist, from the link data you connected. Google ignores spammy links on its own, so nothing here asks you to disavow any.
+
 ### Internal link strength
 
 How much of the site's own linking reaches each page, from 0 to 100. This is our own measure, computed with the PageRank formula (Brin and Page, 1998) on this site's own links. It's not Google's PageRank, which uses links from the whole web and isn't public. A page gets more when more pages link to it, and more again when those pages are strong. 100 is the site's strongest page, and 0 means no more than a page nothing links to. The scale is logarithmic: the home page and a few others usually hold most of the strength, and on a straight scale nearly every other page would read close to 0. Here, twice the share of links is always the same number of extra points. It's relative to the 15 pages this crawl read that can be indexed; half of them have a strength of 40 or less. The crawl stopped at --max, so links on pages it didn't read aren't counted. Information only: it doesn't change the score.
@@ -979,6 +1058,18 @@ How much this covers: Google says Search Console's Links report “isn't a compr
 ## Site & content
 
 Information only: nothing here changes the score.
+
+### You and zurich-heating.example
+
+| Measure | You | zurich-heating.example |
+| --- | ---: | ---: |
+| Pages that can be indexed | 1,180 | 640 |
+| Pages with a meta description (%) | 72 (behind) | 91 |
+| Pages with an H1 (%) | 98 (ahead) | 88 |
+| Words on a typical page | 540 | 810 |
+| Pages with structured data (%) | 64 (ahead) | 30 |
+| AI crawlers robots.txt keeps out | 2 | 0 |
+| Blocker and high findings the crawl found | 3 (ahead) | 5 |
 
 ### Score views
 
@@ -1167,8 +1258,10 @@ Each page with open findings, scored with the same rules as the site but countin
 | `/plumber-wetzikon/` | 59/100 | F-001 |
 | `/plumber-winterthur/` | 59/100 | F-001 |
 | `/plumber-zurich/` | 59/100 | F-001 |
+| `/boiler-service-plans/` | 98/100 | F-015, F-016 |
 | `/boilers/` | 98/100 | F-004 |
 | `/boilers/combi/` | 98/100 | F-004 |
+| `/offers/winter-2025/` | 98/100 | F-015 |
 | `/blog/heat-pump-guide/` | 99/100 | F-009 |
 | `/boilers/repair/` | 99/100 | F-008 |
 | `/gallery/` | 99/100 | F-013 |
@@ -1354,8 +1447,8 @@ Change check, 3 pages changed on 1 Oct 2026, 28 days before and after: Google Se
 
 ## Fixed
 
-- **F-006** The sitemap listed localhost URLs: sitemap.ts uses the same SITE\_URL constant as the metadata helper. (`src/app/sitemap.ts`). Verified: re-crawl 20 Nov: all 1,240 URLs on `https://www.limmat-plumbing.example`
-- **F-005** 52 canonicals pointed at the staging host: metadataBase now reads SITE\_URL, which fails the build if missing; production env updated. (`src/lib/seo.ts`, `next.config.ts`). Verified: re-crawl 20 Nov: 0 canonicals on the wrong host
+- **F-006** The sitemap listed localhost URLs: sitemap.ts uses the same SITE\_URL constant as the metadata helper. (`src/app/sitemap.ts`). Verified: re-crawl 20 Nov: all 1,240 URLs on `https://www.limmat-plumbing.example` · checked on this computer only. Once it's live, re-crawl the live site with --fresh, then look again in Search Console two weeks later.
+- **F-005** 52 canonicals pointed at the staging host: metadataBase now reads SITE\_URL, which fails the build if missing; production env updated. (`src/lib/seo.ts`, `next.config.ts`). Verified: re-crawl 20 Nov: 0 canonicals on the wrong host · checked on the live site. Look again in Search Console from 4 Dec 2026: Google recrawls a changed page within a few days to a few weeks.
 
 ## Passing
 
@@ -1366,7 +1459,6 @@ Change check, 3 pages changed on 1 Oct 2026, 28 days before and after: Google Se
 - **SCHEMA-01** JSON-LD parses without errors
 - **SCHEMA-02** LocalBusiness and WebSite schema on the home page (src/app/layout.tsx:44)
 - **URL-02** One trailing-slash style, the other variant redirects
-- **URL-07** Old URLs 301 to their new address
 - **MAP-01** The sitemap is valid XML
 - **MAP-05** robots.txt answers 200 and names the sitemap
 - **CRAWL-07** No internal links to broken pages
@@ -1387,7 +1479,7 @@ Change check, 3 pages changed on 1 Oct 2026, 28 days before and after: Google Se
 - **SHOP-05:** Merchant Center feed: no access to the account.
 - **CDN/WAF behaviour toward search & AI crawlers:** Can't be seen from a crawl; check after launch with **URL Inspection**.
 - **TRUST-03 Privacy and terms pages are linked from every page:** Marked passed with no proof (a file:line, or the script that checked it), so it doesn't count toward the score.
-- **124 of the 158 rules that apply:** The audit has no result for them (a pass, a finding or a reason it couldn't check), so they weren't checked in this run and the score leaves them out: AI-03, AI-04, AI-05, AI-06, CONTENT-03, CONTENT-04, CONTENT-06, CONTENT-07, CONTENT-08, CONTENT-09, CONTENT-10, CONTENT-11, CONTENT-12, CONTENT-13, CRAWL-01, CRAWL-03, CRAWL-04, CRAWL-05, CRAWL-06, CRAWL-08, and 104 more.
+- **122 of the 158 rules that apply:** The audit has no result for them (a pass, a finding or a reason it couldn't check), so they weren't checked in this run and the score leaves them out: AI-03, AI-04, AI-05, AI-06, CONTENT-03, CONTENT-06, CONTENT-07, CONTENT-08, CONTENT-09, CONTENT-10, CONTENT-11, CONTENT-12, CONTENT-13, CRAWL-01, CRAWL-03, CRAWL-04, CRAWL-05, CRAWL-06, CRAWL-08, CRAWL-09, and 102 more.
 - Crawled `https://www.limmat-plumbing.example` with `--outside --lighthouse all`, stopped at 1,240 pages (--max).
 - F-010 is won't fix: the owner has no review system yet, so there are no real ratings to mark up (accepted in the SEO profile).
 - Matomo & PostHog numbers cover 22 Aug to 19 Nov 2026; Clarity's cover the 3 days before 20 Nov.

@@ -154,7 +154,14 @@ export async function fetchGoogle({
   const trafficChange = await readTrafficChange(c, days, traffic, pagesRead, prevStart, prevEnd);
   const dropStart = await readDropStart(c, days, prevStart, updates, crawlDates);
   const pagesWeekly = await readPagesWeekly(c);
-  const { newQueries, lostQueries, before } = await readQueryChanges(c, days, queries, queriesRead, prevStart, prevEnd);
+  const { newQueries, lostQueries, slippingQueries, before } = await readQueryChanges(
+    c,
+    days,
+    queries,
+    queriesRead,
+    prevStart,
+    prevEnd,
+  );
   const was = 2 * days + 2 <= 482 ? { startDate: prevStart, endDate: prevEnd } : null;
   const { searchTypes, typeChange } = await readSearchTypes(c, was, siteTotals?.clicks);
   const searchAppearance = await readAppearances(c);
@@ -188,6 +195,7 @@ export async function fetchGoogle({
     trafficChange,
     newQueries,
     lostQueries,
+    slippingQueries,
     searchTypes,
     searchAppearance,
     neverShown: pagesNeverShown(crawl, traffic, pagesRead, pagesCut),

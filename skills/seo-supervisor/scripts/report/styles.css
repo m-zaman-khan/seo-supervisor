@@ -331,6 +331,15 @@ a.idlink:hover{text-decoration:underline}
 .verified{display:flex;gap:8px;align-items:flex-start;background:var(--w5);border-radius:10px;padding:10px 14px;font-size:14px;color:var(--t5)}
 .fixcard .verified{color:var(--t5)}
 .verified b{font-weight:700}
+.again{display:flex;gap:8px;align-items:flex-start;padding:2px 14px 0;font-size:14px;color:var(--ink-2)}
+.again b{font-weight:700}
+.wcols{display:flex;align-items:flex-end;gap:3px;height:64px;margin:6px 0 2px}
+.wcols i{flex:1;background:var(--cd);border-radius:3px 3px 0 0;min-height:2px}
+.ahead,.behind{font-size:12px;font-weight:700;margin-left:6px}
+.ahead{color:var(--t5)}
+.behind{color:var(--t1)}
+th.nw,td.nw{overflow-wrap:normal;white-space:nowrap}
+.wcap{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-2);margin:0 0 8px}
 .verified .ic{margin-top:3px;stroke-width:2.4}
 .passhead{display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:center;padding:20px 24px}
 .passhead p{font-size:14px;color:var(--ink-2)}

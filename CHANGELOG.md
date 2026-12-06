@@ -23,6 +23,15 @@ Site moves checked end to end, robots.txt read as Google and Bing read it, the d
 - **Topic summaries as labelled rows.** The at-a-glance lines on Search & AI and Speed read as a label and its numbers.
 - **Counts that agree.** The Findings tab says how many are open and how many fixed, so it matches the tab's count; with nothing to fix, the Fixed number says so instead of "Run /seo-fix to start".
 - **A question with no options still says what to do.** "Answer in your own words; the agent waits for your answer."
+- **When to look again.** Each fixed card says when to check Search Console for the change: two weeks after a live fix, four after a site move, and for a fix not yet live, re-crawl with `--fresh` once it is.
+- **AI clicks by week.** With Search Console's AI export and its `Chart.csv`, the "Shown in AI answers" card adds a column per week of the clicks from Google's AI answers.
+- **Pages clicked more than usual.** Search & AI lists the pages people click half as often again as your other pages at the same position: titles and snippets worth copying. Our own measure, from Search Console.
+- **Slipping in search.** An early warning for searches that were on page one with 5 or more clicks and are now 3 or more places lower, before the clicks are gone (`slippingQueries` in `google.json`, from the rows the new and lost searches already read).
+- **Every broken address in one table.** The Links tab gathers what Google still shows, what other sites and your own pages link to, and old addresses whose redirect fails: one row each, with its search clicks, its links from other sites, its answer and the page to send it to.
+- **A checklist for links from other sites.** "N of M checks met", from the link data you connected: links reaching beyond the home page, no single site giving most of them, known links still there, and any linked page that no longer loads or drop since the last import. Our own check; it never calls a link toxic or asks you to disavow one.
+- **You beside a rival.** `compare.mjs` puts your crawl beside one rival's (crawled with `--polite`, with your yes) on numbers both measured the same way, as a table on the Site tab.
+- **A one-page summary for a potential client.** `prospect.mjs --prepared-by "<name>"` writes the score, the verdict and the first five fixes on one page, with your name and contact.
+- **The Markdown has the plain-words card too.** "In plain words" (what's wrong, why it matters, what to do next, what's going well) now opens the Markdown as it opens the page.
 - **The receipt names regressions.** With a diff, it adds "Since last audit: N regressions, M improvements." A malformed diff list no longer stops the page.
 
 ### New checks

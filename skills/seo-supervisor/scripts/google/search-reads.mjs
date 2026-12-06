@@ -281,6 +281,7 @@ export async function readQueryChanges(
 ) {
   let newQueries = null,
     lostQueries = null,
+    slippingQueries = null,
     before = null;
   if (2 * days + 2 <= 482 && queriesRead)
     await attempt(`the searches for ${prop} in Search Console for the period before`, SC_API, async () => {
@@ -296,6 +297,21 @@ export async function readQueryChanges(
         .map(r => ({ query: r.keys[0], ...metrics(r) }))
         .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
         .slice(0, 50);
+      // Early warning: on page one with 5+ clicks before, now 3 or more places lower but still shown. Our own lines;
+      // the position is Google's average over every time the site showed.
+      const was = new Map(before.map(r => [r.keys[0], metrics(r)]));
+      slippingQueries = queries
+        .map(q => ({ q, b: was.get(q.query) }))
+        .filter(({ q, b }) => b && b.clicks >= 5 && b.position <= 10 && q.position - b.position >= 3)
+        .map(({ q, b }) => ({
+          query: q.query,
+          was: b.position,
+          now: q.position,
+          clicksBefore: b.clicks,
+          clicks: q.clicks,
+        }))
+        .sort((a, b) => b.clicksBefore - a.clicksBefore)
+        .slice(0, 20);
       if (before.length >= 25000 && newQueries.length)
         notes.push(
           "Only the period before's top 25,000 searches could be read, so some of the new searches may have been searched then too.",
@@ -305,7 +321,7 @@ export async function readQueryChanges(
           "Only this period's top 25,000 searches could be read, so some of the searches that stopped may still show the site now and then.",
         );
     });
-  return { newQueries, lostQueries, before };
+  return { newQueries, lostQueries, slippingQueries, before };
 }
 
 // Clicks per key in this period and the one before, from [key, clicks] lists, the 10 that changed most first.

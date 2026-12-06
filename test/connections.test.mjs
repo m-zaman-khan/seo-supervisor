@@ -1238,3 +1238,97 @@ test("the AI answers card adds the clicks Google's AI report gives, as a share o
   const old = await render({ aiReports: { google: { impressions: 2500, pages: { "/b/": { impressions: 1300 } } } } });
   assert.doesNotMatch(old.html, /clicks from them/);
 });
+
+test("the AI answers card charts the weekly clicks from the export's daily rows", async () => {
+  const daily = Array.from({ length: 28 }, (_, i) => ({
+    date: `2026-11-${String(i + 1).padStart(2, "0")}`,
+    clicks: i < 7 ? 1 : 3,
+    impressions: 50,
+  }));
+  const { html } = await render({
+    aiReports: { google: { impressions: 1400, clicks: 70, daily, pages: { "/b/": { impressions: 900, clicks: 40 } } } },
+  });
+  assert.match(html, /Clicks from them, by week/);
+  assert.match(
+    html,
+    /aria-label="Clicks from Google&#39;s AI answers by week, from 2026-11-01 to 2026-11-22: 7, 21, 21, 21"/,
+  );
+});
+
+test("Search & AI shows the pages clicked more than the site's usual rate at their position", async () => {
+  const t = p => ({ clicks: p[0], impressions: 1000, ctr: p[0] / 1000, position: p[1] });
+  const { html } = await render({
+    traffic: { "/a/": t([30, 4.5]), "/b/": t([30, 5.1]), "/c/": t([90, 4.2]), "/d/": t([40, 4.8]) },
+    trafficPeriod: { from: "2026-09-01", to: "2026-11-30" },
+  });
+  assert.match(html, /Clicked more than usual/);
+  assert.match(html, /<code>\/c\/<\/code> · position 4 to 5/);
+});
+
+test("the Links tab gathers every broken address into one table", async () => {
+  const { html } = await render({
+    links: {
+      sites: [{ domain: "news.example", links: 3 }],
+      pages: [{ url: "https://security.example/", links: 3 }],
+      source: "search-console",
+    },
+    findings: [
+      {
+        id: "F-901",
+        check: "search-page-dead",
+        rule: "URL-07",
+        severity: "high",
+        status: "open",
+        category: "URLs",
+        title: "Pages in search are dead",
+        fix: "Redirect",
+        evidence: [
+          {
+            url: "https://security.example/old/",
+            detail: "answers 404 · 12 clicks · suggested: https://security.example/new/",
+          },
+        ],
+      },
+    ],
+  });
+  assert.match(html, /Broken addresses, in one place/);
+  assert.match(
+    html,
+    /<td><code>\/old\/<\/code><\/td><td>Google still shows it<\/td><td class="nw">12<\/td><td class="nw"><\/td><td class="nw">404<\/td><td class="nw"><code>\/new\/<\/code><\/td>/,
+  );
+});
+
+test("the Markdown carries the Overview's plain words, escaped, with code kept", async () => {
+  const { md } = await render({
+    summaryParts: {
+      wrong: "Titles <b> repeat",
+      why: "Searchers can't tell pages apart.",
+      next: "Fix `src/seo.ts` first.",
+      good: "the sitemap is clean",
+    },
+  });
+  assert.ok(md.includes("## In plain words"));
+  assert.ok(md.includes(String.raw`- **What's wrong:** Titles \<b\> repeat`), md.slice(0, 1500));
+  assert.ok(md.includes("- **What to do next:** Fix `src/seo.ts` first."));
+  assert.ok(md.includes("- **Going well:** the sitemap is clean."));
+});
+
+test("Search & AI warns about searches slipping off page one, escaped", async () => {
+  const { html, md } = await render({
+    slippingQueries: [
+      { query: "boiler <repair>", was: 3.2, now: 7.9, clicksBefore: 40, clicks: 12 },
+      { query: "bad", was: "x" },
+    ],
+  });
+  assert.match(html, /Slipping in search/);
+  assert.match(
+    html,
+    /<tr><td>boiler &lt;repair&gt;<\/td><td class="nw">3\.2<\/td><td class="nw">7\.9<\/td><td class="nw">40, 12<\/td><\/tr>/,
+  );
+  assert.doesNotMatch(html, /<td>bad<\/td>/);
+  assert.match(html, /<article class="gcard s\d" id="slipping">/, "a link can open the card");
+  assert.ok(
+    md.includes(String.raw`| boiler \<repair\> | 3.2 | 7.9 | 40, 12 |`),
+    "and the Markdown has the table, escaped",
+  );
+});

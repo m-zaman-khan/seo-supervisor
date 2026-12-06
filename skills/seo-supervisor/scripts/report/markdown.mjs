@@ -1,6 +1,7 @@
 // @ts-check
 // Everything from the audit file is escaped: mdSafe where the page uses inl, noteMd for plain values, noteCode for
 // paths, URLs and file names, cellMd in tables.
+import { glanceMd } from "./glance-md.mjs";
 import { SEV, bandOf } from "../lib/score.mjs";
 import { recheckOf } from "../lib/recheck.mjs";
 import { planMarkdown } from "../report-plan.mjs";
@@ -15,10 +16,11 @@ import {
   num,
   plural,
   verifiedOf,
+  againOf,
 } from "./format.mjs";
 import { needsYou, ownLabel } from "./model.mjs";
 import { effortOf, groupsMd, nextStep } from "./findings.mjs";
-import { SCORE_HOW, actions, hostLine, keyNumbers, scopeText } from "./overview.mjs";
+import { SCORE_HOW, actions, hostLine, keyNumbers, plainParts, scopeText } from "./overview.mjs";
 
 /**
  * Follows the page's order (page.mjs), every finding with all its evidence, and ends with "How the score works",
@@ -100,7 +102,29 @@ export function markdown(
     }
     if (delta && !delta.inUnlock) L.push(`${md(delta.html)}.`, "");
   }
-  const { fixFirst, needsYou: yours, yours: allYours, tasks } = actions(m);
+  const { fixFirst, needsYou: yours, yours: allYours, tasks, todo } = actions(m);
+  if (overall) {
+    // The Overview's plain-words card, read back from its HTML: code spans and bold kept, entities undone.
+    const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" };
+    const words = h =>
+      mdSafe(
+        h
+          .replace(/<code>(.*?)<\/code>/g, "`$1`")
+          .replace(/<\/?b>/g, "**")
+          .replace(/<[^>]+>/g, "")
+          .replace(/&(amp|lt|gt|quot|#39);/g, (_, e) => ENT[e]),
+      );
+    const p = plainParts(m, todo);
+    L.push(
+      "## In plain words",
+      "",
+      `- **What's wrong:** ${words(p.wrong)}`,
+      `- **Why it matters:** ${words(p.why)}`,
+      `- **What to do next:** ${words(p.next)}`,
+      ...(p.good ? [`- **Going well:** ${words(p.good)}.`] : []),
+      "",
+    );
+  }
   const { clicks, period, cwv, strategy } = keyNumbers(m);
   const item = x => `- ${x.id ? `**${noteMd(x.id)}** · ` : ""}${SEV_LABEL[x.sev]} · ${mdSafe(x.title)}`;
   if (fixFirst.length)
@@ -168,7 +192,7 @@ export function markdown(
     }
     if (f.fixed)
       L.push(
-        `**What was done.** ${mdSafe(f.fixed.summary || "")}${(f.fixed.files || []).length ? ` Files: ${files(f.fixed.files)}.` : ""}${verifiedOf(f.fixed) ? ` Verified: ${mdSafe(verifiedOf(f.fixed))}.` : ""}`,
+        `**What was done.** ${mdSafe(f.fixed.summary || "")}${(f.fixed.files || []).length ? ` Files: ${files(f.fixed.files)}.` : ""}${verifiedOf(f.fixed) ? ` Verified: ${mdSafe(verifiedOf(f.fixed))}.` : ""}${againOf(f, m.run?.date) ? ` ${mdSafe(againOf(f, m.run?.date))}` : ""}`,
         "",
       );
     const t = trafficOf(f);
@@ -208,8 +232,16 @@ export function markdown(
         "",
       );
   }
+  const cards = glanceMd(m);
   for (const [id, label] of topics)
-    L.push(`## ${label}`, "", "Information only: nothing here changes the score.", "", ...panels(id));
+    L.push(
+      `## ${label}`,
+      "",
+      "Information only: nothing here changes the score.",
+      "",
+      ...(cards[id] || []),
+      ...panels(id),
+    );
   if (diff || tabs.since) L.push("## Since last audit", "");
   if (diff) {
     L.push(...burstMd(), `Compared with the crawl of ${noteMd(fmtDate(diff.since))}.`, "");
@@ -231,7 +263,7 @@ export function markdown(
     L.push("## Fixed", "");
     for (const f of fixed)
       L.push(
-        `- **${noteMd(f.id)}** ${mdSafe(f.title)}${f.fixed?.summary ? `: ${mdSafe(f.fixed.summary)}` : ""}${(f.fixed?.files || []).length ? ` (${files(f.fixed.files)})` : ""}${verifiedOf(f.fixed) ? `. Verified: ${mdSafe(verifiedOf(f.fixed))}` : ""}`,
+        `- **${noteMd(f.id)}** ${mdSafe(f.title)}${f.fixed?.summary ? `: ${mdSafe(f.fixed.summary)}` : ""}${(f.fixed?.files || []).length ? ` (${files(f.fixed.files)})` : ""}${verifiedOf(f.fixed) ? `. Verified: ${mdSafe(verifiedOf(f.fixed))}` : ""}${againOf(f, m.run?.date) ? `. ${mdSafe(againOf(f, m.run?.date))}` : ""}`,
       );
     L.push("");
   }

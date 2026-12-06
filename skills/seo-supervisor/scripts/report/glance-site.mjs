@@ -23,12 +23,21 @@ const PRODUCT = [
   ["material", "Material"],
 ];
 
+/** compare.json's rows with a label and two numbers, or null. @param {any} raw */
+export function compareOf(raw) {
+  const rows = (Array.isArray(raw.compare?.rows) ? raw.compare.rows : []).filter(
+    r => obj(r) && isText(r.label) && Number.isFinite(r.you) && Number.isFinite(r.them),
+  );
+  return rows.length && isText(raw.compare.rival) ? { rival: raw.compare.rival, rows } : null;
+}
+
 /**
  * @param {any} m the report model
  * @param {{ views: any, grid: { lede: string, body: string } | null }} from the score views and the rank grid
  * @param {Record<string, any>} parts blocks the panels sent to the board
  */
 export function siteGlance({ raw, lighthouse }, from, parts) {
+  const cmp = compareOf(raw);
   const v = from.views,
     area = label => v?.list.find(x => x.label === label)?.a,
     areaTile = (label, a) =>
@@ -227,6 +236,18 @@ export function siteGlance({ raw, lighthouse }, from, parts) {
         t: "The first screen",
         body: `<div class="matrix"><span></span><span class="h">Phone</span><span class="h">Desktop</span><span>H1 shows</span>${frac(h1("phone"), seen.length)}${frac(h1("desktop"), seen.length)}<span>A button shows</span>${frac(cta("phone"), seen.length)}${frac(cta("desktop"), seen.length)}</div>`,
         note: "Sample pages loaded again in Chrome",
+        span: 3,
+      },
+      cmp && {
+        t: `You and ${esc(cmp.rival)}`,
+        id: "rival",
+        lede: "Both sites crawled the same way, on the pages each lets search engines index.",
+        body: `<div class="tablewrap"><table><thead><tr><th scope="col">Measure</th><th scope="col">You</th><th scope="col">${esc(cmp.rival)}</th></tr></thead><tbody>${cmp.rows
+          .map(r => {
+            const ahead = r.better && r.you !== r.them ? (r.better === "more") === r.you > r.them : null;
+            return `<tr><td>${esc(r.label)}</td><td class="nw">${num(r.you)}${ahead === null ? "" : ` <small class="${ahead ? "ahead" : "behind"}">${ahead ? "ahead" : "behind"}</small>`}</td><td class="nw">${num(r.them)}</td></tr>`;
+          })
+          .join("")}</tbody></table></div>`,
         span: 3,
       },
     ],

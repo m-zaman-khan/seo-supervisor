@@ -1,7 +1,7 @@
 // @ts-check
 // The top of each topic tab: number tiles and chart cards drawn from the audit's own numbers, page only (the Markdown
 // keeps every number as text). Labels may hold markup the callers escaped; numbers are formatted here.
-import { esc, num } from "./format.mjs";
+import { esc, fmtDate, num } from "./format.mjs";
 import { bandOf } from "../lib/score.mjs";
 
 export const COL = {
@@ -69,11 +69,12 @@ export const kpi = o =>
   `<div class="kpi"${o.c ? ` style="--t:var(--t${o.c});--c:var(--c${o.c})"` : ""}><span class="k">${o.k}</span><span class="v">${o.v}${o.small ? `<small>${o.small}</small>` : ""}</span>${o.bar != null ? `<span class="kbar"><i style="width:${o.bar}%"></i></span>` : ""}${o.d ? `<span class="chg ${o.dc}">${o.dc === "dn" ? "↓" : "↑"} ${o.d}</span>` : ""}${o.ctx ? `<span class="ctx">${o.ctx}</span>` : ""}</div>`;
 
 /**
- * @typedef {{ t: string, body: string, lede?: string, note?: string, span?: number, rows?: number }} Card
- * span: columns of 6 (2, 3, 4 or 6); rows: a 4-wide card's height in small cards beside it. Text already escaped.
+ * @typedef {{ t: string, body: string, lede?: string, note?: string, span?: number, rows?: number, id?: string }} Card
+ * span: columns of 6 (2, 3, 4 or 6); rows: a 4-wide card's height in small cards beside it; id: an anchor for a
+ * link to the card. Text already escaped.
  */
 const cardHtml = (/** @type {Card} */ c, span, rows = 0) =>
-  `<article class="gcard s${span}${rows > 1 ? ` r${rows}` : ""}"><h3>${c.t}</h3>${c.lede ? `<p class="clede">${c.lede}</p>` : ""}<div class="cb">${c.body}</div>${c.note ? `<p class="cnote">${c.note}</p>` : ""}</article>`;
+  `<article class="gcard s${span}${rows > 1 ? ` r${rows}` : ""}"${c.id ? ` id="${c.id}"` : ""}><h3>${c.t}</h3>${c.lede ? `<p class="clede">${c.lede}</p>` : ""}<div class="cb">${c.body}</div>${c.note ? `<p class="cnote">${c.note}</p>` : ""}</article>`;
 
 /**
  * Lays the cards out in rows of 6 columns with no gaps: a 4-wide card takes small cards beside it, one per row it
@@ -111,3 +112,21 @@ export function board(list) {
 /** The tiles and the board, or nothing. @param {{ kpis?: string[], cards?: (Card | null | false | undefined | "" | 0)[] }} g */
 export const glanceHtml = g =>
   `${g.kpis?.length ? `<div class="kpis">${g.kpis.join("")}</div>` : ""}${board(g.cards || [])}`;
+
+/** Daily rows summed into weeks of 7, oldest first. @param {{ date: string }[]} days @param {string} key */
+export function weeksOf(days, key) {
+  const weeks = [];
+  for (let i = 0; i < days.length; i += 7) {
+    const w = days.slice(i, i + 7);
+    weeks.push({ from: w[0].date, n: w.reduce((s, d) => s + (Number(d[key]) || 0), 0) });
+  }
+  return weeks;
+}
+
+/** The weeks as columns scaled to the busiest one. @param {{ date: string }[]} days @param {string} key
+ * @param {string} what the chart's words for screen readers, like "AI clicks" */
+export function weekCols(days, key, what) {
+  const weeks = weeksOf(days, key);
+  const max = Math.max(1, ...weeks.map(w => w.n));
+  return `<div class="wcols" role="img" aria-label="${esc(what)} by week, from ${weeks[0]?.from} to ${weeks.at(-1)?.from}: ${weeks.map(w => w.n).join(", ")}">${weeks.map(w => `<i style="height:${Math.max(3, Math.round((100 * w.n) / max))}%" title="Week of ${fmtDate(w.from, false)}: ${w.n}"></i>`).join("")}</div><p class="wcap"><span>${fmtDate(weeks[0]?.from, false)}</span><span>${fmtDate(weeks.at(-1)?.from, false)}</span></p>`;
+}

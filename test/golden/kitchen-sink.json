@@ -177,7 +177,8 @@
           "src/lib/seo.ts",
           "next.config.ts"
         ],
-        "verified": "re-crawl 20 Nov: 0 canonicals on the wrong host"
+        "verified": "re-crawl 20 Nov: 0 canonicals on the wrong host",
+        "verifiedOn": "production"
       }
     },
     {
@@ -202,7 +203,8 @@
         "files": [
           "src/app/sitemap.ts"
         ],
-        "verified": "re-crawl 20 Nov: all 1,240 URLs on https://www.example.com"
+        "verified": "re-crawl 20 Nov: all 1,240 URLs on https://www.example.com",
+        "verifiedOn": "local"
       }
     },
     {
@@ -363,6 +365,49 @@
       "what": "The path returns 404.",
       "why": "A missing security contact slows down people who want to report a problem.",
       "fix": "Publish one following RFC 9116."
+    },
+    {
+      "id": "F-015",
+      "check": "search-page-dead",
+      "rule": "URL-07",
+      "severity": "high",
+      "category": "URLs & canonicals",
+      "status": "open",
+      "title": "2 page(s) that get search clicks now answer 404, 410 or a server error",
+      "what": "Found on 2 pages, for example https://www.example.com/boiler-service-plans/.",
+      "why": "Search Console shows clicks to these pages, but the crawl found them dead. Every visitor from search now lands on an error, and the page's rankings fade.",
+      "fix": "Bring the page back, or 301 it to its closest live page, never just the home page.",
+      "count": 2,
+      "evidence": [
+        {
+          "url": "https://www.example.com/boiler-service-plans/",
+          "detail": "answers 404 · 86 clicks in Search Console · suggested: https://www.example.com/boilers/servicing/"
+        },
+        {
+          "url": "https://www.example.com/offers/<winter>/",
+          "detail": "answers 410 · 12 clicks in Search Console"
+        }
+      ],
+      "source": "search-console"
+    },
+    {
+      "id": "F-016",
+      "check": "linked-page-broken",
+      "rule": "URL-07",
+      "severity": "medium",
+      "category": "URLs & canonicals",
+      "status": "open",
+      "title": "1 page(s) other sites link to are broken or redirect to the home page",
+      "what": "Found on 1 page: https://www.example.com/boiler-service-plans/.",
+      "why": "Other sites link to these pages, but they now return 404 or 410, redirect in a loop, or redirect to the home page, which Google may treat as a soft 404.",
+      "fix": "Redirect each one with a 301 to the closest live page, never just the home page.",
+      "count": 1,
+      "evidence": [
+        {
+          "url": "https://www.example.com/boiler-service-plans/",
+          "detail": "returns 404 · 5 links from other sites (Search Console) · suggested: https://www.example.com/boilers/servicing/"
+        }
+      ]
     }
   ],
   "decisions": [
@@ -1418,6 +1463,12 @@
       "impressions": 2400,
       "ctr": 0,
       "position": 22
+    },
+    "/emergency-plumber/": {
+      "clicks": 260,
+      "impressions": 3100,
+      "ctr": 0.0839,
+      "position": 7.2
     }
   },
   "trafficPeriod": "Last 3 months",
@@ -1459,6 +1510,34 @@
         "before": 60,
         "after": 20
       }
+    ]
+  },
+  "slippingQueries": [
+    {
+      "query": "boiler repair zürich",
+      "was": 3.4,
+      "now": 8.1,
+      "clicksBefore": 64,
+      "clicks": 21
+    },
+    {
+      "query": "combi boiler <service> & check",
+      "was": 6.2,
+      "now": 11.5,
+      "clicksBefore": 18,
+      "clicks": 4
+    }
+  ],
+  "compare": {
+    "rival": "rival-heating.example",
+    "rows": [
+      { "label": "Pages that can be indexed", "you": 1180, "them": 640 },
+      { "label": "Pages with a meta description (%)", "you": 72, "them": 91, "better": "more" },
+      { "label": "Pages with an H1 (%)", "you": 98, "them": 88, "better": "more" },
+      { "label": "Words on a typical page", "you": 540, "them": 810 },
+      { "label": "Pages with structured data (%)", "you": 64, "them": 30, "better": "more" },
+      { "label": "AI crawlers robots.txt keeps out", "you": 2, "them": 0 },
+      { "label": "Blocker and high findings the crawl found", "you": 3, "them": 5, "better": "less" }
     ]
   },
   "newQueries": [
@@ -3149,6 +3228,149 @@
   "aiReports": {
     "google": {
       "impressions": 3400,
+      "clicks": 210,
+      "daily": [
+        {
+          "date": "2026-10-24",
+          "clicks": 3,
+          "impressions": 62
+        },
+        {
+          "date": "2026-10-25",
+          "clicks": 4,
+          "impressions": 76
+        },
+        {
+          "date": "2026-10-26",
+          "clicks": 5,
+          "impressions": 90
+        },
+        {
+          "date": "2026-10-27",
+          "clicks": 4,
+          "impressions": 76
+        },
+        {
+          "date": "2026-10-28",
+          "clicks": 6,
+          "impressions": 104
+        },
+        {
+          "date": "2026-10-29",
+          "clicks": 4,
+          "impressions": 76
+        },
+        {
+          "date": "2026-10-30",
+          "clicks": 4,
+          "impressions": 76
+        },
+        {
+          "date": "2026-10-31",
+          "clicks": 5,
+          "impressions": 90
+        },
+        {
+          "date": "2026-11-01",
+          "clicks": 6,
+          "impressions": 104
+        },
+        {
+          "date": "2026-11-02",
+          "clicks": 6,
+          "impressions": 104
+        },
+        {
+          "date": "2026-11-03",
+          "clicks": 7,
+          "impressions": 118
+        },
+        {
+          "date": "2026-11-04",
+          "clicks": 6,
+          "impressions": 104
+        },
+        {
+          "date": "2026-11-05",
+          "clicks": 6,
+          "impressions": 104
+        },
+        {
+          "date": "2026-11-06",
+          "clicks": 6,
+          "impressions": 104
+        },
+        {
+          "date": "2026-11-07",
+          "clicks": 7,
+          "impressions": 118
+        },
+        {
+          "date": "2026-11-08",
+          "clicks": 8,
+          "impressions": 132
+        },
+        {
+          "date": "2026-11-09",
+          "clicks": 9,
+          "impressions": 146
+        },
+        {
+          "date": "2026-11-10",
+          "clicks": 8,
+          "impressions": 132
+        },
+        {
+          "date": "2026-11-11",
+          "clicks": 9,
+          "impressions": 146
+        },
+        {
+          "date": "2026-11-12",
+          "clicks": 8,
+          "impressions": 132
+        },
+        {
+          "date": "2026-11-13",
+          "clicks": 9,
+          "impressions": 146
+        },
+        {
+          "date": "2026-11-14",
+          "clicks": 10,
+          "impressions": 160
+        },
+        {
+          "date": "2026-11-15",
+          "clicks": 12,
+          "impressions": 188
+        },
+        {
+          "date": "2026-11-16",
+          "clicks": 11,
+          "impressions": 174
+        },
+        {
+          "date": "2026-11-17",
+          "clicks": 12,
+          "impressions": 188
+        },
+        {
+          "date": "2026-11-18",
+          "clicks": 13,
+          "impressions": 202
+        },
+        {
+          "date": "2026-11-19",
+          "clicks": 11,
+          "impressions": 174
+        },
+        {
+          "date": "2026-11-20",
+          "clicks": 11,
+          "impressions": 174
+        }
+      ],
       "pages": {
         "/": {
           "impressions": 2000

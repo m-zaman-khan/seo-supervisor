@@ -481,3 +481,26 @@ test("log-scan without --verify-ips makes no DNS lookups", async () => {
   assert.equal(r.bots.YandexBot.ipCheck, undefined);
   assert.deepEqual(asked, []);
 });
+
+test("slipping searches: on page one with 5+ clicks before, now 3+ places lower; small moves and small searches left out", async () => {
+  const g = await google(
+    [
+      Q("boiler repair", 4, 500, 8.4),
+      Q("radiator fix", 1, 300, 9),
+      Q("boiler cost", 3, 400, 6.5),
+      Q("pipes", 1, 50, 12),
+    ],
+    [
+      Q("boiler repair", 12, 600, 3.2),
+      Q("radiator fix", 2, 300, 2),
+      Q("boiler cost", 9, 400, 4),
+      Q("pipes", 6, 80, 11),
+    ],
+  );
+  try {
+    const r = await fetchWith(g);
+    assert.deepEqual(r.slippingQueries, [{ query: "boiler repair", was: 3.2, now: 8.4, clicksBefore: 12, clicks: 4 }]);
+  } finally {
+    await g.close();
+  }
+});

@@ -39,9 +39,11 @@ const idsIn = s =>
  */
 export function unreported(raw, topic = null) {
   const arr = v => (Array.isArray(v) ? v : []);
+  // A finding judges its rule and the ones it names as "Related:", as report-format.md says to merge one cause.
+  const related = f => (typeof f?.what === "string" ? /Related:\s*([^.]*)/.exec(f.what)?.[1] : null);
   const said = new Set(
     [...arr(raw.passed), ...arr(raw.findings), ...arr(raw.notChecked)]
-      .flatMap(x => [x?.rule, x?.area].filter(v => typeof v === "string"))
+      .flatMap(x => [x?.rule, x?.area, related(x)].filter(v => typeof v === "string"))
       .flatMap(idsIn),
   );
   const types = new Set(arr(raw.site?.siteTypes));

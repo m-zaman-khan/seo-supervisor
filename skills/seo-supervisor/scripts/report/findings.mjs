@@ -19,6 +19,7 @@ import {
   isCount,
   isText,
   verifiedOf,
+  againOf,
 } from "./format.mjs";
 import { ownLabel } from "./model.mjs";
 import { actions, isOwnersCall } from "./overview.mjs";
@@ -170,7 +171,7 @@ export function findingTabs(m, { trafficHtml, clarityHtml }) {
     <h3><a href="#${esc(f.id)}">${inl(f.title)}</a></h3>
     ${f.fixed?.summary ? `<p>${inl(f.fixed.summary)}</p>` : ""}
     ${(f.fixed?.files || []).length ? `<p class="files">${f.fixed.files.map(x => `<code>${esc(x)}</code>`).join(" ")}</p>` : ""}
-    ${verifiedOf(f.fixed) ? `<p class="verified">${ICON.tick}<span><b>Verified:</b> ${inl(verifiedOf(f.fixed))}</span></p>` : ""}
+    ${verifiedOf(f.fixed) ? `<p class="verified">${ICON.tick}<span><b>Verified:</b> ${inl(verifiedOf(f.fixed))}</span></p>` : ""}${againOf(f, m.run?.date) ? `<p class="again" id="again-${esc(f.id)}">${ICON.info}<span>${esc(againOf(f, m.run?.date))}</span></p>` : ""}
   </li>`,
           )
           .join("")}</ol>`

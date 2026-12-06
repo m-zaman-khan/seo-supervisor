@@ -1,9 +1,10 @@
 // @ts-check
 // The Search & AI tab's tiles and charts. Searches, pages, hosts and bot names come from outside, so each is escaped.
+import { aboveCurve } from "./ctr-curve.mjs";
 import { esc, fmtDate, num, obj, plural, isCount, isText, notePath } from "./format.mjs";
 import { periodOf, sameSource } from "./sources.mjs";
 import { visitsOf, isoDates } from "./traffic.mjs";
-import { COL, TINTS, split, mbars, ba, chipsOf, pills, kpi } from "./glance.mjs";
+import { COL, TINTS, split, mbars, ba, chipsOf, pills, kpi, weekCols } from "./glance.mjs";
 
 const arr = x => (Array.isArray(x) ? x.filter(obj) : []);
 const fin = Number.isFinite;
@@ -45,6 +46,15 @@ const IDEAS = [
 // What an AI search crawler's vendor answers in, for the blocked-crawlers line.
 const ANSWERS = { OpenAI: "ChatGPT", Perplexity: "Perplexity", Anthropic: "Claude" };
 const and = list => (list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : list[0] || "");
+
+/** Search Console's daily AI rows that carry a real date. @param {any} r aiReports.google */
+export const aiDays = r =>
+  Array.isArray(r?.daily) ? r.daily.filter(d => obj(d) && /^\d{4}-\d{2}-\d{2}$/.test(String(d.date))) : [];
+/** google.json's slipping searches, whole rows only, the first 8. @param {any} raw */
+export const slippingOf = raw =>
+  (Array.isArray(raw.slippingQueries) ? raw.slippingQueries : [])
+    .filter(x => obj(x) && isText(x.query) && [x.was, x.now, x.clicksBefore, x.clicks].every(Number.isFinite))
+    .slice(0, 8);
 
 /** @param {any} m the report model @param {Record<string, any>} parts blocks the panels sent to the board */
 export function searchGlance({ raw, findings }, parts) {
@@ -196,8 +206,17 @@ export function searchGlance({ raw, findings }, parts) {
       pages = Object.entries(obj(r?.pages) || {})
         .filter(([, v]) => n(v, key) > 0)
         .sort((a, b) => n(b[1], key) - n(a[1], key));
-    return r && n(r, key) > 0 ? { total: n(r, key), pages, clicks: isCount(r.clicks) ? r.clicks : null } : null;
+    return r && n(r, key) > 0
+      ? {
+          total: n(r, key),
+          pages,
+          clicks: isCount(r.clicks) ? r.clicks : null,
+          daily: aiDays(r),
+        }
+      : null;
   };
+  const above = aboveCurve(obj(raw.traffic) || {}).slice(0, 5),
+    slipping = slippingOf(raw);
   const gAi = report(raw.aiReports?.google, "impressions"),
     bAi = report(raw.aiReports?.bing, "citations");
   const logBots = Object.entries(obj(logs?.bots) || {})
@@ -328,6 +347,34 @@ export function searchGlance({ raw, findings }, parts) {
           note: `Clicks${span(bing.period?.from, bing.period?.to) ? ` · Bing ${span(bing.period.from, bing.period.to)}` : ""}`,
           span: 2,
         },
+      slipping.length && {
+        t: "Slipping in search",
+        id: "slipping",
+        lede: "Searches where you were on page one and are now 3 or more places lower, before the clicks are gone. Our own warning, from Search Console.",
+        body: `<div class="tablewrap"><table><thead><tr><th scope="col">Search</th><th scope="col" class="nw">Was</th><th scope="col" class="nw">Now</th><th scope="col">Clicks then, now</th></tr></thead><tbody>${slipping
+          .map(
+            x =>
+              `<tr><td>${esc(x.query)}</td><td class="nw">${x.was}</td><td class="nw">${x.now}</td><td class="nw">${num(x.clicksBefore)}, ${num(x.clicks)}</td></tr>`,
+          )
+          .join("")}</tbody></table></div>`,
+        note: "The position is Google's average over every time you showed. Check the page that ranks for each one: did it change, or did a rival's page arrive?",
+        span: 3,
+      },
+      above.length && {
+        t: "Clicked more than usual",
+        id: "clicked-more",
+        lede: "Pages people click more often than your other pages at the same position: titles and snippets worth learning from. Our own measure, from Search Console.",
+        body: mbars(
+          above.map(x => ({
+            l: `${code(x.path)} · position ${x.position}`,
+            v: x.ctr,
+            s: `${(x.ctr * 100).toFixed(1)}%`,
+            x: ` usual ${(x.usual * 100).toFixed(1)}%`,
+          })),
+          { c: COL.g, stack: true },
+        ),
+        span: 3,
+      },
       ideas.length && {
         t: "Search ideas",
         body: `<div class="ideas">${ideas.map(i => `<div class="idea"><b>${num(i.n)}</b><span>${i.label}</span><small>${i.ex}</small></div>`).join("")}</div>`,
@@ -344,8 +391,13 @@ export function searchGlance({ raw, findings }, parts) {
       },
       (gAi || bAi) && {
         t: "Shown in AI answers",
+        id: "ai-answers-shown",
         body: gAi
-          ? `<p class="big">${num(gAi.total)}<small>times in Google's AI Overviews and AI Mode</small></p>${mbars(
+          ? `<p class="big">${num(gAi.total)}<small>times in Google's AI Overviews and AI Mode</small></p>${
+              gAi.daily.length >= 14 && gAi.clicks
+                ? `<p class="gline">Clicks from them, by week</p>${weekCols(gAi.daily, "clicks", "Clicks from Google's AI answers")}`
+                : ""
+            }${mbars(
               gAi.pages.slice(0, 3).map(([p, v]) => ({ l: code(p), v: n(v, "impressions") })),
               { c: COL.t, stack: true },
             )}`

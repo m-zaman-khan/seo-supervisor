@@ -139,3 +139,17 @@ const CHECKED_ON = {
   production: "checked on the live site",
 };
 export const verifiedOf = fixed => [fixed?.verified, CHECKED_ON[fixed?.verifiedOn]].filter(x => isText(x)).join(" · ");
+
+// When to look again for a fix's effect in search. Google says recrawling takes "anywhere from a few days to a few
+// weeks"; two weeks is our own pick within that, four for a site move, which Google says takes longer.
+// https://developers.google.com/search/docs/crawling-indexing/ask-google-to-recrawl
+/** @param {any} f a fixed finding @param {string | undefined} date the audit's date (YYYY-MM-DD) */
+export function againOf(f, date) {
+  const on = f?.fixed?.verifiedOn;
+  if (on === "local" || on === "preview")
+    return "Once it's live, re-crawl the live site with --fresh, then look again in Search Console two weeks later.";
+  if (on !== "production" || !/^\d{4}-\d{2}-\d{2}/.test(String(date))) return "";
+  const days = /^URL-07$/.test(String(f.rule)) ? 28 : 14,
+    when = new Date(Date.parse(String(date).slice(0, 10)) + days * 864e5);
+  return `Look again in Search Console from ${when.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}: Google recrawls a changed page within a few days to a few weeks.`;
+}

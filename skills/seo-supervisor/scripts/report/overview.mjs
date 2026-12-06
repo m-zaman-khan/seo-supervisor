@@ -115,7 +115,7 @@ const whoTag = w => `<span class="who">${WHO[w][0]}${WHO[w][1]}</span>`;
 const text = s => (typeof s === "string" && s.trim() ? s.trim() : "");
 
 // The score on its half-circle, needle at the value, the goal ringed when fixing the blockers reaches it.
-function gauge(v, cls, goal) {
+export function gauge(v, cls, goal) {
   const pt = (x, r) => {
     const a = Math.PI * (1 - x / 100);
     return [150 + r * Math.cos(a), 150 - r * Math.sin(a)].map(n => +n.toFixed(2));
@@ -139,7 +139,7 @@ function gauge(v, cls, goal) {
 
 // What's wrong, why it matters and what to do next: the audit's own words when it gives them (summaryParts), else
 // drawn from the open findings, worst first.
-function plainParts(m, todo) {
+export function plainParts(m, todo) {
   const { raw, open, openBlockers } = m;
   const given = obj(raw.summaryParts) || {};
   // A finding ID in the audit's own words links to its card.

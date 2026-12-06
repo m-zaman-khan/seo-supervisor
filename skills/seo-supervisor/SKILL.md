@@ -233,6 +233,10 @@ Copying information-only data is now optional. For whatever the audit lacks, the
 
 **Spreadsheets:** add `--csv seo-audit/csv` to `render-report.mjs` for `findings.csv` and `pages.csv` (opens in Excel; page text that a spreadsheet would run as a formula is kept as text).
 
+**Side by side with a rival:** only with `competitors` approved. Crawl one rival the owner names with `node <skill-dir>/scripts/seo-crawl.mjs --url <their address> --polite --out seo-audit/rival/seo-crawl.json`, then `node <skill-dir>/scripts/compare.mjs --crawl seo-audit/seo-crawl.json --rival seo-audit/rival/seo-crawl.json`. It writes `seo-audit/compare.json`, which the report shows as a table on the Site tab: numbers both crawls measured the same way, never a guess about the rival's traffic.
+
+**Summary for a potential client:** `node <skill-dir>/scripts/prospect.mjs --audit seo-audit/seo-audit.json --prepared-by "<name>"` (add `--contact "<email or site>"`) writes `seo-audit/prospect.html`: the score, the verdict and the first five fixes, on one page. Ask the owner for the name to put on it; never guess one.
+
 **Writing notes and the AI agents note** are information only. Don't recommend adding WebMCP: it's a Chrome experiment. Give each finding an `effort` when you can judge it: `quick`, `hours` or `half-day`. Then render it:
 
 ```bash
