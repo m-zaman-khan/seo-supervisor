@@ -151,6 +151,17 @@ export function buildModel(raw, dir) {
           },
         ]
       : []),
+    // Each reason says Search Console isn't connected; say once, here, how to connect it.
+    ...(!raw.traffic && (raw.notChecked || []).some(n => /Search Console/i.test(String(n?.reason ?? "")))
+      ? [
+          {
+            rule: null,
+            area: "Search Console",
+            reason:
+              "Not connected, so the rules above that need its data weren't checked. Connect it once, in about 10 minutes: `node google.mjs guide`, run in SEO Supervisor's scripts folder, walks through it. Or put Search Console's Performance export in `seo-audit/` before the next run.",
+          },
+        ]
+      : []),
   ];
   // A crawl or a content scan alone scores only what that script checks.
   const scoreNote = isCrawl

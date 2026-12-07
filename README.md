@@ -346,6 +346,16 @@ The agent tells you when a new version is out: at most once a week it asks npm f
 
 Your logins, keys and settings in `~/.seo-supervisor/` and your reports in `seo-audit/` stay as they are. To turn the notices off, run `node <skill folder>/scripts/update-check.mjs off` (or set `SEO_SUPERVISOR_NO_UPDATE_CHECK=1`); they're also off in CI.
 
+## Running an audit with nobody to answer (claude -p, CI)
+
+A headless run can't answer permission prompts, so every command that needs one is refused, and the audit loses those checks: in one test run, 17 commands were refused, among them the live-page fetches and the DNS lookups. Allow the tools the audit uses up front:
+
+```bash
+claude -p "/seo-audit" --allowedTools "Bash(node *)" "Bash(curl *)" "Bash(dig *)" "WebSearch" "WebFetch" "Write" "Edit"
+```
+
+Outside checks still need the owner's yes, which the guard asks for: write `seo-audit/settings.json` yourself before the run (`{ "outsideChecks": { "on": true, "approved": ["speed", "render", "updates"] } }`, with the checks you want), or they're left out and listed under Limits.
+
 ## Behind a company proxy or in a container
 
 **Behind a company proxy:**

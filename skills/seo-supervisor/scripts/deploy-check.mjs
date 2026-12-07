@@ -143,7 +143,12 @@ async function stagingState(staging, o) {
   const body = await r.res.text().catch(() => ""),
     n = noindexOf(body, r.res.headers.get("x-robots-tag"));
   if (n) return ["ok", `${is} is noindex: ${n}.`];
-  if (/<input\b[^>]*\btype\s*=\s*["']?password\b/i.test(body)) return ["ok", `${is} shows a login form.`];
+  // The login keeps the content out; the sign-in page itself can still be indexed and listed under the brand.
+  if (/<input\b[^>]*\btype\s*=\s*["']?password\b/i.test(body))
+    return [
+      "ok",
+      `${is} shows a login form. The sign-in page itself has no noindex, so search engines can still list it: send X-Robots-Tag: noindex on every staging response.`,
+    ];
   const robots = await load(origin + "/robots.txt", origin, { ...o, stay: true }),
     txt =
       robots.res?.status === 200 ? await robots.res.text().catch(() => "") : (await robots.res?.body?.cancel(), null);

@@ -879,7 +879,10 @@ test("deploy-check --staging is fine when the staging copy is gone, behind a log
     [[301, "", { location: "http://site.test/" }], /redirects to http:\/\/site\.test\//],
     [[200, '<meta name="robots" content="noindex, nofollow">'], /is noindex: a meta tag/],
     [[200, "<html></html>", { "x-robots-tag": "noindex" }], /is noindex: the X-Robots-Tag header/],
-    [[200, '<form><input name="p" type="password"></form>'], /shows a login form/],
+    [
+      [200, '<form><input name="p" type="password"></form>'],
+      /shows a login form\. The sign-in page itself has no noindex/,
+    ],
   ];
   for (const [home, text] of cases) {
     const c = await stagingOf(home);

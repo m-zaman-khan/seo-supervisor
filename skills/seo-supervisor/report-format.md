@@ -67,7 +67,7 @@ Consequences for the JSON:
 4. Add `decisions` for questions only the owner can answer.
 5. Add `notChecked` for anything you couldn't verify or that doesn't apply, with the reason (e.g. "Core Web Vitals field data: site not live yet", "SHOP rules: not an e-commerce site").
 6. Write `summary`: two or three plain sentences. **The first sentence is the verdict**, 25 words or fewer; you repeat it in chat, and the report keeps the whole text under the Overview's plain words. A launch run starts it with `PASS:` or `FAIL:`.
-7. Write `summaryParts`, the Overview's "In plain words" card for an owner who isn't an SEO: `wrong` (what's wrong), `why` (why it matters to the business), `next` (what to do next, naming finding IDs such as F-001, which become links) and `good` (what's going well, a phrase that follows "Going well:"). One plain sentence each, 25 words or fewer, no rule IDs or jargon. A part left out is written from the findings.
+7. Write `summaryParts`, the Overview's "In plain words" card for an owner who isn't an SEO: `wrong` (what's wrong), `why` (why it matters to the business), `next` (what to do next, naming finding IDs such as F-001, which become links) and `good` (what's going well, a phrase that follows "Going well:"). One plain sentence each, 25 words or fewer, no rule IDs or jargon. A part left out is written from the findings. `good` claims speed only from real-user data (PageSpeed Insights' field data, the Chrome UX Report, Search Console) or a Lighthouse run, never from the crawler's lab load alone, whose numbers are indicative. Owner text never quotes a raw value or field name (`null`, `true`, `renderSample`).
 
 ## Shape (illustrative values)
 
@@ -86,7 +86,7 @@ Consequences for the JSON:
     "wrong": "Two blockers, the bigger one: 80 town pages repeat the same text with only the town name swapped.",
     "why": "Pages that copy each other can keep the whole site out of local searches.",
     "next": "Decide which town pages to rewrite first (F-001), then let the agent fix the soft 404.",
-    "good": "the service pages are fast and well linked"
+    "good": "every service page is indexable and well linked"
   },
   "findings": [
     {
