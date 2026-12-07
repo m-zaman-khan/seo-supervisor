@@ -86,6 +86,28 @@ export function securityHeaders(site) {
       if (!s.includeSubDomains) add("hsts-no-subdomains", at, sts);
       extra.hstsPreload = { ready: !s.missing.length, missing: s.missing };
     }
+    // Forms that send what visitors type to another company's service (a form relay, a CRM): from the forms' own
+    // addresses and the CSP's form-action. The privacy policy should name each (TRUST-03).
+    const own = new URL(at).hostname.replace(/^www\./, "");
+    const formHosts = new Set(htmlPages.flatMap(p => p.trust?.formsTo || []));
+    for (const src of /(?:^|;)\s*form-action\s+([^;]+)/i
+      .exec(h.get("content-security-policy") || "")?.[1]
+      ?.split(/\s+/) || []) {
+      const host = /^(?:https?:\/\/)?((?:\*\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+)(?::\d+)?(?:\/|$)/i
+        .exec(src)?.[1]
+        ?.toLowerCase();
+      if (host && host.replace(/^\*\.|^www\./, "") !== own && !host.endsWith(`.${own}`)) formHosts.add(host);
+    }
+    if (formHosts.size)
+      site.notes?.push(
+        `Forms on the site send what visitors type to other sites: ${[...formHosts].slice(0, 5).join(", ")} (from the forms' addresses and the security policy's form-action). Check that the privacy policy names each service (TRUST-03).`,
+      );
+    // Our own note: the header names what the site runs on, and nothing needs it.
+    const powered = h.get("x-powered-by");
+    if (powered)
+      site.notes?.push(
+        `The site sends X-Powered-By: ${powered}, which tells anyone what it runs on. Nothing needs it, so turn it off${/next\.js/i.test(powered) ? " (Next.js: poweredByHeader: false in next.config)" : " in the server or framework settings"}; information only.`,
+      );
     const sv = serverHoles(h.get("server"));
     if (sv)
       add(

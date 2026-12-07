@@ -193,6 +193,7 @@ test("live checks: subdomain sites aren't probed for www, and an expired certifi
   const found = [],
     oldTls = async () => [];
   await checkLive("https://user.github.io", {
+    caa: async () => [{ critical: 0, issue: "letsencrypt.org" }],
     add: k => found.push(k),
     now: NOW,
     connect: async h => (calls.push(h), cert(60, true, "DNS:*.github.io, DNS:github.io")),
@@ -203,6 +204,7 @@ test("live checks: subdomain sites aren't probed for www, and an expired certifi
   assert.ok(!found.includes("cert-host-mismatch"));
   const expired = [];
   await checkLive("https://example.com", {
+    caa: async () => [{ critical: 0, issue: "letsencrypt.org" }],
     add: k => expired.push(k),
     now: NOW,
     connect: async () => cert(-1, false, "DNS:example.com, DNS:www.example.com"),

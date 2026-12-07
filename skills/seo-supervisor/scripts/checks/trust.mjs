@@ -261,6 +261,15 @@ export function trustFeatures(
       nodes.some(n => typeof n.datePublished === "string") ||
       self.some(s => /^(blog|news|articles)$/.test(s)),
     shopLike: shop,
+    // Where forms send what's typed, when it's another site (a form relay, a CRM's endpoint): a service the privacy
+    // policy should name.
+    formsTo: uniq(
+      forms
+        .map(([, a]) => abs(attr(a, "action") || ""))
+        .filter(u => u && /^https?:$/.test(u.protocol) && bare(u.hostname) !== own)
+        .map(u => u.hostname),
+      5,
+    ),
     // A form with a field for the visitor's own data: not a search box, a button, a hidden field or a choice.
     collectsData: forms.some(
       ([, a, inner]) =>

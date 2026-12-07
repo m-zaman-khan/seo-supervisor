@@ -29,6 +29,9 @@ Fixes and checks from a second team's side-by-side test of 3.0.0 on a live SaaS 
 - **New: one share image on every page** (`og-image-shared`, low, our own check), when 5 or more indexable pages all name the same og:image.
 - **New: a content site with no feed** (a note, information only): 3 or more article pages and no RSS or Atom feed linked, which Google accepts as a sitemap of the newest posts.
 - **New: text contrast** (`low-contrast-text`, low): with outside checks on, sample-page text on a plain background under WCAG 2.2's 4.5:1 (3:1 for large text), leaving out logos, disabled controls and text over pictures. Before, contrast was checked only when Lighthouse ran.
+- **New notes on forms, mailboxes and headers.** A note names other sites a form sends what visitors type to, from the forms' addresses and the security policy's `form-action` (a form relay, a CRM), for the privacy policy to name (TRUST-03). Another flags a personal free-mail inbox in the site's own scripts, leaving out authors in bundled licence comments; the address stays masked, as every email in notes is. A third names an `X-Powered-By` header, which tells anyone what the site runs on.
+- **CAA with `--check-live`** (information only): a note when neither the host nor its parent names has a CAA record, so any certificate authority may issue for it (RFC 8659). DNSSEC isn't checked, since telling it apart needs a validating resolver.
+- **Tags on links posted elsewhere.** LAUNCH-04 adds that links the business posts on its profiles, in email signatures and in outreach need campaign tags too, or those visits arrive as direct: an owner step the crawl can't see.
 
 ## 3.0.0 (2026-12-07)
 

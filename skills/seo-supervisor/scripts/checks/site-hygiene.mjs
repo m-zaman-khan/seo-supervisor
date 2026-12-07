@@ -16,6 +16,23 @@ import { quote } from "../lib/findings.mjs";
 import { mainWords as pickMainWords } from "../keyword-ideas.mjs";
 import { SHORTCODE } from "./content.mjs";
 
+// Free-mail addresses (a person's own inbox) in a script, leaving out authors named in bundled licence comments. Our
+// own list of providers.
+const FREEMAIL =
+  /@(?:gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|icloud|me|aol|proton|protonmail|gmx|yandex|zoho)\.[a-z]{2,3}(?:\.[a-z]{2})?$/i;
+export function mailboxesIn(body) {
+  const out = new Set();
+  for (const m of body.matchAll(/[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g)) {
+    if (!FREEMAIL.test(m[0])) continue;
+    // Inside a comment (a bundled licence), or just after "author" or "copyright": a credit, not an inbox.
+    const before = body.slice(Math.max(0, m.index - 2000), m.index);
+    if (before.lastIndexOf("/*") > before.lastIndexOf("*/")) continue;
+    if (/(?:author|copyright|\(c\)|maintainer|contributor)[^\n;]{0,40}$/i.test(before)) continue;
+    out.add(m[0].toLowerCase());
+  }
+  return [...out].slice(0, 5);
+}
+
 // Analytics, secret keys and local addresses are checked on every page read, as they matter on pages search engines
 // skip too; the rest only on indexable pages.
 export async function hygieneChecks(site, UA) {
@@ -121,11 +138,18 @@ export async function hygieneChecks(site, UA) {
           keys.push(...secretsIn(m.body).map(k => `${k.label} (${k.shown}) in ${pathKey(u.href)}`));
       }
     }
-    return { status: r.status, bytes, over: r.over, keys: [...new Set(keys)] };
+    return {
+      status: r.status,
+      bytes,
+      over: r.over,
+      keys: [...new Set(keys)],
+      mailboxes: r.over ? [] : mailboxesIn(r.body),
+    };
   });
   let jsRead = 0,
     jsBytes = 0,
     jsUnread = 0;
+  const mailboxes = new Map(); // address -> the first script holding it
   for (const [i, [src, from]] of sorted.entries()) {
     if (jsRead >= JS_CAPS.files || jsBytes >= JS_CAPS.all) {
       jsUnread++;
@@ -146,6 +170,7 @@ export async function hygieneChecks(site, UA) {
       jsUnread++;
       continue;
     }
+    for (const m of r.mailboxes || []) if (!mailboxes.has(m)) mailboxes.set(m, pathKey(src));
     if (r.keys.length)
       add(
         "secret-key-exposed",
@@ -153,6 +178,16 @@ export async function hygieneChecks(site, UA) {
         `in the script ${pathKey(src)}${from.length > 1 ? ` (loaded by ${from.length} pages)` : ""}: ${r.keys.join("; ")}`,
       );
   }
+  if (mailboxes.size)
+    notes.push(
+      // The address itself is masked in notes, like every email; its provider and the script say where to look.
+      `A personal mailbox sits in the site's own scripts: ${[...mailboxes]
+        .slice(0, 3)
+        .map(([m, s]) => `a ${m.split("@")[1]} address in ${s}`)
+        .join(
+          ", ",
+        )}. Programs that collect addresses read scripts too, and an inbox a form posts to can be flooded. If form entries go there, send them through the site's own server or the form service instead; information only.`,
+    );
   if (jsUnread)
     notes.push(
       `${jsUnread} of the site's ${scripts.size} script files weren't read for secret keys, because of our own limits: ${JS_CAPS.files} files, ${JS_CAPS.each / 1048576} MB each and ${JS_CAPS.all / 1048576} MB in all. A key in one of them would be missed.`,

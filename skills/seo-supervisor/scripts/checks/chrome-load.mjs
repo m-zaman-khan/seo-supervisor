@@ -58,8 +58,6 @@ export async function evaluate(page, expression) {
   return r.result.value;
 }
 
-// A fresh tab per load, so emulation and throttling never leak into the next. After the load event the page settles
-// until Chrome's networkIdle (500 ms of quiet) or settleMs, whichever comes first.
 // A new frame of its own process waits for us to switch its network events on, then runs.
 const AUTO = { autoAttach: true, waitForDebuggerOnStart: true, flatten: true };
 /** Counts each request's host in hosts, for the page and for every frame in it, nested ones and those in a process of
@@ -84,6 +82,8 @@ function countHosts(page, hosts) {
   follow(page);
 }
 
+// A fresh tab per load, so emulation and throttling never leak into the next. After the load event the page settles
+// until Chrome's networkIdle (500 ms of quiet) or settleMs, whichever comes first.
 export async function visit(
   chrome,
   url,

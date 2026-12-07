@@ -1,5 +1,6 @@
 // @ts-check
 // Live-origin HTTPS checks (certificate, redirects, HSTS), run only with --check-live against the production origin.
+import { promises as dns } from "node:dns";
 import tls from "node:tls";
 import { isPublic } from "../lib/net.mjs";
 
@@ -213,9 +214,25 @@ async function walk(url, fetchFn, stop) {
 }
 const trail = w => `${w.hops.map(h => h.status).join(" → ")} → ${w.url}`;
 
+// The CAA records that govern host: its own, else the nearest parent's, as certificate authorities look them up
+// (RFC 8659, section 3), down to the registrable name. [] when there are none; null when DNS couldn't say.
+// https://www.rfc-editor.org/rfc/rfc8659
+export async function caaFor(host, resolve = h => dns.resolveCaa(h)) {
+  const labels = host.split(".");
+  for (let i = 0; i <= labels.length - 2; i++) {
+    try {
+      const r = await resolve(labels.slice(i).join("."));
+      if (r.length) return r;
+    } catch (e) {
+      if (!/^(ENODATA|ENOTFOUND)$/.test(e?.code)) return null;
+    }
+  }
+  return [];
+}
+
 export async function checkLive(
   origin,
-  { add, now = Date.now(), connect = tlsCert, oldTls = oldTlsVersions, fetchFn = fetch, path },
+  { add, now = Date.now(), connect = tlsCert, oldTls = oldTlsVersions, fetchFn = fetch, path, caa = caaFor },
 ) {
   const notes = [],
     o = new URL(origin),
@@ -244,6 +261,11 @@ export async function checkLive(
     return { notes, unresolved: true };
   }
   if (c) {
+    const records = await caa(host).catch(() => null);
+    if (records && !records.length)
+      notes.push(
+        `Live check: ${host} has no CAA record, nor do its parent names, so any certificate authority may issue a certificate for it. A CAA record names the ones the site uses (RFC 8659); information only.`,
+      );
     // Node also calls an expired certificate untrusted; it's reported once, as expired.
     if (!c.authorized && /^UNABLE_TO_(?:VERIFY_LEAF_SIGNATURE|GET_ISSUER_CERT_LOCALLY)$/.test(c.authorizationError))
       add("cert-chain-incomplete", origin, c.authorizationError);

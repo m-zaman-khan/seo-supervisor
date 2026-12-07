@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:https";
 import { createServer as createTlsServer } from "node:tls";
 import { join } from "node:path";
-import { CHECKS, checkLive, tlsCert, oldTlsVersions } from "../skills/seo-supervisor/scripts/checks/tls.mjs";
+import { CHECKS, caaFor, checkLive, tlsCert, oldTlsVersions } from "../skills/seo-supervisor/scripts/checks/tls.mjs";
 import { SCRIPTS, tmp } from "./helpers.mjs";
 
 const DAY = 864e5,
@@ -49,9 +49,20 @@ const fakeFetch =
     return redirect(hops[i], status);
   };
 // The keys raised (with `all`, "key url detail"), plus the notes and whether the host resolved.
-async function check(c, fetchOpts, { path, connect = async () => c, oldTls = async () => [], all } = {}) {
+async function check(
+  c,
+  fetchOpts,
+  {
+    path,
+    connect = async () => c,
+    oldTls = async () => [],
+    all,
+    caa = async () => [{ critical: 0, issue: "letsencrypt.org" }],
+  } = {},
+) {
   const found = [];
   const r = await checkLive("https://example.com", {
+    caa,
     add: (key, url, detail) => found.push(all ? `${key} ${url} ${detail ?? ""}`.trim() : key),
     now: NOW,
     connect,
@@ -194,6 +205,7 @@ test("a deeper http:// page that doesn't redirect to https:// is flagged too, no
     return u.pathname === "/" ? redirect("https://example.com/") : new Response("plain http page", { status: 200 });
   };
   await checkLive("https://example.com", {
+    caa: async () => [{ critical: 0, issue: "letsencrypt.org" }],
     add: (key, url, detail) => found.push(`${key} ${url} ${detail ?? ""}`.trim()),
     now: NOW,
     connect: async () => cert(),
@@ -356,6 +368,7 @@ test("the live check names itself, judges HSTS only from a real answer, and neve
     return new Response("Access denied", { status: 403 }); // a firewall's block page, with no HSTS header
   };
   const r = await checkLive("https://example.com", {
+    caa: async () => [{ critical: 0, issue: "letsencrypt.org" }],
     add: (key, url, detail) => found.push(key),
     now: NOW,
     connect: async () => cert(),
@@ -372,4 +385,29 @@ test("the live check names itself, judges HSTS only from a real answer, and neve
     r.notes.some(n => /answered 403, so whether it sends HSTS wasn't judged/.test(n)),
     r.notes.join(" "),
   );
+});
+
+test("CAA: a note when neither the host nor its parents name a certificate authority; the nearest record counts", async () => {
+  const none = await check(cert(), {}, { caa: async () => [] });
+  assert.ok(
+    none.notes.some(n => /example\.com has no CAA record/.test(n)),
+    none.notes.join("\n"),
+  );
+  const some = await check(cert(), {});
+  assert.ok(!some.notes.some(n => /CAA/.test(n)));
+  const unknown = await check(cert(), {}, { caa: async () => null });
+  assert.ok(!unknown.notes.some(n => /CAA/.test(n)), "DNS couldn't say: nothing claimed");
+  // RFC 8659: the host's own records, else the nearest parent's, down to the registrable name.
+  const asked = [];
+  const zone = { "example.com": [{ critical: 0, issue: "letsencrypt.org" }] };
+  const resolve = async h => {
+    asked.push(h);
+    if (zone[h]) return zone[h];
+    throw Object.assign(new Error("no data"), { code: "ENODATA" });
+  };
+  assert.deepEqual(await caaFor("shop.www.example.com", resolve), zone["example.com"]);
+  assert.deepEqual(asked, ["shop.www.example.com", "www.example.com", "example.com"]);
+  assert.deepEqual(await caaFor("example.org", resolve), []);
+  const timeout = async () => Promise.reject(Object.assign(new Error("timed out"), { code: "ETIMEOUT" }));
+  assert.equal(await caaFor("example.net", timeout), null);
 });

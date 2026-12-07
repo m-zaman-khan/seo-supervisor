@@ -515,7 +515,6 @@ export function landed(id) {
     kept = location.hash.slice(1) === id || location.hash.slice(1) === encodeURIComponent(id);
   return inView && kept ? "ok" : inView ? "hash-removed" : kept ? "scrolled-away" : "both";
 }
-// Down the page a screen at a time so lazy images and infinite lists load (40 screens at most), then back to the top.
 // Scroll-reveal libraries (framer-motion's whileInView and the like) keep text at opacity 0 by an inline style until
 // it scrolls into view, with no transition or class to tell. Scrolls through the page once and marks each element
 // that went from opacity 0 to visible, so hiddenHow counts it as animated, not hidden.
@@ -543,6 +542,7 @@ export async function markReveals() {
   scrollTo({ top: 0, left: 0, behavior: "instant" });
   return document.querySelectorAll("[data-seo-supervisor-revealed]").length;
 }
+// Down the page a screen at a time so lazy images and infinite lists load (40 screens at most), then back to the top.
 // Every scroll here is instant: a site with `scroll-behavior: smooth` would glide instead, and the next screenshot
 // would catch it halfway down the page.
 export async function scrollAll() {

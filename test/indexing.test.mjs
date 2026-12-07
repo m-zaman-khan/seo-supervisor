@@ -723,3 +723,49 @@ test("sameAs profiles no page links, one share image on every page, and articles
   assert.ok(!findingOf(own, "og-image-shared"), "a card per page");
   assert.ok(!own.notes.some(n => /RSS or Atom feed/.test(n)), "a feed");
 });
+
+test("notes on forms that send to other sites, an X-Powered-By header and a personal mailbox in a script", async () => {
+  const bundle = [
+    "/*! lodash v4 | (c) JS Foundation | license MIT | author someone.author@gmail.com */",
+    'var relay="https://formsubmit.co/ajax/"+"leads.inbox@gmail.com";',
+    'var support="help@site.example";',
+  ].join("\n");
+  const r = await crawlSite(
+    {
+      "/": page("Leeds Heating engineers", '<a href="/contact/">Contact</a><script src="/app.js"></script>'),
+      "/contact/": page(
+        "Contact our Leeds engineers",
+        '<form action="https://hooks.crm.example/forms/123" method="post"><input name="email" type="email"><button>Send</button></form>',
+      ),
+    },
+    {
+      headers: {
+        "/": {
+          "X-Powered-By": "Next.js",
+          "Content-Security-Policy": "default-src 'self'; form-action 'self' https://formsubmit.co",
+        },
+      },
+      files: { "/app.js": { type: "text/javascript", body: Buffer.from(bundle) } },
+    },
+  );
+  const note = re => r.notes.find(n => re.test(n));
+  assert.match(
+    note(/^Forms on the site send/) || "",
+    /hooks\.crm\.example, formsubmit\.co|formsubmit\.co, hooks\.crm\.example/,
+  );
+  assert.match(note(/X-Powered-By/) || "", /X-Powered-By: Next\.js.*poweredByHeader: false/);
+  const mail = note(/personal mailbox/) || "";
+  // Addresses are masked in notes, so the provider and the script name it: one, the inbox, not the licence author.
+  assert.match(mail, /: a gmail\.com address in \/app\.js\. /);
+  assert.doesNotMatch(mail, /site\.example|address in \/app\.js, a /);
+});
+
+test("mailboxesIn: free-mail inboxes in a script, not the authors in licence comments or the site's own address", async () => {
+  const { mailboxesIn } = await import("../skills/seo-supervisor/scripts/checks/site-hygiene.mjs");
+  const js = [
+    "/*! pkg v1 | (c) 2024 Jane <jane.dev@gmail.com> | MIT */",
+    '{"name":"x","author":"Sam Lee <sam.lee@outlook.com>"}',
+    'fetch("/api",{body:JSON.stringify({to:"Sales.Team@Gmail.com"})});var a="help@site.example";',
+  ].join("\n");
+  assert.deepEqual(mailboxesIn(js), ["sales.team@gmail.com"]);
+});
