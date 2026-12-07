@@ -549,6 +549,7 @@ const approvedIn = s =>
     : Array.isArray(s?.outsideChecks?.approved)
       ? s.outsideChecks.approved.map(String)
       : [];
+const saidYes = (s, name) => outsideOn(s) && approvedIn(s).includes(name);
 /** A flag's value: --name value, --name=value, or "" when it's last; undefined when it isn't there. */
 const flagValue = (a, f) => {
   for (let i = 0; i < a.length; i++) {
@@ -674,8 +675,15 @@ const OUTSIDE = {
     yes(a) &&
     "This sends the old site's domain name to Common Crawl (index.commoncrawl.org), to list the addresses it saved.",
   backlinks: a => yes(a) && "This visits up to 100 pages on other people's websites. Those sites see the visits.",
-  "rival-sitemap": a => yes(a) && "This reads a competitor's robots.txt and sitemaps. That site sees the visits.",
-  "google-updates": a => yes(a) && "This reads Google's public Search Status Dashboard over the internet.",
+  // These two have a check name of their own in outsideChecks.approved, so a recorded yes covers every run.
+  "rival-sitemap": (a, s) =>
+    yes(a) &&
+    !saidYes(s, "competitors") &&
+    'This reads a competitor\'s robots.txt and sitemaps. That site sees the visits. Once the owner approves "competitors" in seo-audit/settings.json, it runs without asking.',
+  "google-updates": (a, s) =>
+    yes(a) &&
+    !saidYes(s, "updates") &&
+    'This reads Google\'s public Search Status Dashboard over the internet. Once the owner approves "updates" in seo-audit/settings.json, it runs without asking.',
   images: a =>
     yes(a) &&
     (a.includes("--label-ai")
@@ -880,7 +888,7 @@ function bashHit(command, settings, cwd, dir = cwd, depth = 0) {
         };
       const crawl = script === "seo-crawl" && crawlHit(args, settings);
       if (crawl) return crawl;
-      const why = Object.hasOwn(OUTSIDE, script) && OUTSIDE[script](args);
+      const why = Object.hasOwn(OUTSIDE, script) && OUTSIDE[script](args, settings);
       if (why) return { rule: "outside", reason: why };
       const v = (Object.hasOwn(OUTSIDE, script) || script === "seo-crawl") && args.find(a => VARIABLE.test(a));
       if (v)

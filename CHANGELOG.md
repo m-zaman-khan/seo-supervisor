@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.1 (unreleased)
+
+Fixes and checks from a second team's side-by-side test of 3.0.0 on a live SaaS site.
+
+- **The guard keeps the owner's yes for Google updates and rival sitemaps.** `google-updates.mjs --yes` and `rival-sitemap.mjs --yes` run without asking once `outsideChecks.approved` lists `updates` or `competitors`, as SKILL.md says. Before, they asked on every run, so a run with nobody to answer (`claude -p`) never read Google's ranking updates.
+
 ## 3.0.0 (2026-12-07)
 
 Site moves checked end to end, robots.txt read as Google and Bing read it, the data from Search Console, Google Analytics and Bing put to work, and the AI answer check showing what the engines searched and read. Everything still works with no keys, and nothing leaves the machine by default.

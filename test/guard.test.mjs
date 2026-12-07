@@ -65,6 +65,21 @@ test("outside: our scripts with --yes ask, the same commands without it are allo
   allows(bash(`${S}/seo-crawl.mjs http://localhost:3000 --out seo-audit/seo-crawl.json`));
 });
 
+test("outside: google-updates and rival-sitemap run without asking once their check name is approved", () => {
+  const updates = bash(`${S}/google-updates.mjs --since 2026-10-01 --news --yes`),
+    rival = bash(`${S}/rival-sitemap.mjs --rival https://rival.com --yes`);
+  const approved = list => ({ settings: { outsideChecks: { on: true, approved: list } } });
+  allows(updates, approved(["speed", "updates"]));
+  allows(updates, { settings: { outsideChecks: true } }); // the legacy true means the first list, updates included
+  allows(rival, approved(["competitors"]));
+  // Approved but switched off, or another check approved: still asks, and says how to stop the asking.
+  asks(updates, "outside", { settings: { outsideChecks: { on: false, approved: ["updates"] } } });
+  asks(rival, "outside", approved(["updates"]));
+  assert.match(check(updates).reason, /approves "updates" in seo-audit\/settings\.json/);
+  // Only these two read a stored yes: the others still ask on every run.
+  asks(bash(`${S}/rdap.mjs --site https://x.com --yes`), "outside", approved(["updates", "competitors"]));
+});
+
 test("outside: old-urls --common-crawl --yes asks, since it sends the domain to Common Crawl; its other sources don't", () => {
   assert.match(
     check(bash(`${S}/old-urls.mjs --site https://x.com --common-crawl --yes`)).reason,
