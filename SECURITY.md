@@ -4,10 +4,11 @@
 
 | Version | Supported |
 | --- | --- |
-| 2.x | Yes |
+| 3.x | Yes |
+| 2.x | No |
 | 1.x | No |
 
-Security fixes go into the latest 2.x release.
+Security fixes go into the latest 3.x release.
 
 ## Reporting a vulnerability
 
