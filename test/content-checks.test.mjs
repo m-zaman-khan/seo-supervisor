@@ -92,9 +92,9 @@ test("stock calls to action, more of them, and an ending shared across pages", (
   );
   assert.deepEqual(
     templatedDescs([
-      d("/a", "Fast towing in Dallas with flatbeds and wreckers ready day and night for cars. Call (972) 442-9940."),
-      d("/b", "Roadside help in Plano for flat tyres, lockouts and dead batteries, any hour. Call (972) 442-9940."),
-      d("/c", "Heavy-duty towing in Frisco for trucks, buses and RVs, with trained drivers. Call (972) 442-9940."),
+      d("/a", "Fast towing in Dallas with flatbeds and wreckers ready day and night for cars. Call (972) 555-0199."),
+      d("/b", "Roadside help in Plano for flat tyres, lockouts and dead batteries, any hour. Call (972) 555-0199."),
+      d("/c", "Heavy-duty towing in Frisco for trucks, buses and RVs, with trained drivers. Call (972) 555-0199."),
     ]),
     [],
     "a short shared ending, a small part of each description, doesn't make them templated",

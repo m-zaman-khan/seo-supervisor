@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { SCRIPTS, node, tmp } from "./helpers.mjs";
 
 // Five town pages that only swap the town name, plus one real page with a placeholder description.
-const towns = ["Dallas", "Plano", "Frisco", "Allen", "Wylie"];
+const towns = ["Dallas", "Plano", "Frisco", "Allen", "McKinney"];
 const items = towns.map((t, i) => ({
   slug: `towing-${t.toLowerCase()}`,
   title: `Towing in ${t}`,

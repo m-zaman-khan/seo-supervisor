@@ -726,8 +726,8 @@ test("sameAs profiles no page links, one share image on every page, and articles
 
 test("notes on forms that send to other sites, an X-Powered-By header and a personal mailbox in a script", async () => {
   const bundle = [
-    "/*! lodash v4 | (c) JS Foundation | license MIT | author someone.author@gmail.com */",
-    'var relay="https://formsubmit.co/ajax/"+"leads.inbox@gmail.com";',
+    "/*! lodash v4 | (c) JS Foundation | license MIT | author made-up.author.4821@gmail.com */",
+    'var relay="https://formsubmit.co/ajax/"+"made-up.inbox.4821@gmail.com";',
     'var support="help@site.example";',
   ].join("\n");
   const r = await crawlSite(
@@ -763,9 +763,9 @@ test("notes on forms that send to other sites, an X-Powered-By header and a pers
 test("mailboxesIn: free-mail inboxes in a script, not the authors in licence comments or the site's own address", async () => {
   const { mailboxesIn } = await import("../skills/seo-supervisor/scripts/checks/site-hygiene.mjs");
   const js = [
-    "/*! pkg v1 | (c) 2024 Jane <jane.dev@gmail.com> | MIT */",
-    '{"name":"x","author":"Sam Lee <sam.lee@outlook.com>"}',
-    'fetch("/api",{body:JSON.stringify({to:"Sales.Team@Gmail.com"})});var a="help@site.example";',
+    "/*! pkg v1 | (c) 2024 Jane <made-up.jane.4821@gmail.com> | MIT */",
+    '{"name":"x","author":"Sam Lee <made-up.sam.4821@outlook.com>"}',
+    'fetch("/api",{body:JSON.stringify({to:"Made-Up.Sales.4821@Gmail.com"})});var a="help@site.example";',
   ].join("\n");
-  assert.deepEqual(mailboxesIn(js), ["sales.team@gmail.com"]);
+  assert.deepEqual(mailboxesIn(js), ["made-up.sales.4821@gmail.com"]);
 });
