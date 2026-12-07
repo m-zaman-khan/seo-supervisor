@@ -31,6 +31,7 @@ import {
 } from "./extras.mjs";
 import { multiSelect, select } from "./prompt.mjs";
 import { browserFile, findLighthouse, toolsDir } from "../skills/seo-supervisor/scripts/lib/settings-dir.mjs";
+import { isNewer } from "../skills/seo-supervisor/scripts/update-check.mjs";
 
 const NAME = "seo-supervisor";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -49,6 +50,30 @@ if (SCRIPT)
       stdio: "inherit",
     }).status ?? 1,
   );
+
+// npx seo-supervisor update. A plain npx may run an old cached copy, so npm is asked for the newest version, and a newer
+// one is run by its exact number; it installs over this one. With this copy the newest, or npm out of reach, it installs
+// from this copy, which updates what's installed as a second run always does.
+if (process.argv[2] === "update") {
+  process.argv.splice(2, 1);
+  const registry = (process.env.SEO_SUPERVISOR_REGISTRY || "https://registry.npmjs.org").replace(/\/$/, "");
+  const latest = await fetch(`${registry}/${NAME}/latest`, { signal: AbortSignal.timeout(5000) })
+    .then(r => (r.ok ? r.json() : null))
+    .then((/** @type {any} */ j) => (typeof j?.version === "string" ? j.version : null))
+    .catch(() => null);
+  if (latest && isNewer(latest, version)) {
+    console.log(`SEO Supervisor ${latest} is out (this copy is ${version}). Running it to update.`);
+    // Windows starts npx.cmd only through a shell, where an argument with a space needs quotes.
+    const win = process.platform === "win32",
+      args = ["--yes", `${NAME}@${latest}`, ...process.argv.slice(2)].map(a => (win && /\s/.test(a) ? `"${a}"` : a));
+    process.exit(spawnSync("npx", args, { stdio: "inherit", shell: win }).status ?? 1);
+  }
+  console.log(
+    latest
+      ? `This is the newest version (${version}). Updating what's installed.`
+      : `Couldn't reach npm to check for a newer version, so this copy (${version}) updates what's installed.`,
+  );
+}
 
 const HELP = `SEO Supervisor ${version}
 
@@ -77,6 +102,7 @@ With no options it asks where to install and for which agents.
   --version         Print the version
 
 Commands that run here, with no agent:
+  npx seo-supervisor update                     Update to the newest version from npm, wherever it's installed
   npx seo-supervisor doctor                     Check Node, Chrome or Edge, the add-ons and the connections (changes nothing)
   npx seo-supervisor dashboard [folders...]     Every audit's score, lowest first; --out dashboard.html writes a page
   npx seo-supervisor deploy-check --site <url>  A ten-second check after a deploy; exits 1 on a blocker (for CI)

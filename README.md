@@ -341,7 +341,7 @@ Every checked rule is worth 10 points. Open problems earn fewer points, the wors
 ## Updating
 
 The agent tells you when a new version is out: at most once a week it asks npm for the latest version number (only the package name is sent) and mentions it once. It never updates anything by itself. To update:
-- **Installed with `npx`:** run `npx seo-supervisor@latest` again. Keep the `@latest`, or npx may reuse an old cached copy.
+- **Installed with `npx`:** run `npx seo-supervisor@latest` again. Keep the `@latest`, or npx may reuse an old cached copy. From 3.0.1, `npx seo-supervisor update` does the same: it asks npm for the newest version and runs that one. (`npx update seo-supervisor` is a different command: it runs another npm package called `update`.)
 - **Installed as a Claude Code plugin:** update it from Claude Code's `/plugin` menu.
 
 Your logins, keys and settings in `~/.seo-supervisor/` and your reports in `seo-audit/` stay as they are. To turn the notices off, run `node <skill folder>/scripts/update-check.mjs off` (or set `SEO_SUPERVISOR_NO_UPDATE_CHECK=1`); they're also off in CI.

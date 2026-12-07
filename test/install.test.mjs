@@ -141,3 +141,44 @@ test("Windows line endings and system files aren't changes; an edited command of
   assert.doesNotMatch(readFileSync(audit, "utf8"), /crawl staging first/, "the update itself went in");
   assert.match(run, /T\d\d-\d\d-\d\d-\d{3}Z$/, "named to the millisecond");
 });
+
+test("npx seo-supervisor update: a newer version from npm runs by its exact number; else this copy updates in place", async () => {
+  const { createServer } = await import("node:http");
+  const { version } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+  let latest = "99.0.0";
+  const npm = createServer((req, res) =>
+    req.url === "/seo-supervisor/latest"
+      ? res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ version: latest }))
+      : res.writeHead(404).end(),
+  );
+  await new Promise(ok => npm.listen(0, "127.0.0.1", ok));
+  // A stand-in npx first on PATH, which only says what it was asked to run.
+  const bin = tmp();
+  writeFileSync(join(bin, "npx"), '#!/bin/sh\necho "NPX $*"\n', { mode: 0o755 });
+  writeFileSync(join(bin, "npx.cmd"), "@echo NPX %*\r\n");
+  const run = async (home, registry) => {
+    const { env } = withHome(home);
+    env.PATH = `${bin}${process.platform === "win32" ? ";" : ":"}${env.PATH ?? env.Path ?? ""}`;
+    delete env.Path;
+    env.SEO_SUPERVISOR_REGISTRY = registry;
+    return (await node([BIN, "update", "--agent", "claude-code"], { env })).stdout;
+  };
+  try {
+    const home = tmp(),
+      registry = `http://127.0.0.1:${npm.address().port}`;
+    const newer = await run(home, registry);
+    assert.match(newer, /SEO Supervisor 99\.0\.0 is out \(this copy is [\d.]+\)\. Running it to update\./);
+    assert.match(newer, /NPX --yes seo-supervisor@99\.0\.0 --agent claude-code/);
+    assert.ok(!existsSync(join(home, ".claude", "skills", "seo-supervisor")), "the newer one installs, not this copy");
+
+    latest = version;
+    const same = await run(home, registry);
+    assert.match(same, /This is the newest version/);
+    assert.ok(existsSync(join(home, ".claude", "skills", "seo-supervisor", "SKILL.md")), "installed from this copy");
+
+    const away = await run(tmp(), "http://127.0.0.1:1");
+    assert.match(away, /Couldn't reach npm to check for a newer version/);
+  } finally {
+    npm.close();
+  }
+});
