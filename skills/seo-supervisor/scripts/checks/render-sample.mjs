@@ -523,6 +523,7 @@ export async function markReveals() {
   const wait = ms => new Promise(ok => setTimeout(ok, ms)),
     root = document.scrollingElement || document.documentElement,
     faded = new Set([...document.querySelectorAll("body *")].filter(e => getComputedStyle(e).opacity === "0"));
+  if (!faded.size) return document.querySelectorAll("[data-seo-supervisor-revealed]").length;
   const look = () => {
     for (const e of faded)
       if (+getComputedStyle(e).opacity > 0) {
@@ -532,27 +533,29 @@ export async function markReveals() {
   };
   for (let i = 0; i < 40 && faded.size && scrollY + innerHeight < root.scrollHeight - 1; i++) {
     const y = scrollY;
-    scrollBy(0, Math.max(200, innerHeight * 0.8));
-    await wait(400);
+    scrollBy({ top: Math.max(200, innerHeight * 0.8), behavior: "instant" });
+    await wait(250);
     look();
     if (scrollY === y) break;
   }
   await wait(600);
   look();
-  scrollTo(0, 0);
+  scrollTo({ top: 0, left: 0, behavior: "instant" });
   return document.querySelectorAll("[data-seo-supervisor-revealed]").length;
 }
+// Every scroll here is instant: a site with `scroll-behavior: smooth` would glide instead, and the next screenshot
+// would catch it halfway down the page.
 export async function scrollAll() {
   const wait = ms => new Promise(ok => setTimeout(ok, ms)),
     root = document.scrollingElement || document.documentElement;
   for (let i = 0; i < 40 && scrollY + innerHeight < root.scrollHeight - 1; i++) {
     const y = scrollY;
-    scrollBy(0, Math.max(200, innerHeight * 0.8));
+    scrollBy({ top: Math.max(200, innerHeight * 0.8), behavior: "instant" });
     await wait(150);
     if (scrollY === y) break;
   }
   await wait(300);
-  scrollTo(0, 0);
+  scrollTo({ top: 0, left: 0, behavior: "instant" });
   await Promise.race([Promise.all([...document.images].map(i => i.decode().catch(() => {}))), wait(3000)]);
 }
 // Hides cookie bars and chat widgets (fixed or sticky layers named so, or inside one) for a clean screenshot; false
@@ -584,7 +587,7 @@ export function hideJunk(on) {
 export function clickOn(selector) {
   const e = document.querySelector(selector);
   if (!e) return false;
-  e.scrollIntoView({ block: "center" });
+  e.scrollIntoView({ block: "center", behavior: "instant" });
   e.click();
   return true;
 }
@@ -598,9 +601,16 @@ export const SIZES = [
 ];
 export const shoot = async (page, file, opts = { format: "png" }) =>
   writeFileSync(file, Buffer.from((await page.send("Page.captureScreenshot", opts)).data, "base64"));
-// The whole page after scrolling through it, at CSS-pixel size, as JPEG to keep the files small.
+// The whole page after scrolling through it, at CSS-pixel size, as JPEG to keep the files small. Returns the page's height.
+// Content that faded in on the way down, held visible for the shot: a whole-page shot is one long render, where a
+// reveal that fades out again off screen would leave a blank band.
+const HOLD = on =>
+  `(() => { document.getElementById("seo-supervisor-hold")?.remove(); if (${on}) { const s = document.createElement("style"); s.id = "seo-supervisor-hold"; s.textContent = "[data-seo-supervisor-revealed]{opacity:1!important}"; document.head.append(s); } })()`;
 export async function fullPage(page, file, device) {
+  await evaluate(page, `(${markReveals})()`);
   await evaluate(page, `(${scrollAll})()`);
+  await new Promise(ok => setTimeout(ok, 700)); // what the first screen fades in again once it's back at the top
+  await evaluate(page, HOLD(true));
   const { cssContentSize: c } = await page.send("Page.getLayoutMetrics");
   await shoot(page, file, {
     format: "jpeg",
@@ -614,6 +624,8 @@ export async function fullPage(page, file, device) {
       scale: 1 / device.deviceScaleFactor,
     },
   });
+  await evaluate(page, HOLD(false));
+  return Math.ceil(c.height);
 }
 export async function cleanShot(page, file) {
   if (await evaluate(page, `(${hideJunk})(true)`)) await shoot(page, file);

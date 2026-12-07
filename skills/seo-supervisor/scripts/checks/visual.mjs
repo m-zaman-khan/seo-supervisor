@@ -28,6 +28,7 @@ import {
   SIZES,
   shoot,
   fullPage,
+  FULL_MAX,
   cleanShot,
   watch,
 } from "./render-sample.mjs";
@@ -449,6 +450,7 @@ export async function checkPages(
   const list = urls.slice(0, 10),
     used = new Set(),
     smallText = [],
+    cutShots = [],
     gates = [],
     noButton = [],
     why = e => redact(String(e.message).split("\n")[0]).slice(0, 120);
@@ -479,7 +481,8 @@ export async function checkPages(
       const shots = async (page, kind) => {
         if (!screenshotDir) return;
         const to = name => join(screenshotDir, `${slug}-${kind}-${name}`);
-        await fullPage(page, to("full.jpg"), kind === "desktop" ? DESKTOP : PHONE);
+        const tall = await fullPage(page, to("full.jpg"), kind === "desktop" ? DESKTOP : PHONE);
+        if (tall > FULL_MAX) cutShots.push(`${slug}-${kind}-full.jpg (${tall.toLocaleString("en-GB")} px)`);
         if (clean) await cleanShot(page, to("clean.png"));
         if (kind === "desktop")
           for (const [name, size] of SIZES) {
@@ -761,11 +764,15 @@ export async function checkPages(
     );
   if (M.checked && screenshotDir)
     M.notes.push(
-      `The screenshots are in ${screenshotDir}. Look through them for text that overlaps or is cut off, images that are stretched, squashed or blurry, and layouts that break at one of the sizes, and report what you find with the file name.`,
+      `The screenshots are in ${screenshotDir}. Look through them for text that overlaps or is cut off, images that are stretched, squashed or blurry, and layouts that break at one of the sizes, and report what you find with the file name. In the whole-page shots, cards that stack or pin as you scroll, numbers or charts that count up, and embedded widgets (booking, maps, video) can look missing, stuck at their start or empty, since the page is drawn in one long render: check those in a browser before reporting them.`,
     );
   if (gates.length)
     M.notes.push(
       `Chrome got a login screen or a paywall instead of the page on ${gates.join(", ")}. Reported only: nothing was typed in, and these weren't measured as the page.`,
+    );
+  if (cutShots.length)
+    M.notes.push(
+      `The whole-page screenshots stop at ${FULL_MAX.toLocaleString("en-GB")} px, so these show only the top of a longer page: ${cutShots.join(", ")}. Look at the rest of those pages in a browser.`,
     );
   const third = thirdPartyNote(M.pages);
   if (third) M.notes.push(third);

@@ -404,3 +404,105 @@ test(
     );
   },
 );
+
+test(
+  "screenshots in Chrome: a page with smooth scrolling is back at the top before the next shot",
+  { skip, timeout: 120000 },
+  async () => {
+    const { scrollAll } = await import("../../skills/seo-supervisor/scripts/checks/render-sample.mjs");
+    const { evaluate } = await import("../../skills/seo-supervisor/scripts/checks/chrome-load.mjs");
+    const dir = tmp();
+    mkdirSync(join(dir, "smooth"));
+    writeFileSync(
+      join(dir, "smooth", "index.html"),
+      doc(`<main><h1>Smooth</h1>${'<p style="height:400px">section</p>'.repeat(30)}</main>`, {
+        css: "html{scroll-behavior:smooth}",
+      }),
+    );
+    const site = await serve(dir),
+      chrome = await launchChrome(browser);
+    try {
+      const page = await chrome.newPage();
+      await page.send("Page.enable");
+      await page.send("Emulation.setDeviceMetricsOverride", {
+        width: 1366,
+        height: 768,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await page.send("Page.navigate", { url: `${site.url}/smooth/` });
+      await new Promise(ok => setTimeout(ok, 1000));
+      await evaluate(page, `(${scrollAll})()`);
+      // A smooth scroll back would still be near the bottom here, and the 1920 and tablet shots would show it.
+      assert.equal(await evaluate(page, "scrollY"), 0);
+    } finally {
+      await chrome.close();
+      await site.close();
+    }
+  },
+);
+
+test("screenshots in Chrome: a whole-page shot cut at the height cap says so", { skip, timeout: 120000 }, async () => {
+  const dir = tmp();
+  mkdirSync(join(dir, "long"));
+  writeFileSync(
+    join(dir, "long", "index.html"),
+    doc(`<main><h1>Long</h1><p>${words(50)}</p><div style="height:13000px"></div><footer>End</footer></main>`),
+  );
+  const site = await serve(dir);
+  let r;
+  try {
+    r = await checkMore(browser, [`${site.url}/long/`], { add: () => {}, screenshotDir: join(dir, "screenshots") });
+  } finally {
+    await site.close();
+  }
+  assert.ok(
+    r.notes.some(
+      n => /The whole-page screenshots stop at 12,000 px/.test(n) && /long-desktop-full\.jpg \(13,\d{3} px\)/.test(n),
+    ),
+    r.notes.join("\n"),
+  );
+});
+
+test(
+  "screenshots in Chrome: text that fades out again off screen is held visible for the whole-page shot, then let go",
+  { skip, timeout: 120000 },
+  async () => {
+    const { fullPage } = await import("../../skills/seo-supervisor/scripts/checks/render-sample.mjs");
+    const { evaluate } = await import("../../skills/seo-supervisor/scripts/checks/chrome-load.mjs");
+    const dir = tmp();
+    mkdirSync(join(dir, "fade"));
+    writeFileSync(
+      join(dir, "fade", "index.html"),
+      doc(
+        `<main><h1>Fade</h1>${Array.from({ length: 8 }, (_, i) => `<section style="height:900px"><p class="r" style="opacity:0">Part ${i}</p></section>`).join("")}</main><script>document.querySelectorAll(".r").forEach(e => new IntersectionObserver(es => es.forEach(x => { x.target.style.opacity = x.isIntersecting ? "1" : "0"; })).observe(e));</script>`,
+      ),
+    );
+    const site = await serve(dir),
+      chrome = await launchChrome(browser);
+    try {
+      const page = await chrome.newPage();
+      await page.send("Page.enable");
+      await page.send("Emulation.setDeviceMetricsOverride", {
+        width: 1366,
+        height: 768,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await page.send("Page.bringToFront");
+      await page.send("Page.navigate", { url: `${site.url}/fade/` });
+      await new Promise(ok => setTimeout(ok, 800));
+      const shot = join(dir, "fade.jpg");
+      assert.ok((await fullPage(page, shot, { deviceScaleFactor: 1 })) > 7000);
+      assert.ok(existsSync(shot));
+      // The 7 parts below the first screen faded in on the way down, so each was marked and held for the shot (the
+      // first was shown on load, and fades in again at the top before the shot); the hold is gone afterwards.
+      assert.equal(await evaluate(page, 'document.querySelectorAll(".r[data-seo-supervisor-revealed]").length'), 7);
+      assert.equal(await evaluate(page, '!!document.getElementById("seo-supervisor-hold")'), false);
+      assert.equal(await evaluate(page, "scrollY"), 0);
+    } finally {
+      await chrome.close();
+      await site.close();
+    }
+  },
+);
