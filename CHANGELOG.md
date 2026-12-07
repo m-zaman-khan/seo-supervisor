@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.0.0 (unreleased)
+## 3.0.0 (2026-12-07)
 
 Site moves checked end to end, robots.txt read as Google and Bing read it, the data from Search Console, Google Analytics and Bing put to work, and the AI answer check showing what the engines searched and read. Everything still works with no keys, and nothing leaves the machine by default.
 

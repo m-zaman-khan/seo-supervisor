@@ -32,7 +32,7 @@ npx seo-supervisor        # then, in Claude Code: /seo-audit
 
 ## Contents
 
-- [What's new in 2.0](#whats-new-in-20)
+- [What's new in 3.0](#whats-new-in-30)
 - [Install](#install)
 - [Commands](#commands)
 - [Starting from zero](#starting-from-zero)
@@ -45,100 +45,24 @@ npx seo-supervisor        # then, in Claude Code: /seo-audit
 - [Updating](#updating)
 - [FAQ](#faq)
 
-## What's new in 2.0
+## What's new in 3.0
 
-- **Since last audit.** Each audit compares itself with the previous crawl and lists what got worse (a page now noindex, a lost H1, a new error) and what got better.
-- **Deeper checks:** hreflang, document basics, meta refresh, robots header conflicts, image weight and format, shop merchant-listing schema, Content-Signal, Markdown for agents, and a missing or malformed llms.txt.
-- **Live HTTPS checks** with `--check-live`: certificate trust, hosts and time left, the http→https redirect and HSTS. A certificate blocker fails `/seo-launch`.
-- **Real-world data, only if you switch it on:** real-user Core Web Vitals from Google PageSpeed Insights, and a headless Chrome render that shows what your JavaScript changes.
-- **Search Console:** drop your Performance export into `seo-audit/` and findings show their clicks, with new findings for low click rates, pages almost on page one and pages competing for one query.
-- **Search intent and briefs:** checks whether a page is the kind of page that ranks for its phrase, and the new `/seo-brief` writes a content brief.
-- **Free tools that need no account:** a share-image generator using your own Chrome, IndexNow pings to Bing and others, an offline structured-data checker with optional git, CI and agent hooks, and a server-log scan that shows what search and AI crawlers really get.
-- **A fairer score:** a site whose pages all share a default title, or have no H1 or canonical, now scores as Poor instead of Good.
-- **Speed you can act on:** which part of the main image's load is slow, with the fix for that part, and "Since last audit" says when a page got slower. Plus checks for next-page preloading, instant Back and Forward, and oversized pages.
-- **More connections and checks:** Matomo and PostHog visits, a check that your known backlinks still exist, Google ranking updates next to your numbers, Lighthouse on every page if you want it, and "Since last audit" now notices schema that lost fields.
-- **Search Console in more depth:** image, video, news and Discover clicks, clicks by device and country, the change from the period before with the pages that dropped most, and the rich-result errors Google reports. It also warns when a period overlaps a data problem Google has documented.
-- **Fewer blind spots:**
-  - Gzipped and plain-text sitemaps are read; a broken sitemap is reported with its line, and an empty one or a relative `<loc>` is flagged.
-  - robots `none` counts as noindex.
-  - Tests the www/bare-domain redirect, and compares what Googlebot gets with what visitors get.
-  - Checks the favicon and your phone number and address on the page.
-  - Business Profile, Bing Places and Apple Business guidance for local businesses.
-- **Trust and the right schema:**
-  - A Trust signals (E-E-A-T) view on the Site & content tab, for example "73/100 · 8 of 11 found", listing what to add. It's SEO Supervisor's own check, not a Google score, and it never changes your health score.
-  - The Local SEO and Content quality views show the existing area scores under clearer names.
-  - The crawler recognises 48 kinds of business (restaurants, clinics, trades, salons, hotels, shops, schools, publishers…), flags a schema that's too general, and asks you when two types fit.
-- **Free backlink view:** export Search Console's three Links tables into `seo-audit/links/`. The Links tab then shows how many sites link to you, your most-linked pages and the mix of link text. If linking sites fall by 30% and at least 10, "Since last audit" says so. There are no toxic-link scores, because Google discounts spam links itself.
-- **Writing and AI agents:**
-  - Writing notes on English pages point out long sentences, long paragraphs and stock phrases. They're information only.
-  - Form fields and buttons with no name are flagged, since screen readers and browsing AI agents both need those names.
-  - An AI agents note lists WebMCP tools, a UCP shop profile and agent files when a site has them.
-- **More rich results and small checks:**
-  - The schema checker knows every rich-result type in Google's search gallery, flags retired ones, and `examples/snippets.md` has copy-ready code for each.
-  - Desktop speed with good / needs improvement / poor bands, and INP and CLS in "Since last audit".
-  - Small checks: sitemap duplicates and nested indexes, unencoded links, images without `srcset` or lazy loading, repeated head tags, cookie flags, short HSTS, old TLS versions, and tap targets on phones.
-  - `page-types.md` gives a checklist per page type.
-- **Languages, images and deeper comparisons:**
-  - hreflang is read from the page, the HTTP `Link` header and the sitemap, as one set. The skill flags missing language versions, untranslated copies, `lang` tags that don't match, and the Google Translate widget used as a site's only translation.
-  - An "Images by possible saving" table, and `images.mjs` to convert heavy images to WebP or AVIF with an optional add-on, only with your yes.
-  - "Since last audit" also shows robots.txt changes, pages leaving or joining the sitemap, pages losing internal links, and changed redirects. Pages other sites link to that now break are flagged.
-  - With `--render all`, every page is tested in a browser, up to 200, not just 10. Form fields that iPhones zoom into are flagged, and Lighthouse keeps every failed audit with the files behind it.
-  - Matomo and PostHog visits by device and country, and an optional Bing URL submission.
-- **Grow, rewrite and know your audience:**
-  - `/seo-grow` turns your own data into an ordered to-do list for more visitors: who visits, what they search for, quick wins, and when to check the results.
-  - `/seo-rewrite` rewrites a page in plain words, paragraph by paragraph. You see before and after, and nothing changes without your yes. No API needed: your own agent does it.
-  - Keyword ideas (`keyword-ideas.mjs`) from your own Search Console queries and crawl: queries almost on page one, queries no page is about, and real questions. With outside checks on, phrases from search results are added, each with its source. No made-up volumes, and you pick the targets.
-  - Keyword data (`keyword-data.mjs`) from your own DataForSEO or Semrush account: monthly searches, difficulty, cost per click and intent for those ideas, and with DataForSEO the keywords a competitor ranks for and you don't. A dry run shows the most it can cost first.
-  - Audience check: name up to 4 audiences in the profile, and the report lists what each key page gives them and what's missing, with evidence from the page. No score, and no invented personas.
-  - Links worth a look, and a disavow helper. The Links panel lists links that stand out, with what to check, and no score. `disavow.mjs` writes a disavow file from the domains you pick, keeping your old list, for you to upload. It's only for real cases, such as a manual action or links you bought.
-  - Share previews: a share image without `twitter:card` (X then shows at most a small card), and a `twitter:card` value X doesn't define.
-- **Security, crawling and structured data:**
-  - TRUST-01 also checks:
-    - how strong the content security policy is
-    - Permissions-Policy
-    - HSTS that browsers ignore or that leaves out subdomains, and preload readiness
-    - mixed content in the head and in media
-    - server versions with known critical holes
-  - Headless Chrome and Lighthouse can't reach private or cloud-metadata addresses. Secrets, home folders and emails are masked in findings and notes.
-  - The crawler:
-    - reads RSS and Atom sitemaps and `/wp-sitemap.xml`
-    - merges repeated and versioned robots.txt groups
-    - reads the one group Googlebot obeys (its own, else `*`)
-    - waits when a site says "too many requests" (429)
-    - audits one section (`--include`, `--exclude`)
-    - estimates the site's size past its page limit
-    - compares Google's indexed count with its own
-    - flags indexable pages with URL parameters, and malformed links
-  - Schema: placeholder text left in JSON-LD, missing or empty `@type`, schema images that don't load, the deprecated Attorney type, and imprecise map coordinates.
-- **Content and guides:**
-  - Descriptions that barely match their page, end with the title's brand, or are templated across the site.
-  - Stale guides, keyword-use verdicts, more claim patterns ("grew 40%", "3x faster") with a source check, and an opt-in reading-ease check for CI (your pass mark; SEO Supervisor's own check, not Google's).
-  - New guides:
-    - competitor analysis
-    - a one-page intent review with a wireframe
-    - a cluster map
-    - fuller briefs
-    - comparison, case-study, hybrid and language-version pages
-    - publisher rules
-- **Links and connections:**
-  - New linking sites since the last export.
-  - Pages no other site links to.
-  - Reciprocal link swaps in "Worth a look".
-  - Each backlink's target, text and nofollow.
-  - Outbound link counts.
-  - A free Common Crawl lookup.
-  - Domain age from RDAP.
-  - Optional Moz and YouTube keys.
-  - Property totals and the "AI Assistant" channel from Google, more from Bing, Matomo and PostHog, and imports of Google's and Bing's AI reports.
-- **Shops, images, phones, local, AI and the report:**
-  - Shop checks for a missing product image, a price of 0, a price end date that has passed, a currency that isn't an ISO code, a stock status schema.org doesn't list, an "N/A" brand, unlabelled adult products and one H1 shared by many product pages. The report counts which products give a brand, GTIN, SKU, colour, size, material and category.
-  - Image checks: weak alt text, extra image preloads, images over 500 KB, and a main image without `fetchpriority`. Image credits and AI labels are read from the files, and `images.mjs --label-ai` adds the AI label without re-encoding the image.
-  - More real-user speed detail: the share of good and poor visits, FCP and TTFB, the data's period, 4-week averages, and tablet and home-page trends. Server response time per page, and Lighthouse on as many pages as you name.
-  - With outside checks on, each sample page's desktop and phone loads are also read for: browser errors, text only JavaScript adds, what's on the first screen, the phone menu, ads, hidden text and jump links. Whole-page, 1920×1080 and tablet screenshots, and `--render-page` renders a page you pick.
-  - Tells a storefront from a business that goes to its customers, and doesn't ask the second for a street address. With your yes, it adds nearby competitors and an address check from OpenStreetMap: free, no key.
-  - A table of which AI crawlers robots.txt lets in, a check of where Content-Signal lines sit, and, with your yes, a test of whether a firewall turns AI search crawlers away. The log scan knows more Google, OpenAI and Meta bots, from the same list as the table, and can check visits against the vendors' published addresses.
-  - "Since last audit" now covers H1 and H2 text, hreflang, more share tags, retired schema and shrunk sections. It keeps a timeline of every crawl and can run on a schedule.
-  - A PDF report (`render-report.mjs --pdf`), a score per page, `npx seo-supervisor doctor` when something fails, `npx seo-supervisor dashboard` for several sites, and per-client logins for agencies (`SEO_SUPERVISOR_CLIENT`). `--with-browser` adds Chrome for containers and CI, and `--zip` makes a zip to upload to claude.ai (Customize → Skills, with code execution on).
+**One change to act on:** Google sign-in now uses your own Google client, since Google's policy doesn't allow a tool to publish its client credentials. Make the sign-in file once with `node google.mjs guide` (about 10 minutes), then connect with `node google.mjs connect --client-file <file>`. A sign-in made with 2.0 stops working until you connect again this way.
+
+- **A report owners can read.** The score on a gauge, what's wrong in three plain sentences, one to-do list worst first that says who does each item, and where the points go. Topic tabs open with charts. Light by default, with a dark switch and Save as PDF. See [The report](#the-report).
+- **Audit any site from its address.** Give `/seo-audit` a live site you don't own: a polite crawl, a fix kit instead of code edits, and spreadsheets of the findings and pages. See [Auditing a site from its address](#auditing-a-site-from-its-address).
+- **Every rule judged.** Rules the crawler can't test are judged by helper agents, each verdict with its proof, so the report names what passed, what failed and what couldn't be checked.
+- **Site moves checked end to end:** redirect maps, old URLs sent to the home page, the old site's URL list, staging left live after launch, search traffic still going to dead pages, and a suggested target for each old URL.
+- **robots.txt read as Google and Bing read it:** Googlebot's own group, sitemap URLs it blocks, blocked pages still in Google, Bing's crawl delay, and the CDN's robots.txt.
+- **Your Search Console, Analytics and Bing data put to work:** when a drop started and why a page dropped, searches slipping off page one before the clicks go, pages clicked more than usual at their position, canonicals Google ignores, Google beside Bing, and search clicks with no Analytics visits.
+- **AI search:** clicks from Google's AI answers by week (from Search Console's AI export), AI answers that name you without a link, and the AI answer check showing what each engine searched and read, now with Gemini.
+- **Every broken address in one table,** with its search clicks, its links from other sites and the page to send it to, plus a checklist for links from other sites.
+- **You beside a rival** (`compare.mjs`), and a one-page summary for a potential client (`prospect.mjs`).
+- **New checks,** among them error pages shown to visitors, zoom blocked on phones, secret keys in source maps, hidden instructions for AI tools, sample contact details left on the page, ratings out of range, and product schema only JavaScript adds.
+- **Server logs:** crawl waste, every Google crawler named, stale bot IP lists and more AI referrers.
+- **Safer by default:** saved keys stay out of the chat, keys never follow a redirect, and Chrome stays on your machine.
+
+Everything in 3.0, and the releases before it: [CHANGELOG.md](CHANGELOG.md).
 
 ## Install
 

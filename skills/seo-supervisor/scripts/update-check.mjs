@@ -8,7 +8,7 @@ import { runMain } from "./lib/cli.mjs";
 import { parseArgs } from "./lib/args.mjs";
 import { settingsDir } from "./lib/settings-dir.mjs";
 
-export const VERSION = "2.0.0"; // kept equal to package.json by test/update-check.test.mjs
+export const VERSION = "3.0.0"; // kept equal to package.json by test/update-check.test.mjs
 const WEEK = 7 * 864e5;
 const dir = () => settingsDir(); // ~/.seo-supervisor, or SEO_SUPERVISOR_HOME
 const readJson = f => {
