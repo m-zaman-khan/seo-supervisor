@@ -288,3 +288,42 @@ test(
     }
   },
 );
+
+test(
+  "phone menu and hidden text in Chrome: a chapter rail's jump links and text that fades in on scroll are fine",
+  { skip, timeout: 120000 },
+  async () => {
+    const SMALL = {
+      // A desktop-only chapter rail of five jump links beside a three-link phone menu that opens: the rail isn't menu
+      // pages, or the menu would show 3 of 8 and read as closed.
+      rail: doc(
+        `<header><nav id="nav">${["/a/", "/b/", "/c/"].map(h => `<a href="${h}">Link ${h}</a>`).join(" ")}</nav><button id="tog" aria-expanded="false" aria-controls="nav">Menu</button></header><nav class="rail" aria-label="On this page">${[1, 2, 3, 4, 5].map(n => `<a href="#c${n}">Chapter ${n}</a>`).join(" ")}</nav><main><h1>Chapters</h1>${[1, 2, 3, 4, 5].map(n => `<h2 id="c${n}">Chapter ${n}</h2><p>${words(40)}</p>`).join("")}</main><script>tog.onclick = () => nav.classList.toggle("open")</script>`,
+        { css: `${navCss}@media (max-width:600px){.rail{display:none}}` },
+      ),
+      // Text an inline style keeps at opacity 0 until it scrolls into view, as framer-motion's whileInView does.
+      reveal: doc(
+        `<main><h1>Reveal</h1><p>${words(100)}</p><div style="height:1400px"></div><p class="x" style="opacity:0;transform:translateY(24px)">${words(40)}</p></main><script>new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.style.opacity = "1"; e.target.style.transform = "none"; } })).observe(document.querySelector(".x"))</script>`,
+      ),
+    };
+    const dir = tmp();
+    for (const [name, html] of Object.entries(SMALL)) {
+      mkdirSync(join(dir, name));
+      writeFileSync(join(dir, name, "index.html"), html);
+    }
+    const site = await serve(dir),
+      found = [],
+      at = n => `${site.url}/${n}/`;
+    let r;
+    try {
+      r = await checkMore(browser, Object.keys(SMALL).map(at), {
+        add: (key, url, detail) => found.push(`${key} ${new URL(url).pathname} ${detail}`),
+        screenshotDir: join(dir, "screenshots"),
+      });
+    } finally {
+      await site.close();
+    }
+    assert.equal(r.checked, 2, r.notes.join(" "));
+    assert.deepEqual(found, [], "neither page raises anything");
+    assert.equal(r.pages.find(p => p.url === at("rail")).menu, "opens");
+  },
+);

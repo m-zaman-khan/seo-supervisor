@@ -6,6 +6,27 @@ import { cspDetail, openSession, renderPage, renderFindings, renderAll, scriptRe
 import { dirname, resolve } from "node:path";
 import { checkPages as browserChecks } from "../checks/visual.mjs";
 import { checkLighthouse, findLighthouse, ALL_CAP } from "../checks/lighthouse.mjs";
+import { dropEvidence } from "../lib/findings.mjs";
+
+const pathOf = (u, base) => {
+  try {
+    return new URL(u, base).pathname;
+  } catch {
+    return null;
+  }
+};
+/**
+ * lazy-lcp guesses the main image from the HTML. Where Chrome's lab load measured the page's LCP element, that settles
+ * it: text, or another image, means the lazy image isn't the main one. Returns the pages taken back.
+ * @param {Map<string, any>} findings @param {{ url: string, lcpNode?: { url?: string } | null }[]} lab
+ */
+export function settleLazyLcp(findings, lab) {
+  const measured = new Map(lab.filter(l => l.lcpNode).map(l => [l.url, l.lcpNode]));
+  return dropEvidence(findings, "lazy-lcp", e => {
+    const node = measured.get(e.url);
+    return !!node && !(node.url && e.detail && pathOf(node.url, e.url) === pathOf(e.detail, e.url));
+  }).map(e => e.url);
+}
 
 /** @typedef {{ trend?: any, lcpBreakdown?: any, note?: string }} TrendResult */
 
@@ -261,6 +282,11 @@ export async function browserLoads({
     const v = both.visual;
     more = both.more;
     if (v.lab.length) labSpeed = v.lab;
+    const settled = settleLazyLcp(findings, v.lab);
+    if (settled.length)
+      notes.push(
+        `The lab load's largest element on ${settled.length} page(s) isn't the lazy image the HTML pointed to, so lazy-lcp isn't raised there: ${settled.slice(0, 3).join(", ")}.`,
+      );
     if (v.checked) {
       evalRules("REND-07", "PERF-07");
       visualReason = null;

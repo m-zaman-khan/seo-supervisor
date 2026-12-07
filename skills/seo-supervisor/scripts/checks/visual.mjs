@@ -20,6 +20,7 @@ import {
   menuFind,
   menuReached,
   landed,
+  markReveals,
   scrollAll,
   hideJunk,
   clickOn,
@@ -480,6 +481,9 @@ export async function checkPages(
             }
             if (more) {
               x.m = await evaluate(p, `(${pageMore})(true, null, ${hiddenHow})`);
+              // Text at opacity 0 may fade in on scroll: look again once the page was scrolled through.
+              if (x.m.tricks?.by?.["opacity 0"] && (await evaluate(p, `(${markReveals})()`)))
+                x.m.tricks = (await evaluate(p, `(${pageMore})(false, null, ${hiddenHow})`)).tricks;
               x.m.gate = gateOf(x.m.html);
               delete x.m.html;
               if (!x.m.gate) await shots(p, "desktop");

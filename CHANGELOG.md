@@ -8,6 +8,11 @@ Fixes and checks from a second team's side-by-side test of 3.0.0 on a live SaaS 
 - **Rules that need web search stay with the main session.** `rules-digest.mjs --split` writes INTENT-01, INTENT-05 and AI-06 to `rules-lead.md`: the rule-judge helpers have no web search, so they had marked them "no web search here" while the main session could search.
 - **Judged rules get the report's area names.** `merge-judged.mjs` filed Blog, Services and Tool rules under "Other", and the crawler called its media area "Media" where the report explains "Images & media". Each now lands in an area the report explains, Blog & guides included, and report-format.md lists the names.
 - **The copy check saves its own backup.** `copy-check.mjs --save` writes `before-copy.json`, so the words-only pass no longer needs a shell copy, which a run without approvals refused, skipping the check.
+- **Four crawler false alarms fixed,** each met on a healthy page:
+  - `hidden-text`: text an inline style keeps at opacity 0 until it scrolls into view (framer-motion's whileInView and the like) counted as hidden. A page with such text is now scrolled through once and looked at again.
+  - `mobile-menu-closed`: a desktop-only chapter rail of jump links counted as menu links a phone must show.
+  - `lazy-lcp`: a lazy-loaded logo was taken for the main image. Where the lab load measured the page's LCP element, that decides: text, or another image, settles it.
+  - `href-hash`: a booking widget's `data-url` (Calendly's embed) counted as script navigation. Only addresses on the site itself count now.
 
 ## 3.0.0 (2026-12-07)
 

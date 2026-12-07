@@ -392,7 +392,9 @@ export function checkPages(site) {
     if (p.placeholderImgs.length)
       add("placeholder-image", u, `${p.placeholderImgs.length} image(s), e.g. ${p.placeholderImgs[0]}`);
     if (p.markup) add("unrendered-markup", u, `“${p.markup}”`);
-    if (p.scriptLinks.length) add("href-hash", u, `${p.scriptLinks.length} link(s)`);
+    // Pages of this site only: an embed's data-url (a booking or form widget) names another site, not navigation.
+    const ownScript = p.scriptLinks.filter(h => selfHosts.has(bareHost(new URL(h).host)));
+    if (ownScript.length) add("href-hash", u, `${ownScript.length} link(s)`);
     if (!p.lang) add("lang-missing", u);
     if (sitewide.title.has(p)) add("title-missing-sitewide", u, p.title ? `“${p.title}”` : undefined);
     else if (!p.title) add("title-missing", u);

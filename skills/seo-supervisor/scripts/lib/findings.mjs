@@ -142,3 +142,20 @@ export function foundOn(count, { url, detail } = {}) {
   const more = detail != null && detail !== "" ? ` (${String(detail).replace(WEB_ADDRESS, codeSpan)})` : "";
   return `${count === 1 ? "Found on" : `${count} cases, for example`} ${url ? codeSpan(url) : "the site"}${more}.`;
 }
+
+/**
+ * Takes back the evidence lines of one check that drop(line) picks, from a createFindings store, for a check a later
+ * and better reading overrules. The finding goes once no case is left. Returns the lines taken back.
+ * @param {Map<string, any>} findings @param {string} key @param {(line: { url: string, detail?: string }) => boolean} drop
+ */
+export function dropEvidence(findings, key, drop) {
+  const f = findings.get(key);
+  const gone = f ? f.evidence.filter(drop) : [];
+  if (!gone.length) return gone;
+  f.evidence = f.evidence.filter(e => !drop(e));
+  f.count -= gone.length;
+  f.pages = pageTally();
+  for (const e of f.evidence) f.pages.add(e.url, e.detail);
+  if (f.count <= 0) findings.delete(key);
+  return gone;
+}

@@ -633,7 +633,8 @@ test("links only a script follows: href-hash counts them, script-only-link names
        <span onclick="location.href='/hidden/'">Hidden offers</span>
        <a routerLink="/router/">Router page</a>
        <button onclick="window.location='/about/'">About</button> <a href="/about/">About us</a>
-       <a href="javascript:void(0)">Open chat</a>`,
+       <a href="javascript:void(0)">Open chat</a>
+       <div class="calendly-inline-widget" data-url="https://calendly.com/acme/30min"></div>`,
     ),
     "/about/": page("About our Leeds engineers"),
     "/hidden/": page("Hidden offers on boilers"),
@@ -642,7 +643,7 @@ test("links only a script follows: href-hash counts them, script-only-link names
   assert.deepEqual(
     findingOf(r, "href-hash")?.evidence.map(e => [new URL(e.url).pathname, e.detail]),
     [["/", "3 link(s)"]],
-    "a toggle, jump targets and a javascript: link with no address don't count",
+    "a toggle, jump targets, a javascript: link with no address and an embed naming another site don't count",
   );
   assert.deepEqual(
     findingOf(r, "script-only-link")

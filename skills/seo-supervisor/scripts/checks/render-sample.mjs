@@ -315,6 +315,7 @@ export function pageMore(withHtml, raw, judge) {
       s.transitionDuration.split(",").some(d => parseFloat(d) > 0) ||
       s.animationName !== "none" ||
       e.hasAttribute("data-aos") ||
+      e.hasAttribute("data-seo-supervisor-revealed") ||
       /\b(aos|wow|animate|animated|fade|reveal)/i.test(cls(e));
     return { opacity: 0, animated };
   });
@@ -387,9 +388,12 @@ export function pageMore(withHtml, raw, judge) {
     ...(raw != null ? { rawWords: wordsIn(new DOMParser().parseFromString(raw, "text/html")) } : {}),
     h1: h1 ? first(h1) : null,
     cta: cta ? label(cta) : null,
+    // Jump links to a part of this same page (a chapter rail) aren't menu pages a phone menu must list.
     nav: [
       ...new Set(
-        [...document.querySelectorAll('nav a[href], [role="navigation"] a[href]')].filter(across).map(a => a.href),
+        [...document.querySelectorAll('nav a[href], [role="navigation"] a[href]')]
+          .filter(a => across(a) && !(a.hash && a.href.split("#")[0] === location.href.split("#")[0]))
+          .map(a => a.href),
       ),
     ].slice(0, 60),
     broken,
@@ -480,6 +484,32 @@ export function landed(id) {
   return inView && kept ? "ok" : inView ? "hash-removed" : kept ? "scrolled-away" : "both";
 }
 // Down the page a screen at a time so lazy images and infinite lists load (40 screens at most), then back to the top.
+// Scroll-reveal libraries (framer-motion's whileInView and the like) keep text at opacity 0 by an inline style until
+// it scrolls into view, with no transition or class to tell. Scrolls through the page once and marks each element
+// that went from opacity 0 to visible, so hiddenHow counts it as animated, not hidden.
+export async function markReveals() {
+  const wait = ms => new Promise(ok => setTimeout(ok, ms)),
+    root = document.scrollingElement || document.documentElement,
+    faded = new Set([...document.querySelectorAll("body *")].filter(e => getComputedStyle(e).opacity === "0"));
+  const look = () => {
+    for (const e of faded)
+      if (+getComputedStyle(e).opacity > 0) {
+        e.setAttribute("data-seo-supervisor-revealed", "");
+        faded.delete(e);
+      }
+  };
+  for (let i = 0; i < 40 && faded.size && scrollY + innerHeight < root.scrollHeight - 1; i++) {
+    const y = scrollY;
+    scrollBy(0, Math.max(200, innerHeight * 0.8));
+    await wait(400);
+    look();
+    if (scrollY === y) break;
+  }
+  await wait(600);
+  look();
+  scrollTo(0, 0);
+  return document.querySelectorAll("[data-seo-supervisor-revealed]").length;
+}
 export async function scrollAll() {
   const wait = ms => new Promise(ok => setTimeout(ok, ms)),
     root = document.scrollingElement || document.documentElement;
