@@ -33,7 +33,7 @@
 
   <main>
     <h1>Privacy policy</h1>
-    <p class="meta">Effective 25 November 2026</p>
+    <p class="meta">Effective 7 December 2026</p>
     <p class="lede">SEO Supervisor is a free, open-source tool (MIT licence) maintained by Zaman Khan. It runs entirely on your own computer, inside your coding agent. It has no server, no user accounts and no telemetry.</p>
 
     <h2>The short version</h2>
@@ -47,7 +47,7 @@
     <p>Only if you connect your own Google sign-in client, and only with these read-only permissions:</p>
     <ul>
       <li><strong>Google Search Console</strong> (<code>webmasters.readonly</code>): the list of your Search Console properties, search performance (clicks, impressions, click-through rate and position by page and query), URL Inspection results for key pages, and the status of your submitted sitemaps.</li>
-      <li><strong>Google Analytics</strong> (<code>analytics.readonly</code>): the list of your Analytics properties and their web streams, and organic sessions by landing page.</li>
+      <li><strong>Google Analytics</strong> (<code>analytics.readonly</code>): the list of your Analytics properties and their web streams; organic sessions, engaged sessions, users and key events by landing page, day, device and country; visits from AI assistants by source and channel; and the words visitors typed into your site's own search box.</li>
     </ul>
     <p>SEO Supervisor doesn't ask for your name, email address or contacts.</p>
     <p><strong>One exception you control:</strong> if you ask SEO Supervisor to submit your sitemap (<code>submit-sitemap --yes</code>), it first asks Google for permission to manage your Search Console sitemaps (<code>webmasters</code>). It uses that permission only to submit the sitemap you named and read back its status. It never adds or removes properties, changes users or settings, or deletes sitemaps, and it never submits anything without your yes. Otherwise it can't change anything in your Google accounts.</p>
@@ -71,12 +71,12 @@
     <h2>Removing access and deleting data</h2>
     <ul>
       <li>Run <code>node google.mjs disconnect</code> from SEO Supervisor's scripts folder. It withdraws the access at Google and deletes the saved sign-in.</li>
-      <li>Or remove "SEO Supervisor" at <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>. It stops working at once.</li>
+      <li>Or remove the Google client you made for SEO Supervisor, under the name you gave it, at <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>. It stops working at once.</li>
       <li>Delete the <code>seo-audit/</code> folder in your project to delete the results, and <code>~/.seo-supervisor/</code> to delete any saved sign-ins and keys.</li>
     </ul>
 
     <h2>Other optional services</h2>
-    <p>Some features contact other services, each only after you say yes: Google PageSpeed Insights and the Chrome UX Report (your public page addresses), IndexNow (the addresses of pages that changed), Bing Webmaster Tools, Open PageRank, Ahrefs and Moz (your site's address and the domain names you choose, using API keys you provide; and, only if you choose to submit them, your own page addresses to Bing), YouTube (the topics or channel you choose), DataForSEO and Semrush (the keywords you choose and, for DataForSEO, the competitor domain names), Perplexity, OpenAI and Google's Gemini API (the questions you choose; nothing else about your site), Google's Places API (your business's place ID, the keywords you choose and points on a map around it), your own Matomo or PostHog (a request for your search visits, using the token you provide), your own Microsoft Clarity project (a request for the last 3 days' visitor numbers by page, using the token you provide; nothing about your site is sent), Google's Search Status Dashboard (a plain read of its public list of ranking updates; nothing about your site), the pages that link to your site (each is visited once to see whether the link is still there), and your agent's web search (search phrases and your brand name). Their own privacy policies apply. Keys you provide are saved in <code>~/.seo-supervisor/</code> on your computer.</p>
+    <p>Some features contact other services, each only after you say yes: Google PageSpeed Insights and the Chrome UX Report (your public page addresses), IndexNow (the addresses of pages that changed), Bing Webmaster Tools, Open PageRank, Ahrefs and Moz (your site's address and the domain names you choose, using API keys you provide; and, only if you choose to submit them, your own page addresses to Bing), YouTube (the topics or channel you choose), DataForSEO and Semrush (the keywords you choose and, for DataForSEO, the competitor domain names), Perplexity, OpenAI and Google's Gemini API (the questions you choose; nothing else about your site), Google's Places API (your business's place ID, the keywords you choose and points on a map around it), OpenStreetMap (your business's address, to check it, and a request for similar businesses nearby; a service-area business's street is never sent), the domain registries' public RDAP servers (your domain name and those of competitors you name), Common Crawl's public index (your domain name, the pages that link to you, and an old domain's name when looking for its old addresses), your own Matomo or PostHog (a request for your search visits, using the token you provide), your own Microsoft Clarity project (a request for the last 3 days' visitor numbers by page, using the token you provide; nothing about your site is sent), Google's Search Status Dashboard (a plain read of its public list of ranking updates; nothing about your site), the pages that link to your site (each is visited once to see whether the link is still there), and your agent's web search (search phrases and your brand name). Their own privacy policies apply. Keys you provide are saved in <code>~/.seo-supervisor/</code> on your computer.</p>
 
     <h2>Update notices</h2>
     <p>At most once a week, SEO Supervisor asks npm (registry.npmjs.org) for the latest version number of the <code>seo-supervisor</code> package, so it can tell you when an update is out. Only the package name is sent; npm sees the request like any download. Turn it off with <code>node update-check.mjs off</code>.</p>
@@ -90,6 +90,7 @@
     <h2>Changes and contact</h2>
     <p>If this policy changes, the new version is published on this page with a new date, and the change is listed below.</p>
     <ul>
+      <li><strong>7 December 2026:</strong> Google sign-in now uses a Google client you make yourself, since none is shipped; added Google's Gemini API to the optional AI answer check; described the further Google Analytics reports (key events, visits from AI assistants and your site's own search terms); and listed the optional OpenStreetMap, domain registry (RDAP) and Common Crawl lookups.</li>
       <li><strong>25 November 2026:</strong> added the optional sitemap submission permission; the optional connections to your own Matomo, PostHog and Microsoft Clarity, and to Moz, YouTube, DataForSEO, Semrush, Perplexity, OpenAI and Google's Places API with your own keys; submitting your page addresses to Bing; reading Google's Search Status Dashboard; checking that pages linking to your site still do; and the weekly update check. Also explained how your saved sign-in file is protected on Windows.</li>
       <li><strong>19 November 2026:</strong> first version.</li>
     </ul>
