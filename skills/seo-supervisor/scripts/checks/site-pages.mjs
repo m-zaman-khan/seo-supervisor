@@ -52,6 +52,22 @@ export function nearPairs(sets) {
   return out.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 }
 
+// Our own lines, both. og-image-shared: 5 or more indexable pages, every one with the same share image, so every link
+// to the site previews alike (og-images.md asks for a card per key page type). The feed note: 3 or more article
+// pages and no page links an RSS or Atom feed, which Google takes as a sitemap of recent posts.
+// https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap
+const ARTICLE = /^(Article|BlogPosting|NewsArticle|TechArticle|Report|ScholarlyArticle)$/;
+export function shareAndFeed(pages, { add, notes, home }) {
+  const images = new Set(pages.map(p => p.ogImage).filter(Boolean));
+  if (pages.length >= 5 && images.size === 1 && pages.every(p => p.ogImage))
+    add("og-image-shared", (home ?? pages[0]).finalUrl, `all ${pages.length} pages share ${[...images][0]}`);
+  const articles = pages.filter(p => (p.types || []).some(t => ARTICLE.test(t)));
+  if (articles.length >= 3 && !pages.some(p => p.feed))
+    notes.push(
+      `${articles.length} pages are articles, but no page links an RSS or Atom feed (<link rel="alternate" type="application/rss+xml">). Google takes a feed as a sitemap of the newest posts, and WebSub can announce new ones; information only.`,
+    );
+}
+
 export function checkPages(site) {
   const {
     all,
@@ -700,6 +716,7 @@ export function checkPages(site) {
   const shared = (us, u) => us.some(v => v !== u && !versions(u, v));
   for (const [t, us] of titleMap) for (const u of us) if (shared(us, u)) add("title-dup", u, t);
   for (const [d, us] of descMap) for (const u of us) if (shared(us, u)) add("desc-dup", u, d.slice(0, 80));
+  shareAndFeed(htmlPages.filter(indexable), { add, notes, home });
   if (htmlPages.some(p => p.products?.length)) evalRules("SHOP-05");
   if (htmlPages.some(p => pageOf(p.finalUrl) || p.nextHref || p.loadMore)) evalRules("URL-08");
   evalRules("META-08");

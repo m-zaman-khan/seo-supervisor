@@ -22,6 +22,12 @@ Fixes and checks from a second team's side-by-side test of 3.0.0 on a live SaaS 
 - **PERF-01 checks the code when there's no field data.** With no PageSpeed field data and no Search Console, whether the site measures real-user speed at all (`web-vitals`, the analytics tool's web vitals option, the host's speed product) is still checked; PostHog's `capture_performance: false` counts as none.
 - **One line on how to connect Search Console.** When rules wait on Search Console and it isn't connected, Limits says once how to connect it (`node google.mjs guide`) or where to put its export, instead of only "not connected" in each line.
 - **Headless runs documented.** The README says which tools to allow for `claude -p` audits and how to record the outside-checks yes beforehand; the tested run had 17 commands refused.
+- **New: a sameAs profile no page links to** (`sameas-not-linked`, low, our own check). The schema named a LinkedIn page that no page linked, so visitors couldn't reach it.
+- **New: other sites' services each sample page loads, frames included.** With outside checks on, `renderSample.pages[].thirdParty` lists the hosts each page loaded in Chrome, following frames that run in their own process, such as a booking widget and the payment and bot-check services it brings; a note names them, and TRUST-03 asks that the privacy policy names each. Following those frames is what reveals them: without it, only the widget's own page shows.
+- **New: the share image and the logo are read for a creator and an AI label.** The image credits read covered only images on the pages, so the audit had to ask the owner whether `og.png` and the logo were made with AI.
+- **New: one share image on every page** (`og-image-shared`, low, our own check), when 5 or more indexable pages all name the same og:image.
+- **New: a content site with no feed** (a note, information only): 3 or more article pages and no RSS or Atom feed linked, which Google accepts as a sitemap of the newest posts.
+- **New: text contrast** (`low-contrast-text`, low): with outside checks on, sample-page text on a plain background under WCAG 2.2's 4.5:1 (3:1 for large text), leaving out logos, disabled controls and text over pictures. Before, contrast was checked only when Lighthouse ran.
 
 ## 3.0.0 (2026-12-07)
 

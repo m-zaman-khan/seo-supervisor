@@ -28,6 +28,7 @@ Flat post URLs with the category in the breadcrumb, or nested; follow the profil
 
 ### BLOG-07 · Publishing cadence and freshness · low
 A steady cadence (e.g. 2 posts a month) beats bursts. Review evergreen posts every 6–12 months, and update or merge decaying ones instead of publishing near-duplicates.
+- **A feed:** Google accepts an RSS 2.0 or Atom 1.0 feed as a sitemap of the newest posts, and with one, WebSub can announce new posts (developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap). With 3 or more article pages and no `<link rel="alternate" type="application/rss+xml">` (or Atom) on any page, the crawl adds a note, information only.
 
 ### BLOG-08 · Topics that need extra care, and who, how and why · medium
 > Checked 21 Nov 2026 against Google's "Creating helpful, reliable, people-first content" (developers.google.com/search/docs/fundamentals/creating-helpful-content) and its Search Quality Rater Guidelines (11 Sep 2025 edition, section 2.3).

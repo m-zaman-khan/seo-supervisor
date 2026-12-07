@@ -652,6 +652,7 @@ export async function outboundLinks(site, OUTBOUND) {
     for (const href of linksAway(p, site)) if (!outbound.has(href)) outbound.set(href, p.finalUrl);
   // An own link redirecting off-site; the crawl never follows it.
   const offSite = new Map([...site.pages.values()].filter(t => t.offSite).map(t => [t.url, t.finalUrl]));
+  sameAsUnlinked(site, outbound);
   if (offSite.size)
     for (const p of htmlPages)
       for (const l of p.links)
@@ -676,6 +677,27 @@ export async function outboundLinks(site, OUTBOUND) {
       reason: `The pages link to ${outbound.size} address(es) on other sites, which weren't visited: that contacts other sites, so it needs the owner's own yes. With it, --outbound-links checks up to 100 of them, 4 at a time, for broken links.`,
     });
   return outbound;
+}
+
+// A profile named in the schema's sameAs that no page links to: visitors checking who runs the site can't reach it,
+// and the markup and the page disagree. Our own check; a URL compares without www, a trailing slash or the #part.
+export function sameAsUnlinked(site, outbound) {
+  const { htmlPages, add, indexable, selfHosts, bareHost } = site;
+  const key = u => {
+    const x = urlOr(u);
+    return x && /^https?:$/.test(x.protocol) ? `${bareHost(x.host)}${x.pathname.replace(/\/+$/, "")}${x.search}` : null;
+  };
+  const linked = new Set([...outbound.keys()].map(key));
+  const seen = new Set();
+  for (const p of htmlPages)
+    if (indexable(p) && !p.clientOnly)
+      for (const s of p.sameAs || []) {
+        const x = urlOr(s),
+          k = key(s);
+        if (!x || !k || selfHosts.has(bareHost(x.host)) || seen.has(k)) continue;
+        seen.add(k);
+        if (!linked.has(k)) add("sameas-not-linked", p.finalUrl, `${x.href} is in sameAs, but no page links to it`);
+      }
 }
 
 // The schema's sameAs profiles, with --outbound-links only. Ones the outbound check asked (checked: its urls and

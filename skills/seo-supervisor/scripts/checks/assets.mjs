@@ -152,6 +152,17 @@ export async function checkAssets(site, { images, shareImages }) {
     shareRead++;
     if (size.width < 1200) add("og-image-small", page, `${src} · ${size.width}×${size.height} px`);
   }
+  // The share images and the schema's images (the logo among them) get the creator and AI-label read too, so the
+  // owner isn't asked about them. Already fetched in the pool above.
+  for (const [crawlSrc, src] of [
+    ...shareList.map(([c, v]) => [c, v.src]),
+    ...schemaImageUrls(site).list.map(([c, v]) => [c, v.src]),
+  ]) {
+    if (imageInfo.has(src) || imageInfo.has(crawlSrc)) continue;
+    const r = await firstBytes(crawlSrc);
+    if (r && (r.status === 200 || r.status === 206) && !/html/i.test(r.type || ""))
+      imageInfo.set(src, { uncached: uncached(r.headers), cdn: cdnOf(r.headers), ...imageMeta(r.bytes) });
+  }
   if (shareAway)
     notes.push(
       `${shareAway} share image(s) (og:image) redirect away from the crawled site (often to the public origin), so they couldn't be read and their size wasn't checked.`,

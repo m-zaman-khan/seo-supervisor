@@ -60,7 +60,36 @@ export async function evaluate(page, expression) {
 
 // A fresh tab per load, so emulation and throttling never leak into the next. After the load event the page settles
 // until Chrome's networkIdle (500 ms of quiet) or settleMs, whichever comes first.
-export async function visit(chrome, url, { device, userAgent, lab = false, settleMs, deadline, checkAddress }, read) {
+// A new frame of its own process waits for us to switch its network events on, then runs.
+const AUTO = { autoAttach: true, waitForDebuggerOnStart: true, flatten: true };
+/** Counts each request's host in hosts, for the page and for every frame in it, nested ones and those in a process of
+ * their own (a booking or payment widget) included. The browser-wide address guard covers them all. */
+function countHosts(page, hosts) {
+  const note = p => {
+    const u = URL.canParse(p.request?.url) ? new URL(p.request.url) : null;
+    if (u && /^https?:$/.test(u.protocol)) hosts.set(u.hostname, (hosts.get(u.hostname) || 0) + 1);
+  };
+  const follow = s => {
+    s.on("Network.requestWillBeSent", note);
+    s.on("Target.attachedToTarget", async ({ sessionId, targetInfo }) => {
+      const f = page.frame(sessionId);
+      if (targetInfo?.type === "iframe") {
+        follow(f);
+        await f.send("Network.enable").catch(() => {});
+        await f.send("Target.setAutoAttach", AUTO).catch(() => {});
+      }
+      await f.send("Runtime.runIfWaitingForDebugger").catch(() => {});
+    });
+  };
+  follow(page);
+}
+
+export async function visit(
+  chrome,
+  url,
+  { device, userAgent, lab = false, settleMs, deadline, checkAddress, hosts = null },
+  read,
+) {
   const page = await chrome.newPage();
   page.on("Page.javascriptDialogOpening", () =>
     page.send("Page.handleJavaScriptDialog", { accept: true }).catch(() => {}),
@@ -74,6 +103,7 @@ export async function visit(chrome, url, { device, userAgent, lab = false, settl
     for (const done of ["Network.loadingFinished", "Network.loadingFailed"])
       page.on(done, p => inflight.delete(p.requestId));
   }
+  if (hosts) countHosts(page, hosts);
   page.on("Page.lifecycleEvent", p => {
     if (p.name === "networkIdle") {
       idle.add(p.loaderId);
@@ -88,6 +118,10 @@ export async function visit(chrome, url, { device, userAgent, lab = false, settl
     await page.send("Emulation.setDeviceMetricsOverride", device);
     await page.send("Emulation.setUserAgentOverride", { userAgent });
     if (device.mobile) await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    if (hosts) {
+      await page.send("Network.enable");
+      await page.send("Target.setAutoAttach", AUTO);
+    }
     if (lab) {
       await page.send("Network.enable");
       await page.send("Network.setCacheDisabled", { cacheDisabled: true }); // the earlier loads filled the shared cache

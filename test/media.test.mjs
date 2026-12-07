@@ -1176,3 +1176,36 @@ test("a <picture> with no <img> fallback that has a src is flagged; one with a s
   const md = readFileSync(join(SKILL, "rules", "media.md"), "utf8");
   assert.match(md.split("### MEDIA-01")[1].split("\n### ")[0], /`picture-no-img`/);
 });
+
+test("the share image and the schema's logo are read for a creator and an AI label too", async () => {
+  const org = `<script type="application/ld+json">${JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "Leeds Heating",
+    url: "https://site.example/",
+    logo: "https://site.example/logo.png",
+  })}</script>`;
+  const r = await crawlSite(
+    {
+      "/": page(
+        "Boiler repairs and servicing in Leeds",
+        '<a href="/about/">About the team</a>',
+        `${org}<meta property="og:image" content="https://site.example/og.jpg">`,
+      ),
+      "/about/": page("About our Leeds heating engineers"),
+    },
+    {
+      files: {
+        "/og.jpg": { type: "image/jpeg", body: withAiLabel(jpeg(1200, 630, 20000)) },
+        "/logo.png": { type: "image/png", body: png(200, 60) },
+      },
+    },
+  );
+  const c = r.media.imageCredits;
+  assert.equal(c.read, 2, "neither is on a page as an <img>, and both were read");
+  assert.deepEqual(
+    c.ai.map(u => new URL(u).pathname),
+    ["/og.jpg"],
+  );
+  assert.deepEqual(c.noCreator.map(u => new URL(u).pathname).sort(), ["/logo.png", "/og.jpg"]);
+});

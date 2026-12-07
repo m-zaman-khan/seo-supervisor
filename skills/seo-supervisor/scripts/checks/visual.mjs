@@ -12,6 +12,7 @@ import { addressCheck, compareRendered, gateOf, openSession } from "./render.mjs
 import {
   hiddenHow,
   hiddenTextOf,
+  faintTextOf,
   addsText,
   adShare,
   menuVerdict,
@@ -31,6 +32,28 @@ import {
   watch,
 } from "./render-sample.mjs";
 import { evaluate, visit, sleep, LOADED, LAB_READ } from "./chrome-load.mjs";
+
+// The hosts a page loaded that aren't the site's own (its host, or one under the same name without www), busiest first.
+export function otherHosts(hosts, url) {
+  const own = new URL(url).hostname.replace(/^www\./, "");
+  return [...(hosts || [])]
+    .filter(([h]) => h !== own && !h.endsWith(`.${own}`) && h.replace(/^www\./, "") !== own)
+    .sort((a, b) => b[1] - a[1])
+    .map(([host, requests]) => ({ host, requests }));
+}
+// One note for the sample: the pages that load other hosts, so the privacy policy can be checked against them.
+export function thirdPartyNote(pages) {
+  const by = pages.filter(p => p.thirdParty?.length);
+  if (!by.length) return null;
+  const list = by
+    .slice(0, 5)
+    .map(p => {
+      const hs = p.thirdParty.map(t => t.host);
+      return `${new URL(p.url).pathname}: ${hs.slice(0, 8).join(", ")}${hs.length > 8 ? ` and ${hs.length - 8} more` : ""}`;
+    })
+    .join("; ");
+  return `Other sites' services the sample pages load in Chrome, frames included (renderSample.pages[].thirdParty): ${list}${by.length > 5 ? `; and ${by.length - 5} more pages` : ""}. Check that the privacy policy names each service (TRUST-03).`;
+}
 
 export {
   MORE_CHECKS,
@@ -468,11 +491,12 @@ export async function checkPages(
       // One load at a time, so the lab load has the CPU to itself. Popups get a second after load to appear. The plain
       // screenshot and the phone checks' reads come first, before the render checks scroll, hide layers or tap.
       let d, m;
+      const hosts = more ? new Map() : null;
       try {
         d = await visit(
           tab,
           url,
-          { device: DESKTOP, userAgent: ua.desktop, settleMs: more ? 500 : 200, ...at },
+          { device: DESKTOP, userAgent: ua.desktop, settleMs: more ? 500 : 200, ...at, ...(hosts ? { hosts } : {}) },
           async p => {
             const x = {};
             if (visual) {
@@ -599,6 +623,8 @@ export async function checkPages(
           ads: adShare(mm.ads, mm.region),
         };
         if (dm.hidden.words) rec.hidden = dm.hidden;
+        const outside = otherHosts(hosts, url);
+        if (outside.length) rec.thirdParty = outside;
         if (dm.broken.length || dm.target) rec.jumpLinks = { broken: dm.broken, deepLink: null, target: dm.target };
         if (dm.target)
           try {
@@ -628,6 +654,8 @@ export async function checkPages(
         if (rec.menu === "no-button") noButton.push(new URL(url).pathname);
         const tricked = hiddenTextOf(dm.tricks);
         if (tricked) add("hidden-text", url, tricked);
+        const faint = faintTextOf(dm.faint);
+        if (faint) add("low-contrast-text", url, faint);
         if (rec.ads > 0.3)
           add(
             "mobile-ad-density",
@@ -739,6 +767,8 @@ export async function checkPages(
     M.notes.push(
       `Chrome got a login screen or a paywall instead of the page on ${gates.join(", ")}. Reported only: nothing was typed in, and these weren't measured as the page.`,
     );
+  const third = thirdPartyNote(M.pages);
+  if (third) M.notes.push(third);
   if (noButton.length)
     M.notes.push(
       `On a phone, ${noButton.join(", ")} ${noButton.length === 1 ? "hides" : "hide"} the menu links desktop shows, and no menu button was found to open them. Check the menu by hand on a phone.`,

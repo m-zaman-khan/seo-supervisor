@@ -799,6 +799,13 @@ export const CHECKS = {
     "X has four card types: summary, summary_large_image, app and player. Any other value, old ones such as gallery, photo and product included, names a card X can't show.",
     "Set twitter:card to `summary_large_image` for pages with a share image, or `summary` for a small square one.",
   ],
+  "og-image-shared": [
+    "MEDIA-03",
+    "low",
+    () => "Every page shares one share image",
+    "Each page's og:image is the picture a link to it shows on social sites and in chat apps. Here every page names the same file, so a link to a service page, a guide or the home page all preview alike. Our own check: five or more indexable pages, one image for all.",
+    "Keep the default card, and give each key page type its own: a service, a guide, a product. See og-images.md for sizes and a template.",
+  ],
   "og-image-small": [
     "MEDIA-03",
     "low",
@@ -992,6 +999,13 @@ export const CHECKS = {
     () => "The home page's WebSite schema doesn't give Google the site's name and home page",
     "Google shows a site name above each result. The WebSite structured data on the home page is how a site states the name it wants, and Google requires two properties there: `name`, and `url` set to the home page of the domain or subdomain, since Google doesn't support site names for a subdirectory. Without them Google picks a name from other signals, such as `og:site_name`, the title and the headings.",
     'Give the home page\'s WebSite node `"name"` (the site\'s name as it should show, such as "Acme") and `"url"` set to the canonical home page (`https://www.example.com/`). Add `alternateName` for a second name Google may use.',
+  ],
+  "sameas-not-linked": [
+    "SCHEMA-02",
+    "low",
+    n => `${n} sameAs profile(s) in the schema aren't linked from any page`,
+    "The schema's `sameAs` names these profiles (a LinkedIn page, a directory listing), but no crawled page links to them. A visitor checking who runs the site can't reach them, and the markup says more than the page shows. Our own check: Google reads `sameAs` either way.",
+    "Link each profile where visitors look for it, such as the footer or the About page, or take it out of `sameAs` if it's no longer yours.",
   ],
   // https://developers.google.com/search/docs/appearance/structured-data/organization
   "sameas-dead": [

@@ -327,3 +327,80 @@ test(
     assert.equal(r.pages.find(p => p.url === at("rail")).menu, "opens");
   },
 );
+
+test(
+  "text contrast in Chrome: pale text on a plain background is flagged; logos, large text that passes and text over a picture aren't",
+  { skip, timeout: 120000 },
+  async () => {
+    const PAGES = {
+      // #999 on white is 2.8:1: under 4.5:1 for body text. The pale logo and the 30 px heading at 3.5:1 are fine.
+      faint: doc(
+        `<header><a class="site-logo" href="/" style="color:#ccc">Pale Brand Logo Words Here</a></header><main><h1>Readable</h1><p>${words(60)}</p><p style="color:#999">${words(12)}</p><p style="color:#888;font-size:30px">${words(6)}</p><div style="position:relative"><img src="/pic.png" width="400" height="200" style="position:absolute;inset:0"><p style="position:relative;color:#ddd">${words(10)}</p></div></main>`,
+      ),
+      // Body text in dark grey on white passes.
+      fine: doc(`<main><h1>Fine</h1><p style="color:#444">${words(80)}</p></main>`),
+    };
+    const dir = tmp();
+    for (const [name, html] of Object.entries(PAGES)) {
+      mkdirSync(join(dir, name));
+      writeFileSync(join(dir, name, "index.html"), html);
+    }
+    const site = await serve(dir),
+      found = [],
+      at = n => `${site.url}/${n}/`;
+    try {
+      await checkMore(browser, Object.keys(PAGES).map(at), {
+        add: (key, url, detail) => found.push(`${key} ${new URL(url).pathname} ${detail}`),
+        screenshotDir: join(dir, "screenshots"),
+      });
+    } finally {
+      await site.close();
+    }
+    assert.deepEqual(found, [
+      "low-contrast-text /faint/ 12 words below WCAG's contrast minimum; e.g. “word0 word1 word2 word3 word4 word5 word6 word7 word8 word9 word10 word11” (2.8:1, needs 4.5:1)",
+    ]);
+  },
+);
+
+test(
+  "other sites' services in Chrome: a widget in a frame of its own process counts, with what it loads",
+  { skip, timeout: 120000 },
+  async () => {
+    // The widget is on localhost, a different site from 127.0.0.1, so Chrome runs it in a process of its own.
+    const wdir = tmp();
+    mkdirSync(join(wdir, "widget"));
+    writeFileSync(
+      join(wdir, "widget", "index.html"),
+      `<!doctype html><html><head><link rel="stylesheet" href="/w.css"><script src="/w.js"></script></head><body><img src="/w.png" alt=""></body></html>`,
+    );
+    for (const f of ["w.css", "w.js", "w.png"]) writeFileSync(join(wdir, f), "");
+    const widget = await serve(wdir);
+    const wurl = widget.url.replace("127.0.0.1", "localhost");
+    const dir = tmp();
+    mkdirSync(join(dir, "book"));
+    writeFileSync(
+      join(dir, "book", "index.html"),
+      doc(
+        `<main><h1>Book a visit</h1><p>${words(60)}</p><iframe src="${wurl}/widget/" width="400" height="300"></iframe></main>`,
+      ),
+    );
+    const site = await serve(dir);
+    let r;
+    try {
+      r = await checkMore(browser, [`${site.url}/book/`], { add: () => {}, screenshotDir: join(dir, "screenshots") });
+    } finally {
+      await site.close();
+      await widget.close();
+    }
+    const third = r.pages[0].thirdParty;
+    assert.equal(third?.[0]?.host, "localhost", JSON.stringify(r.pages[0]));
+    assert.ok(third[0].requests >= 4, `the frame's own files count too: ${third[0].requests}`);
+    assert.ok(
+      r.notes.some(
+        n =>
+          /Other sites' services the sample pages load in Chrome, frames included/.test(n) &&
+          /\/book\/: localhost/.test(n),
+      ),
+    );
+  },
+);

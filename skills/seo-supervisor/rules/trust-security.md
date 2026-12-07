@@ -28,6 +28,7 @@
 ### TRUST-03 · Privacy is stated wherever visitors enter data · medium
 - **Check:** content: forms, tools, calculators.
 - **Pass:** one line by the form says what's stored and for how long, linking to the privacy policy. Secrets (passwords, tokens, keys) are processed in the browser and never logged, put in URLs or sent to analytics.
+- **Other sites' services a page loads (outside checks):** `renderSample.pages[].thirdParty` lists the hosts each sample page loaded in Chrome, frames included, and a crawl note names them. A booking or payment widget loads services of its own (a scheduling embed can bring a payment form, a bot check and a cookie manager), which a page's own code doesn't show. Check the privacy policy names each service a page with a form loads; one it leaves out is a finding (low), and what to say about it is the owner's or their lawyer's call. What loads can differ by the visitor's country, as consent tools hold some services back, so note where the crawl ran from.
 
 ### TRUST-04 · Who's behind the site is clear · medium
 - **Check:** content: About, Contact, author pages, methodology or "how we test" pages, editorial policy.

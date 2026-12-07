@@ -675,3 +675,51 @@ test("a link that redirects to a login page, as an account link does, isn't link
     ["links to /old/, which redirects to /new/"],
   );
 });
+
+test("sameAs profiles no page links, one share image on every page, and articles with no feed", async () => {
+  const org = `<script type="application/ld+json">${JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "@id": `${O}/#organization`,
+    name: "Leeds Heating",
+    url: `${O}/`,
+    sameAs: ["https://www.linkedin.com/company/leeds-heating/", "https://x.com/leedsheating"],
+  })}</script>`;
+  const post = n =>
+    `<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Post ${n}"}</script>`;
+  const site = ({ image = n => `${O}/og.png`, feed = "" } = {}) => ({
+    "/": page(
+      "Leeds Heating engineers",
+      `${["a", "b", "c", "d"].map(p => `<a href="/${p}/">Post ${p}</a>`).join(" ")} <a href="https://x.com/leedsheating/">X</a>`,
+      `${org}<meta property="og:image" content="${image(0)}">${feed}`,
+    ),
+    ...Object.fromEntries(
+      ["a", "b", "c", "d"].map((p, i) => [
+        `/${p}/`,
+        page(`Boiler guide ${p}`, "", `${post(p)}<meta property="og:image" content="${image(i + 1)}">${feed}`),
+      ]),
+    ),
+  });
+  const r = await crawlSite(site());
+  assert.deepEqual(
+    findingOf(r, "sameas-not-linked")?.evidence.map(e => e.detail),
+    ["https://www.linkedin.com/company/leeds-heating/ is in sameAs, but no page links to it"],
+    "the X profile is linked, with a trailing slash",
+  );
+  assert.match(
+    findingOf(r, "og-image-shared")?.evidence[0].detail,
+    /^all 5 pages share https:\/\/site\.example\/og\.png$/,
+  );
+  assert.ok(
+    r.notes.some(n => /4 pages are articles, but no page links an RSS or Atom feed/.test(n)),
+    r.notes.join("\n"),
+  );
+  const own = await crawlSite(
+    site({
+      image: n => `${O}/og-${n}.png`,
+      feed: '<link rel="alternate" type="application/rss+xml" href="/feed.xml">',
+    }),
+  );
+  assert.ok(!findingOf(own, "og-image-shared"), "a card per page");
+  assert.ok(!own.notes.some(n => /RSS or Atom feed/.test(n)), "a feed");
+});

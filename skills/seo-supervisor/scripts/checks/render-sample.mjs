@@ -29,6 +29,13 @@ export const MORE_CHECKS = {
     "Ads take more than 30% of the page's height on a phone, measured between the header and the footer. The Coalition for Better Ads lists mobile ad density over 30% among the ad experiences people find most annoying (betterads.org/mobile-ad-density-higher-than-30), and Google's page-experience questions ask whether a page avoids “an excessive amount of ads that distract from or interfere with the main content”.",
     "Show fewer ad slots on phones: drop some in-content units and sticky stacks, and keep ads under 30% of the height between the header and the footer.",
   ],
+  "low-contrast-text": [
+    "REND-09",
+    "low",
+    n => `${n} page(s) have text with too little contrast to read easily`,
+    "Chrome loaded these pages at desktop size and found text whose colour is too close to its background: under 4.5:1, or 3:1 for large text, the WCAG 2.2 minimum (success criterion 1.4.3, level AA). Visitors with low vision, and anyone on a phone in sunlight, struggle to read it. Only text on a plain background is measured; logos, disabled controls and text over pictures are left out, as WCAG exempts them, and so is text hidden on purpose.",
+    "Darken the text or lighten its background until each pair reaches 4.5:1 (3:1 for text 24 px and up, or 18.7 px bold). Small grey labels and pale placeholder-like text are the usual cases; a contrast checker in the browser's DevTools shows the ratio as you change the colour.",
+  ],
   "hidden-text": [
     "CONTENT-11",
     "low",
@@ -57,6 +64,13 @@ export function hiddenHow(f) {
     if ((a + 0.05) / (b + 0.05) < 1.1 && !f.behind) return "same colour as the background";
   }
   return null;
+}
+// Text under WCAG 2.2's contrast minimum (1.4.3, AA), from 5 words (our own line, so one stray label isn't a finding).
+// https://www.w3.org/TR/WCAG22/#contrast-minimum
+export function faintTextOf(t) {
+  if (!t || !(t.words >= 5)) return null;
+  const e = t.examples?.[0];
+  return `${t.words} words below WCAG's contrast minimum${e ? `; e.g. “${e.text}” (${e.how})` : ""}`;
 }
 // Local line: 20 words, so a stray label or two isn't a finding.
 export function hiddenTextOf(t) {
@@ -376,12 +390,29 @@ export function pageMore(withHtml, raw, judge) {
       .map(b => ({ how: b.how, words: b.words, text: b.text.replace(/\s+/g, " ").trim().slice(0, 80) })),
   });
   const hidden = tally(),
-    tricks = tally();
+    tricks = tally(),
+    faint = tally();
+  // WCAG's relative luminance and contrast ratio; large text is 24 px, or 18.66 px bold (18 and 14 point).
+  // https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio
+  const lum = c =>
+    c
+      .slice(0, 3)
+      .map(v => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+      .reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const EXEMPT = ':disabled, [aria-disabled="true"], [class*="logo" i], [id*="logo" i], [class*="brand" i]';
   for (const [t, p, node] of texts) {
     const h = hideOf(p),
-      k = !h && judge ? judge(factsOf(p, node)) : null;
+      f = !h && judge ? factsOf(p, node) : null,
+      k = f ? judge(f) : null;
     if (h && h !== "skip") put(hidden, h.how, h.block, t);
     else if (k) put(tricks, k, p, t);
+    else if (f && f.opacity !== 0 && f.color?.[3] === 1 && f.background?.[3] === 1 && !p.closest(EXEMPT)) {
+      const [a, b] = [lum(f.color), lum(f.background)].sort((x, y) => y - x),
+        ratio = (a + 0.05) / (b + 0.05),
+        large = f.fontSize >= 24 || (f.fontSize >= 18.66 && +css(p).fontWeight >= 700),
+        need = large ? 3 : 4.5;
+      if (ratio < need && !f.behind) put(faint, `${Math.floor(ratio * 10) / 10}:1, needs ${need}:1`, p, t);
+    }
   }
   return {
     words: wordsIn(document),
@@ -402,6 +433,7 @@ export function pageMore(withHtml, raw, judge) {
     region: [hdr ? box(hdr).bottom + scrollY : 0, ftr ? box(ftr).top + scrollY : document.documentElement.scrollHeight],
     hidden: report(hidden),
     tricks: report(tricks),
+    faint: report(faint),
     ...(withHtml ? { html: document.documentElement.outerHTML } : {}),
   };
 }

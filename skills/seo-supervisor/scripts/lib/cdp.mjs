@@ -238,6 +238,15 @@ export async function launchChrome(browserPath, { headless = true, timeoutMs = 3
           listeners.add(l);
           mine.add(l);
         },
+        // A frame of its own process (Target.setAutoAttach reports it), on the same pipe; its listeners go with the tab.
+        frame: child => ({
+          send: (method, params) => send(method, params, child),
+          on: (method, fn) => {
+            const l = m => m.sessionId === child && m.method === method && fn(m.params);
+            listeners.add(l);
+            mine.add(l);
+          },
+        }),
         // Removing the context closes its tab too.
         close: () => {
           for (const l of mine) listeners.delete(l);

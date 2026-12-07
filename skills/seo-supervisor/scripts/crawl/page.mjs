@@ -466,6 +466,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
     description: meta("description") ?? null,
     ogTitle: meta("og:title") ?? null,
     ogImage: meta("og:image") ?? null,
+    feed: headLinks.some(l => relIs(l, "alternate") && /\/(rss|atom)\+xml\b/i.test(l.type || "") && l.href),
     ogUrl: meta("og:url") ?? null,
     ogSiteName: meta("og:site_name") ?? null,
     ogDescription: meta("og:description") ?? null,
