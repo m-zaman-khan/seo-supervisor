@@ -317,6 +317,26 @@ test("findLighthouse: LIGHTHOUSE_PATH, then ~/.seo-supervisor/tools, then PATH, 
     "the project's own",
   );
   assert.equal(findLighthouse({ PATH: onPath }, tmp(), process.platform, project), join(onPath, exe), "PATH beats it");
+  // Last: the newest copy an `npx lighthouse` run left in npm's cache.
+  const cache = tmp(),
+    npx = (hash, version) => {
+      const mods = join(cache, "_npx", hash, "node_modules");
+      mkdirSync(join(mods, "lighthouse"), { recursive: true });
+      mkdirSync(join(mods, ".bin"), { recursive: true });
+      writeFileSync(join(mods, "lighthouse", "package.json"), JSON.stringify({ version }));
+      writeFileSync(join(mods, ".bin", exe), "");
+      return join(mods, ".bin", exe);
+    };
+  npx("a1", "9.6.8");
+  const newest = npx("b2", "12.8.2");
+  npx("c3", "12.2.0");
+  mkdirSync(join(cache, "_npx", "d4", "node_modules"), { recursive: true }); // another package
+  assert.equal(findLighthouse({ PATH: "", npm_config_cache: cache }, tmp(), process.platform, tmp()), newest);
+  assert.equal(
+    findLighthouse({ PATH: onPath, npm_config_cache: cache }, tmp(), process.platform, tmp()),
+    join(onPath, exe),
+    "any other copy comes first",
+  );
 });
 
 test("checkLighthouse runs up to five pages, home first, and notes the ones that fail", async () => {
@@ -458,6 +478,8 @@ test("when Lighthouse isn't installed, a note says how to add it", async () => {
     LIGHTHOUSE_PATH: "",
     HOME: home,
     USERPROFILE: home,
+    LOCALAPPDATA: home,
+    npm_config_cache: join(home, "npm-cache"), // npm test sets it to the real cache, which may hold an npx Lighthouse
     PATH: tmp(),
   });
   assert.ok(!r.lighthouse);

@@ -30,3 +30,32 @@ test("lazy-lcp: the lab load's LCP element overrules the guess from the HTML", (
   ]);
   assert.equal(findings.has("lazy-lcp"), false);
 });
+
+test("lab speed: Lighthouse's live slow-4G preset, and TBT from FCP by each long task's part over 50 ms", async () => {
+  const { SLOW_4G, LAB_READ } = await import("../skills/seo-supervisor/scripts/checks/chrome-load.mjs");
+  // Lighthouse's DevTools mobile preset: 562.5 ms, 1,474.56 Kbps down, 675 Kbps up (docs/throttling.md).
+  assert.deepEqual(SLOW_4G, {
+    offline: false,
+    latency: 562.5,
+    downloadThroughput: (1474.56 * 1024) / 8,
+    uploadThroughput: (675 * 1024) / 8,
+  });
+  globalThis.__seoLab = {
+    lcp: 2400,
+    fcp: 1000,
+    shifts: [],
+    tbt: 0,
+    // Before FCP: none of it counts. Across FCP: only its part after FCP (150 ms, so 100). After: 90 → 40; 40 → 0.
+    tasks: [
+      [100, 300],
+      [950, 200],
+      [1200, 90],
+      [1500, 40],
+    ],
+  };
+  try {
+    assert.equal((await eval(LAB_READ)).tbt, 140);
+  } finally {
+    delete globalThis.__seoLab;
+  }
+});

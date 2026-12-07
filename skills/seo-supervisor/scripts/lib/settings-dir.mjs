@@ -2,7 +2,16 @@
 // Where settings, logins, keys and add-ons live: ~/.seo-supervisor or SEO_SUPERVISOR_HOME. SEO_SUPERVISOR_CLIENT=<name>
 // puts logins and keys in clients/<name> so each client's stay apart; add-ons and the update setting stay shared.
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, normalize } from "node:path";
 
@@ -24,8 +33,8 @@ export const toolsDir = (env = process.env, home = homedir()) => join(settingsDi
 
 /**
  * A Lighthouse already on this computer: LIGHTHOUSE_PATH, then the installer's copy in the tools folder, then one on
- * PATH (npm i -g), then the project's own node_modules; null if none. Chrome's DevTools Lighthouse tab can't be run
- * from a script, so it doesn't count.
+ * PATH (npm i -g), then the project's own node_modules, then the newest one `npx lighthouse` left in npm's cache; null
+ * if none. Chrome's DevTools Lighthouse tab can't be run from a script, so it doesn't count.
  */
 export function findLighthouse(env = process.env, home = homedir(), platform = process.platform, cwd = process.cwd()) {
   const exe = platform === "win32" ? "lighthouse.cmd" : "lighthouse";
@@ -41,8 +50,38 @@ export function findLighthouse(env = process.env, home = homedir(), platform = p
     }
   })(); // a bad SEO_SUPERVISOR_HOME: no add-on, no crash
   return (
-    [env.LIGHTHOUSE_PATH, tools, ...path, join(cwd, "node_modules", ".bin", exe)].find(p => p && existsSync(p)) || null
+    [env.LIGHTHOUSE_PATH, tools, ...path, join(cwd, "node_modules", ".bin", exe)].find(p => p && existsSync(p)) ||
+    npxLighthouse(env, home, platform, exe)
   );
+}
+// npm's cache: npm_config_cache, else npm-cache in %LocalAppData% on Windows and ~/.npm elsewhere. npx keeps each
+// package it ran in _npx/<hash>/node_modules.
+function npxLighthouse(env, home, platform, exe) {
+  const cache =
+    env.npm_config_cache ||
+    (platform === "win32" ? join(env.LOCALAPPDATA || join(home, "AppData", "Local"), "npm-cache") : join(home, ".npm"));
+  const part = v =>
+    String(v)
+      .split(".")
+      .map(n => parseInt(n, 10) || 0);
+  const newer = (a, b) => {
+    const [x, y] = [part(a), part(b)];
+    for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0);
+    return 0;
+  };
+  let found = [];
+  try {
+    found = readdirSync(join(cache, "_npx")).flatMap(d => {
+      const mods = join(cache, "_npx", d, "node_modules");
+      try {
+        const { version } = JSON.parse(readFileSync(join(mods, "lighthouse", "package.json"), "utf8"));
+        return existsSync(join(mods, ".bin", exe)) ? [{ bin: join(mods, ".bin", exe), version }] : [];
+      } catch {
+        return [];
+      }
+    });
+  } catch {} // no cache, or none of it readable
+  return found.sort((a, b) => newer(b.version, a.version))[0]?.bin ?? null;
 }
 
 // A client name is one folder name: letters, digits, - and _, so it can never point outside the settings folder.

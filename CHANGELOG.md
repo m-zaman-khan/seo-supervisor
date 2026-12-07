@@ -13,6 +13,8 @@ Fixes and checks from a second team's side-by-side test of 3.0.0 on a live SaaS 
   - `mobile-menu-closed`: a desktop-only chapter rail of jump links counted as menu links a phone must show.
   - `lazy-lcp`: a lazy-loaded logo was taken for the main image. Where the lab load measured the page's LCP element, that decides: text, or another image, settles it.
   - `href-hash`: a booking widget's `data-url` (Calendly's embed) counted as script navigation. Only addresses on the site itself count now.
+- **Lab speed reads closer to Lighthouse.** The lab load applied the 150 ms and 1.6 Mbps that Lighthouse models in its simulated runs; Lighthouse's own preset for live throttling, which adds latency per request, is 562.5 ms and 1,474.56 Kbps. It now uses that, and counts TBT from first contentful paint to a 5-second quiet window as Lighthouse does, not until half a second after the load event. On the sample report, served from this computer, its LCP went from 1.6 s to 2.4 s, where Lighthouse reads 3.1 s; on the tested site Lighthouse had 3.4 s and a TBT of 1,464 ms where the lab said 1.7 s and 135 ms. Each sample page's lab load takes about 5 seconds longer.
+- **A Lighthouse that `npx lighthouse` already fetched is used.** `findLighthouse` also looks in npm's cache (`_npx`), newest version first, so a computer that has run `npx lighthouse` once needs no install. The tested site's audit said "not installed" on a computer that had one there.
 
 ## 3.0.0 (2026-12-07)
 
