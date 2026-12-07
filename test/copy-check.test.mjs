@@ -42,3 +42,17 @@ test("copy-check: rewording and cutting pass; a changed fact, a new number or a 
   assert.match(out, /what: adds 13/);
   assert.match(out, /options: 2 became 3/);
 });
+
+test("copy-check --save writes the before copy itself, so the pass needs no shell copy", async () => {
+  const { writeFileSync, readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { SCRIPTS, node, tmp } = await import("./helpers.mjs");
+  const dir = tmp(),
+    after = join(dir, "seo-audit.json"),
+    before = join(dir, "before-copy.json");
+  writeFileSync(after, JSON.stringify(audit()));
+  const args = [join(SCRIPTS, "copy-check.mjs"), "--before", before, "--after", after];
+  assert.match((await node([...args, "--save"])).stdout, /saved .*before-copy\.json/);
+  assert.deepEqual(JSON.parse(readFileSync(before, "utf8")), audit());
+  assert.match((await node(args)).stdout, /words only/);
+});

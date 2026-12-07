@@ -82,7 +82,7 @@ const SEV_MEANS = {
   low: "Polish when you have time.",
 };
 // What each area asks, in the owner's words.
-const AREA_MEANS = {
+export const AREA_MEANS = {
   "Crawling & indexing": "Can Google find and store your pages",
   "Headings & content": "Is each page's text clear, useful and its own",
   Metadata: "Do your titles and descriptions show well in results",
@@ -99,6 +99,7 @@ const AREA_MEANS = {
   "Images & media": "Can Google find and understand your images and videos",
   "E-commerce": "Do product pages give Google prices, stock and reviews",
   Services: "Does each service have a clear page of its own",
+  "Blog & guides": "Do your articles answer searches and link to each other",
   Accessibility: "Can everyone use the site, screen readers included",
   "Launch & monitoring": "Is the site ready to go live, and watched after",
   "Search intent": "Does each page answer what searchers want",

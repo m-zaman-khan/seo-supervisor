@@ -2,14 +2,15 @@
 // @ts-check
 // Checks that a wording pass over seo-audit.json changed words only. Everything but the written text must stay as it
 // was (ids, rules, severities, counts, evidence, passes, data), and the text may drop a number, an address or a code
-// span but never add or change one. Reads two local files.
-import { readFileSync } from "node:fs";
+// span but never add or change one. Reads two local files; --save writes the first one, so no shell copy is needed.
+import { copyFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { isMain } from "./lib/is-main.mjs";
 import { parseArgs } from "./lib/args.mjs";
 import { Fail, runMain } from "./lib/cli.mjs";
 
-const USAGE = `Usage: node copy-check.mjs --before seo-audit/before-copy.json --after seo-audit/seo-audit.json`;
+const USAGE = `Usage: node copy-check.mjs [--save] --before seo-audit/before-copy.json --after seo-audit/seo-audit.json
+  --save  before the pass: copy --after to --before, then rewrite --after and run it again without --save`;
 // The fields a wording pass may rewrite. Decision options are words too, but their count is a fact.
 const TEXT = new Set([
   "title",
@@ -72,8 +73,16 @@ export function copyCheck(before, after) {
 }
 
 const main = argv => {
-  const o = parseArgs(argv, { flags: ["before", "after"], positionals: 0, usage: USAGE });
+  const o = parseArgs(argv, { flags: ["before", "after"], booleans: ["save"], positionals: 0, usage: USAGE });
   if (typeof o.before !== "string" || typeof o.after !== "string") throw new Fail(USAGE);
+  if (o.save) {
+    try {
+      copyFileSync(resolve(o.after), resolve(o.before));
+    } catch (e) {
+      throw new Fail(`copy-check: can't copy ${o.after} to ${o.before} (${e.message}).`);
+    }
+    return void console.log(`copy-check: saved ${o.before}. Do the wording pass, then run this again without --save.`);
+  }
   const read = f => {
     try {
       return JSON.parse(readFileSync(resolve(f), "utf8"));

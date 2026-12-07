@@ -109,10 +109,10 @@ export const RULES = {
   "REND-09": ["Pages declare a doctype, a charset and a mobile viewport", "Rendering"],
   "REND-10": ["No obsolete HTML tags", "Rendering"],
   "META-06": ["Robots meta depends on page type, using the object form", "Metadata"],
-  "MEDIA-02": ["Images are described and named", "Media"],
-  "MEDIA-03": ["Each page signals its preferred thumbnail", "Media"],
-  "MEDIA-01": ["Content images are real `<img>` elements", "Media"],
-  "MEDIA-05": ["Videos get indexed on watch pages", "Media"],
+  "MEDIA-02": ["Images are described and named", "Images & media"],
+  "MEDIA-03": ["Each page signals its preferred thumbnail", "Images & media"],
+  "MEDIA-01": ["Content images are real `<img>` elements", "Images & media"],
+  "MEDIA-05": ["Videos get indexed on watch pages", "Images & media"],
   "PERF-08": ["Images are a sensible weight and in a modern format", "Performance"],
 };
 

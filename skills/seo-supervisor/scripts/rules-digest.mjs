@@ -7,7 +7,7 @@
 // With --rules, only those rules, in full: for fix and review mode.
 import { TOPICS, inTopic, topicOf } from "./lib/topics.mjs";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { isMain } from "./lib/is-main.mjs";
 import { parseArgs } from "./lib/args.mjs";
 import { Fail, runMain } from "./lib/cli.mjs";
@@ -83,6 +83,18 @@ const list = v =>
         .filter(Boolean)
     : [];
 
+// Rules judged with the agent's web search, which the seo-rule-judge helpers don't have: with --split they go in a file
+// of their own for the main session.
+export const LEAD = new Set(["INTENT-01", "INTENT-05", "AI-06"]);
+const ruleFiles = () =>
+  ["rules", "site-types"].flatMap(d =>
+    readdirSync(new URL(d + "/", SKILL))
+      .filter(f => f.endsWith(".md"))
+      .sort()
+      .map(f => `${d}/${f}`),
+  );
+const headed = text => (text.match(/^### [A-Z]+-\d+/gm) || []).map(h => h.slice(4));
+
 // The rules an audit hasn't judged yet, in full: one file, or groups for helper agents. A rule file's rules stay in one
 // group, and the groups are balanced by size.
 function unjudged(args) {
@@ -100,13 +112,11 @@ function unjudged(args) {
     console.log("rules-digest: every rule that applies is judged; nothing to write.");
     return 0;
   }
-  const files = ["rules", "site-types"].flatMap(d =>
-    readdirSync(new URL(d + "/", SKILL))
-      .filter(f => f.endsWith(".md"))
-      .sort()
-      .map(f => `${d}/${f}`),
-  );
-  const parts = files.map(f => ({ f, text: digestOf(f, { rules: ids }).text })).filter(p => p.text);
+  const lead = args.split === undefined ? new Set() : new Set([...ids].filter(id => LEAD.has(id)));
+  const helpers = new Set([...ids].filter(id => !lead.has(id)));
+  const parts = ruleFiles()
+    .map(f => ({ f, text: helpers.size ? digestOf(f, { rules: helpers }).text : "" }))
+    .filter(p => p.text);
   const groups = Array.from({ length: Math.min(n, parts.length) }, () => ({ parts: [], size: 0 }));
   for (const p of [...parts].sort((a, b) => b.text.length - a.text.length)) {
     const g = groups.reduce((a, b) => (b.size < a.size ? b : a));
@@ -116,7 +126,7 @@ function unjudged(args) {
   const out = resolve(typeof args.out === "string" ? args.out : join(dirname(file), "rules.md"));
   mkdirSync(dirname(out), { recursive: true });
   const written = groups.map((g, i) => {
-    const rules = g.parts.flatMap(p => (p.text.match(/^### [A-Z]+-\d+/gm) || []).map(h => h.slice(4)));
+    const rules = g.parts.flatMap(p => headed(p.text));
     const path = groups.length > 1 ? `${out.replace(/\.md$/, "")}-${i + 1}.md` : out;
     writeFileSync(
       path,
@@ -124,6 +134,18 @@ function unjudged(args) {
     );
     return `${path} (${rules.length})`;
   });
+  if (lead.size) {
+    const own = ruleFiles()
+      .map(f => ({ f, text: digestOf(f, { rules: lead }).text }))
+      .filter(p => p.text);
+    const path = `${out.replace(/\.md$/, "")}-lead.md`,
+      json = basename(path).replace(/\.md$/, ".json");
+    writeFileSync(
+      path,
+      `# Rules to judge in this session\n\nRules: ${own.flatMap(p => headed(p.text)).join(", ")}\n\nThese need the agent's web search, which the helpers don't have. Judge them yourself and write ${json} beside the group files, the same way. Each heading names its file and line.\n\n${own.map(p => `<!-- ${p.f} -->\n${p.text}`).join("\n\n")}\n`,
+    );
+    written.push(`${path} (${lead.size}, for you: they need web search)`);
+  }
   console.log(`rules-digest: ${ids.size} rule(s) not judged yet: ${written.join(", ")}.`);
   return 0;
 }

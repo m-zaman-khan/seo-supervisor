@@ -42,7 +42,7 @@ The renderer ends with a short receipt: the score and band, what fixing the bloc
 While a high finding is open, the band stops at Good, even at 90 or more: the owner reads the word first.
 
 Consequences for the JSON:
-- Give every finding a `rule` and a `category`; they drive the area scores.
+- Give every finding a `rule` and a `category`; they drive the area scores. Use one of the area names the report explains: Crawling & indexing, Headings & content, Metadata, URLs & canonicals, Structured data, Sitemaps & robots, Internal linking, Performance, Rendering, AI search, Trust & security, Accessibility, Launch & monitoring, Search intent, Images & media, Local business, E-commerce, Services, Interactive tools or Blog & guides.
 - Record passed rules with their `category`.
 - Don't list a rule as both passed and failing.
 - Rules under `notChecked` don't count either way.
@@ -359,4 +359,4 @@ Shown as a collapsed "Audience check" panel on the Site & content tab (a section
 
 Keep what the owner can't act without: a consequence at the moment they choose, a fact they can't see, what an empty result means, and units on a bare number. Cut whole clauses, not single words, and leave text that passes alone.
 
-The pass changes words only. Copy `seo-audit.json` to `seo-audit/before-copy.json` first, then run `node <skill-dir>/scripts/copy-check.mjs --before seo-audit/before-copy.json --after seo-audit/seo-audit.json`. It fails when anything but wording changed (an id, rule, severity, count, piece of evidence, pass or data field), or when the text gained a number, address or `code` span it didn't have. Deleting one is fine.
+The pass changes words only. Save a copy first with `node <skill-dir>/scripts/copy-check.mjs --save --before seo-audit/before-copy.json --after seo-audit/seo-audit.json` (no shell copy, which an agent may not be allowed to run), do the pass, then run the same command without `--save`. It fails when anything but wording changed (an id, rule, severity, count, piece of evidence, pass or data field), or when the text gained a number, address or `code` span it didn't have. Deleting one is fine.

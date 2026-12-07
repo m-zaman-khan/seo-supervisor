@@ -396,7 +396,7 @@
       "check": "no-large-preview",
       "rule": "MEDIA-03",
       "severity": "low",
-      "category": "Media",
+      "category": "Images & media",
       "title": "4 indexable page(s) don't allow large image previews",
       "what": "4 cases, for example `http://127.0.0.1:<port>/`.",
       "why": "Without `max-image-preview:large`, Google shows small thumbnails at most, and pages are less likely to appear with large images in Discover.",

@@ -17,7 +17,15 @@ const USAGE = `Usage: node merge-judged.mjs --audit seo-audit/seo-audit.json [--
 const text = v => typeof v === "string" && v.trim() !== "";
 const arr = v => (Array.isArray(v) ? v : []);
 // A rule's area from its prefix, as the crawler's rules name it; the rules no crawler check covers fill the rest.
-const AREA = { INTENT: "Search intent" };
+// The report's area names (report/overview.mjs) for the rule files the crawler's catalog doesn't name, or names by
+// one of its checks (SHOP-05's product schema).
+const AREA = {
+  INTENT: "Search intent",
+  BLOG: "Blog & guides",
+  SVC: "Services",
+  TOOL: "Interactive tools",
+  SHOP: "E-commerce",
+};
 for (const [id, [, area]] of Object.entries(RULES)) AREA[id.split("-")[0]] ??= area;
 const proof = e => e && (text(e.url) || (text(e.file) && Number.isInteger(e.line)));
 

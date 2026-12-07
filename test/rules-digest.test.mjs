@@ -115,6 +115,13 @@ test("rules-digest --audit: only the rules the audit hasn't judged, split into b
   assert.match(all, /### TRUST-04 /);
   const listed = files.flatMap(f => /^Rules: (.*)$/m.exec(readFileSync(join(dir, f), "utf8"))[1].split(", "));
   assert.equal(new Set(listed).size, listed.length, "no rule in two groups");
+  // The helpers have no web search, so the rules that need it go to the main session's own file.
+  const lead = readFileSync(join(dir, "rules-lead.md"), "utf8");
+  assert.deepEqual(/^Rules: (.*)$/m.exec(lead)[1].split(", ").sort(), ["AI-06", "INTENT-01", "INTENT-05"]);
+  assert.match(lead, /### AI-06 [\s\S]*### INTENT-01 /);
+  assert.match(lead, /write rules-lead\.json beside the group files/);
+  for (const id of ["INTENT-01", "INTENT-05", "AI-06"]) assert.ok(!listed.includes(id), `${id} isn't a helper's`);
+  assert.match(r.stdout, /rules-lead\.md \(3, for you: they need web search\)/);
   await assert.rejects(
     node([join(SCRIPTS, "rules-digest.mjs"), "--audit", join(dir, "seo-audit.json"), "--split", "9"]),
   );

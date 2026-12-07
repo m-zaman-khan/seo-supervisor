@@ -5,6 +5,9 @@
 Fixes and checks from a second team's side-by-side test of 3.0.0 on a live SaaS site.
 
 - **The guard keeps the owner's yes for Google updates and rival sitemaps.** `google-updates.mjs --yes` and `rival-sitemap.mjs --yes` run without asking once `outsideChecks.approved` lists `updates` or `competitors`, as SKILL.md says. Before, they asked on every run, so a run with nobody to answer (`claude -p`) never read Google's ranking updates.
+- **Rules that need web search stay with the main session.** `rules-digest.mjs --split` writes INTENT-01, INTENT-05 and AI-06 to `rules-lead.md`: the rule-judge helpers have no web search, so they had marked them "no web search here" while the main session could search.
+- **Judged rules get the report's area names.** `merge-judged.mjs` filed Blog, Services and Tool rules under "Other", and the crawler called its media area "Media" where the report explains "Images & media". Each now lands in an area the report explains, Blog & guides included, and report-format.md lists the names.
+- **The copy check saves its own backup.** `copy-check.mjs --save` writes `before-copy.json`, so the words-only pass no longer needs a shell copy, which a run without approvals refused, skipping the check.
 
 ## 3.0.0 (2026-12-07)
 

@@ -74,3 +74,24 @@ test("merge-judged: a rule whose cause a finding already covers is named in it a
   assert.match(r.refused.join("\n"), /LINK-07 → F-099/);
   assert.ok(!r.left.includes("LINK-04") && r.left.includes("LINK-07"));
 });
+
+test("merge-judged: every rule file's rules get an area name the report explains", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const { AREA_MEANS } = await import("../skills/seo-supervisor/scripts/report/overview.mjs");
+  const skill = new URL("../skills/seo-supervisor/", import.meta.url);
+  const ids = ["rules", "site-types"].flatMap(d =>
+    readdirSync(new URL(`${d}/`, skill))
+      .filter(f => f.endsWith(".md"))
+      .flatMap(f =>
+        [...readFileSync(new URL(`${d}/${f}`, skill), "utf8").matchAll(/^### ([A-Z]+-\d+) ·/gm)].map(m => m[1]),
+      ),
+  );
+  const r = mergeJudged({ site: { siteTypes: [] }, run: { mode: "audit" }, findings: [], passed: [], notChecked: [] }, [
+    { file: "rules-1.json", json: { rules: ids, passed: ids.map(rule => ({ rule, title: "t", detail: "d" })) } },
+  ]);
+  const areas = new Map(r.audit.passed.map(p => [p.rule.split("-")[0], p.category]));
+  for (const [prefix, area] of areas) assert.ok(Object.hasOwn(AREA_MEANS, area), `${prefix} → ${area}`);
+  assert.equal(areas.get("BLOG"), "Blog & guides");
+  assert.equal(areas.get("SHOP"), "E-commerce");
+  assert.equal(areas.get("MEDIA"), "Images & media");
+});
