@@ -23,7 +23,7 @@ action "status": progress while it runs; when done, the score, the top problems,
 action "list": recent audits of a site, or every site audited when no site is given.
 action "findings": open findings, most serious first, 25 a page. Narrow with level (blocker, high, decision, medium, low) or area; page for more.
 action "finding": one finding in full (give finding, like "C-001").
-action "changes": the fixes as changes for the owner's website builder (page, field, value now, new value, and whether the builder's own connector can make it or the owner pastes it), with the builder's steps. builder overrides the guess: WordPress, Yoast SEO, Rank Math, Shopify, Wix, Squarespace or Webflow.
+action "changes": the fixes as changes for the owner's website builder (page, field, value now, new value, and whether the builder's own connector can make it or the owner pastes it), with the builder's steps. builder overrides the guess: WordPress, Yoast SEO, Rank Math, Shopify, Wix, Squarespace or Webflow. A big site comes in pages: page for more.
 action "cost": a dry run of a paid request: DataForSEO or Semrush (what "keywords", with seeds or the keyword ideas) or Ahrefs (what "backlinks", "refdomains" or "organic"): what it would ask, what it costs, and the owner's cap. Nothing is sent.
 action "next_rules": the full audit, after the quick one: the next batch of rules to judge, with the site's pages. Judge them, save with seo_save action "judgements", repeat until every batch is saved.
 action "open_report": opens the HTML report in the browser.
@@ -78,7 +78,7 @@ export function register(server, ctx) {
           if (!args.finding) return reply('Give finding, like "C-001".', true);
           return reply(await findingText(audit, args.finding));
         case "changes":
-          return reply(await changesText(ctx.scripts, audit, args.builder, format));
+          return reply(await changesText(ctx.scripts, audit, args.builder, format, args.page));
         case "cost":
           if (!args.service) return reply("Give service: dataforseo, semrush or ahrefs.", true);
           return reply(await costText(ctx.scripts, audit, args));

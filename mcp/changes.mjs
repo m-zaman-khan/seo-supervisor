@@ -184,20 +184,38 @@ async function metaRules(scripts) {
   return rulesText;
 }
 
-/** @param {string} scripts @param {string} audit @param {string | undefined} wanted @param {"concise" | "detailed"} format */
-export async function changesText(scripts, audit, wanted, format) {
+const ROWS = 6000; // characters of changes per page, leaving room for the steps and the rules
+
+/** @param {string} scripts @param {string} audit @param {string | undefined} wanted @param {"concise" | "detailed"} format
+ * @param {number} [page] */
+export async function changesText(scripts, audit, wanted, format, page = 1) {
   const { changes, builder } = await changeSets(scripts, audit, wanted);
   if (!changes.length)
     return 'The fix kit has no changes for a website builder. Each finding\'s own fix is in seo_results action "finding".';
   const who = builder.name
     ? `${builder.name}${builder.guessed ? " (a guess from the site's code: confirm it with the owner)" : ""}`
     : "the site (no website builder recognised)";
-  const lines = [`Changes for ${who}, ${changes.length} in all:`];
-  changes.forEach((c, i) =>
-    lines.push(
+  const rows = changes.map(
+    (c, i) =>
       `${i + 1}. ${c.page} | ${c.field} | now: ${c.old ?? "(none)"} | new: ${c.new ?? "(blank: write it)"} | how: ${c.how}${c.finding ? ` | ${c.finding}` : ""}`,
-    ),
   );
+  /** @type {string[][]} */
+  const pages = [[]];
+  let used = 0;
+  for (const row of rows) {
+    if (used + row.length > ROWS && pages.at(-1).length) {
+      pages.push([]);
+      used = 0;
+    }
+    pages.at(-1).push(row);
+    used += row.length + 1;
+  }
+  const p = Math.min(Math.max(1, Math.floor(Number(page) || 1)), pages.length);
+  const lines = [`Changes for ${who}, ${changes.length} in all:`, ...pages[p - 1]];
+  if (pages.length > 1)
+    lines.push(
+      p < pages.length ? `Page ${p} of ${pages.length}. Next: page ${p + 1}.` : `Page ${p} of ${pages.length}.`,
+    );
   if (builder.steps) {
     lines.push("", `How to make them in ${builder.name}:`);
     for (const key of new Set(changes.map(c => STEP_KEY[c.field])))

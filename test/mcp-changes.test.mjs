@@ -137,3 +137,22 @@ test("a page that no longer answers 200 isn't marked fixed", { skip: SKIP, timeo
     renameSync(join(siteDir, "index.bak"), join(siteDir, "index.html"));
   }
 });
+
+test("changes on a big site comes in pages that fit a tool result", { skip: SKIP }, async () => {
+  const { mkdtempSync, cpSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const big = mkdtempSync(join(tmpdir(), "seo-mcp-big-"));
+  cpSync(folder, big, { recursive: true });
+  const head = "page,title now,characters,description now,characters,problems,new title,new description\n";
+  const rows = Array.from(
+    { length: 300 },
+    (_, i) => `https://shop.example/product-${i}/,Product ${i},9,,0,No meta description,,\n`,
+  );
+  writeFileSync(join(big, "fix-kit", "titles-and-descriptions.csv"), head + rows.join(""));
+  const one = text(await call("seo_results", { action: "changes", folder: big }));
+  assert.ok(one.length < 10000, `page 1 is ${one.length} characters`);
+  assert.match(one, /Page 1 of \d+/);
+  const two = text(await call("seo_results", { action: "changes", folder: big, page: 2 }));
+  assert.match(two, /Page 2 of/);
+  assert.notEqual(one, two);
+});
