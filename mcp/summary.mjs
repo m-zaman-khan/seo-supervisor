@@ -1,0 +1,133 @@
+// @ts-check
+// Short text about a finished audit, built from the same model the report renders, so the chat and the report agree.
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { scriptsDir } from "./paths.mjs";
+
+const LEVELS = ["blocker", "high", "decision", "medium", "low"];
+const PAGE = { concise: 25, detailed: 8 };
+const BUDGET = 7500; // characters a page of findings may take; Claude Code warns past 10,000 tokens
+
+let renderer;
+async function renderOf() {
+  renderer ??= (await import(pathToFileURL(join(scriptsDir(), "render-report.mjs")).href)).render;
+  return renderer;
+}
+
+/** The audit file a folder holds: the full audit once it exists, else the crawl. @param {string} audit */
+export function inputOf(audit) {
+  const full = join(audit, "seo-audit.json"),
+    crawl = join(audit, "seo-crawl.json");
+  if (existsSync(full)) return { file: full, crawlOnly: false };
+  if (existsSync(crawl)) return { file: crawl, crawlOnly: true };
+  return null;
+}
+
+/** @param {string} audit */
+export async function modelOf(audit) {
+  const input = inputOf(audit);
+  if (!input) throw new Error(`There's no audit in ${audit} yet. Start one with seo_audit (action "start").`);
+  const raw = JSON.parse(readFileSync(input.file, "utf8"));
+  const { model, receipt } = (await renderOf())(raw, { dir: audit });
+  const crawl = existsSync(join(audit, "seo-crawl.json"))
+    ? JSON.parse(readFileSync(join(audit, "seo-crawl.json"), "utf8"))
+    : raw;
+  return { model, receipt, raw, crawl, crawlOnly: input.crawlOnly };
+}
+
+const open = f => !["fixed", "wontfix", "won't fix"].includes(String(f.status || "open").toLowerCase());
+const line = f => `${f.id} | ${f.severity} | ${f.category || "Other"} | ${f.title}`;
+
+/** @param {string} audit @param {"concise" | "detailed"} [format] @returns {Promise<{ text: string, isError: boolean }>} */
+export async function summarize(audit, format = "concise") {
+  const { model, receipt, crawl, crawlOnly } = await modelOf(audit);
+  // A crawl that read no page still scores the site-wide checks; that score would mislead, so say why instead.
+  if (crawl.stats && !crawl.stats.htmlPages) {
+    const why =
+      (crawl.notes || []).find(n => /read no page/i.test(n)) || `The crawl read no page of ${crawl.startUrl}.`;
+    return { text: why, isError: true };
+  }
+  const findings = model.findings.filter(open);
+  const top = [...findings].sort((a, b) => LEVELS.indexOf(a.severity) - LEVELS.indexOf(b.severity));
+  const out = [
+    `Audit of ${crawl.startUrl || crawl.site || "the site"} is done (${crawl.stats?.htmlPages ?? "?"} pages).`,
+    ...receipt,
+    "",
+    "Top problems:",
+    ...top.slice(0, format === "detailed" ? 12 : 5).map((f, i) => `${i + 1}. ${line(f)}`),
+  ];
+  if (crawl.stats?.capped)
+    out.push(
+      "",
+      `The crawl stopped at ${crawl.options?.max} pages. To cover more, start again with a higher max (up to 1000).`,
+    );
+  const builder = crawl.platform?.name;
+  out.push(
+    "",
+    builder
+      ? `Website builder: ${builder} (a guess from the site's code: ask the owner to confirm).`
+      : "Website builder: none recognised.",
+    `Report: ${join(audit, "report.html")}`,
+    `Fix kit: ${join(audit, "fix-kit")}`,
+  );
+  if (crawlOnly)
+    out.push(
+      "",
+      'This was the quick audit (the crawler\'s checks). Offer the full audit: it judges the other rules in batches, through seo_results action "next_rules".',
+    );
+  return { text: out.join("\n"), isError: false };
+}
+
+/**
+ * One page of open findings, filtered. @param {string} audit
+ * @param {{ level?: string, area?: string, page?: number, format?: "concise" | "detailed" }} q
+ */
+export async function findingsPage(audit, { level, area, page = 1, format = "concise" }) {
+  const { model } = await modelOf(audit);
+  let list = model.findings.filter(open);
+  if (level) list = list.filter(f => f.severity === level);
+  if (area)
+    list = list.filter(f =>
+      String(f.category || "")
+        .toLowerCase()
+        .includes(area.toLowerCase()),
+    );
+  list.sort((a, b) => LEVELS.indexOf(a.severity) - LEVELS.indexOf(b.severity));
+  if (!list.length) return "No open findings match.";
+  const size = PAGE[format] ?? PAGE.concise,
+    pages = Math.ceil(list.length / size),
+    p = Math.min(Math.max(1, Math.floor(page)), pages);
+  const rows = [];
+  let used = 0;
+  for (const f of list.slice((p - 1) * size, p * size)) {
+    const row = format === "detailed" ? `${line(f)}\n  ${f.what || ""}\n  Fix: ${f.fix || ""}` : line(f);
+    if (used + row.length > BUDGET) break;
+    rows.push(row);
+    used += row.length + 1;
+  }
+  const foot =
+    p < pages
+      ? `Page ${p} of ${pages} (${list.length} findings). Next: page ${p + 1}, or narrow it with level or area.`
+      : `Page ${p} of ${pages} (${list.length} findings).`;
+  return [...rows, "", foot].join("\n");
+}
+
+/** @param {string} audit @param {string} id */
+export async function findingText(audit, id) {
+  const { model } = await modelOf(audit);
+  const f = model.findings.find(x => x.id === id);
+  if (!f) throw new Error(`No finding ${id} in this audit. List them with seo_results action "findings".`);
+  const urls = (Array.isArray(f.evidence) ? f.evidence : [])
+    .slice(0, 10)
+    .map(e => `- ${e.url || e.file || ""}${e.detail ? ` (${e.detail})` : ""}`);
+  return [
+    `${f.id}: ${f.title}`,
+    `Level: ${f.severity}. Rule: ${f.rule || "none"}. Status: ${f.status || "open"}.`,
+    `What: ${f.what || ""}`,
+    `Why: ${f.why || ""}`,
+    `Fix: ${f.fix || ""}`,
+    ...(urls.length ? ["Where:", ...urls] : []),
+    'For the exact change in the owner\'s website builder, call seo_results with action "changes".',
+  ].join("\n");
+}

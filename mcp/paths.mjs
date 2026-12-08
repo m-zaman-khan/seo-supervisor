@@ -32,7 +32,7 @@ export function siteFolder(site, folder, root = reportsRoot()) {
 
 const LOOPBACK = /^(localhost|127(\.\d{1,3}){3}|\[::1\])$/i;
 
-/** @param {string} input @returns {Promise<{ ok: true, url: string } | { ok: false, error: string }>} */
+/** @param {string} input @returns {Promise<{ ok: boolean, url?: string, error?: string }>} */
 export async function normalSite(input) {
   const raw = String(input ?? "").trim();
   const example = "like https://www.example.com";
