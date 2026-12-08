@@ -1,0 +1,146 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmp } from "./helpers.mjs";
+import { normalSite, siteFolder, reportsRoot } from "../mcp/paths.mjs";
+import { startJob, jobState, cancelJob, runningJob, listJobs } from "../mcp/jobs.mjs";
+
+const until = async (id, folder, ms = 10000) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    const s = jobState(id, folder);
+    if (s.state !== "running" || Date.now() > end) return s;
+    await new Promise(r => setTimeout(r, 50));
+  }
+};
+
+test("normalSite adds https to a bare host and keeps a path", async () => {
+  assert.deepEqual(await normalSite("example.com"), { ok: true, url: "https://example.com/" });
+  assert.equal((await normalSite("https://www.example.com/blog/post")).url, "https://www.example.com/blog/post");
+});
+
+test("normalSite allows this computer's own dev servers", async () => {
+  assert.equal((await normalSite("http://localhost:3000")).ok, true);
+  assert.equal((await normalSite("http://127.0.0.1:8080/")).ok, true);
+});
+
+test("normalSite refuses other schemes, private networks and junk with a reason", async () => {
+  for (const bad of [
+    "ftp://x.example",
+    "http://192.168.1.10",
+    "http://10.0.0.5/",
+    "http://printer.local/",
+    "nope",
+    "",
+  ]) {
+    const r = await normalSite(bad);
+    assert.equal(r.ok, false, bad);
+    assert.match(r.error, /\S{10}/, bad);
+  }
+});
+
+test("reportsRoot defaults to Documents/SEO Supervisor and honours SEO_SUPERVISOR_REPORTS", () => {
+  assert.equal(reportsRoot({ HOME: "/h", USERPROFILE: "/h" }), join("/h", "Documents", "SEO Supervisor"));
+  assert.equal(reportsRoot({ SEO_SUPERVISOR_REPORTS: "/r" }), "/r");
+});
+
+test("siteFolder keeps one folder per host, under a root with a space", () => {
+  const root = join(tmp(), "Zaman Khan", "SEO Supervisor");
+  const f = siteFolder("https://www.example.com/blog/", undefined, root);
+  assert.equal(f.host, "www.example.com");
+  assert.equal(f.dir, join(root, "www.example.com"));
+  assert.equal(f.audit, join(root, "www.example.com", "seo-audit"));
+  assert.equal(siteFolder("https://www.example.com/", "/proj/seo-audit", root).audit, "/proj/seo-audit");
+  // A colon can't be in a Windows folder name.
+  assert.equal(siteFolder("http://localhost:3000/", undefined, root).host, "localhost-3000");
+});
+
+test("a two-step job runs in order and ends done", async () => {
+  const folder = tmp();
+  const out = join(folder, "order.txt");
+  const { id } = startJob({
+    kind: "audit",
+    folder,
+    steps: [
+      { script: "-e", args: [`require("fs").appendFileSync(${JSON.stringify(out)}, "one;")`] },
+      { script: "-e", args: [`require("fs").appendFileSync(${JSON.stringify(out)}, "two;")`] },
+    ],
+  });
+  const s = await until(id, folder);
+  assert.equal(s.state, "done");
+  assert.equal(readFileSync(out, "utf8"), "one;two;");
+  assert.equal(listJobs(folder)[0].id, id);
+});
+
+test("a failing step ends failed with its last stderr line as the reason", async () => {
+  const folder = tmp();
+  const { id } = startJob({
+    kind: "audit",
+    folder,
+    steps: [
+      {
+        script: "-e",
+        args: ['console.error("noise"); console.error("seo-crawl: the site answered 404"); process.exit(1)'],
+      },
+      { script: "-e", args: ["0"] },
+    ],
+  });
+  const s = await until(id, folder);
+  assert.equal(s.state, "failed");
+  assert.equal(s.reason, "seo-crawl: the site answered 404");
+});
+
+test("cancelJob stops a running job, and runningJob names it while it runs", async () => {
+  const folder = tmp();
+  const { id } = startJob({ kind: "audit", folder, steps: [{ script: "-e", args: ["setTimeout(() => {}, 60000)"] }] });
+  assert.equal(runningJob(folder), id);
+  assert.equal(cancelJob(id, folder), true);
+  assert.equal((await until(id, folder)).state, "cancelled");
+  assert.equal(runningJob(folder), null);
+});
+
+test("a job left running by a process that's gone reads as stopped", () => {
+  const folder = tmp();
+  mkdirSync(join(folder, "mcp-jobs"), { recursive: true });
+  const state = {
+    id: "dead0001",
+    kind: "audit",
+    state: "running",
+    pid: 2147480000,
+    startedAt: new Date().toISOString(),
+    step: 0,
+    steps: 3,
+  };
+  writeFileSync(join(folder, "mcp-jobs", "dead0001.json"), JSON.stringify(state));
+  const s = jobState("dead0001", folder);
+  assert.equal(s.state, "stopped");
+  assert.match(s.reason, /app closed/);
+  assert.equal(runningJob(folder), null);
+});
+
+test("arguments with spaces reach the step unchanged", async () => {
+  const folder = join(tmp(), "Zaman Khan");
+  const out = join(folder, "args.json");
+  const { id } = startJob({
+    kind: "audit",
+    folder,
+    steps: [
+      {
+        script: "-e",
+        args: [
+          `require("fs").writeFileSync(process.argv[1], JSON.stringify(process.argv.slice(2)))`,
+          out,
+          "C:\\Users\\Zaman Khan\\a b",
+          "x",
+        ],
+      },
+    ],
+  });
+  assert.equal((await until(id, folder)).state, "done");
+  assert.deepEqual(JSON.parse(readFileSync(out, "utf8")), ["C:\\Users\\Zaman Khan\\a b", "x"]);
+});
+
+test("an unknown id is a clear error", () => {
+  assert.throws(() => jobState("nope1234", tmp()), /No audit with id nope1234/);
+});
