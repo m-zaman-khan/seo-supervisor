@@ -11,6 +11,12 @@
       "source": "./",
       "description": "SEO audit, safe fixes, PR review, a launch gate, setup from scratch, content briefs, plain-words rewrites, growth plans, watching what changed, and connecting your data. Crawls any site, covers AI search and local SEO, scores it 0-100 and writes a polished offline report.",
       "category": "development"
+    },
+    {
+      "name": "seo-supervisor-tools",
+      "source": "./plugins/seo-supervisor-tools",
+      "description": "SEO Supervisor's audit as tools (an MCP server), for Claude Code and Cowork: audit a site on your computer, fixes for its website builder, and Google, Ahrefs, Semrush or DataForSEO numbers.",
+      "category": "development"
     }
   ]
 }
