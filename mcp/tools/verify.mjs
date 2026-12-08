@@ -13,8 +13,7 @@ import { refreshKit } from "../changes.mjs";
 const DESCRIPTION = `Re-check one page after a fix and update the audit. Give finding (like "C-002"), page (the address), and site or folder.
 It reads that one page again. If the problem is gone there, the finding is marked fixed (or that page drops off it, when others still have it) and the report and fix kit are rebuilt. If it's still there, nothing changes.`;
 
-// Checks that compare pages (duplicates, orphans, links, sitemaps, hreflang, redirect chains): a one-page crawl
-// can't reproduce them, so it would always call them fixed.
+// Checks that compare pages: a one-page crawl can't reproduce them, so it would always call them fixed.
 const SITE_WIDE =
   /(-dup$|duplicate|orphan|broken|sitemap|hreflang|chain|loop|cannibal|linked|link-strength|depth|conflict)/;
 /** @param {string} check */

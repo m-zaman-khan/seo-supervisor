@@ -105,8 +105,7 @@ async function pageText(scripts, crawl, wanted) {
   const rec = (crawl.pages || []).find(p => p.url === n.url) || {};
   const { stripNonContent, textOf } = await import(pathToFileURL(join(scripts, "lib", "html.mjs")).href);
   const { pinnedGet, isPublic, loopback } = await import(pathToFileURL(join(scripts, "lib", "net.mjs")).href);
-  // Every hop stays on the audited host. A public site goes through the crawler's guarded request, so a DNS answer
-  // can't point it at a private network either; a dev server on this computer only has its redirects checked.
+  // Every hop stays on the audited host; a public site also gets the crawler's public-only, DNS-pinned request.
   const got = loopback(new URL(n.url).hostname)
     ? await localGet(n.url, host)
     : await pinnedGet(n.url, { allow: u => new URL(u).host === host && isPublic(u), read: capped });

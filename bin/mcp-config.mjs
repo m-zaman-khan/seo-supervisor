@@ -78,8 +78,7 @@ const blockRe = indent => new RegExp(`${indent}${START}\\n[\\s\\S]*?${indent}${E
 export function addMcp(format, file, entry, created, root) {
   if (format === "toml") {
     const text = existsSync(file) ? readFileSync(file, "utf8").replace(blockRe(""), "") : "";
-    // Any way TOML can spell the key: a table header, a dotted key, a key under [mcp_servers] or in an inline table.
-    // A second definition would make the whole file invalid, and the app would refuse to start.
+    // Every TOML spelling of the key: a second definition makes the file invalid, and the app won't start.
     const key = `["']?${MCP_NAME}["']?`;
     const theirs = new RegExp(
       `^\\s*\\[\\s*mcp_servers\\s*\\.\\s*${key}\\s*[\\].]|(^\\s*(mcp_servers\\s*\\.\\s*)?|[{,]\\s*)${key}\\s*[=.]`,
