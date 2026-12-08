@@ -11,6 +11,7 @@ import { findingsPage, findingText, summarize } from "../summary.mjs";
 import { openPath } from "../open.mjs";
 import { changesText } from "../changes.mjs";
 import { nextRules } from "../full-audit.mjs";
+import { costText } from "../outside-data.mjs";
 
 const STEP = {
   audit: ["crawling the site", "comparing with the last audit", "writing the report", "writing the fix kit"],
@@ -23,6 +24,7 @@ action "list": recent audits of a site, or every site audited when no site is gi
 action "findings": open findings, most serious first, 25 a page. Narrow with level (blocker, high, decision, medium, low) or area; page for more.
 action "finding": one finding in full (give finding, like "C-001").
 action "changes": the fixes as changes for the owner's website builder (page, field, value now, new value, and whether the builder's own connector can make it or the owner pastes it), with the builder's steps. builder overrides the guess: WordPress, Yoast SEO, Rank Math, Shopify, Wix, Squarespace or Webflow.
+action "cost": a dry run of a paid request to DataForSEO or Semrush (service, what "keywords", seeds or the keyword ideas): what it would ask, what it costs, and the owner's cap. Nothing is sent.
 action "next_rules": the full audit, after the quick one: the next batch of rules to judge, with the site's pages. Judge them, save with seo_save action "judgements", repeat until every batch is saved.
 action "open_report": opens the HTML report in the browser.
 response_format "detailed" gives more per finding.`;
@@ -46,6 +48,10 @@ export function register(server, ctx) {
         page: z.number().int().min(1).optional(),
         finding: z.string().optional(),
         builder: z.string().optional().describe("The website builder, when the guess is wrong or missing"),
+        service: z.enum(["dataforseo", "semrush"]).optional(),
+        what: z.enum(["keywords"]).optional(),
+        seeds: z.string().optional(),
+        country: z.string().optional(),
         response_format: z.enum(["concise", "detailed"]).optional(),
       }),
       annotations: { title: "Read an audit's results", readOnlyHint: true, openWorldHint: false },
@@ -73,6 +79,9 @@ export function register(server, ctx) {
           return reply(await findingText(audit, args.finding));
         case "changes":
           return reply(await changesText(ctx.scripts, audit, args.builder, format));
+        case "cost":
+          if (!args.service) return reply("Give service: dataforseo or semrush.", true);
+          return reply(await costText(ctx.scripts, audit, args));
         case "next_rules":
           return reply(await nextRules(ctx.scripts, audit));
         case "open_report": {

@@ -1,0 +1,125 @@
+// @ts-check
+// seo_outside_checks (checks that contact others) and seo_outside_data (paid calls to SEO data companies): each its own
+// tool, so the app asks the owner before it runs; annotations are hints, never the gate.
+import { join } from "node:path";
+import * as z from "zod";
+import { reply, tool } from "./tool.mjs";
+import { auditFolderOf, remember } from "../where.mjs";
+import { listJobs, runningJob, startJob } from "../jobs.mjs";
+import { fetchOutside } from "../outside-data.mjs";
+
+const CHECKS = {
+  pagespeed: {
+    flags: ["--outside"],
+    says: "Google PageSpeed Insights (real-user speed, with a PSI_API_KEY) and Chrome on this computer",
+  },
+  render: { flags: ["--outside"], says: "Chrome on this computer, loading up to 10 pages as a browser would" },
+  lighthouse: {
+    flags: ["--outside", "--lighthouse"],
+    says: "Lighthouse on 5 sample pages (install it with npx seo-supervisor --with-lighthouse)",
+  },
+  "ai-bots": {
+    flags: ["--outside", "--ai-bot-probe"],
+    says: "the site itself, asked as AI search and training crawlers",
+  },
+  "check-live": { flags: ["--check-live"], says: "the live site's certificate, its HTTPS and www redirects, and HSTS" },
+  "outbound-links": {
+    flags: ["--outbound-links"],
+    says: "up to 100 other sites the pages link to, and sameAs profiles",
+  },
+};
+
+/** The crawler's flags for the checks, each once, in order. @param {string[]} checks */
+export const flagsFor = checks => [...new Set(checks.flatMap(c => CHECKS[c]?.flags || []))];
+
+const CHECKS_DESCRIPTION = `Run the checks that contact more than the site itself. Ask the owner first: say which services each contacts.
+checks: ${Object.entries(CHECKS)
+  .map(([k, v]) => `"${k}" (${v.says})`)
+  .join("; ")}.
+It crawls the site again with those checks, in the background, and returns an id: poll seo_results action "status".`;
+
+const DATA_DESCRIPTION = `Buy SEO numbers from the owner's own DataForSEO or Semrush account (keyword volumes and difficulty). It spends the owner's money or API units: call seo_results action "cost" first, tell the owner the cost, and only call this after they say yes. It refuses anything over the cap the owner set.
+If this app has the company's own connector (Ahrefs, Semrush, DataForSEO), prefer it and pass its numbers to seo_save action "outside_data".`;
+
+/** @param {any} server @param {import("./tool.mjs").Ctx} ctx */
+export function register(server, ctx) {
+  if (ctx.readOnly) return;
+  tool(
+    server,
+    ctx,
+    "seo_outside_checks",
+    {
+      title: "Run checks that contact other services",
+      description: CHECKS_DESCRIPTION,
+      inputSchema: z.object({
+        checks: z.array(z.enum(/** @type {[string, ...string[]]} */ (Object.keys(CHECKS)))).min(1),
+        site: z.string().optional(),
+        folder: z.string().optional(),
+      }),
+      annotations: {
+        title: "Run checks that contact other services",
+        readOnlyHint: false,
+        destructiveHint: false,
+        openWorldHint: true,
+      },
+    },
+    async args => {
+      const { audit } = await auditFolderOf(args);
+      const last = listJobs(audit).find(j => j.kind === "audit" && j.data?.url);
+      if (!last) return reply('Run the audit first (seo_audit action "start").', true);
+      const busy = runningJob(audit);
+      if (busy) return reply(`Something is already running for this site (id ${busy}). Wait for it first.`, true);
+      const s = ctx.scripts,
+        crawl = join(audit, "seo-crawl.json");
+      const { url, max } = last.data;
+      const { id } = startJob({
+        kind: "audit",
+        folder: audit,
+        data: { url, max, outside: args.checks },
+        steps: [
+          {
+            script: join(s, "seo-crawl.mjs"),
+            args: ["--url", url, "--max", String(max), ...flagsFor(args.checks), "--out", crawl],
+          },
+          {
+            script: join(s, "seo-diff.mjs"),
+            args: ["--history", join(audit, "history"), crawl, "--out", join(audit, "seo-diff.json")],
+          },
+          { script: join(s, "render-report.mjs"), args: [crawl, "--out", join(audit, "report.html")] },
+          { script: join(s, "fix-kit.mjs"), args: ["--audit", crawl, "--out", join(audit, "fix-kit")] },
+        ],
+      });
+      remember(id, audit);
+      return reply(
+        `Started (id ${id}). It contacts: ${args.checks.map(c => CHECKS[c].says).join("; ")}. Poll seo_results action "status" with this id.`,
+      );
+    },
+  );
+  tool(
+    server,
+    ctx,
+    "seo_outside_data",
+    {
+      title: "Buy SEO data from the owner's own account",
+      description: DATA_DESCRIPTION,
+      inputSchema: z.object({
+        service: z.enum(["dataforseo", "semrush"]),
+        what: z.enum(["keywords"]).optional(),
+        seeds: z.string().optional().describe('Topics, comma-separated, like "bike repair, bicycle service"'),
+        country: z.string().optional(),
+        site: z.string().optional(),
+        folder: z.string().optional(),
+      }),
+      annotations: {
+        title: "Buy SEO data from the owner's own account",
+        readOnlyHint: false,
+        destructiveHint: false,
+        openWorldHint: true,
+      },
+    },
+    async args => {
+      const { audit } = await auditFolderOf(args);
+      return reply(await fetchOutside(ctx.scripts, audit, args));
+    },
+  );
+}

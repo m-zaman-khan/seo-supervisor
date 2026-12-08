@@ -7,11 +7,13 @@ import { reply, tool } from "./tool.mjs";
 import { auditFolderOf } from "../where.mjs";
 import { saveChanges } from "../changes.mjs";
 import { saveJudgements } from "../full-audit.mjs";
+import { saveOutside } from "../outside-data.mjs";
 
 const DESCRIPTION = `Save work into the audit's folder on this computer (nothing leaves it).
 
 action "changes": new titles, descriptions, schema (JSON-LD) or robots.txt you wrote for the fix kit. items: [{ page, field: "title" | "description" | "schema" | "robots", value, finding }] (finding, like "C-004", for schema).
 action "draft": finished writing: items: [{ kind: "brief" | "rewrite" | "grow-plan", slug (lowercase words joined by -, for brief and rewrite), text (Markdown) }].
+action "outside_data": numbers another connector in this app fetched (Ahrefs, Semrush, DataForSEO): items: [{ source: the connector tool's name, date: "YYYY-MM-DD", kind: "backlinks" | "refdomains" | "keywords" | "positions", page (optional), value }]. Items without a source or date are refused. They never change the score.
 action "judgements": one batch of the full audit, as seo_results action "next_rules" describes: batch, and items: [the batch's verdicts]. Verdicts outside the batch or without proof are refused.
 Give site (or folder) as for seo_results.`;
 
@@ -49,6 +51,8 @@ export function register(server, ctx) {
           `Saved ${done.length}: ${done.join("; ")}. They're in the fix kit, and seo_results action "changes" shows them.`,
         );
       }
+      if (args.action === "outside_data")
+        return reply(`Saved ${saveOutside(audit, items)} item(s) to outside-data.json.`);
       if (args.action === "draft") return reply(`Saved ${saveDrafts(audit, items).join(", ")}.`);
       if (args.action === "judgements") {
         if (!args.batch) return reply('Give batch, as seo_results action "next_rules" named it.', true);
