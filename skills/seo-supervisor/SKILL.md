@@ -410,7 +410,7 @@ Connect mode changes nothing in the project. Then offer an audit to use the new 
 
 ## Guard
 
-In the Claude Code plugin, and in the agents the installer adds it to (Codex, Cursor, GitHub Copilot, Devin, and Cline's CLI, SDK and Kanban, not its VS Code or JetBrains extension), a hook checks each action before it runs and pauses for the owner's yes when it would:
+In the Claude Code plugin, and in the agents the installer adds it to (Claude Code, Codex, Cursor, GitHub Copilot, Devin, and Cline's CLI, SDK and Kanban, not its VS Code or JetBrains extension), a hook checks each action before it runs and pauses for the owner's yes when it would:
 - run one of the scripts with `--yes` (`google-updates.mjs` and `rival-sitemap.mjs` only until `outsideChecks.approved` lists `updates` or `competitors`), `log-scan.mjs --verify-ips` without a saved-lists folder, `schema-check.mjs --allow-remote`, or a crawl with `--outside` before `seo-audit/settings.json` records the owner's yes; or a crawl with `--outbound-links`, `--hreflang-other-sites`, `--ai-bot-probe`, `--desktop`, `--render all` or `--lighthouse` before `outsideChecks.approved` lists that check, `--render-page` on another site, or `--psi-endpoint`/`--crux-endpoint`;
 - add a noindex (a robots meta tag, a metadata object or an `X-Robots-Tag`), or change or remove a canonical;
 - edit robots.txt or the code that builds it (it names `Disallow: /`, a Googlebot block, a removed Sitemap line or a change for the AI crawlers);

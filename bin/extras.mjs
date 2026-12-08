@@ -113,9 +113,12 @@ export function subagentFile(md, format, skillDir = "") {
   if (!name) return null;
   const id = unquote(name.slice(5)),
     note = `\n\n<!-- Installed by ${NAME}; npx ${NAME} --uninstall removes it. -->\n`;
-  const fm = { cursor: [name, desc, "model: inherit"], opencode: [desc, "mode: subagent"], copilot: [name, desc] }[
-    format
-  ].filter(Boolean);
+  const fm =
+    format === "claude"
+      ? [head]
+      : { cursor: [name, desc, "model: inherit"], opencode: [desc, "mode: subagent"], copilot: [name, desc] }[
+          format
+        ].filter(Boolean);
   const text = body
     .trimEnd()
     .replaceAll("${CLAUDE_PLUGIN_ROOT}/skills/seo-supervisor", skillDir)
@@ -147,8 +150,30 @@ const QUOTE = {
 // https://docs.devin.ai/cli/extensibility/hooks/overview
 const finder = (rel, format, event) =>
   `node -e "const p=require('path'),f=require('fs');let d=${format === "devin" ? "process.env.DEVIN_PROJECT_DIR||" : ""}process.cwd(),g;for(;;d=p.dirname(d)){g=p.join(d,'${rel}');if(f.existsSync(g)||p.dirname(d)==d)break}process.exitCode=require('child_process').spawnSync(process.execPath,[g,'--agent','${format}','--event','${event}'],{stdio:'inherit'}).status??1"`;
+// Claude Code gets the plugin's own guard entries (hooks/hooks.json) with their if filters, run from the installed skill
+// in shell form, since settings.json has no ${CLAUDE_PLUGIN_ROOT}. A project install names the guard from
+// $CLAUDE_PROJECT_DIR, as the session may start in a subfolder.
+// https://code.claude.com/docs/en/hooks
+function claudeEntries(guard, project) {
+  const command = `node "${project ? `$CLAUDE_PROJECT_DIR/${guard}` : guard}" --agent claude-code`;
+  const { hooks } = JSON.parse(readFileSync(new URL("../hooks/hooks.json", import.meta.url), "utf8"));
+  const out = {};
+  for (const [event, groups] of Object.entries(hooks)) {
+    const kept = groups
+      .map(g => ({
+        ...g,
+        hooks: g.hooks
+          .filter(h => /guard\.mjs$/.test(h.args?.[0] || ""))
+          .map(({ args, command: _, ...h }) => ({ ...h, command })),
+      }))
+      .filter(g => g.hooks.length);
+    if (kept.length) out[event] = kept;
+  }
+  return out;
+}
 /** The hook entries for one agent, by event. guard is absolute, or relative to the project for a project install. */
 function entries(format, guard, project) {
+  if (format === "claude") return claudeEntries(guard, project);
   const win = process.platform === "win32",
     found = project && (format === "codex" || format === "devin");
   const run = (event, shell) =>
@@ -367,13 +392,24 @@ export function removeHooks(format, file, created, root) {
   if (!r || !OURS.test(JSON.stringify(r.o))) return out;
   const o = r.o;
   strip(eventsOf(format, file, o));
-  // Devin's user config.json holds other settings too: an emptied "hooks" key goes.
-  if (format === "devin" && o.hooks && !Object.keys(o.hooks).length) delete o.hooks;
+  // Devin's user config.json and Claude Code's settings.json hold other settings too: an emptied "hooks" key goes.
+  if ((format === "devin" || format === "claude") && o.hooks && !Object.keys(o.hooks).length) delete o.hooks;
   const ours = created.includes(rel(root, file)),
     empty = JSON.stringify(o) === JSON.stringify(fresh(format));
   if (ours && empty) rmSync(file);
   else writeFileSync(file, writeJson(o, r.look));
   return [...out, [ours && empty ? "removed" : "kept", file]];
+}
+
+// Claude Code lists a switched-on plugin in settings.json's enabledPlugins as "name@marketplace": true.
+// https://code.claude.com/docs/en/settings
+function pluginOn(claudeDir) {
+  try {
+    const on = JSON.parse(readFileSync(join(claudeDir, "settings.json"), "utf8").replace(/^\uFEFF/, "")).enabledPlugins;
+    return !!on && Object.entries(on).some(([k, v]) => v === true && k.startsWith(`${NAME}@`));
+  } catch {
+    return false;
+  }
 }
 
 /** Installs one target's extras. src: { commands: [[file, md]], subagents: [md] }. guard: false skips the hook (and
@@ -384,7 +420,16 @@ export function installExtras(t, { src, guard, force, scope, root, created, show
   const ref = p => (scope === "project" ? rel(root, p) : p.split("\\").join("/")); // a committed project install names its own files
   const skillRef = ref(join(t.skills, NAME)),
     guardRef = `${skillRef}/scripts/guard.mjs`;
+  let pluginSaid = false;
   for (const x of t.extras) {
+    if (x.format === "claude" && pluginOn(dirname(x.path))) {
+      if (!pluginSaid)
+        lines.push(
+          `skipped  the guard and subagents for Claude Code: the SEO Supervisor plugin is on, and has its own`,
+        );
+      pluginSaid = true;
+      continue;
+    }
     if (x.kind === "hooks") {
       if (!guard) {
         for (const [, f] of removeHooks(x.format, x.path, created, root))

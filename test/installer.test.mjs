@@ -52,6 +52,8 @@ test("targets give each agent its own folder, share folders once, and list each 
   const claude = project.find(t => t.skills === join(cwd, ".claude", "skills"));
   assert.deepEqual(claude.extras, [
     { key: "claude-code", kind: "commands", path: join(cwd, ".claude", "commands"), format: "md" },
+    { key: "claude-code", kind: "subagents", path: join(cwd, ".claude", "agents"), format: "claude" },
+    { key: "claude-code", kind: "hooks", path: join(cwd, ".claude", "settings.json"), format: "claude" },
   ]);
   assert.equal(project.length, 2);
 

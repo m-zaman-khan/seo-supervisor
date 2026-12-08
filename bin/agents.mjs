@@ -37,6 +37,10 @@ export const AGENTS = [
     user: c => join(claudeHome(c), "skills"),
     project: ".claude/skills",
     commands: { user: c => join(claudeHome(c), "commands"), project: ".claude/commands", format: "md" },
+    // https://code.claude.com/docs/en/sub-agents
+    subagents: { user: c => join(claudeHome(c), "agents"), project: ".claude/agents", format: "claude" },
+    // https://code.claude.com/docs/en/hooks
+    hooks: { user: c => join(claudeHome(c), "settings.json"), project: ".claude/settings.json", format: "claude" },
   },
   // Codex reads a project's .codex/hooks.json only once the project is trusted.
   // https://learn.chatgpt.com/docs/hooks

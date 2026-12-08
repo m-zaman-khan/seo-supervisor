@@ -424,6 +424,29 @@ for (const scope of ["user", "project"]) {
             ),
         `${agent} guard in ${p}`,
       );
+    const claude = JSON.parse(read(".claude/settings.json"));
+    const guardAt =
+      scope === "user"
+        ? join(at, ".claude", "skills", "seo-supervisor", "scripts", "guard.mjs").split("\\").join("/")
+        : "$CLAUDE_PROJECT_DIR/.claude/skills/seo-supervisor/scripts/guard.mjs";
+    assert.deepEqual(
+      [
+        ...new Set(
+          Object.values(claude.hooks)
+            .flat()
+            .flatMap(g => g.hooks.map(h => h.command)),
+        ),
+      ],
+      [`node "${guardAt}" --agent claude-code`],
+      "Claude Code's guard in settings.json, from the installed skill",
+    );
+    assert.ok(
+      claude.hooks.PreToolUse.some(
+        g => g.matcher === "Edit|Write|MultiEdit" && g.hooks.some(h => h.if === "Edit(**/robots.txt)"),
+      ),
+      "with the plugin's if filters",
+    );
+    assert.ok(!JSON.stringify(claude).includes("schema-check"), "the guard's entries only");
     if (scope === "project")
       assert.match(
         read(".cursor/hooks.json"),
@@ -448,6 +471,11 @@ for (const scope of ["user", "project"]) {
     if (existsSync(join(ROOT, "agents")))
       for (const f of readdirSync(join(ROOT, "agents")).filter(f => f.endsWith(".md"))) {
         assert.ok(existsSync(join(at, ".cursor", "agents", f)), `Cursor subagent ${f}`);
+        assert.match(
+          read(`.claude/agents/${f}`),
+          /^---\nname: [\s\S]*\ntools: /,
+          `Claude Code subagent ${f}, its own frontmatter`,
+        );
         assert.ok(
           existsSync(
             join(at, scope === "user" ? ".copilot/agents" : ".github/agents", f.replace(/\.md$/, ".agent.md")),
@@ -545,6 +573,18 @@ test("the owner's own hooks are kept: ours are added beside them and taken out a
     [],
     "and nothing else is left",
   );
+});
+
+test("with the Claude Code plugin switched on, npx leaves Claude Code's guard and subagents to it", async () => {
+  const home = tmp(),
+    cwd = tmp();
+  mkdirSync(join(home, ".claude"), { recursive: true });
+  const settings = { enabledPlugins: { "seo-supervisor@seo-supervisor": true }, theme: "dark" };
+  writeFileSync(join(home, ".claude", "settings.json"), JSON.stringify(settings));
+  const { stdout } = await node([BIN, "--agent", "claude-code", "--yes"], { env: env(home), cwd });
+  assert.match(stdout, /skipped {2}the guard and subagents for Claude Code: the SEO Supervisor plugin is on/);
+  assert.deepEqual(JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8")), settings);
+  assert.ok(!existsSync(join(home, ".claude", "agents")));
 });
 
 test("a hook file that isn't valid JSON is left alone and reported", async () => {

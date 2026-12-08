@@ -89,8 +89,9 @@ With no options it asks where to install and for which agents.
   --uninstall       Remove what this installer added, in the chosen scope (user by default): the skill, commands,
                     subagents and guard hooks, and the folders it made for them. Your own hooks and files stay.
   --no-guard        Don't add the guard hook (it stops, or asks you first, before risky steps such as submitting
-                    sitemaps, editing robots.txt or redirects, or a key pasted in chat). On by default for Codex,
-                    Cursor, GitHub Copilot, Devin and Cline; added to their hook files next to any hooks you have.
+                    sitemaps, editing robots.txt or redirects, or a key pasted in chat). On by default for Claude
+                    Code, Codex, Cursor, GitHub Copilot, Devin and Cline; added to their hook files (Claude Code's
+                    settings.json) next to any hooks you have, and left to the Claude Code plugin when it's on.
                     Cline runs it in its CLI, SDK and Kanban only, not yet in the VS Code or JetBrains extension.
   --force           Replace a skill folder, command or subagent file that isn't SEO Supervisor's
                     (copied to ~/.seo-supervisor/backups first, as is a skill folder you changed)

@@ -125,7 +125,7 @@ One HTML file that works offline, written for an owner who isn't an SEO, with a 
 
 Before an AI agent does something risky for SEO, SEO Supervisor stops it and asks you: a script that contacts an outside service or writes to your accounts, a noindex, a robots.txt or AI crawler rule, a redirect change, a removed page or a changed canonical. Each question says what would happen, for example "Every page would drop out of Google." An API key pasted in chat is stopped before the AI sees it (except in Cline, which has no hook for that). A bare 32-character hex key, like Bing's or Matomo's, is caught when a word like "key" or "bing" sits just before it. Still, type keys only at `connect-keys.mjs set <service>`'s hidden prompt.
 
-It comes with the Claude Code plugin, and the npx installer adds it to Codex, Cursor, GitHub Copilot, Devin and Cline (its CLI, SDK and Kanban; not yet its VS Code or JetBrains extension). Where the agent can show a yes/no box (Claude Code, Cursor's shell commands, Copilot CLI, Cline), you're asked there. Elsewhere the step is stopped with the reason, and the AI asks you in chat; if you say yes, do the step yourself, or set `"guard": "off"` in `seo-audit/settings.json` for that one step. Codex runs a new hook only after you trust it in `/hooks`.
+It comes with the Claude Code plugin, and the npx installer adds it to Claude Code, Codex, Cursor, GitHub Copilot, Devin and Cline (its CLI, SDK and Kanban; not yet its VS Code or JetBrains extension). Where the agent can show a yes/no box (Claude Code, Cursor's shell commands, Copilot CLI, Cline), you're asked there. Elsewhere the step is stopped with the reason, and the AI asks you in chat; if you say yes, do the step yourself, or set `"guard": "off"` in `seo-audit/settings.json` for that one step. Codex runs a new hook only after you trust it in `/hooks`.
 
 It's on by default (ask). Switch it to block (the AI must ask you in chat) or off: in Claude Code with `/plugin configure seo-supervisor@seo-supervisor`, elsewhere with `SEO_SUPERVISOR_GUARD=block` or `"guard": "block"` in `seo-audit/settings.json`.
 
@@ -219,14 +219,14 @@ Claude Code puts the plugin name in front of plugin commands, so they appear as 
 The skill goes into each agent's own skills folder, and agents that share a folder get one copy. Each agent also gets what it supports:
 
 - **The `/seo-audit`, `/seo-fix`, `/seo-review`, `/seo-launch`, `/seo-setup`, `/seo-brief`, `/seo-rewrite`, `/seo-grow`, `/seo-watch` and `/seo-connect` commands:** Claude Code, OpenCode, Roo Code, Augment and Gemini CLI. Most other agents show the skill itself as `/seo-supervisor`.
-- **Subagents** (`seo-auditor`, `seo-reviewer`): Cursor, OpenCode and GitHub Copilot (and the Claude Code plugin).
-- **The guard hook**: Codex, Cursor, GitHub Copilot, Devin and Cline (and the Claude Code plugin). It's added next to any hooks you already have. Codex runs it once you trust it in `/hooks`. Cline runs it in its CLI, SDK and Kanban only: its VS Code and JetBrains extensions don't run plugins yet. `--no-guard` leaves it out.
+- **Subagents** (`seo-auditor`, `seo-reviewer`, `seo-rule-judge`): Claude Code, Cursor, OpenCode and GitHub Copilot.
+- **The guard hook**: Claude Code (in its `settings.json`), Codex, Cursor, GitHub Copilot, Devin and Cline. It's added next to any hooks you already have. With the Claude Code plugin switched on, npx leaves Claude Code's guard and subagents to the plugin, so nothing asks twice. Codex runs it once you trust it in `/hooks`. Cline runs it in its CLI, SDK and Kanban only: its VS Code and JetBrains extensions don't run plugins yet. `--no-guard` leaves it out.
+
+In Claude Code the guard also gives **a review reminder:** at the end of a session that changed SEO files, a one-time note suggests `/seo-review`. The subagents run an audit, a review or a group of rules in their own context and keep the crawl out of your chat.
 
 The Claude Code plugin also adds:
 
 - **A structured data check after each edit** of an HTML or JSON-LD file. Its errors go straight back to the AI.
-- **A review reminder:** at the end of a session that changed SEO files, a one-time note suggests `/seo-review`.
-- **Two subagents,** `seo-auditor` and `seo-reviewer`, that run an audit or a review in their own context and keep the crawl out of your chat (`@agent-seo-supervisor:seo-auditor`).
 - **Two settings,** asked once when you enable the plugin: your site address (the default for audits) and the guard mode.
 
 The installer only ever replaces or removes its own files, and `--uninstall` also removes the folders it made, once they're empty.
