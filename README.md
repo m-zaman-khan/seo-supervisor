@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo/icon-256.png" width="112" height="112" alt=""></p>
+<p align="center"><img src="assets/logo/icon-256.png" width="96" height="96" alt=""></p>
 
 <h1 align="center">SEO Supervisor</h1>
 
@@ -10,63 +10,198 @@
   <a href="https://github.com/m-zaman-khan/seo-supervisor/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/m-zaman-khan/seo-supervisor/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://www.npmjs.com/package/seo-supervisor"><img alt="npm" src="https://img.shields.io/npm/v/seo-supervisor?color=2459c9"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-238a52"></a>
-  <img alt="Node 22+" src="https://img.shields.io/badge/node-22%2B-3a4757">
-  <img alt="Zero dependencies" src="https://img.shields.io/badge/dependencies-0-3a4757">
+  <img alt="Node 22+" src="https://img.shields.io/badge/node-22%2B-3e4551">
+  <img alt="Zero dependencies" src="https://img.shields.io/badge/dependencies-0-3e4551">
 </p>
 
 <p align="center">
-  <a href="https://m-zaman-khan.github.io/seo-supervisor/"><b>See a live sample report →</b></a>
+  <a href="https://seo-supervisor.zamankhan.dev/"><b>Website</b></a>
+  &nbsp;&nbsp;&nbsp;
+  <a href="https://seo-supervisor.zamankhan.dev/report"><b>Sample report</b></a>
+  &nbsp;&nbsp;&nbsp;
+  <a href="#install"><b>Install</b></a>
+  &nbsp;&nbsp;&nbsp;
+  <a href="CHANGELOG.md"><b>Changelog</b></a>
 </p>
 
 <p align="center">
-  <img src="docs/images/report-overview-light.png" alt="SEO Supervisor report: a 49/100 score on a gauge, two problems holding the site back, and in plain words what is wrong, why it matters and what to do next" width="900">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/hero-dark.svg">
+    <img src="docs/images/readme/hero-light.svg" width="900" alt="The sample site's score on SEO Supervisor's gauge: 49 out of 100, Poor, with 2 blockers. The agent fixes the home page's noindex and the score rises to 59, still capped by the one blocker left. Once the 80 near-identical town pages are dealt with, it reaches the goal: 86, Good.">
+  </picture>
 </p>
 
-SEO Supervisor is a skill for Claude Code and other coding agents. It crawls your site the way Google does and checks it against 171 current SEO rules. Then it gives you one clear report: a 0–100 score, every problem with its evidence, and what to do first.
+SEO Supervisor is a free, open-source skill for Claude Code, Cursor, Codex and 18 more coding agents. It crawls your site the way Google does, checks it against **179 rules** taken from Google's and Bing's own documentation, and gives you one report: a 0–100 score, every problem with its evidence, and what to fix first. Then it fixes what's safe to fix in code, re-checks each fix, and asks before anything risky.
 
-Then it fixes what can safely be fixed in code, re-checks each fix, and tells you plainly what only you can fix.
+## Quick start
 
 ```bash
-npx seo-supervisor        # then, in Claude Code: /seo-audit
+npx seo-supervisor        # then, in your agent: /seo-audit
 ```
 
-## Contents
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/terminal-dark.svg">
+    <img src="docs/images/readme/terminal-light.svg" width="900" alt="A terminal: npx seo-supervisor asks where to install and which agents (Claude Code and Cursor found and ticked, Codex ticked by hand), then installs for each. In Claude Code, /seo-audit reports 49 out of 100 with 2 blockers, and /seo-fix F-002 brings it to 59 with one blocker left.">
+  </picture>
+</p>
 
-- [What's new in 3.0](#whats-new-in-30)
-- [Install](#install)
-- [Commands](#commands)
-- [Starting from zero](#starting-from-zero)
-- [Auditing a site from its address](#auditing-a-site-from-its-address)
-- [The report](#the-report)
-- [Optional: outside checks and Search Console](#optional-outside-checks-and-search-console)
-- [What it checks](#what-it-checks)
-- [Safe by default](#safe-by-default)
-- [Tested](#tested)
-- [Updating](#updating)
-- [FAQ](#faq)
+New site with no SEO yet? Run `/seo-setup` instead: it plans first, then builds. See [Starting from zero](#starting-from-zero).
 
-## What's new in 3.0
+## What it does
 
-**One change to act on:** Google sign-in now uses your own Google client, since Google's policy doesn't allow a tool to publish its client credentials. Make the sign-in file once with `node google.mjs guide` (about 10 minutes), then connect with `node google.mjs connect --client-file <file>`. A sign-in made with 2.0 stops working until you connect again this way.
+- **Audit.** `/seo-audit` crawls a production build, reads the code and the content data, and writes one report that an owner can read.
+- **Fix.** `/seo-fix` fixes problems at the root (the shared metadata helper, the sitemap, the layout), re-checks each fix, and asks first before CMS edits, removed pages, robots or redirects.
+- **Guard.** While your agent works, the guard stops a noindex, a robots.txt change, a redirect change or a removed page, and asks you first.
+- **Review, launch, grow.** `/seo-review` catches what a pull request breaks, `/seo-launch` is a pass/fail gate before you switch indexing on, and `/seo-watch` and `/seo-grow` tell you whether a change helped and what to do next.
 
-- **A report owners can read.** The score on a gauge, what's wrong in three plain sentences, one to-do list worst first that says who does each item, and where the points go. Topic tabs open with charts. Light by default, with a dark switch and Save as PDF. See [The report](#the-report).
-- **Audit any site from its address.** Give `/seo-audit` a live site you don't own: a polite crawl, a fix kit instead of code edits, and spreadsheets of the findings and pages. See [Auditing a site from its address](#auditing-a-site-from-its-address).
-- **Every rule judged.** Rules the crawler can't test are judged by helper agents, each verdict with its proof, so the report names what passed, what failed and what couldn't be checked.
-- **Site moves checked end to end:** redirect maps, old URLs sent to the home page, the old site's URL list, staging left live after launch, search traffic still going to dead pages, and a suggested target for each old URL.
-- **robots.txt read as Google and Bing read it:** Googlebot's own group, sitemap URLs it blocks, blocked pages still in Google, Bing's crawl delay, and the CDN's robots.txt.
-- **Your Search Console, Analytics and Bing data put to work:** when a drop started and why a page dropped, searches slipping off page one before the clicks go, pages clicked more than usual at their position, canonicals Google ignores, Google beside Bing, and search clicks with no Analytics visits.
-- **AI search:** clicks from Google's AI answers by week (from Search Console's AI export), AI answers that name you without a link, and the AI answer check showing what each engine searched and read, now with Gemini.
-- **Every broken address in one table,** with its search clicks, its links from other sites and the page to send it to, plus a checklist for links from other sites.
+## Commands
+
+| Command | What it does | Edits anything? |
+| --- | --- | --- |
+| `/seo-audit [url]` | Crawls your site, reads the code and the content data, and writes the report. Give a page's URL to check just that page | Never |
+| `/seo-fix [F-001 F-004]` | Fixes the named findings, or all open ones, at the root, and re-checks each fix | Only what you approved |
+| `/seo-review [PR or branch]` | Finds what a change breaks: a lost canonical, an accidental noindex, a dropped H1, made-up ratings | Never |
+| `/seo-launch [url]` | A pass/fail gate before you switch indexing on, plus the launch-day checklist and the checks for a site move | Never |
+| `/seo-setup [url]` | For a site with **no SEO yet**: proposes a full SEO plan, then builds it once you approve | Only after you approve the plan |
+| `/seo-brief [topic or URL]` | Writes a content brief: intent, outline, questions to answer, the facts it needs from you, internal links | Writes only the brief |
+| `/seo-rewrite [page or file]` | Rewrites a page in plain words, keeping facts, links and target phrases | Only what you say yes to |
+| `/seo-grow [goal or page]` | An ordered to-do list for more visitors, from your own data, and when to check the results | Writes only the plan |
+| `/seo-watch [date or pages]` | What changed since the last audit, whether a change helped, and Google updates in the period | Writes only its notes |
+| `/seo-connect [service]` | Connects Search Console, Bing, Clarity and the rest. Keys are typed at a hidden prompt, never in chat | Never |
+
+Fix, rewrite and setup run only when you type them. In any agent you can also ask in plain words: "audit the SEO of this site", "did my change help?", "is my setup OK?".
+
+## The report
+
+One HTML file that works offline, written for an owner who isn't an SEO, with a dark switch, Save as PDF, and a Markdown twin that holds every detail. [Open the sample report](https://seo-supervisor.zamankhan.dev/report).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/tour-dark.svg">
+    <img src="docs/images/readme/tour-light.svg" width="900" alt="The sample report, tab by tab, each scrolling down its page: the overview with the score and the to-do list, a finding opened with its evidence, Search & AI, Links, and Speed.">
+  </picture>
+</p>
+
+- **The score and what it unlocks.** "Fix those 2 and your score jumps to 86": a blocker caps the score, and the report shows what fixing it gains.
+- **One to-do list, worst first.** Each item says who does it (the agent, you or your host) and the points it gains; the agent's items carry their `/seo-fix` line.
+- **Every finding has evidence:** what's wrong, why it matters, how to fix it, and the URLs, files and line numbers.
+- **Your own data when you connect it:** Search Console clicks on the findings they concern, searches slipping off page one before the clicks go, and clicks from Google's AI answers week by week.
+
+<details>
+<summary><b>More screenshots</b></summary>
+<br>
+
+<p align="center">
+  <img src="docs/images/report-search-signals.png" alt="Search &amp; AI: searches slipping off page one, a page clicked more often than usual at its position, and AI-answer clicks by week" width="49%">
+  <img src="docs/images/report-links.png" alt="The Links tab: every broken address in one table with its clicks, links from other sites and where to send it, and the checklist for links from other sites" width="49%">
+</p>
+
+<p align="center">
+  <img src="docs/images/report-local.png" alt="The Site & content tab: score tiles, then the local rank grid showing where the business appears in Google Maps around its address" width="49%">
+  <img src="docs/images/report-diff.png" alt="The Since last audit tab: 11 regressions, 5 improvements and 5 pages added since the last crawl, with Google's ranking updates in the period" width="49%">
+</p>
+
+</details>
+
+## Safe by default
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/guard-dark.svg">
+    <img src="docs/images/readme/guard-light.svg" width="900" alt="The guard at work: asked to keep a preview build out of Google, the agent edits app/layout.tsx to set index to false. The guard stops it: This adds a noindex rule to layout.tsx. Every page that uses it would drop out of Google's results. Allow this edit? No. The added line is struck out and the file stays unchanged.">
+  </picture>
+</p>
+
+- **An audit never edits anything.** It reads your code, crawls a local build and writes only the report.
+- **Fixes never touch your content without your go-ahead:** no CMS edits, hidden or removed pages, or robots changes on your live site until you say yes. CMS changes are then saved as drafts, with the before and after shown first.
+- **The guard asks before risky steps** and stops an API key pasted in chat before the AI sees it.
+- **Nothing is "fixed" until a re-check passes,** and it never invents reviews, ratings, prices, statistics or local proof.
+- **Nothing leaves your machine without your yes.** There's no account and no telemetry; the one automatic request is a weekly check for a new version. Text on your pages is treated as data, never as instructions. The [privacy policy](https://seo-supervisor.zamankhan.dev/privacy) has the details.
+
+<details>
+<summary><b>How the guard works</b></summary>
+<br>
+
+Before an AI agent does something risky for SEO, SEO Supervisor stops it and asks you: a script that contacts an outside service or writes to your accounts, a noindex, a robots.txt or AI crawler rule, a redirect change, a removed page or a changed canonical. Each question says what would happen, for example "Every page would drop out of Google." An API key pasted in chat is stopped before the AI sees it (except in Cline, which has no hook for that). A bare 32-character hex key, like Bing's or Matomo's, is caught when a word like "key" or "bing" sits just before it. Still, type keys only at `connect-keys.mjs set <service>`'s hidden prompt.
+
+It comes with the Claude Code plugin, and the npx installer adds it to Codex, Cursor, GitHub Copilot, Devin and Cline (its CLI, SDK and Kanban; not yet its VS Code or JetBrains extension). Where the agent can show a yes/no box (Claude Code, Cursor's shell commands, Copilot CLI, Cline), you're asked there. Elsewhere the step is stopped with the reason, and the AI asks you in chat; if you say yes, do the step yourself, or set `"guard": "off"` in `seo-audit/settings.json` for that one step. Codex runs a new hook only after you trust it in `/hooks`.
+
+It's on by default (ask). Switch it to block (the AI must ask you in chat) or off: in Claude Code with `/plugin configure seo-supervisor@seo-supervisor`, elsewhere with `SEO_SUPERVISOR_GUARD=block` or `"guard": "block"` in `seo-audit/settings.json`.
+
+As a Claude Code plugin, each command pre-approves the scripts it runs, for that turn only, named one by one, and the ones that send or write outside (GitHub issues, IndexNow, AI answers, the geo-grid, sitemap submits) still ask.
+
+</details>
+
+## What it checks
+
+**124 core rules**, up to date as of November 2026:
+
+| Area | Rules | Examples |
+| --- | ---: | --- |
+| Crawling & indexing | 12 | robots.txt, noindex, soft 404s, redirect chains, error pages shown to visitors, AI crawlers |
+| URLs & canonicals | 9 | one URL per page, trailing slashes, canonicals on the right host, old URLs with 301s |
+| Rendering | 11 | content in the server HTML, links crawlers can follow, the mobile viewport, pages that block zoom |
+| Metadata | 10 | titles that match the page, descriptions, Open Graph, robots meta, the favicon in results |
+| Headings & content | 13 | one H1, heading order, thin or templated pages, placeholder text, plain language |
+| Structured data | 8 | valid JSON-LD that matches the page, and which rich results still exist |
+| Sitemaps & robots | 8 | sitemap host and status, lastmod, staging pages in the sitemap, llms.txt and why Google ignores it |
+| Internal linking | 10 | orphans, click depth, hubs, anchor text, earning links from other sites |
+| Performance | 10 | Core Web Vitals and what slows LCP, image weight and format, instant Back and Forward |
+| Trust & security | 7 | security headers, security.txt, keys leaked in source maps, who's behind the site, the certificate |
+| AI search | 6 | being cited in ChatGPT, Perplexity and Google's AI answers, and what doesn't work |
+| Images & media | 7 | alt text, file names, video and image discovery, image credits and AI labels |
+| Launch & monitoring | 8 | the indexing switch, Search Console, post-deploy checks |
+| Search intent | 5 | the right kind of page for each phrase, one page per query, pages almost on page one |
+
+**Plus 55 rules for your type of site** (interactive tools, local businesses, blogs and content sites, service businesses, e-commerce), and framework guides for **Next.js**, **Rails** and **React/Vite SPAs**.
+
+## Starting from zero
+
+New site, or an old app that never had any SEO? `/seo-setup` works out what kind of site it is, proposes every page's title, description, schema and target phrase on a Plan tab, and builds it once you approve. Risky changes each need their own yes, and it proves the result with an audit: the score before and after.
+
+<p align="center">
+  <img src="docs/images/report-plan.png" alt="The Plan tab: 57% of the agent's work done, what needs the owner's yes, and every planned page with its target phrase and status" width="900">
+</p>
+
+<details>
+<summary><b>How setup works, step by step</b></summary>
+<br>
+
+1. **It works out what your site is** from your own pages and routes. A landing page, a SaaS app, a blog, a shop, a portfolio and a local business each get a different plan, and none of them get pages they don't need.
+2. **It proposes the plan on a Plan tab.** That covers every page's title, description, H1, schema, target search phrase and links. Big sets like posts or products get one template instead of thousands of rows. New pages are proposed only where your site shows a gap, such as a missing `/docs` parent or a privacy page your forms need.
+3. **You approve it.** Risky changes are listed separately under **Needs your yes**, and each one needs its own yes: a domain change, robots, AI crawlers, anything in your CMS.
+4. **It builds the foundation and fixes the rest.** First the metadata helper, sitemap, robots, schema, headings, breadcrumbs and internal links. Then the other code problems the audit found, such as forms, rendering and speed, which are listed in the plan too. It drafts any copy you still need to approve, with visible placeholders instead of invented facts.
+5. **It proves it with an audit:** the score before and after, and what's still waiting for you.
+
+Run `/seo-setup` again at any point and it continues where it stopped.
+
+</details>
+
+## Auditing a site from its address
+
+No code in the folder, or someone else's site? Give `/seo-audit` the address and it audits the live pages alone, or just one topic, such as `/seo-audit schema`.
+
+- **The report says "Live site only"** and lists the rules that need the code, so a missing check never reads as a pass.
+- **A polite crawl.** `--polite` obeys the site's robots.txt, stops at 200 pages, asks 2 at a time and backs off when the site asks.
+- **A fix kit instead of code edits:** the titles, descriptions and redirects to change, and every finding and page as a spreadsheet, with paste steps for WordPress, Shopify, Wix, Squarespace and Webflow.
 - **You beside a rival** (`compare.mjs`), and a one-page summary for a potential client (`prospect.mjs`).
-- **New checks,** among them error pages shown to visitors, zoom blocked on phones, secret keys in source maps, hidden instructions for AI tools, sample contact details left on the page, ratings out of range, and product schema only JavaScript adds.
-- **Server logs:** crawl waste, every Google crawler named, stale bot IP lists and more AI referrers.
-- **Safer by default:** saved keys stay out of the chat, keys never follow a redirect, and Chrome stays on your machine.
 
-Everything in 3.0, and the releases before it: [CHANGELOG.md](CHANGELOG.md).
+<p align="center">
+  <img src="docs/images/report-prospect.png" alt="The one-page summary: the site's name, the score on its gauge, the verdict and the first fixes, prepared by the sender" width="900">
+</p>
 
 ## Install
 
-Pick **one** of these per machine.
+Pick **one** of these per machine. Both need Node 22 or newer.
+
+**One command with npx** (any agent)
+
+```bash
+npx seo-supervisor
+```
+
+It asks where to install (you, in every project, or this project only, to commit for your team) and which of 21 coding agents to install for, among them Claude Code, Codex, Cursor, Devin (formerly Windsurf), Gemini CLI, Antigravity, GitHub Copilot, OpenCode, Grok, Cline and Kiro. The agents on your machine are found and ticked for you.
 
 **Claude Code plugin**
 
@@ -77,34 +212,30 @@ Pick **one** of these per machine.
 
 Claude Code puts the plugin name in front of plugin commands, so they appear as `/seo-supervisor:seo-audit` and so on.
 
-**One command with npx** (any agent)
-
-```bash
-npx seo-supervisor
-```
-
-It asks two things:
-
-1. **Install for:** you, in every project, or this project only (to commit for your team).
-2. **Which agents:** a checklist of 21 coding agents, including Claude Code, Codex, Cursor, Devin (formerly Windsurf), Gemini CLI, Antigravity, GitHub Copilot, OpenCode, Grok, Cline and Kiro. The agents installed on your machine are found and ticked for you.
-
-```text
-? Which agents? (space to select, a for all, enter to confirm)
-❯ ◉ Claude Code          found · ~/.claude/skills
-  ◉ Codex                found · ~/.agents/skills
-  ◉ Cursor               found · ~/.cursor/skills
-  ◯ Devin (formerly Windsurf)  ~/.config/devin/skills
-  …
-```
+<details>
+<summary><b>What each agent gets</b></summary>
+<br>
 
 The skill goes into each agent's own skills folder, and agents that share a folder get one copy. Each agent also gets what it supports:
-- **The `/seo-audit`, `/seo-fix`, `/seo-review`, `/seo-launch`, `/seo-setup`, `/seo-brief`, `/seo-rewrite`, `/seo-grow`, `/seo-watch` and `/seo-connect` commands:** Claude Code, OpenCode, Roo Code, Augment and Gemini CLI. Most other agents show the skill itself as `/seo-supervisor`. In any agent you can also just ask in plain words: "audit the SEO of this site", "did my change help?", "is my setup OK?".
+
+- **The `/seo-audit`, `/seo-fix`, `/seo-review`, `/seo-launch`, `/seo-setup`, `/seo-brief`, `/seo-rewrite`, `/seo-grow`, `/seo-watch` and `/seo-connect` commands:** Claude Code, OpenCode, Roo Code, Augment and Gemini CLI. Most other agents show the skill itself as `/seo-supervisor`.
 - **Subagents** (`seo-auditor`, `seo-reviewer`): Cursor, OpenCode and GitHub Copilot (and the Claude Code plugin).
-- **The guard hook** ([below](#the-guard)): Codex, Cursor, GitHub Copilot, Devin and Cline (and the Claude Code plugin). It's added next to any hooks you already have. Codex runs it once you trust it in `/hooks`. Cline runs it in its CLI, SDK and Kanban only: its VS Code and JetBrains extensions don't run plugins yet. `--no-guard` leaves it out.
+- **The guard hook**: Codex, Cursor, GitHub Copilot, Devin and Cline (and the Claude Code plugin). It's added next to any hooks you already have. Codex runs it once you trust it in `/hooks`. Cline runs it in its CLI, SDK and Kanban only: its VS Code and JetBrains extensions don't run plugins yet. `--no-guard` leaves it out.
+
+The Claude Code plugin also adds:
+
+- **A structured data check after each edit** of an HTML or JSON-LD file. Its errors go straight back to the AI.
+- **A review reminder:** at the end of a session that changed SEO files, a one-time note suggests `/seo-review`.
+- **Two subagents,** `seo-auditor` and `seo-reviewer`, that run an audit or a review in their own context and keep the crawl out of your chat (`@agent-seo-supervisor:seo-auditor`).
+- **Two settings,** asked once when you enable the plugin: your site address (the default for audits) and the guard mode.
 
 The installer only ever replaces or removes its own files, and `--uninstall` also removes the folders it made, once they're empty.
 
-For scripts and CI, use flags to skip the questions:
+</details>
+
+<details>
+<summary><b>Flags for scripts and CI</b></summary>
+<br>
 
 ```bash
 npx seo-supervisor --agent claude-code,cursor --scope project   # those agents, in this project
@@ -115,118 +246,21 @@ npx seo-supervisor --uninstall                                  # remove it agai
 
 `npx seo-supervisor --help` lists every agent key. Using an agent that isn't on the list? `npx skills add m-zaman-khan/seo-supervisor` covers 40+ more.
 
-Needs Node 22 or newer. There's nothing else to install: zero dependencies, plus two optional add-ons, both kept in `~/.seo-supervisor/tools`, never in your project:
-- **Lighthouse** (about 170 MB) gives real Performance, SEO, Accessibility and Best practices scores. The installer offers it; add it later with `npx seo-supervisor --with-lighthouse`.
-- **sharp** (about 20 MB) converts heavy images to WebP or AVIF. The installer doesn't ask about it; fix mode offers it when it finds heavy images, or add it with `npx seo-supervisor --with-image-tools`.
+</details>
 
-Every key or account is optional too: see [Optional: outside checks and Search Console](#optional-outside-checks-and-search-console).
-
-## Commands
-
-| Command | What it does | Edits anything? |
-| --- | --- | --- |
-| `/seo-audit [url]` | Crawls a production build of your site, inspects the code and the content data, and writes the report to `seo-audit/`. Give a page's URL to check just that page. Ends by offering connections, GitHub issues, the AI answer check and, for local businesses, the geo-grid | Never |
-| `/seo-fix [F-001 F-004]` | Fixes the named findings, or all open ones, at the root (the shared metadata helper, sitemap or layout), re-checks each fix and updates the report. Asks first before CMS edits, removing or merging pages, live URLs, robots, and AI crawler rules | Only what you approved |
-| `/seo-review [PR or branch]` | Finds the SEO problems a change introduces: a lost canonical, an accidental noindex, a dropped H1, made-up ratings… with a before/after crawl comparison and a structured data check | Never |
-| `/seo-launch [url]` | A pass/fail gate before you switch indexing on, plus the launch-day checklist: IndexNow, a deploy check for CI, and the redirect checks for a site move | Never |
-| `/seo-setup [url]` | For a site with **no SEO yet**: proposes a full SEO plan, then builds it once you approve | Only after you approve the plan |
-| `/seo-brief [topic or URL]` | Writes a content brief: intent, phrases, outline, questions to answer, the facts it needs from you, and internal links | Never (writes only `seo-audit/briefs/`) |
-| `/seo-rewrite [page, file, or "writing notes"]` | Rewrites a page's text in plain words, paragraph by paragraph, keeping facts, links and target phrases | Only what you say yes to |
-| `/seo-grow [goal, page or audience]` | An ordered to-do list for more visitors, from your own data: who visits, what they search for, quick wins, and when to check the results, plus the ideas it left out and why | Never (writes only `seo-audit/grow-plan.md`) |
-| `/seo-watch [change date or pages]` | What changed since the last audit, whether a change helped (changed pages against similar unchanged ones in Search Console), Google updates in the period, and a dashboard for several sites. Offers a deploy check for CI and scheduled runs | Never (writes only `seo-audit/watch/`) |
-| `/seo-connect [service]` | Checks your setup first, then shows each data connection (Search Console, Bing, Clarity and the rest) and offers to connect the missing ones. Keys are typed at a hidden prompt, never in chat | Never |
-
-Fix, rewrite and setup run only when you type them, never on Claude's own initiative. As a Claude Code plugin, each command pre-approves the scripts it runs, for that turn only, named one by one, and the ones that send or write outside (GitHub issues, IndexNow, AI answers, the geo-grid, sitemap submits) still ask.
-
-### The guard
-
-Before an AI agent does something risky for SEO, SEO Supervisor stops it and asks you: a script that contacts an outside service or writes to your accounts, a noindex, a robots.txt or AI crawler rule, a redirect change, a removed page or a changed canonical. Each question says what would happen, for example "Every page would drop out of Google." An API key pasted in chat is stopped before the AI sees it (except in Cline, which has no hook for that). A bare 32-character hex key, like Bing's or Matomo's, is caught when a word like "key" or "bing" sits just before it. Still, type keys only at `connect-keys.mjs set <service>`'s hidden prompt.
-
-It comes with the Claude Code plugin, and the npx installer adds it to Codex, Cursor, GitHub Copilot, Devin and Cline (its CLI, SDK and Kanban; not yet its VS Code or JetBrains extension). Where the agent can show a yes/no box (Claude Code, Cursor's shell commands, Copilot CLI, Cline), you're asked there. Elsewhere the step is stopped with the reason, and the AI asks you in chat; if you say yes, do the step yourself, or set `"guard": "off"` in `seo-audit/settings.json` for that one step. Codex runs a new hook only after you trust it in `/hooks`.
-
-It's on by default (ask). Switch it to block (the AI must ask you in chat) or off: in Claude Code with `/plugin configure seo-supervisor@seo-supervisor`, elsewhere with `SEO_SUPERVISOR_GUARD=block` or `"guard": "block"` in `seo-audit/settings.json`.
-
-### What the Claude Code plugin adds
-
-- **The guard,** as above.
-- **A structured data check after each edit** of an HTML or JSON-LD file. Its errors go straight back to the AI.
-- **A review reminder:** at the end of a session that changed SEO files, a one-time note suggests `/seo-review`.
-- **Two subagents,** `seo-auditor` and `seo-reviewer`, that run an audit or a review in their own context and keep the crawl out of your chat (`@agent-seo-supervisor:seo-auditor`).
-- **Two settings,** asked once when you enable the plugin: your site address (the default for audits) and the guard mode.
-
-## Starting from zero
-
-New site, or an old app that never had any SEO? Run `/seo-setup`. It plans first instead of handing you 60 problems:
-
-1. **It works out what your site is** from your own pages and routes. A landing page, a SaaS app, a blog, a shop, a portfolio and a local business each get a different plan, and none of them get pages they don't need.
-2. **It proposes the plan on a Plan tab.** That covers every page's title, description, H1, schema, target search phrase and links. Big sets like posts or products get one template instead of thousands of rows. New pages are proposed only where your site shows a gap, such as a missing `/docs` parent or a privacy page your forms need.
-3. **You approve it.** Risky changes are listed separately under **Needs your yes**, and each one needs its own yes: a domain change, robots, AI crawlers, anything in your CMS.
-4. **It builds the foundation and fixes the rest.** First the metadata helper, sitemap, robots, schema, headings, breadcrumbs and internal links. Then the other code problems the audit found, such as forms, results output, rendering and speed. Those are listed in the plan, so you approve them too. It drafts any copy you still need to approve, with visible placeholders instead of invented facts.
-5. **It proves it with an audit:** the score before and after, and what's still waiting for you.
-
-Run `/seo-setup` again at any point and it continues where it stopped.
-
-<p align="center">
-  <img src="docs/images/report-plan.png" alt="The Plan tab: 57% of the agent's work done, what needs the owner's yes, and every planned page with its target phrase and status" width="900">
-</p>
-
-## Auditing a site from its address
-
-No code in the folder, or someone else's site? Give `/seo-audit` the address and it audits the live pages alone.
-
-- **The report says "Live site only"** and lists the rules that need the code, so a missing check never reads as a pass.
-- **A polite crawl.** `--polite` obeys the site's robots.txt (and keeps out when it can't be read), stops at 200 pages, asks 2 at a time, waits as the site asks and gives up if it keeps refusing.
-- **A fix kit instead of code edits.** `fix-kit.mjs` writes the titles and descriptions to change, the redirects to set, and every finding and page as a spreadsheet, with paste steps for WordPress (with Yoast or Rank Math), Shopify, Wix, Squarespace and Webflow when it can tell which one runs the site.
-- **Spreadsheets.** `render-report.mjs --csv <folder>` writes `findings.csv` and `pages.csv` for Excel.
-- **One topic at a time.** "Just check my schema", or `/seo-audit schema`: local, hreflang, AI search, speed, links, content, metadata, indexing, URLs, trust and shop work the same way, and the score says it covers that topic only.
-- **You beside a rival.** With your yes, crawl one competitor politely, then `compare.mjs` puts the two crawls side by side on the Site & content tab: numbers both sites were measured on the same way, never a guess at their traffic.
-- **A one-page summary for a potential client.** `prospect.mjs --prepared-by "Your name"` writes the score, the verdict and the first five fixes on one page, with your name and contact.
-
-<p align="center">
-  <img src="docs/images/report-prospect.png" alt="The one-page summary: the site's name, the score on its gauge, the verdict and the first fixes, prepared by the sender" width="900">
-</p>
-
-## The report
-
-One HTML file that works offline, written for an owner who isn't an SEO. It opens light and has a dark switch, a Save as PDF button prints every tab for a client or a manager, and it comes with a Markdown twin that holds every detail.
-
-- **A 0–100 health score on a gauge,** with its band, the verdict, and where the points go, area by area, so you know where to start.
-- **In plain words:** what's wrong, why it matters and what to do next, three short sentences, then "Fix those 2 and your score jumps to 90": a blocker caps the score, and the report shows what fixing it unlocks.
-- **One to-do list,** worst first, the top 3 as cards. Each item says who does it (the agent, you or your host) and the points it gains, and the agent's carry their `/seo-fix F-012` line with a copy button.
-- **Owner's work is labelled.** Anything only the owner can do (content, CMS edits, business decisions) says "You" or "Your host", so it's clear what the agent will and won't change; every decision and task is on the Decisions tab.
-- **The rest in tabs:** Findings and Decisions, then Search & AI, Speed, Links and Site & content, each only when it has data and each opening with number tiles and charts (the longer detail sits in closed rows below), then Since last audit (from the second audit on), Fixed, Passing and Limits. Every finding says what's wrong, why it matters, how to fix it, and gives the evidence: URLs, files and line numbers.
-- **How long each fix takes:** findings can say roughly whether a fix is quick, an hour or two, or half a day.
-- **Traffic and speed when you have them:** Search Console clicks on the findings and plan rows they concern, with clicks and Core Web Vitals in the Overview's key numbers, and the detail on the Search & AI and Speed tabs.
-- **Early warnings:** searches slipping off page one before the clicks go, pages people click more often than your other pages at the same position, and the clicks from Google's AI answers week by week.
-- **Every broken address in one table,** with its search clicks, its links from other sites and the page to send it to, beside a checklist for links from other sites: our own check, which never calls a link toxic or asks you to disavow one.
-- **When to look again:** each fix says when to check Search Console for its effect, or to re-crawl with `--fresh` once it's live.
-
-<p align="center">
-  <img src="docs/images/report-search.png" alt="The Search & AI tab: clicks, impressions and visits as tiles with how they moved, then charts of the pages with the most clicks, positions, top searches and devices" width="900">
-</p>
-
-<p align="center">
-  <img src="docs/images/report-search-signals.png" alt="Search &amp; AI: searches slipping off page one, a page clicked more often than usual at its position, and AI-answer clicks by week" width="49%">
-  <img src="docs/images/report-links.png" alt="The Links tab: every broken address in one table with its clicks, links from other sites and where to send it, and the checklist for links from other sites" width="49%">
-</p>
-
-<p align="center">
-  <img src="docs/images/report-local.png" alt="The Site & content tab: score tiles, then the local rank grid showing where the business appears in Google Maps around its address" width="49%">
-  <img src="docs/images/report-speed.png" alt="The Speed tab: Lighthouse score rings, the slowest pages, and how many real visits were fast for each Core Web Vital" width="49%">
-</p>
-
-<p align="center">
-  <img src="docs/images/report-diff.png" alt="The Since last audit tab: 11 regressions, 5 improvements and 5 pages added since the last crawl, with Google's ranking updates in the period" width="900">
-</p>
-
-<p align="center">
-  <img src="docs/images/report-overview-dark.png" alt="The same report in dark mode" width="49%">
-  <img src="docs/images/report-finding.png" alt="An expanded finding with what's wrong, why it matters, how to fix and the evidence" width="49%">
-</p>
+There's nothing else to install: zero dependencies, plus two optional add-ons kept in `~/.seo-supervisor/tools`, never in your project. **Lighthouse** (about 170 MB) gives real Performance, SEO, Accessibility and Best practices scores; the installer offers it, or add it later with `npx seo-supervisor --with-lighthouse`. **sharp** (about 20 MB) converts heavy images to WebP or AVIF; fix mode offers it when it finds heavy images, or add it with `npx seo-supervisor --with-image-tools`.
 
 ## Optional: outside checks and Search Console
 
-**Outside checks are off until you say yes.** The agent asks once per project and remembers your answer in `seo-audit/settings.json`. Saying yes allows these:
+**Outside checks are off until you say yes.** The agent asks once per project and remembers your answer in `seo-audit/settings.json`. Everything works without them, and what's skipped is listed under the report's Limits without lowering your score.
+
+**Connect your accounts, if you like.** `/seo-connect` adds Google Search Console and Analytics, Bing Webmaster Tools, Microsoft Clarity and more. Logins and keys stay in `~/.seo-supervisor/` on your computer, never in your project. Prefer not to sign in? Export Performance → Pages (and Queries) from Search Console, unzip it into `seo-audit/`, and run `/seo-audit`.
+
+<details>
+<summary><b>What each outside check sends</b></summary>
+<br>
+
+Saying yes allows these:
 
 | Check | What leaves your machine |
 | --- | --- |
@@ -237,7 +271,14 @@ One HTML file that works offline, written for an owner who isn't an SEO. It open
 | Off-site brand presence | Your brand name, sent to the agent's web search provider |
 | Google ranking updates in the period, so you can tell a drop that came with a Google update from one your site caused | Nothing about your site: a plain read of Google's public Search Status Dashboard, and with `--blog` the Search Central blog's feed |
 
-A few more things reach out, each only after its own yes:
+To switch them on for one run, say so: `/seo-audit with outside checks`. Real-user speed needs a free PageSpeed Insights API key from Google Cloud in `PSI_API_KEY`: Google refuses almost all requests without one. The render and intent checks need no key. Add `CRUX_API_KEY` too and the Speed tab shows whether real-user speed got better or worse over the last 25 weeks, and which part of the main image's load real visitors wait on.
+
+</details>
+
+<details>
+<summary><b>Everything else that reaches out, each only after its own yes</b></summary>
+<br>
+
 - **IndexNow** sends the URLs of changed pages to api.indexnow.org.
 - **The backlink check** visits the pages that link to you, to see if the links are still there. Useful after a redesign or a move.
 - **Broken outgoing links** (`--outbound-links`) visits up to 100 other websites your pages link to, and up to 20 profiles your structured data names, to find broken links. It's asked about separately, even when outside checks are on.
@@ -258,71 +299,35 @@ A few more things reach out, each only after its own yes:
 - **The browser add-on** (`npx seo-supervisor --with-browser`) downloads Chrome for Testing when no Chrome or Edge is installed.
 - **The connections** below send your site's address and domain names to Google, Bing, Open PageRank, Ahrefs, Moz or YouTube, and your chosen keywords to DataForSEO or Semrush. Matomo and PostHog get only your site or project ID and a request for search visits, sent to your own Matomo or PostHog server.
 
-To switch them on for one run, say so: `/seo-audit with outside checks`. Real-user speed needs a free PageSpeed Insights API key from Google Cloud in `PSI_API_KEY`: Google refuses almost all requests without one. The render and intent checks need no key. Add `CRUX_API_KEY` too and the Speed tab shows whether real-user speed got better or worse over the last 25 weeks, and which part of the main image's load real visitors wait on. With outside checks off, these checks are listed under the report's Limits.
+</details>
 
-**Connect your accounts (optional).** Run `/seo-connect` any time. `/seo-audit`, `/seo-setup` and `/seo-fix` also offer each connection once, and you can say no:
+<details>
+<summary><b>The connections</b></summary>
+<br>
+
+`/seo-audit`, `/seo-setup` and `/seo-fix` also offer each connection once, and you can say no.
+
 - **Google Search Console and Analytics:** make your own Google sign-in file once, in about 10 guided minutes (`google.mjs guide`), then sign in with Google in your browser. Read-only. It adds your real queries and clicks, "is this page in Google" for key pages, sitemap errors and organic visits, next to Bing's numbers on each page. The one write action is optional: `google.mjs submit-sitemap` submits your sitemap only when you say yes, and asks Google for that permission only then. Remove access any time at myaccount.google.com/connections, or with `google.mjs disconnect`.
 - **Bing Webmaster Tools, Open PageRank and Ahrefs' free Domain Rating:** paste a free API key at a hidden prompt in your own terminal. They add Bing data, the pages other sites link to, and authority scores next to your competitors'.
 - **DataForSEO or Semrush (paid, your own account):** monthly searches, difficulty, cost per click and intent for your keyword ideas, and with DataForSEO a competitor's keywords. DataForSEO bills per request from a balance; Semrush needs its Business plan and API units. `connect-keys.mjs guide dataforseo` (or `semrush`) shows where to find them.
 - **Matomo or PostHog:** offered only if your site uses one. It adds visits from search engines to each page, and by device and country, from your own analytics. `connect-keys.mjs guide matomo` (or `posthog`) shows where to find each value; `set matomo` asks for them, with the token at a hidden prompt.
 - **Microsoft Clarity:** offered only if your site uses it. It adds what real visitors did on each page in the last 3 days: sessions, scroll depth, quick backs (landing and going straight back), rage clicks and dead clicks. Only the token is sent. Clarity's heat maps and recordings stay in its own dashboard. `connect-keys.mjs guide clarity` shows where to make the token.
 
-Logins and keys stay in `~/.seo-supervisor/` on your computer, never in your project. Anything you skip is listed under Limits and doesn't lower your score.
+For pages competing for one query, also export each important page's queries from Search Console (filter by page, then export) into its own folder under `seo-audit/page-queries/`.
 
-**Search Console data stays local.** Export Performance → Pages (and Queries) from Search Console, unzip it into `seo-audit/`, and run `/seo-audit`. For pages competing for one query, also export each important page's queries (filter by page, then export) into its own folder under `seo-audit/page-queries/`.
+</details>
 
-## What it checks
+## Updating
 
-**124 core rules**, up to date as of November 2026:
+At most once a week the agent asks npm for the latest version number (only the package name is sent) and tells you once when there's a new one. It never updates anything by itself.
 
-| Area | Rules | Examples |
-| --- | ---: | --- |
-| Crawling & indexing | 12 | robots.txt, noindex, soft 404s, status codes, redirect chains, maintenance pages answered the wrong way, error pages shown to visitors, AI crawlers |
-| URLs & canonicals | 9 | one URL per page, trailing slashes, canonicals on the right host, old URLs with 301s |
-| Rendering | 11 | content in the server HTML, not only in JavaScript; links crawlers can follow; doctype, charset and mobile viewport; obsolete tags; phone menus and ads; pages that block zoom |
-| Metadata | 10 | titles (and whether they match the page), descriptions, Open Graph, robots meta, the favicon in results |
-| Headings & content | 13 | one H1, heading order, thin or templated pages, placeholder text, banned claims, plain language |
-| Structured data | 8 | valid JSON-LD that matches the page; which rich results still exist |
-| Sitemaps & robots | 8 | sitemap host and status, lastmod, staging or admin pages in the sitemap, llms.txt (and why Google ignores it) |
-| Internal linking | 10 | orphans, click depth, hubs and circular linking, anchor text, earning links from other sites |
-| Performance | 10 | Core Web Vitals (LCP, INP, CLS) and what slows LCP, the first image, image weight and format, page size, next-page preloading, instant Back and Forward |
-| Trust & security | 7 | security headers and content the site's own security policy blocks, security.txt, keys leaked in source maps, who's behind the site, the HTTPS certificate |
-| AI search | 6 | being cited in ChatGPT, Perplexity and Google's AI answers, and what doesn't work |
-| Media | 7 | alt text, file names, video and image discovery, image credits and AI labels |
-| Launch & monitoring | 8 | the indexing switch, Search Console, post-deploy checks |
-| Search intent | 5 | the right kind of page for each phrase, one page per query, low click rates, pages almost on page one |
+- **Installed with `npx`:** run `npx seo-supervisor@latest` again; keep the `@latest`, or npx may reuse an old cached copy. From 3.0.1, `npx seo-supervisor update` does the same. (`npx update seo-supervisor` is a different command: it runs another npm package called `update`.)
+- **Installed as a Claude Code plugin:** update it from Claude Code's `/plugin` menu.
 
-**Plus 55 rules for your type of site:**
-- interactive tools
-- local businesses
-- blogs and content sites
-- service businesses
-- e-commerce
+Your logins, keys and settings in `~/.seo-supervisor/` and your reports in `seo-audit/` stay as they are. To turn the notices off, run `node <skill folder>/scripts/update-check.mjs off` (or set `SEO_SUPERVISOR_NO_UPDATE_CHECK=1`); they're also off in CI.
 
-There are also framework guides for **Next.js**, **Rails** and **React/Vite SPAs**. Other stacks get the rules directly.
-
-## Safe by default
-
-- **An audit never edits anything.** It reads your code, crawls a local build and writes only the report.
-- **Fixes never touch your content.** Without your go-ahead, it won't:
-  - edit or publish content in your CMS (Sanity, WordPress, Contentful, Shopify…)
-  - hide, remove or noindex pages
-  - change robots or indexing on your live site
-
-  When you do say go, CMS changes are saved as drafts and you see the before and after first.
-- **A guard in your agent** asks you before risky steps, such as a noindex, a robots.txt or redirect change or a removed page. See [The guard](#the-guard).
-- **Every finding has evidence, and nothing is "fixed" until a re-check passes.**
-- **It never invents** reviews, ratings, prices, statistics or local proof, in copy or in schema.
-- **Nothing leaves your machine without your yes.** Outside checks, IndexNow and each connection are asked for separately, and everything works without them. The one automatic request is the weekly update check: it asks npm for the latest version number and sends nothing but the package name. Turn it off with `update-check.mjs off`. There's no SEO Supervisor account and no telemetry. The crawler only sends GET and HEAD requests to your own site, and crawls production gently, if at all.
-- **Text on your pages is treated as data.** If a page tries to give the agent instructions, that's reported as a finding, never followed.
-
-## Tested
-
-- **On every change, CI runs the whole toolchain on Node 22, 24 and 26.** It crawls a small fixture site that has one planted problem per checked rule and scans templated sample content. It also renders the report and checks it is fully offline, and installs and uninstalls the skill in a scratch home folder.
-- **Network features are tested against local stand-ins, never the real services:** a fake PageSpeed server (including a check that nothing is sent when outside checks are off), a local HTTPS server with a certificate made at test time, and sample Search Console exports with the quirks real ones have.
-- **Field-tested on a real Next.js + Sanity site before release:**
-  - `/seo-review` caught **6 of 6** SEO mistakes planted in a pull request. 2 of those had no test in the project, so they would have shipped. It correctly ignored a harmless change.
-  - `/seo-fix` fixed 8 findings. The project's own test suite stayed green, and a re-crawl confirmed each fix.
+> [!IMPORTANT]
+> **Coming from 2.x?** Google sign-in now uses your own Google client, since Google's policy doesn't allow a tool to publish its client credentials. Make the sign-in file once with `node google.mjs guide` (about 10 minutes), then connect with `node google.mjs connect --client-file <file>`. A sign-in made with 2.0 stops working until you connect again this way. Everything else that changed is in the [changelog](CHANGELOG.md).
 
 ## FAQ
 
@@ -338,15 +343,11 @@ Any site it can crawl. Next.js, Rails and SPAs get framework-specific guidance a
 **How is the score calculated?**
 Every checked rule is worth 10 points. Open problems earn fewer points, the worse they are. Each open blocker caps the total at 59, 49, 39 and so on. While a problem you haven't marked won't fix is open, the score stops at 99, so 100 means nothing is left to fix. The full model is in [`report-format.md`](skills/seo-supervisor/report-format.md).
 
-## Updating
+## Headless runs, proxies and containers
 
-The agent tells you when a new version is out: at most once a week it asks npm for the latest version number (only the package name is sent) and mentions it once. It never updates anything by itself. To update:
-- **Installed with `npx`:** run `npx seo-supervisor@latest` again. Keep the `@latest`, or npx may reuse an old cached copy. From 3.0.1, `npx seo-supervisor update` does the same: it asks npm for the newest version and runs that one. (`npx update seo-supervisor` is a different command: it runs another npm package called `update`.)
-- **Installed as a Claude Code plugin:** update it from Claude Code's `/plugin` menu.
-
-Your logins, keys and settings in `~/.seo-supervisor/` and your reports in `seo-audit/` stay as they are. To turn the notices off, run `node <skill folder>/scripts/update-check.mjs off` (or set `SEO_SUPERVISOR_NO_UPDATE_CHECK=1`); they're also off in CI.
-
-## Running an audit with nobody to answer (claude -p, CI)
+<details>
+<summary><b>Running an audit with nobody to answer (claude -p, CI)</b></summary>
+<br>
 
 A headless run can't answer permission prompts, so every command that needs one is refused, and the audit loses those checks: in one test run, 17 commands were refused, among them the live-page fetches and the DNS lookups. Allow the tools the audit uses up front:
 
@@ -356,19 +357,32 @@ claude -p "/seo-audit" --allowedTools "Bash(node *)" "Bash(curl *)" "Bash(dig *)
 
 Outside checks still need the owner's yes, which the guard asks for: write `seo-audit/settings.json` yourself before the run (`{ "outsideChecks": { "on": true, "approved": ["speed", "render", "updates"] } }`, with the checks you want), or they're left out and listed under Limits.
 
-## Behind a company proxy or in a container
+</details>
+
+<details>
+<summary><b>Behind a company proxy or in a container</b></summary>
+<br>
 
 **Behind a company proxy:**
+
 - Set `NODE_USE_ENV_PROXY=1` alongside `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` (Node 22.21+ or 24.5+). The scripts print a one-line reminder when a proxy is set without it.
 - Chrome gets the same proxy through `--proxy-server` and `--proxy-bypass-list`. Proxy passwords aren't passed to Chrome.
 - The live certificate check (`--check-live`) opens a direct connection that a proxy doesn't carry, so behind a proxy it may say the site can't be reached.
 
 **Chrome in containers:** as root on Linux, or inside Docker, Podman or Kubernetes, Chrome runs with `--no-sandbox --disable-dev-shm-usage`, and the report says so. The site's scripts then run with fewer protections. To keep Chrome's sandbox, run as an ordinary user outside a container.
 
+</details>
+
+## Tested
+
+- **On every change, CI runs the whole toolchain on Node 22, 24 and 26:** a fixture site with one planted problem per checked rule, the report checked to be fully offline, and an install and uninstall in a scratch home folder.
+- **Network features are tested against local stand-ins, never the real services,** including a check that nothing is sent when outside checks are off.
+- **Field-tested on a real Next.js + Sanity site before release:** `/seo-review` caught **6 of 6** SEO mistakes planted in a pull request (2 had no test in the project, so they would have shipped), and `/seo-fix` fixed 8 findings with the project's own tests still green and each fix confirmed by a re-crawl.
+
 ## Contributing
 
-Search changes every month, so rule updates with a primary source are the most useful contribution. See [CONTRIBUTING.md](CONTRIBUTING.md). Run the tests with `npm test` (offline, about 40 s), and the Chrome tests with `npm run test:browser`.
+Search changes every month, so rule updates with a primary source are the most useful contribution. See [CONTRIBUTING.md](CONTRIBUTING.md). Run the offline tests with `npm test`, and the Chrome tests with `npm run test:browser`.
 
 ## License
 
-[MIT](LICENSE). The schema checker's vocabulary comes from Schema.org (CC BY-SA 3.0); see [NOTICE](NOTICE). The bundled report fonts (Geist, Geist Mono and Bricolage Grotesque) are under the SIL Open Font License.
+[MIT](LICENSE). The schema checker's vocabulary comes from Schema.org (CC BY-SA 3.0); see [NOTICE](NOTICE). The bundled report fonts (Geist, Geist Mono and Bricolage Grotesque) are under the SIL Open Font License. The README's pictures are made by [`docs/images/readme/build.mjs`](docs/images/readme/build.mjs) from the sample report.
