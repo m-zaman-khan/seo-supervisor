@@ -1,5 +1,7 @@
 // @ts-check
 // seo_save: writes into the site's own audit folder only: fixes the AI wrote, rule verdicts, drafts and outside numbers.
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import * as z from "zod";
 import { reply, tool } from "./tool.mjs";
 import { auditFolderOf } from "../where.mjs";
@@ -9,6 +11,7 @@ import { saveJudgements } from "../full-audit.mjs";
 const DESCRIPTION = `Save work into the audit's folder on this computer (nothing leaves it).
 
 action "changes": new titles, descriptions, schema (JSON-LD) or robots.txt you wrote for the fix kit. items: [{ page, field: "title" | "description" | "schema" | "robots", value, finding }] (finding, like "C-004", for schema).
+action "draft": finished writing: items: [{ kind: "brief" | "rewrite" | "grow-plan", slug (lowercase words joined by -, for brief and rewrite), text (Markdown) }].
 action "judgements": one batch of the full audit, as seo_results action "next_rules" describes: batch, and items: [the batch's verdicts]. Verdicts outside the batch or without proof are refused.
 Give site (or folder) as for seo_results.`;
 
@@ -46,6 +49,7 @@ export function register(server, ctx) {
           `Saved ${done.length}: ${done.join("; ")}. They're in the fix kit, and seo_results action "changes" shows them.`,
         );
       }
+      if (args.action === "draft") return reply(`Saved ${saveDrafts(audit, items).join(", ")}.`);
       if (args.action === "judgements") {
         if (!args.batch) return reply('Give batch, as seo_results action "next_rules" named it.', true);
         return reply(await saveJudgements(ctx.scripts, audit, args.batch, items[0]));
@@ -53,4 +57,27 @@ export function register(server, ctx) {
       return reply(`The "${args.action}" action isn't available in this version yet.`, true);
     },
   );
+}
+
+const DRAFT_DIR = { brief: "briefs", rewrite: "rewrites" };
+
+/** Briefs and rewrites by slug, the growth plan as one file, as the skill saves them. @param {string} audit
+ * @param {any[]} items @returns {string[]} */
+function saveDrafts(audit, items) {
+  const done = [];
+  for (const it of items) {
+    const text = String(it?.text ?? "").trim();
+    if (!text) throw new Error("A draft needs its text.");
+    let file;
+    if (it.kind === "grow-plan") file = join(audit, "grow-plan.md");
+    else if (DRAFT_DIR[it.kind]) {
+      if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(String(it.slug || "")) || it.slug.length > 80)
+        throw new Error(`"${it.slug}" isn't a slug: lowercase words joined by -, like "bike-repair".`);
+      mkdirSync(join(audit, DRAFT_DIR[it.kind]), { recursive: true });
+      file = join(audit, DRAFT_DIR[it.kind], `${it.slug}.md`);
+    } else throw new Error(`A draft's kind is brief, rewrite or grow-plan (got "${it.kind}").`);
+    writeFileSync(file, text + "\n");
+    done.push(file);
+  }
+  return done;
 }

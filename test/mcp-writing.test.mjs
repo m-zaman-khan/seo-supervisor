@@ -1,0 +1,89 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { SKILL, tmp } from "./helpers.mjs";
+import { serve } from "./serve.mjs";
+import { SKIP, connectClient } from "./mcp-client.mjs";
+
+const page = (title, body) =>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title><meta name="description" content="${title} with prices and opening hours."></head><body><nav>Menu</nav><main><h1>${title}</h1><p>${body}</p><a href="/about/">About</a></main><footer>Footer text</footer></body></html>`;
+const words = "We fix punctures, brakes and gears the same day, and we tell you the price before we start. ".repeat(6);
+
+let site, client, folder;
+const text = r => r.content.map(c => c.text).join("\n");
+const call = (name, args) => client.callTool({ name, arguments: args });
+
+before(async () => {
+  if (SKIP) return;
+  const dir = tmp();
+  mkdirSync(join(dir, "about"), { recursive: true });
+  writeFileSync(join(dir, "index.html"), page("Same-day bicycle repairs", words));
+  writeFileSync(join(dir, "about", "index.html"), page("About the workshop", words));
+  site = await serve(dir);
+  folder = join(tmp(), "seo-audit");
+  client = await connectClient("legacy", [], { SEO_SUPERVISOR_NO_PAUSES: "1", SEO_SUPERVISOR_NO_OPEN: "1" });
+  await call("seo_audit", { action: "start", site: site.url, folder });
+  for (let i = 0; i < 400; i++) {
+    if (!/Still running/.test(text(await call("seo_results", { action: "status", folder })))) break;
+    await new Promise(r => setTimeout(r, 300));
+  }
+});
+after(async () => {
+  await client?.close();
+  site?.close?.();
+});
+
+const firstHeading = readFileSync(join(SKILL, "grow.md"), "utf8")
+  .match(/^## (.+)$/m)[1]
+  .trim();
+
+test("guide lists a guide's sections, then gives one section", { skip: SKIP }, async () => {
+  const list = text(await call("seo_writing", { action: "guide", topic: "growth" }));
+  assert.ok(list.includes(firstHeading), list.slice(0, 300));
+  const one = text(await call("seo_writing", { action: "guide", topic: "growth", section: firstHeading }));
+  assert.ok(one.includes(firstHeading));
+  assert.ok(one.length <= 12500, `${one.length} characters`);
+});
+
+test("page_text gives a page's title, headings and main text", { skip: SKIP }, async () => {
+  const t = text(await call("seo_writing", { action: "page_text", folder, page: site.url }));
+  assert.match(t, /Same-day bicycle repairs/);
+  assert.match(t, /punctures, brakes and gears/);
+  assert.doesNotMatch(t, /Footer text/);
+});
+
+test("page_text reads only pages of the audited site", { skip: SKIP }, async () => {
+  const r = await call("seo_writing", { action: "page_text", folder, page: "https://www.example.org/" });
+  assert.equal(r.isError, true);
+  assert.match(text(r), /only pages of/);
+});
+
+test("keyword_ideas works from the crawl when there's no Search Console data", { skip: SKIP }, async () => {
+  const r = await call("seo_writing", { action: "keyword_ideas", folder });
+  assert.equal(r.isError, false, text(r));
+  assert.match(text(r), /Search Console/);
+});
+
+test("check_copy runs the content checks on a draft", { skip: SKIP }, async () => {
+  const t = text(
+    await call("seo_writing", {
+      action: "check_copy",
+      folder,
+      draft: "# Repairs\n\nLorem ipsum dolor sit amet, we fix bikes.",
+    }),
+  );
+  assert.match(t, /placeholder/i);
+});
+
+test("seo_save draft writes a brief by slug and refuses a path", { skip: SKIP }, async () => {
+  const ok = await call("seo_save", {
+    action: "draft",
+    folder,
+    items: [{ kind: "brief", slug: "bike-repair", text: "# Brief\n\nIntent: book a repair." }],
+  });
+  assert.equal(ok.isError, false, text(ok));
+  assert.ok(existsSync(join(folder, "briefs", "bike-repair.md")));
+  const bad = await call("seo_save", { action: "draft", folder, items: [{ kind: "brief", slug: "../x", text: "no" }] });
+  assert.equal(bad.isError, true);
+});
