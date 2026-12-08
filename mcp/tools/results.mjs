@@ -9,6 +9,7 @@ import { jobState, listJobs } from "../jobs.mjs";
 import { auditFolderOf } from "../where.mjs";
 import { findingsPage, findingText, summarize } from "../summary.mjs";
 import { openPath } from "../open.mjs";
+import { changesText } from "../changes.mjs";
 
 const STEP = { audit: ["crawling the site", "writing the report", "writing the fix kit"] };
 
@@ -18,6 +19,7 @@ action "status": progress while it runs; when done, the score, the top problems,
 action "list": recent audits of a site, or every site audited when no site is given.
 action "findings": open findings, most serious first, 25 a page. Narrow with level (blocker, high, decision, medium, low) or area; page for more.
 action "finding": one finding in full (give finding, like "C-001").
+action "changes": the fixes as changes for the owner's website builder (page, field, value now, new value, and whether the builder's own connector can make it or the owner pastes it), with the builder's steps. builder overrides the guess: WordPress, Yoast SEO, Rank Math, Shopify, Wix, Squarespace or Webflow.
 action "open_report": opens the HTML report in the browser.
 response_format "detailed" gives more per finding.`;
 
@@ -39,6 +41,7 @@ export function register(server, ctx) {
         area: z.string().optional(),
         page: z.number().int().min(1).optional(),
         finding: z.string().optional(),
+        builder: z.string().optional().describe("The website builder, when the guess is wrong or missing"),
         response_format: z.enum(["concise", "detailed"]).optional(),
       }),
       annotations: { title: "Read an audit's results", readOnlyHint: true, openWorldHint: false },
@@ -64,6 +67,8 @@ export function register(server, ctx) {
         case "finding":
           if (!args.finding) return reply('Give finding, like "C-001".', true);
           return reply(await findingText(audit, args.finding));
+        case "changes":
+          return reply(await changesText(ctx.scripts, audit, args.builder, format));
         case "open_report": {
           const file = join(audit, "report.html");
           if (!existsSync(file)) return reply(`No report yet in ${audit}. Run an audit first.`, true);
