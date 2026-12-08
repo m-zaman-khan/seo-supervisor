@@ -443,3 +443,42 @@ test("the HSTS findings keep the HSTS advice without pushing the preload list", 
   for (const id of ["hsts-short", "hsts-no-subdomains", "hsts-invalid"])
     assert.doesNotMatch(text(id), /add `?preload|join the (preload )?list/i);
 });
+
+test("slow-server: a live site's section whose median answer is over 1.8 s; a small section or a dev server isn't", () => {
+  const O = "https://shop.example";
+  const run = (start, pages) => {
+    const { findings, add } = createFindings(CHECKS);
+    mediaData(
+      {
+        htmlPages: pages,
+        add,
+        extra: {},
+        startOrigin: O,
+        expectOrigin: O,
+        indexable: () => false,
+        findings,
+        start: new URL(start),
+      },
+      { lighthouse: [], imageInfo: new Map() },
+    );
+    return findings.get("slow-server");
+  };
+  const pg = (path, ms, cache) => ({
+    finalUrl: O + path,
+    ms,
+    headers: new Headers(cache ? { "cf-cache-status": cache } : {}),
+  });
+  const pages = [
+    ...[2100, 1900, 2500, 1950, 3000].map((ms, i) => pg(`/sell/p${i}`, ms, "DYNAMIC")),
+    ...[2500, 2600, 2700, 2800].map((ms, i) => pg(`/few/p${i}`, ms)),
+    ...[300, 400, 2500, 350, 380].map((ms, i) => pg(`/fast/p${i}`, ms, "HIT")),
+  ];
+  assert.deepEqual(run(O + "/", pages)?.evidence, [
+    {
+      url: O + "/sell/p4",
+      detail: "/sell/…: median 2.1 s over 5 pages, the slowest 3.0 s; the CDN answered cf-cache-status: DYNAMIC",
+    },
+  ]);
+  assert.deepEqual(CHECKS["slow-server"].slice(0, 2), ["PERF-06", "low"]);
+  assert.equal(run("http://localhost:3000/", pages), undefined, "a dev server's speed isn't the host's");
+});

@@ -1555,6 +1555,16 @@ export const CHECKS = {
     "The crawler asked for a compressed answer, as browsers and Google's crawlers do, but these pages came back as plain text. Compressed HTML is much smaller, so it arrives sooner on slow connections and costs the server and crawlers less. Only pages of 10 KB or more are flagged, our own floor.",
     "Turn on gzip or Brotli for HTML in the server, host or CDN settings (`gzip on;` and `gzip_types` in nginx, mod_deflate in Apache; most CDNs have a switch). Then check that the page's response carries `Content-Encoding: gzip` or `br`.",
   ],
+  // web.dev rates a time to first byte over 1.8 s poor, and Google crawls less from a server that slows down.
+  // https://web.dev/articles/ttfb
+  // https://developers.google.com/crawling/docs/crawl-budget
+  "slow-server": [
+    "PERF-06",
+    "low",
+    n => `${n} section(s) of the site take over 1.8 s to start answering`,
+    "Across these sections' pages, the median wait from asking for a page to the first byte of its answer was over 1.8 s, which web.dev rates poor for real visitors. Every visitor waits that long before the page can start to load, and Google crawls less from a server that slows down. This is one request per page from this computer, a lab number, so a busy moment or a far-away server adds to it: compare it with real visitors' time to first byte in the Speed tab when it's there.",
+    "Find what makes these pages slow on the server: uncached database queries, live calls to other services, or the page built for every request. Cache the HTML at the CDN or the app (with a short life, or cleared when the content changes), or pre-render the section. Where the evidence shows the CDN answering DYNAMIC, MISS or BYPASS, the page isn't served from its cache: most CDNs cache HTML only once a rule says so.",
+  ],
   "html-no-validators": [
     "CRAWL-12",
     "low",

@@ -2,7 +2,7 @@
 // Image, favicon, stylesheet and schema image checks, and the image and media data for the report.
 // Files are read with firstBytes, which never leaves the crawled site.
 import { RULES } from "../crawl/catalog.mjs";
-import { clean, urlOr } from "../crawl/fetch.mjs";
+import { clean, devServer, urlOr } from "../crawl/fetch.mjs";
 import { isBusinessType } from "../lib/business.mjs";
 import { pool } from "../crawl/queue.mjs";
 import { quote } from "../lib/findings.mjs";
@@ -367,6 +367,15 @@ export async function schemaImages(site) {
 // Alt text, image preload and prerender findings, then extra.media: LCP elements, server times, DOM shape, image
 // credits and caching. speed, lighthouse and labSpeed (Chrome's own lab load) are the outside checks' results, in that
 // order of trust for a page's LCP element; imageInfo is checkAssets'.
+// A CDN's header saying it didn't serve the page from its cache, or null.
+const uncachedAt = h => {
+  for (const k of ["cf-cache-status", "x-vercel-cache", "x-cache"]) {
+    const v = h?.get?.(k);
+    if (v && /\b(dynamic|miss|bypass|expired)\b/i.test(v)) return `${k}: ${v.slice(0, 40)}`;
+  }
+  return null;
+};
+
 export function mediaData(site, { speed, lighthouse, labSpeed = [], imageInfo }) {
   const { htmlPages, add, extra, startOrigin: START_ORIGIN, expectOrigin: EXPECT_ORIGIN, indexable } = site;
   const media = {},
@@ -443,6 +452,28 @@ export function mediaData(site, { speed, lighthouse, labSpeed = [], imageInfo })
         .reverse()
         .slice(0, 10),
     };
+  // A section (the path's first part) of five pages or more whose median is over 1.8 s, web.dev's poor time to first
+  // byte, on a live server only: a local or dev server's speed says nothing about the host's.
+  if (site.start && !devServer(site.start)) {
+    const bySection = new Map();
+    for (const p of htmlPages)
+      if (Number.isFinite(p.ms)) {
+        const k = `/${path(p.finalUrl).split("/")[1] || ""}`;
+        (bySection.get(k) || bySection.set(k, []).get(k)).push(p);
+      }
+    for (const [k, ps] of bySection) {
+      const ms = ps.map(p => p.ms).sort((a, b) => a - b),
+        median = ms[(ms.length - 1) >> 1];
+      if (ps.length < 5 || median <= 1800) continue;
+      const slowest = ps.reduce((a, b) => (b.ms > a.ms ? b : a)),
+        cache = [...new Set(ps.map(p => uncachedAt(p.headers)).filter(Boolean))];
+      add(
+        "slow-server",
+        slowest.finalUrl,
+        `${k === "/" ? "/" : `${k}/…`}: median ${(median / 1000).toFixed(1)} s over ${ps.length} pages, the slowest ${(slowest.ms / 1000).toFixed(1)} s${cache.length ? `; the CDN answered ${cache.slice(0, 2).join(", ")}` : ""}`,
+      );
+    }
+  }
   // Depth over 32 and over 60 children are local lines taken from older Lighthouse advice.
   const deep = read
     .filter(p => p.domShape.depth > 32)
