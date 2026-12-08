@@ -51,6 +51,24 @@ function planOf(audit, q) {
       ],
     };
   }
+  if (q.service === "ahrefs") {
+    const what = q.what || "backlinks";
+    if (!["backlinks", "refdomains", "organic"].includes(what))
+      throw new Error('Ahrefs gives what: "backlinks", "refdomains" or "organic" here.');
+    return {
+      script: "ahrefs-data.mjs",
+      args: [
+        "--site",
+        site,
+        "--what",
+        what,
+        ...(q.country ? ["--country", q.country] : []),
+        "--out",
+        join(audit, `ahrefs-${what}.json`),
+      ],
+      out: join(audit, `ahrefs-${what}.json`),
+    };
+  }
   throw new Error(`No paid service "${q.service}". The services: ${Object.keys(NAMES).join(", ")}.`);
 }
 
@@ -93,6 +111,14 @@ export async function fetchOutside(scripts, audit, q) {
   const used = actual(q.service, r.stdout);
   if (used) record(audit, q.service, used);
   if (r.code !== 0) throw new Error(`${NAMES[q.service]} didn't answer as expected: ${whyFailed(r)}`);
+  // Ahrefs' numbers go with the other outside data: labelled, dated, never in the score.
+  if (q.service === "ahrefs" && d.plan.out && existsSync(d.plan.out)) {
+    const got = JSON.parse(readFileSync(d.plan.out, "utf8"));
+    const value =
+      got.what === "backlinks" ? { ...got.metrics, domainRating: got.domainRating } : got.refdomains || got.keywords;
+    const kind = got.what === "organic" ? "keywords" : got.what;
+    saveOutside(audit, [{ source: "Ahrefs API v3 (owner's key)", date: got.fetchedAt.slice(0, 10), kind, value }]);
+  }
   const input = inputOf(audit);
   if (input) await runScript(scripts, "render-report.mjs", [input.file, "--out", join(audit, "report.html")]);
   return `${r.stdout.trim()}\n\nRecorded against the cap: ${fmt(used, d.cap.unit)}. The report is rebuilt with the new numbers.`;

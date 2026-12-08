@@ -11,7 +11,8 @@ const page = (title, body) =>
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title><meta name="description" content="${title}: prices and opening hours."></head><body><main><h1>${title}</h1><p>${body}</p><a href="/about/">About</a></main></body></html>`;
 const words = "Bicycle repairs in town with clear prices, opening hours and an easy way to book. ".repeat(8);
 
-let site, sem, client, folder;
+let site, sem, ahr, client, folder;
+const ahrHits = [];
 const home = tmp("seo-supervisor-outside-home-");
 const hits = [];
 const text = r => r.content.map(c => c.text).join("\n");
@@ -29,16 +30,28 @@ before(async () => {
   site = await serve(dir);
   sem = createServer((req, res) => {
     hits.push(req.url);
-    res
-      .writeHead(200, { "content-type": "application/json", connection: "close" })
-      .end(
-        JSON.stringify({
-          meta: { success: true },
-          data: { search_volume: 880, cpc: 245, keyword_difficulty: 41, intents: ["COMMERCIAL"] },
-        }),
-      );
+    res.writeHead(200, { "content-type": "application/json", connection: "close" }).end(
+      JSON.stringify({
+        meta: { success: true },
+        data: { search_volume: 880, cpc: 245, keyword_difficulty: 41, intents: ["COMMERCIAL"] },
+      }),
+    );
   });
   await new Promise(r => sem.listen(0, "127.0.0.1", r));
+  ahr = createServer((req, res) => {
+    ahrHits.push(req.url);
+    const body = req.url.includes("domain-rating")
+      ? { domain_rating: { domain_rating: 38, ahrefs_rank: 99 } }
+      : { metrics: { all_time: 40, all_time_refdomains: 12, live: 30, live_refdomains: 9 } };
+    res
+      .writeHead(200, {
+        "content-type": "application/json",
+        "x-api-units-cost-total-actual": "50",
+        connection: "close",
+      })
+      .end(JSON.stringify(body));
+  });
+  await new Promise(r => ahr.listen(0, "127.0.0.1", r));
   folder = join(tmp(), "seo-audit");
   client = await connectClient("legacy", [], {
     SEO_SUPERVISOR_HOME: home,
@@ -48,6 +61,8 @@ before(async () => {
     SEO_SUPERVISOR_NO_OPEN: "1",
     SEMRUSH_API_KEY: "semrush-test-key-1234",
     SEMRUSH_ENDPOINT: `http://127.0.0.1:${sem.address().port}/sem/apis/v4`,
+    AHREFS_KEY: "ahrefs-test-key-7777",
+    AHREFS_SITE_EXPLORER_ENDPOINT: `http://127.0.0.1:${ahr.address().port}/se`,
   });
   await call("seo_audit", { action: "start", site: site.url, folder });
   for (let i = 0; i < 400; i++) {
@@ -60,6 +75,8 @@ after(async () => {
   site?.close?.();
   sem?.closeAllConnections?.();
   sem?.close();
+  ahr?.closeAllConnections?.();
+  ahr?.close();
 });
 
 test("each outside check maps to the crawler's own flags", { skip: SKIP }, async () => {
@@ -154,3 +171,21 @@ test("outside checks run as a background job with the crawler's flags", { skip: 
   }
   assert.match(s, /SEO health score/);
 });
+
+test(
+  "Ahrefs with the owner's key: a priced dry run, then backlinks saved as outside data with their source",
+  { skip: SKIP },
+  async () => {
+    const cost = text(await call("seo_results", { action: "cost", folder, service: "ahrefs", what: "backlinks" }));
+    assert.match(cost, /100 units in all/);
+    assert.equal(ahrHits.length, 0);
+    const r = await call("seo_outside_data", { folder, service: "ahrefs", what: "backlinks" });
+    assert.equal(r.isError, false, text(r));
+    assert.equal(ahrHits.length, 2);
+    const saved = JSON.parse(readFileSync(join(folder, "outside-data.json"), "utf8"));
+    const item = saved.items.find(i => i.source.startsWith("Ahrefs API"));
+    assert.ok(item, JSON.stringify(saved));
+    assert.equal(item.kind, "backlinks");
+    assert.equal(item.value.live_refdomains, 9);
+  },
+);

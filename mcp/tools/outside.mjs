@@ -38,7 +38,7 @@ checks: ${Object.entries(CHECKS)
   .join("; ")}.
 It crawls the site again with those checks, in the background, and returns an id: poll seo_results action "status".`;
 
-const DATA_DESCRIPTION = `Buy SEO numbers from the owner's own DataForSEO or Semrush account (keyword volumes and difficulty). It spends the owner's money or API units: call seo_results action "cost" first, tell the owner the cost, and only call this after they say yes. It refuses anything over the cap the owner set.
+const DATA_DESCRIPTION = `Buy SEO numbers from the owner's own account: DataForSEO or Semrush (what "keywords": volumes and difficulty), or Ahrefs (what "backlinks", "refdomains" or "organic"). It spends the owner's money or API units: call seo_results action "cost" first, tell the owner the cost, and only call this after they say yes. It refuses anything over the cap the owner set.
 If this app has the company's own connector (Ahrefs, Semrush, DataForSEO), prefer it and pass its numbers to seo_save action "outside_data".`;
 
 /** @param {any} server @param {import("./tool.mjs").Ctx} ctx */
@@ -103,8 +103,8 @@ export function register(server, ctx) {
       title: "Buy SEO data from the owner's own account",
       description: DATA_DESCRIPTION,
       inputSchema: z.object({
-        service: z.enum(["dataforseo", "semrush"]),
-        what: z.enum(["keywords"]).optional(),
+        service: z.enum(["dataforseo", "semrush", "ahrefs"]),
+        what: z.enum(["keywords", "backlinks", "refdomains", "organic"]).optional(),
         seeds: z.string().optional().describe('Topics, comma-separated, like "bike repair, bicycle service"'),
         country: z.string().optional(),
         site: z.string().optional(),
