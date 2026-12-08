@@ -5,10 +5,11 @@ import { register as results } from "./results.mjs";
 import { register as save } from "./save.mjs";
 import { register as verify } from "./verify.mjs";
 import { register as writing } from "./writing.mjs";
+import { register as connect } from "./connect.mjs";
 
 /** @typedef {import("./tool.mjs").Ctx} Ctx */
 
 /** @param {any} server @param {Ctx} ctx */
 export function registerTools(server, ctx) {
-  for (const register of [audit, results, writing, save, verify]) register(server, ctx);
+  for (const register of [audit, results, writing, save, verify, connect]) register(server, ctx);
 }
