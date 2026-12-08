@@ -62,8 +62,8 @@ The skill itself. Agents copy it as one folder.
 ### Plugin files
 
 - `commands/`: the `/seo-*` slash commands.
-- `agents/`: the `seo-auditor` and `seo-reviewer` subagents.
-- `hooks/hooks.json`: the guard and schema-check hooks for Claude Code.
+- `agents/`: the `seo-auditor`, `seo-reviewer` and `seo-rule-judge` subagents. The installer copies them for agents that take subagents.
+- `hooks/hooks.json`: the guard and schema-check hooks for the Claude Code plugin. The installer copies its guard entries into Claude Code's `settings.json` for an npx install.
 - `.claude-plugin/`: the plugin and marketplace manifests, and the icon.
 - `.cursor-plugin/`: the Cursor plugin's manifest, and the guard's hooks in Cursor's format (Cursor would read `hooks/hooks.json` as its own).
 - `skills/seo-supervisor/agents/openai.yaml`: how Codex and the ChatGPT app show the skill. It's in the skill folder, so every install copies it.
@@ -78,7 +78,7 @@ The skill itself. Agents copy it as one folder.
 
 ### `docs/` and `assets/logo/`
 
-- `docs/` is the project site, served by GitHub Pages. `docs/index.html` is the sample report.
+- `docs/` holds the sample report (`index.html`), the privacy policy (`privacy.html`) and the README's pictures (`images/readme/`, made by `build.mjs` there from the sample report). The website, seo-supervisor.zamankhan.dev, is a separate project: it serves the sample report at /report and the policy at /privacy.
 - `assets/logo/` holds the logo sources and the script that renders its PNGs.
 
 ## Rules that hold everywhere
