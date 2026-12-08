@@ -52,6 +52,28 @@ if (SCRIPT)
     }).status ?? 1,
   );
 
+// npx seo-supervisor mcp: the MCP server's setup for an app the installer doesn't know. It writes nothing.
+if (process.argv[2] === "mcp") {
+  const e = mcpEntry(version, "linux");
+  const pkg = `seo-supervisor-mcp@${version}`;
+  console.log(
+    [
+      `SEO Supervisor's MCP server: npx -y ${pkg}  (on Windows: cmd /c npx -y ${pkg})`,
+      "",
+      "Most apps take it as JSON (an mcp.json or settings.json):",
+      JSON.stringify({ mcpServers: { "seo-supervisor": e } }, null, 2),
+      "",
+      "Codex (~/.codex/config.toml) and Grok Build (~/.grok/config.toml) take TOML:",
+      `[mcp_servers.seo-supervisor]\ncommand = "npx"\nargs = ${JSON.stringify(e.args)}`,
+      "",
+      `Devin's cloud agent: Customize → MCPs → New MCP, command npx, arguments -y ${pkg}.`,
+      `Claude Desktop: download seo-supervisor-${version}.mcpb from the GitHub release and double-click it.`,
+      "To add it to the apps on this computer for you, run npx seo-supervisor.",
+    ].join("\n"),
+  );
+  process.exit(0);
+}
+
 // npx seo-supervisor update. A plain npx may run an old cached copy, so npm is asked for the newest version, and a newer
 // one is run by its exact number; it installs over this one. With this copy the newest, or npm out of reach, it installs
 // from this copy, which updates what's installed as a second run always does.
@@ -108,6 +130,7 @@ With no options it asks where to install and for which agents.
 
 Commands that run here, with no agent:
   npx seo-supervisor update                     Update to the newest version from npm, wherever it's installed
+  npx seo-supervisor mcp                        Print the MCP server's setup, for an app this installer doesn't know
   npx seo-supervisor doctor                     Check Node, Chrome or Edge, the add-ons and the connections (changes nothing)
   npx seo-supervisor dashboard [folders...]     Every audit's score, lowest first; --out dashboard.html writes a page
   npx seo-supervisor deploy-check --site <url>  A ten-second check after a deploy; exits 1 on a blocker (for CI)

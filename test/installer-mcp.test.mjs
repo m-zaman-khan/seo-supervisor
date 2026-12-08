@@ -155,3 +155,17 @@ test("with an SEO Supervisor plugin on, Claude Code gets no second copy", async 
   const cfg = join(home, ".claude.json");
   assert.ok(!existsSync(cfg) || !readFileSync(cfg, "utf8").includes("seo-supervisor-mcp"));
 });
+
+test("npx seo-supervisor mcp prints the setup for any app and writes nothing", async () => {
+  const home = tmp(),
+    cwd = tmp();
+  const { readdirSync } = await import("node:fs");
+  const r = await node([BIN, "mcp"], { env: env(home), cwd });
+  assert.match(r.stdout, new RegExp(`seo-supervisor-mcp@${version.replace(/\./g, "\.")}`));
+  assert.match(r.stdout, /"mcpServers"/);
+  assert.match(r.stdout, /\[mcp_servers\.seo-supervisor\]/);
+  assert.match(r.stdout, /Customize → MCPs/);
+  assert.match(r.stdout, /\.mcpb/);
+  assert.deepEqual(readdirSync(home), []);
+  assert.deepEqual(readdirSync(cwd), []);
+});
