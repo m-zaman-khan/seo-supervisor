@@ -57,7 +57,14 @@ export function register(server, ctx) {
       }
       const n = await normalSite(args.page || args.site || "");
       if (!n.ok) return reply(n.error, true);
-      const { audit } = siteFolder(n.url, args.folder);
+      const where = siteFolder(n.url, args.folder);
+      // A page audit gets a folder of its own, so it never replaces the whole site's crawl, report and fix kit.
+      const slug =
+        new URL(n.url).pathname
+          .replace(/^\/+|\/+$/g, "")
+          .replace(/[^\w.-]+/g, "-")
+          .slice(0, 80) || "home";
+      const audit = args.page && !args.folder ? join(where.dir, "pages", slug) : where.audit;
       const busy = runningJob(audit, "audit");
       if (busy)
         return reply(
@@ -86,7 +93,7 @@ export function register(server, ctx) {
       });
       remember(id, audit);
       return reply(
-        `Started the audit of ${n.url} (id ${id}). It runs in the background: call seo_results with action "status", site "${args.folder ? "" : n.url}"${args.folder ? `, folder "${audit}"` : ""} and id "${id}" every 20 to 30 seconds.`,
+        `Started the audit of ${n.url} (id ${id}). It runs in the background: call seo_results with action "status", ${args.folder || args.page ? `folder "${audit}"` : `site "${n.url}"`} and id "${id}" every 20 to 30 seconds.`,
       );
     },
   );

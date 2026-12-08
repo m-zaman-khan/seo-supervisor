@@ -124,3 +124,29 @@ test("status of an unknown id says how to find recent audits", { skip: SKIP }, a
   assert.equal(r.isError, true);
   assert.match(text(r), /"list"/);
 });
+
+test(
+  "a page audit gets its own folder and leaves the site's audit alone",
+  { skip: SKIP, timeout: 200000 },
+  async () => {
+    const { readFileSync } = await import("node:fs");
+    const { siteFolder } = await import("../mcp/paths.mjs");
+    const siteCrawl = join(siteFolder(site.url, undefined, reports).audit, "seo-crawl.json");
+    const before = readFileSync(siteCrawl, "utf8");
+    const page = new URL("/about/", site.url).href;
+    const started = await call("seo_audit", { action: "start", site: site.url, page });
+    const id = idOf(started);
+    assert.ok(id, text(started));
+    const folder = text(started).match(/folder "([^"]+)"/)?.[1];
+    assert.ok(folder, text(started));
+    assert.notEqual(folder, siteFolder(site.url, undefined, reports).audit);
+    let r;
+    for (let i = 0; i < 500; i++) {
+      r = await call("seo_results", { action: "status", folder, id });
+      if (!/Still running/.test(text(r))) break;
+      await new Promise(res => setTimeout(res, 300));
+    }
+    assert.match(text(r), /SEO health score/);
+    assert.equal(readFileSync(siteCrawl, "utf8"), before);
+  },
+);
