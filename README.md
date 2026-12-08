@@ -250,6 +250,16 @@ npx seo-supervisor --uninstall                                  # remove it agai
 
 There's nothing else to install: zero dependencies, plus two optional add-ons kept in `~/.seo-supervisor/tools`, never in your project. **Lighthouse** (about 170 MB) gives real Performance, SEO, Accessibility and Best practices scores; the installer offers it, or add it later with `npx seo-supervisor --with-lighthouse`. **sharp** (about 20 MB) converts heavy images to WebP or AVIF; fix mode offers it when it finds heavy images, or add it with `npx seo-supervisor --with-image-tools`.
 
+## Claude Desktop and other AI apps (MCP)
+
+SEO Supervisor also runs as an MCP server, so a site owner can audit their site from a chat app, no terminal needed.
+
+- **Claude Desktop:** download `seo-supervisor-3.2.0.mcpb` from the [latest release](https://github.com/m-zaman-khan/seo-supervisor/releases/latest) and double-click it. Claude Desktop brings its own Node. Then ask "audit mysite.com".
+- **Claude Code and Cowork:** add the `seo-supervisor-tools` plugin from this marketplace (`/plugin marketplace add m-zaman-khan/seo-supervisor`, then `/plugin install seo-supervisor-tools@seo-supervisor`).
+- **Cursor, Codex, Devin, Gemini CLI, Antigravity, GitHub Copilot, OpenCode, Grok Build, Cline, Amp, Goose, Zed, Warp:** `npx seo-supervisor` adds the server to each app's MCP settings, beside your other servers (`--no-mcp` to skip). For any other app, `npx seo-supervisor mcp` prints the setup: the server is `npx -y seo-supervisor-mcp@3.2.0`.
+
+Nine tools: the audit (quick first, then the full audit in batches if you want it), the results and the report, the fixes as changes for your website builder (made through the builder's own connector after you say yes to each, or pasted by you), writing help, Google, outside data from Ahrefs, Semrush or DataForSEO (their connector when the app has one, else your own key within a spending cap), and sitemap submit. Keys go through a private page in your browser, never the chat. Audits stay on your computer, one folder per site under `Documents/SEO Supervisor`. `seo-supervisor` itself keeps zero dependencies; the server is its own package, `seo-supervisor-mcp`, on the official MCP library.
+
 ## Optional: outside checks and Search Console
 
 **Outside checks are off until you say yes.** The agent asks once per project and remembers your answer in `seo-audit/settings.json`. Everything works without them, and what's skipped is listed under the report's Limits without lowering your score.

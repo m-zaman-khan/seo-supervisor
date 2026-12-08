@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.2.0 (unreleased)
+
+SEO Supervisor as an MCP server, for site owners in Claude Desktop and for every AI app that speaks MCP.
+
+- **New: an MCP server, `seo-supervisor-mcp`.** Its own npm package on the official MCP library (version 2), so `seo-supervisor` keeps zero dependencies. It speaks both MCP versions apps use today: `initialize` (2025-11-25, and 2025-06-18 for Codex's fallback) and `server/discover` (2026-07-28), and it's checked with the MCP project's own Inspector in all three eras.
+- **Nine tools.** `seo_audit` runs the quick audit in the background; `seo_results` gives progress, the score, findings, the fixes as changes for the site's website builder, the full audit's next batch of rules and the cost of a paid request; `seo_writing` gives the skill's growth, brief and rewrite guidance, a page's own words, keyword ideas and the content checks; `seo_save` keeps written fixes, rule verdicts, drafts and outside numbers; `seo_verify_fix` re-checks a page after a fix; `seo_outside_checks` and `seo_outside_data` contact other services and are asked about first; `seo_connect` connects keys through a private page in the browser and Google through its own sign-in; `seo_submit_sitemap` submits the sitemap. `--read-only` serves only the first three.
+- **The full audit from a chat app.** After the quick audit, the AI judges the rules the crawler can't check in batches (`rules-digest.mjs`, `merge-judged.mjs`), and the report then carries the full score. New `audit-from-crawl.mjs` builds the starter `seo-audit.json` from a crawl.
+- **Fixes through the website builder's own connector.** Each fix comes as a change (page, field, value now, new value) that the builder's connector can make (Yoast SEO, Wix, Webflow, Shopify products and redirects) after the owner says yes, or that the owner pastes; `seo_verify_fix` then re-checks that page.
+- **Ahrefs, Semrush and DataForSEO.** Their numbers come from their own connector when the app has one, labelled with the source and date and never in the score; otherwise from the owner's own key, within a spending cap per audit set on the key page. New `ahrefs-data.mjs` reads backlinks, referring domains and organic keywords from Ahrefs API v3 (a dry run unless `--yes`, priced from Ahrefs' per-field units).
+- **Every app.** A Claude Desktop extension (`seo-supervisor-3.2.0.mcpb`, attached to the GitHub release), a second plugin `seo-supervisor-tools` for Claude Code and Cowork, and the installer adds the server to Codex, Cursor, Devin, Gemini CLI, Antigravity, GitHub Copilot, OpenCode, Grok Build, Cline, Amp, Goose, Zed and Warp (`--no-mcp` to skip), never twice in one app. `npx seo-supervisor mcp` prints the setup for any other app.
+- **Found while building it:** a crawl that read no page (a start page answering 404) said "93/100"; the server now reports the crawl's own reason instead of a score.
+
 ## 3.1.0 (2026-12-08)
 
 Fixes and checks from two side-by-side tests of 3.0.0, on a live SaaS site and on a live shop behind Cloudflare.

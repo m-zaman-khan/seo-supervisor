@@ -1,0 +1,21 @@
+# seo-supervisor-mcp
+
+[SEO Supervisor](https://github.com/m-zaman-khan/seo-supervisor) as an MCP server: audit a website's SEO on your own computer from Claude Desktop, Cursor, Codex, Devin, Gemini CLI, GitHub Copilot or any MCP app, get the fixes for its website builder (WordPress, Shopify, Wix, Squarespace, Webflow), and add Google Search Console, Ahrefs, Semrush or DataForSEO numbers. Free and open source (MIT).
+
+## Use it
+
+- **Claude Desktop:** download `seo-supervisor-<version>.mcpb` from the [latest release](https://github.com/m-zaman-khan/seo-supervisor/releases/latest) and double-click it.
+- **Coding agents:** `npx seo-supervisor` installs the skill and adds this server to each app's MCP settings.
+- **Any other MCP app:** run `npx -y seo-supervisor-mcp@<version>` as a stdio server (`npx seo-supervisor mcp` prints the JSON and TOML entries).
+
+`--read-only` serves only the audit, the results and the writing help.
+
+## The tools
+
+`seo_audit`, `seo_results`, `seo_writing`, `seo_save`, `seo_verify_fix`, `seo_outside_checks`, `seo_outside_data`, `seo_connect`, `seo_submit_sitemap`. The audit runs in the background and reports through `seo_results`; anything that contacts other services, spends money or writes to Google is its own tool, so the app asks you first. Keys go through a private page in your browser, never the chat.
+
+It speaks both MCP versions apps use today (2025-11-25 and 2026-07-28), on the official MCP library.
+
+## Privacy
+
+Audits run on your computer and stay there; there's no SEO Supervisor server. The policy: https://seo-supervisor.zamankhan.dev/privacy

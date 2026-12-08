@@ -16,8 +16,10 @@ test("package, plugin and marketplace agree on name and version", () => {
   assert.equal(plugin.name, "seo-supervisor");
   assert.equal(pkg.name, plugin.name);
   assert.equal(plugin.version, pkg.version);
-  assert.equal(market.plugins.length, 1);
+  // The main plugin, and seo-supervisor-tools with the MCP server (test/plugin-tools.test.mjs).
+  assert.equal(market.plugins.length, 2);
   assert.equal(market.plugins[0].name, plugin.name);
+  assert.equal(market.plugins[1].name, "seo-supervisor-tools");
   assert.equal(market.plugins[0].source, "./");
   assert.ok(market.owner?.name);
 });
