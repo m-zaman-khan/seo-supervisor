@@ -94,3 +94,23 @@ test("fix-kit: --platform overrides the guess, and with no guess every builder's
     e => /takes WordPress/.test(e.stderr),
   );
 });
+
+test("fix-kit keeps the new titles and descriptions already written, for pages still in the kit", async () => {
+  const dir = tmp();
+  writeFileSync(join(dir, "seo-audit.json"), JSON.stringify(audit()));
+  const out = join(dir, "fix-kit"),
+    csv = join(out, "titles-and-descriptions.csv");
+  await node([join(SCRIPTS, "fix-kit.mjs"), "--audit", join(dir, "seo-audit.json"), "--out", out]);
+  const rows = parseCsv(readFileSync(csv, "utf8"));
+  assert.ok(rows.length);
+  const page = rows[0].page;
+  const edited = readFileSync(csv, "utf8").replace(
+    /,,\r?\n/,
+    ",Written by the owner,A description written by the owner.\n",
+  );
+  writeFileSync(csv, edited);
+  await node([join(SCRIPTS, "fix-kit.mjs"), "--audit", join(dir, "seo-audit.json"), "--out", out]);
+  const again = parseCsv(readFileSync(csv, "utf8")).find(r => r.page === page);
+  assert.equal(again["new title"], "Written by the owner");
+  assert.equal(again["new description"], "A description written by the owner.");
+});

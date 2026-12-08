@@ -99,6 +99,22 @@ test(
   },
 );
 
+test("outside checks after a full audit keep the full report", { skip: SKIP, timeout: 120000 }, async () => {
+  const r = await call("seo_outside_checks", { folder, site: site.url, checks: ["check-live"] });
+  const id = text(r).match(/\bid ([\w-]{8})\b/)?.[1];
+  assert.ok(id, text(r));
+  let s = "";
+  for (let i = 0; i < 400; i++) {
+    s = text(await call("seo_results", { action: "status", folder, id }));
+    if (!/Still running/.test(s)) break;
+    await new Promise(res => setTimeout(res, 300));
+  }
+  assert.match(s, /SEO health score/);
+  assert.doesNotMatch(s, /Crawler checks only/);
+  const { readFileSync } = await import("node:fs");
+  assert.doesNotMatch(readFileSync(join(folder, "report.html"), "utf8"), /Crawler checks only/);
+});
+
 test(
   "a new quick audit files the finished full audit in history and reports the new crawl",
   { skip: SKIP, timeout: 120000 },

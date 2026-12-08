@@ -168,23 +168,10 @@ export async function saveChanges(scripts, audit, items) {
   return done;
 }
 
-/** Rebuilds the fix kit from the audit file, keeping titles and descriptions already written for pages still in it.
+/** Rebuilds the fix kit from the audit file; fix-kit.mjs keeps the titles and descriptions already written.
  * @param {string} scripts @param {string} audit @param {string} auditFile */
 export async function refreshKit(scripts, audit, auditFile) {
-  const { parseCsv } = await csvLib(scripts);
-  const file = join(audit, "fix-kit", "titles-and-descriptions.csv");
-  const written = (read(file) ? parseCsv(read(file)) : []).filter(r => r["new title"] || r["new description"]);
   await runScript(scripts, "fix-kit.mjs", ["--audit", auditFile, "--out", join(audit, "fix-kit")]);
-  const rows = read(file) ? parseCsv(read(file)) : [];
-  const keep = [];
-  for (const w of written) {
-    const r = rows.find(x => same(x.page, w.page));
-    if (!r) continue;
-    if (w["new title"]) keep.push({ page: w.page, field: /** @type {Field} */ ("title"), value: w["new title"] });
-    if (w["new description"])
-      keep.push({ page: w.page, field: /** @type {Field} */ ("description"), value: w["new description"] });
-  }
-  if (keep.length) await saveChanges(scripts, audit, keep);
 }
 
 let rulesText = null;

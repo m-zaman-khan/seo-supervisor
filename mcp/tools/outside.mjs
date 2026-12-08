@@ -1,6 +1,7 @@
 // @ts-check
 // seo_outside_checks (checks that contact others) and seo_outside_data (paid calls to SEO data companies): each its own
 // tool, so the app asks the owner before it runs; annotations are hints, never the gate.
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import * as z from "zod";
 import { reply, tool } from "./tool.mjs";
@@ -70,7 +71,9 @@ export function register(server, ctx) {
       const busy = runningJob(audit);
       if (busy) return reply(`Something is already running for this site (id ${busy}). Wait for it first.`, true);
       const s = ctx.scripts,
-        crawl = join(audit, "seo-crawl.json");
+        crawl = join(audit, "seo-crawl.json"),
+        // A finished full audit stays the report's source; the new crawl data reaches it as a result file beside it.
+        input = existsSync(join(audit, "seo-audit.json")) ? join(audit, "seo-audit.json") : crawl;
       const { url, max } = last.data;
       const { id } = startJob({
         kind: "audit",
@@ -85,8 +88,8 @@ export function register(server, ctx) {
             script: join(s, "seo-diff.mjs"),
             args: ["--history", join(audit, "history"), crawl, "--out", join(audit, "seo-diff.json")],
           },
-          { script: join(s, "render-report.mjs"), args: [crawl, "--out", join(audit, "report.html")] },
-          { script: join(s, "fix-kit.mjs"), args: ["--audit", crawl, "--out", join(audit, "fix-kit")] },
+          { script: join(s, "render-report.mjs"), args: [input, "--out", join(audit, "report.html")] },
+          { script: join(s, "fix-kit.mjs"), args: ["--audit", input, "--out", join(audit, "fix-kit")] },
         ],
       });
       remember(id, audit);
