@@ -21,6 +21,39 @@ action "check_copy": the content checks (placeholder text, banned words and othe
 Give site or folder for the audit. Save finished work with seo_save action "draft".`;
 
 const TEXT_CAP = 8000;
+const PAGE_MAX = 2_000_000; // bytes of HTML read from one page
+
+/** A response body, cut at PAGE_MAX. @param {import("node:http").IncomingMessage} r */
+const capped = r =>
+  new Promise(res => {
+    let size = 0;
+    const parts = [];
+    r.on("data", c => {
+      size += c.length;
+      if (size > PAGE_MAX) r.destroy();
+      else parts.push(c);
+    });
+    r.on("close", () => res({ status: r.statusCode, html: Buffer.concat(parts).toString("utf8") }));
+  });
+
+/** A page on this computer: redirects are followed by hand, only on the same host. @param {string} url @param {string} host */
+async function localGet(url, host) {
+  let u = url;
+  for (let hop = 0; hop <= 5; hop++) {
+    let r;
+    try {
+      r = await fetch(u, { redirect: "manual", signal: AbortSignal.timeout(15000) });
+    } catch (e) {
+      return { reason: `couldn't connect (${e.cause?.code || e.message})` };
+    }
+    const to = r.status >= 300 && r.status < 400 && r.headers.get("location");
+    if (!to) return { status: r.status, html: (await r.text()).slice(0, PAGE_MAX) };
+    u = new URL(to, u).href;
+    if (new URL(u).host !== host)
+      return { reason: `it redirects to ${u}, off the audited site, so that wasn't visited` };
+  }
+  return { reason: "it redirects more than 5 times" };
+}
 // The page's own words, as the crawler reads them (crawl/page.mjs): <main>, else the body without its chrome.
 const CHROME = /<(header|nav|footer|aside)\b[\s\S]*?<\/\1>/gi;
 const ownPart = html =>
@@ -71,15 +104,17 @@ async function pageText(scripts, crawl, wanted) {
   if (new URL(n.url).host !== host) return reply(`page_text reads only pages of ${host}, the audited site.`, true);
   const rec = (crawl.pages || []).find(p => p.url === n.url) || {};
   const { stripNonContent, textOf } = await import(pathToFileURL(join(scripts, "lib", "html.mjs")).href);
-  let body = "";
-  try {
-    const res = await fetch(n.url, { signal: AbortSignal.timeout(15000), redirect: "follow" });
-    body = textOf(ownPart(stripNonContent(await res.text())))
-      .replace(/\s+/g, " ")
-      .trim();
-  } catch (e) {
-    body = `(couldn't read the page now: ${e?.message || e})`;
-  }
+  const { pinnedGet, isPublic, loopback } = await import(pathToFileURL(join(scripts, "lib", "net.mjs")).href);
+  // Every hop stays on the audited host. A public site goes through the crawler's guarded request, so a DNS answer
+  // can't point it at a private network either; a dev server on this computer only has its redirects checked.
+  const got = loopback(new URL(n.url).hostname)
+    ? await localGet(n.url, host)
+    : await pinnedGet(n.url, { allow: u => new URL(u).host === host && isPublic(u), read: capped });
+  const body = got.reason
+    ? `(couldn't read the page now: ${got.reason})`
+    : textOf(ownPart(stripNonContent(got.html)))
+        .replace(/\s+/g, " ")
+        .trim();
   return reply(
     [
       `Page: ${n.url}`,

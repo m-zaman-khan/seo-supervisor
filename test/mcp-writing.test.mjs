@@ -20,7 +20,13 @@ before(async () => {
   mkdirSync(join(dir, "about"), { recursive: true });
   writeFileSync(join(dir, "index.html"), page("Same-day bicycle repairs", words));
   writeFileSync(join(dir, "about", "index.html"), page("About the workshop", words));
-  site = await serve(dir);
+  site = await serve(dir, {
+    before: (req, res) => {
+      if (req.url !== "/go-private/") return false;
+      res.writeHead(302, { location: "http://10.255.255.1/admin/" }).end();
+      return true;
+    },
+  });
   folder = join(tmp(), "seo-audit");
   client = await connectClient("legacy", [], { SEO_SUPERVISOR_NO_PAUSES: "1", SEO_SUPERVISOR_NO_OPEN: "1" });
   await call("seo_audit", { action: "start", site: site.url, folder });
@@ -86,4 +92,11 @@ test("seo_save draft writes a brief by slug and refuses a path", { skip: SKIP },
   assert.ok(existsSync(join(folder, "briefs", "bike-repair.md")));
   const bad = await call("seo_save", { action: "draft", folder, items: [{ kind: "brief", slug: "../x", text: "no" }] });
   assert.equal(bad.isError, true);
+});
+
+test("page_text never follows a redirect to a private address", { skip: SKIP }, async () => {
+  const t0 = Date.now();
+  const r = await call("seo_writing", { action: "page_text", folder, page: new URL("/go-private/", site.url).href });
+  assert.ok(Date.now() - t0 < 8000, "answers at once");
+  assert.match(text(r), /isn't a public web address|wasn't visited/);
 });
