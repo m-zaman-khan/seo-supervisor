@@ -1,0 +1,81 @@
+{
+  "manifest_version": "0.3",
+  "name": "seo-supervisor",
+  "display_name": "SEO Supervisor",
+  "version": "3.2.0",
+  "description": "Audit a website's SEO on this computer, get the fixes for its website builder, and add Google, Ahrefs, Semrush or DataForSEO numbers.",
+  "long_description": "SEO Supervisor crawls a site on your own computer, checks it against its rules, and writes an offline report and a fix kit with the steps for WordPress, Shopify, Wix, Squarespace or Webflow. Claude explains the results in plain words and can finish the full audit with you. Keys you connect go through a private page in your browser and stay on this computer.",
+  "author": {
+    "name": "Zaman Khan",
+    "url": "https://github.com/m-zaman-khan"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/m-zaman-khan/seo-supervisor"
+  },
+  "homepage": "https://seo-supervisor.zamankhan.dev/",
+  "documentation": "https://github.com/m-zaman-khan/seo-supervisor#readme",
+  "support": "https://github.com/m-zaman-khan/seo-supervisor/issues",
+  "icon": "icon.png",
+  "license": "MIT",
+  "keywords": ["seo", "seo-audit", "website", "wordpress", "shopify", "search-console"],
+  "privacy_policies": ["https://seo-supervisor.zamankhan.dev/privacy"],
+  "server": {
+    "type": "node",
+    "entry_point": "server.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server.mjs"],
+      "env": {
+        "SEO_SUPERVISOR_REPORTS": "${user_config.reports_folder}"
+      }
+    }
+  },
+  "tools": [
+    { "name": "seo_audit", "description": "Start or cancel an SEO audit of a website, run on this computer." },
+    {
+      "name": "seo_results",
+      "description": "An audit's progress, score, findings, fixes for the website builder, and the report."
+    },
+    {
+      "name": "seo_writing",
+      "description": "Guidance, a page's own words, keyword ideas and content checks for writing."
+    },
+    {
+      "name": "seo_save",
+      "description": "Save written fixes, rule verdicts, drafts and outside numbers to the audit folder."
+    },
+    { "name": "seo_verify_fix", "description": "Re-check one page after a fix and update the audit." },
+    {
+      "name": "seo_outside_checks",
+      "description": "Checks that contact other services: PageSpeed, Lighthouse, the AI-bot test and more."
+    },
+    {
+      "name": "seo_outside_data",
+      "description": "Buy SEO numbers from the owner's own DataForSEO, Semrush or Ahrefs account, within a cap."
+    },
+    {
+      "name": "seo_connect",
+      "description": "Connect keys through a private browser page, and Google through Google's sign-in."
+    },
+    {
+      "name": "seo_submit_sitemap",
+      "description": "Submit the sitemap to Google Search Console, after the owner says yes."
+    }
+  ],
+  "user_config": {
+    "reports_folder": {
+      "type": "directory",
+      "title": "Reports folder",
+      "description": "Where audits and reports are saved, one folder per site.",
+      "required": false,
+      "default": "${HOME}/Documents/SEO Supervisor"
+    }
+  },
+  "compatibility": {
+    "platforms": ["darwin", "win32"],
+    "runtimes": {
+      "node": ">=22.0.0"
+    }
+  }
+}

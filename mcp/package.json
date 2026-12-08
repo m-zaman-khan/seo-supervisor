@@ -11,10 +11,12 @@
     "tools/",
     "skills/",
     "manifest.json",
-    "README.md"
+    "README.md",
+    "icon.png"
   ],
   "scripts": {
-    "prepack": "node copy-skill.mjs"
+    "prepack": "node copy-skill.mjs",
+    "build:mcpb": "node build-mcpb.mjs"
   },
   "engines": {
     "node": ">=22"
@@ -24,7 +26,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "2.5.0"
+    "@modelcontextprotocol/client": "2.5.0",
+    "@anthropic-ai/mcpb": "2.1.2"
   },
   "keywords": [
     "seo",

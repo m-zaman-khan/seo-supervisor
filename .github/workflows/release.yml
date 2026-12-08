@@ -5,7 +5,7 @@ on:
     tags: ['v*']
 
 permissions:
-  contents: read
+  contents: write # attaches the Claude Desktop extension to the GitHub release
   id-token: write # npm trusted publishing; adds provenance to the package
 
 jobs:
@@ -18,7 +18,14 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
       - run: npm install -g npm@^11.15.0 # staged publishing needs npm 11.15.0+
-      - run: npm ci
+      - run: npm ci && npm ci --prefix mcp
       - run: npm test
-      # Staged, not live: a maintainer approves it on npmjs.com with 2FA (https://docs.npmjs.com/staged-publishing).
+      # Staged, not live: a maintainer approves each on npmjs.com with 2FA (https://docs.npmjs.com/staged-publishing).
       - run: npm stage publish
+      - run: npm stage publish
+        working-directory: mcp
+      # The Claude Desktop extension, packed with Anthropic's mcpb CLI (a pinned dev dependency of mcp/).
+      - run: npm run build:mcpb --prefix mcp
+      - run: gh release create "$GITHUB_REF_NAME" dist/*.mcpb --title "$GITHUB_REF_NAME" --notes "See CHANGELOG.md." --verify-tag || gh release upload "$GITHUB_REF_NAME" dist/*.mcpb --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
