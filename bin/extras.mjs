@@ -56,13 +56,13 @@ export function mkdirs(dir, created, root) {
   mkdirSync(dir, { recursive: true });
   for (const d of missing) created.push(rel(root, d));
 }
-const rel = (root, p) => {
+export const rel = (root, p) => {
   const r = relative(root, p);
   return r.startsWith("..") || isAbsolute(r) ? p : r.split("\\").join("/");
 };
 const abs = (root, p) => (isAbsolute(p) ? p : join(root, p));
 /** Writes a file, remembering it (and its new folders) when it's new. */
-function put(file, text, created, root) {
+export function put(file, text, created, root) {
   mkdirs(dirname(file), created, root);
   if (!existsSync(file)) created.push(rel(root, file));
   writeFileSync(file, text);
@@ -271,7 +271,7 @@ function strip(events) {
 }
 /** A JSON object file plus its formatting (BOM, indent, line ending, final newline), so a rewrite changes only the
  * guard's entries. Some Windows editors add a UTF-8 BOM, which JSON.parse alone rejects. */
-function readJson(file) {
+export function readJson(file) {
   if (!existsSync(file)) return null;
   const text = readFileSync(file, "utf8"),
     body = text.replace(/^﻿/, ""),
@@ -289,7 +289,7 @@ function readJson(file) {
   };
 }
 const NEW = { bom: "", indent: /** @type {string | number} */ (2), eol: "\n", end: true };
-const writeJson = (o, look = NEW) =>
+export const writeJson = (o, look = NEW) =>
   look.bom + JSON.stringify(o, null, look.indent).replaceAll("\n", look.eol) + (look.end ? look.eol : "");
 
 // Codex warns when one folder declares hooks in both hooks.json and config.toml, so when config.toml holds the hooks
@@ -403,10 +403,10 @@ export function removeHooks(format, file, created, root) {
 
 // Claude Code lists a switched-on plugin in settings.json's enabledPlugins as "name@marketplace": true.
 // https://code.claude.com/docs/en/settings
-function pluginOn(claudeDir) {
+export function pluginOn(claudeDir, name = NAME) {
   try {
     const on = JSON.parse(readFileSync(join(claudeDir, "settings.json"), "utf8").replace(/^\uFEFF/, "")).enabledPlugins;
-    return !!on && Object.entries(on).some(([k, v]) => v === true && k.startsWith(`${NAME}@`));
+    return !!on && Object.entries(on).some(([k, v]) => v === true && k.startsWith(`${name}@`));
   } catch {
     return false;
   }
@@ -422,6 +422,7 @@ export function installExtras(t, { src, guard, force, scope, root, created, show
     guardRef = `${skillRef}/scripts/guard.mjs`;
   let pluginSaid = false;
   for (const x of t.extras) {
+    if (x.kind === "mcp") continue; // bin/mcp-config.mjs installs these
     if (x.format === "claude" && pluginOn(dirname(x.path))) {
       if (!pluginSaid)
         lines.push(
@@ -472,6 +473,7 @@ export function installExtras(t, { src, guard, force, scope, root, created, show
 export function removeExtras(t, { src, created, root, known = null, backup }) {
   const gone = [];
   for (const x of t.extras) {
+    if (x.kind === "mcp") continue; // bin/mcp-config.mjs removes these
     if (x.kind === "hooks") {
       gone.push(...removeHooks(x.format, x.path, created, root));
       continue;

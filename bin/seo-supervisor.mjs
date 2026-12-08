@@ -30,6 +30,7 @@ import {
   writeRecord,
 } from "./extras.mjs";
 import { multiSelect, select } from "./prompt.mjs";
+import { installMcp, mcpEntry, removeMcpFor } from "./mcp-config.mjs";
 import { browserFile, findLighthouse, toolsDir } from "../skills/seo-supervisor/scripts/lib/settings-dir.mjs";
 import { isNewer } from "../skills/seo-supervisor/scripts/update-check.mjs";
 
@@ -93,6 +94,9 @@ With no options it asks where to install and for which agents.
                     Code, Codex, Cursor, GitHub Copilot, Devin and Cline; added to their hook files (Claude Code's
                     settings.json) next to any hooks you have, and left to the Claude Code plugin when it's on.
                     Cline runs it in its CLI, SDK and Kanban only, not yet in the VS Code or JetBrains extension.
+  --no-mcp          Don't add SEO Supervisor's MCP server (npx seo-supervisor-mcp) to the apps' MCP settings. It's
+                    added beside your other servers for Claude Code, Codex, Cursor, Devin, Gemini CLI, Antigravity,
+                    GitHub Copilot, OpenCode, Grok Build, Cline, Amp, Goose, Zed and Warp, never twice in one app.
   --force           Replace a skill folder, command or subagent file that isn't SEO Supervisor's
                     (copied to ~/.seo-supervisor/backups first, as is a skill folder you changed)
   --with-lighthouse Also install the optional Lighthouse add-on (about 170 MB, in the settings folder's tools: ~/.seo-supervisor/tools, or SEO_SUPERVISOR_HOME; not your project)
@@ -137,6 +141,7 @@ for (let n = 0; n < argv.length; n++) {
     "--agents": "agents",
     "--uninstall": "uninstall",
     "--no-guard": "noGuard",
+    "--no-mcp": "noMcp",
     "--force": "force",
     "--with-image-tools": "imageTools",
     "--with-browser": "browser",
@@ -372,6 +377,10 @@ if (opts.uninstall) {
       );
       removed++;
     }
+    for (const [, file] of removeMcpFor(t, { created: record, root })) {
+      console.log(`removed  the MCP server from ${show(file)}`);
+      removed++;
+    }
     if (ownsSkill(dir)) {
       const why = changedWhy(dir);
       if (why) backUp(dir, why);
@@ -483,6 +492,9 @@ for (const t of targetsFor(keys, scope, c)) {
     console.error(`skipped  ${p}`);
     problems++;
   }
+  const m = installMcp(t, { entry: opts.noMcp ? null : mcpEntry(version), created, root, show });
+  for (const line of m.lines) console.log(line);
+  for (const n of m.notes) console.log(`note     ${n}`);
   prune(created, root); // a folder emptied by --no-guard
   writeRecord(dir, created, hashes, wrote);
 }
