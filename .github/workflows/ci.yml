@@ -41,3 +41,20 @@ jobs:
           node-version: 22
       - name: Test
         run: npm run test:browser
+
+  mcp-inspector:
+    name: MCP server, official Inspector
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - run: npm ci --prefix mcp
+      # Both MCP eras: legacy (initialize), modern (server/discover) and auto (probe, then fall back).
+      - name: Inspector lists the tools in each era
+        run: |
+          for era in legacy auto modern; do
+            npx -y @modelcontextprotocol/inspector@2.18.0 --cli --protocol-era "$era" node mcp/server.mjs --method tools/list > "inspector-$era.json"
+            grep -q '"seo_audit"' "inspector-$era.json" || { echo "no seo_audit in the $era era"; cat "inspector-$era.json"; exit 1; }
+          done
