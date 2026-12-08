@@ -189,3 +189,43 @@ test(
     assert.equal(item.value.live_refdomains, 9);
   },
 );
+
+test("a value that looks like a flag can't turn the dry run into a paid request", { skip: SKIP }, async () => {
+  const before = { sem: hits.length, ahr: ahrHits.length };
+  const country = await call("seo_results", {
+    action: "cost",
+    folder,
+    service: "ahrefs",
+    what: "organic",
+    country: "--yes",
+  });
+  assert.equal(country.isError, true, text(country));
+  const seeds = await call("seo_results", {
+    action: "cost",
+    folder,
+    service: "semrush",
+    what: "keywords",
+    seeds: "--yes",
+  });
+  assert.equal(seeds.isError, true, text(seeds));
+  const paid = await call("seo_outside_data", {
+    folder,
+    service: "semrush",
+    what: "keywords",
+    seeds: "--keywords=/etc/passwd",
+  });
+  assert.equal(paid.isError, true, text(paid));
+  assert.deepEqual({ sem: hits.length, ahr: ahrHits.length }, before);
+});
+
+test("two paid calls at once can't both spend the same cap", { skip: SKIP }, async () => {
+  caps({ semrush: 50 });
+  const before = hits.length;
+  const [a, b] = await Promise.all([
+    call("seo_outside_data", { folder, service: "semrush", what: "keywords", seeds: "bike repair, bicycle service" }),
+    call("seo_outside_data", { folder, service: "semrush", what: "keywords", seeds: "bike repair, bicycle service" }),
+  ]);
+  assert.equal([a, b].filter(r => !r.isError).length <= 1, true, text(a) + "\n" + text(b));
+  assert.ok(hits.length - before <= 2);
+  rmSync(join(home, "caps.json"), { force: true });
+});

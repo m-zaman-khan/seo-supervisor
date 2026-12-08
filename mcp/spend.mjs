@@ -14,8 +14,10 @@ export async function capOf(scripts, service) {
 
 const file = audit => join(audit, "outside-spend.json");
 const read = audit => (existsSync(file(audit)) ? JSON.parse(readFileSync(file(audit), "utf8")) : {});
-// One run = the site's latest audit and the calls after it, so a new audit starts a fresh cap.
-const runOf = audit => listJobs(audit).find(j => j.kind === "audit")?.id || "manual";
+// One run = the site's latest finished seo_audit start and the calls after it. Outside checks and cancelled audits
+// share that run, so neither resets the cap.
+const runOf = audit =>
+  listJobs(audit).find(j => j.kind === "audit" && j.data?.quick && j.state === "done")?.id || "manual";
 
 /** @param {string} audit @param {string} service */
 export const spent = (audit, service) => read(audit)[runOf(audit)]?.[service] ?? 0;

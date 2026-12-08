@@ -14,11 +14,25 @@ export const KINDS = ["backlinks", "refdomains", "keywords", "positions"];
 function planOf(audit, q) {
   const crawl = JSON.parse(readFileSync(join(audit, "seo-crawl.json"), "utf8"));
   const site = new URL(crawl.startUrl).origin;
+  // Values from the AI go as --flag=value: a value like "--yes" would otherwise parse as a flag and skip the dry run.
+  if (q.country !== undefined && !/^[A-Za-z]{2}$/.test(String(q.country)))
+    throw new Error('country is a two-letter country code, like "us" or "gb".');
+  if (q.seeds !== undefined && (typeof q.seeds !== "string" || /^\s*-/.test(q.seeds) || /,\s*-/.test(q.seeds)))
+    throw new Error(
+      'seeds are topics separated by commas, like "bike repair, bicycle service"; none may start with -.',
+    );
+  const plan = planFor(audit, q, site);
+  return { ...plan, args: plan.args.map(([flag, value]) => (value === undefined ? flag : `${flag}=${value}`)) };
+}
+
+/** @param {string} audit @param {any} q @param {string} site @returns {{ script: string, args: Array<[string, string?]>, out?: string }} */
+function planFor(audit, q, site) {
   if (q.service === "dataforseo" || q.service === "semrush") {
     if (q.what && q.what !== "keywords")
       throw new Error(`${NAMES[q.service]} gives keyword data here (what: "keywords").`);
     const ideas = join(audit, "keyword-ideas.json");
     // DataForSEO grows ideas from seed topics; Semrush only measures given keywords, so its seeds are the keywords.
+    /** @type {[string, string] | null} */
     let source = existsSync(ideas) && !q.seeds ? ["--ideas", ideas] : null;
     if (q.seeds && q.service === "dataforseo") source = ["--seeds", q.seeds];
     if (q.seeds && q.service === "semrush") {
@@ -40,14 +54,11 @@ function planOf(audit, q) {
     return {
       script: "keyword-data.mjs",
       args: [
-        "--site",
-        site,
-        ...source,
-        "--service",
-        q.service,
-        ...(q.country ? ["--country", q.country] : []),
-        "--out",
-        join(audit, "keyword-data.json"),
+        ["--site", site],
+        source,
+        ["--service", q.service],
+        ...(q.country ? [/** @type {[string, string]} */ (["--country", q.country])] : []),
+        ["--out", join(audit, "keyword-data.json")],
       ],
     };
   }
@@ -58,13 +69,10 @@ function planOf(audit, q) {
     return {
       script: "ahrefs-data.mjs",
       args: [
-        "--site",
-        site,
-        "--what",
-        what,
-        ...(q.country ? ["--country", q.country] : []),
-        "--out",
-        join(audit, `ahrefs-${what}.json`),
+        ["--site", site],
+        ["--what", what],
+        ...(q.country ? [/** @type {[string, string]} */ (["--country", q.country])] : []),
+        ["--out", join(audit, `ahrefs-${what}.json`)],
       ],
       out: join(audit, `ahrefs-${what}.json`),
     };
@@ -99,17 +107,29 @@ export async function costText(scripts, audit, q) {
   return `${d.said}\n\nCap: at most ${fmt(d.cap.amount, d.cap.unit)} per audit; ${fmt(d.left, d.cap.unit)} left. Nothing was sent. seo_outside_data makes the request, after the owner says yes.`;
 }
 
+// Paid calls run one at a time, so two at once can't both read the same "left" before either is recorded.
+let queue = /** @type {Promise<unknown>} */ (Promise.resolve());
 /** @param {string} scripts @param {string} audit @param {any} q */
-export async function fetchOutside(scripts, audit, q) {
+export function fetchOutside(scripts, audit, q) {
+  const next = queue.then(() => fetchOne(scripts, audit, q));
+  queue = next.catch(() => {});
+  return next;
+}
+
+/** @param {string} scripts @param {string} audit @param {any} q */
+async function fetchOne(scripts, audit, q) {
   const d = await dryRun(scripts, audit, q);
   if (!Number.isFinite(d.cost)) throw new Error(`Couldn't tell what this would cost, so nothing was sent:\n${d.said}`);
   if (d.cost > d.left)
     throw new Error(
       `That would cost ${fmt(d.cost, d.cap.unit)}, more than the ${fmt(d.left, d.cap.unit)} left of the cap (${fmt(d.cap.amount, d.cap.unit)} per audit). Nothing was sent. The owner can raise the cap on the key page (seo_connect action "key"), or ask for less.`,
     );
+  // The expected cost is held against the cap before the call; what was really used replaces it when it's known.
+  record(audit, q.service, d.cost);
   const r = await runScript(scripts, d.plan.script, [...d.plan.args, "--yes"], { timeoutMs: 55000 });
-  const used = actual(q.service, r.stdout);
-  if (used) record(audit, q.service, used);
+  const known = actual(q.service, r.stdout);
+  if (known && known !== d.cost) record(audit, q.service, known - d.cost);
+  const used = known || d.cost;
   if (r.code !== 0) throw new Error(`${NAMES[q.service]} didn't answer as expected: ${whyFailed(r)}`);
   // Ahrefs' numbers go with the other outside data: labelled, dated, never in the score.
   if (q.service === "ahrefs" && d.plan.out && existsSync(d.plan.out)) {

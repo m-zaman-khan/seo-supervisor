@@ -35,7 +35,8 @@ export function register(server, ctx) {
       },
     },
     async args => {
-      const argv = ["submit-sitemap", "--site", args.site, "--sitemap", args.sitemap];
+      // --flag=value, so a value that looks like a flag stays a value.
+      const argv = ["submit-sitemap", `--site=${args.site}`, `--sitemap=${args.sitemap}`];
       const notConnected = 'Google isn\'t connected yet. Connect it with seo_connect action "google", then try again.';
       if (!args.confirm) {
         const r = await runScript(ctx.scripts, "google.mjs", argv, { timeoutMs: 30000 });
