@@ -13,6 +13,13 @@ import { refreshKit } from "../changes.mjs";
 const DESCRIPTION = `Re-check one page after a fix and update the audit. Give finding (like "C-002"), page (the address), and site or folder.
 It reads that one page again. If the problem is gone there, the finding is marked fixed (or that page drops off it, when others still have it) and the report and fix kit are rebuilt. If it's still there, nothing changes.`;
 
+// Checks that compare pages (duplicates, orphans, links, sitemaps, hreflang, redirect chains): a one-page crawl
+// can't reproduce them, so it would always call them fixed.
+const SITE_WIDE =
+  /(-dup$|duplicate|orphan|broken|sitemap|hreflang|chain|loop|cannibal|linked|link-strength|depth|conflict)/;
+/** @param {string} check */
+export const siteWide = check => SITE_WIDE.test(String(check));
+
 const same = (a, b) => {
   try {
     return new URL(a).href === new URL(b).href;
@@ -57,6 +64,11 @@ export function register(server, ctx) {
           `${f.id} comes from a judged rule, not a crawler check, so it can't be re-checked automatically. Check the page by hand.`,
           true,
         );
+      if (siteWide(f.check))
+        return reply(
+          `${f.id} compares pages across the site (${f.check}), so one page can't confirm it. Run the audit again (seo_audit action "start") to check it.`,
+          true,
+        );
       const input = inputOf(audit);
       const raw = JSON.parse(readFileSync(input.file, "utf8"));
       // In a crawl the finding has no id yet: the renderer numbers them; its check and rule name it.
@@ -69,6 +81,15 @@ export function register(server, ctx) {
       const r = await runScript(ctx.scripts, "seo-crawl.mjs", ["--url", n.url, "--max", "1", "--fresh", "--out", out]);
       if (r.code !== 0) return reply(`Couldn't read ${n.url} again: ${whyFailed(r)}`, true);
       const after = JSON.parse(readFileSync(out, "utf8"));
+      // A page that now fails or moved loses its page findings without being fixed.
+      const page = (after.pages || []).find(p => same(p.url, n.url));
+      if (!page || page.status !== 200) {
+        const status = page?.status ?? (after.errors || []).find(e => same(e?.url, n.url))?.status;
+        return reply(
+          `Couldn't read ${n.url} again as a page${status ? ` (it answered ${status})` : ""}, so nothing changed.`,
+          true,
+        );
+      }
       const still = (after.findings || []).some(
         x => x.check === f.check && (x.evidence || []).some(e => same(e?.url, n.url)),
       );

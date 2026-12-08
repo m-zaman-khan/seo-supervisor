@@ -115,3 +115,25 @@ test("seo_verify_fix on a page that's still broken changes nothing", { skip: SKI
   assert.match(text(r), /Still there/);
   assert.equal(readFileSync(join(folder, "seo-crawl.json"), "utf8"), before);
 });
+
+test("findings that compare pages across the site aren't judged from one page", { skip: SKIP }, async () => {
+  const { siteWide } = await import("../mcp/tools/verify.mjs");
+  for (const c of ["title-dup", "desc-dup", "near-duplicate", "redirect-chain", "hreflang-missing-return"])
+    assert.equal(siteWide(c), true, c);
+  for (const c of ["title-short", "desc-missing", "client-rendered", "h1-missing"]) assert.equal(siteWide(c), false, c);
+});
+
+test("a page that no longer answers 200 isn't marked fixed", { skip: SKIP, timeout: 120000 }, async () => {
+  const id = await findingId(/title/i);
+  const { renameSync } = await import("node:fs");
+  const before = readFileSync(join(folder, "seo-crawl.json"), "utf8");
+  renameSync(join(siteDir, "index.html"), join(siteDir, "index.bak"));
+  try {
+    const r = await call("seo_verify_fix", { folder, finding: id, page: site.url });
+    assert.equal(r.isError, true, text(r));
+    assert.match(text(r), /404/);
+    assert.equal(readFileSync(join(folder, "seo-crawl.json"), "utf8"), before);
+  } finally {
+    renameSync(join(siteDir, "index.bak"), join(siteDir, "index.html"));
+  }
+});
