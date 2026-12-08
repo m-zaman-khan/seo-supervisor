@@ -30,25 +30,26 @@ export function siteFolder(site, folder, root = reportsRoot()) {
   return { host, dir, audit: folder || join(dir, "seo-audit") };
 }
 
-const LOOPBACK = /^(localhost|127(\.\d{1,3}){3}|\[::1\])$/i;
-
 /** @param {string} input @returns {Promise<{ ok: boolean, url?: string, error?: string }>} */
 export async function normalSite(input) {
   const raw = String(input ?? "").trim();
   const example = "like https://www.example.com";
   if (!raw) return { ok: false, error: `Give the site's address, ${example}.` };
+  const { isPublic, loopback } = await import(pathToFileURL(join(scriptsDir(), "lib", "net.mjs")).href);
   let u;
   try {
-    u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : "https://" + raw);
+    const bare = !/^[a-z][a-z0-9+.-]*:\/\//i.test(raw);
+    // A bare address on this computer is a dev server, which serves http.
+    u = new URL(bare ? "https://" + raw : raw);
+    if (bare && loopback(u.hostname)) u = new URL("http://" + raw);
   } catch {
     return { ok: false, error: `"${raw}" isn't a web address. Give the site's address, ${example}.` };
   }
   if (!/^https?:$/.test(u.protocol))
     return { ok: false, error: `Only http and https addresses can be audited, ${example} (got ${u.protocol}).` };
-  if (LOOPBACK.test(u.hostname)) return { ok: true, url: u.href };
+  if (loopback(u.hostname)) return { ok: true, url: u.href };
   if (!u.hostname.includes("."))
     return { ok: false, error: `"${raw}" isn't a full web address. Give the site's address, ${example}.` };
-  const { isPublic } = await import(pathToFileURL(join(scriptsDir(), "lib", "net.mjs")).href);
   if (!isPublic(u.href))
     return {
       ok: false,

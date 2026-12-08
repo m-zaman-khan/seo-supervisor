@@ -17,7 +17,7 @@ import { join } from "node:path";
 
 /** @typedef {{ script: string, args: string[] }} Step */
 /** @typedef {{ id: string, kind: string, state: "running" | "done" | "failed" | "cancelled" | "stopped", pid: number,
- *   startedAt: string, endedAt?: string, step: number, steps: number, reason?: string, data?: any }} JobState */
+ *   childPid?: number, startedAt: string, endedAt?: string, step: number, steps: number, reason?: string, data?: any }} JobState */
 
 /** @type {Map<string, { child: import("node:child_process").ChildProcess | null, cancelled: boolean }>} */
 const live = new Map();
@@ -49,8 +49,9 @@ const lastLine = file => {
   return lines.at(-1) || "";
 };
 
-/** @param {Step} step @param {string} folder @param {string} base @param {{ child: any }} entry @returns {Promise<number>} */
-function runStep(step, folder, base, entry) {
+/** @param {Step} step @param {string} folder @param {string} base @param {{ child: any }} entry
+ * @param {(pid: number) => void} started @returns {Promise<number>} */
+function runStep(step, folder, base, entry, started) {
   return new Promise(resolve => {
     const out = openSync(base + ".log", "a"),
       err = openSync(base + ".err", "a");
@@ -60,13 +61,19 @@ function runStep(step, folder, base, entry) {
       windowsHide: true,
     });
     entry.child = child;
+    if (child.pid) started(child.pid);
     const done = code => {
       closeSync(out);
       closeSync(err);
       entry.child = null;
       resolve(code ?? 1);
     };
-    child.on("error", e => (writeFileSync(base + ".err", `${e.message}\n`, { flag: "a" }), done(1)));
+    child.on("error", e => {
+      try {
+        writeFileSync(base + ".err", `${e.message}\n`, { flag: "a" });
+      } catch {}
+      done(1);
+    });
     child.on("close", done);
   });
 }
@@ -84,23 +91,30 @@ export function startJob({ kind, steps, folder, data }) {
   const entry = { child: null, cancelled: false };
   live.set(id, entry);
   const base = join(jobsDir(folder), id);
+  // A state file that can't be written (a folder deleted, a virus scanner holding it) must never crash the server.
+  const keep = () => {
+    try {
+      save(folder, state);
+    } catch {}
+  };
   const finish = (end, reason) => {
     state = { ...state, state: end, endedAt: now(), ...(reason ? { reason } : {}) };
-    save(folder, state);
+    keep();
     live.delete(id);
   };
   (async () => {
     for (let i = 0; i < steps.length; i++) {
       if (entry.cancelled) break;
       state = { ...state, step: i };
-      save(folder, state);
-      const code = await runStep(steps[i], folder, base, entry);
+      keep();
+      // The step's own pid: if the app closes, the step may still run, and status must say so.
+      const code = await runStep(steps[i], folder, base, entry, pid => ((state = { ...state, childPid: pid }), keep()));
       if (entry.cancelled) break;
       if (code !== 0)
         return finish("failed", lastLine(base + ".err") || lastLine(base + ".log") || `step ${i + 1} failed`);
     }
     finish(entry.cancelled ? "cancelled" : "done");
-  })();
+  })().catch(e => finish("failed", e?.message || String(e)));
   return { id };
 }
 
@@ -110,15 +124,28 @@ export function jobState(id, folder) {
   if (!/^[\w-]{1,40}$/.test(id) || !existsSync(file))
     throw new Error(`No audit with id ${id} in ${folder}. Call seo_results with action "list" to see recent audits.`);
   const s = /** @type {JobState} */ (JSON.parse(readFileSync(file, "utf8")));
-  if (s.state === "running" && !live.has(id) && !alive(s.pid))
+  if (s.state === "running" && !live.has(id) && !alive(s.pid)) {
+    // The app closed, but its step may still be running: then a second audit would write the same folder.
+    if (s.childPid && alive(s.childPid)) return { ...s, reason: "Still running from before the app closed." };
     return { ...s, state: "stopped", reason: "It stopped when the app closed. Start it again." };
+  }
   return s;
 }
 
 /** @param {string} id @param {string} folder */
 export function cancelJob(id, folder) {
   const entry = live.get(id);
-  if (!entry || jobState(id, folder).state !== "running") return false;
+  const s = jobState(id, folder);
+  if (s.state !== "running") return false;
+  if (!entry) {
+    // A step left from before the app closed: stop it, and the job with it.
+    if (!s.childPid) return false;
+    try {
+      process.kill(s.childPid);
+    } catch {}
+    save(folder, { ...s, state: "cancelled", endedAt: now(), reason: "Cancelled." });
+    return true;
+  }
   entry.cancelled = true;
   entry.child?.kill();
   return true;

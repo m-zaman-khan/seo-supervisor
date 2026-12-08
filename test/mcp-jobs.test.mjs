@@ -144,3 +144,58 @@ test("arguments with spaces reach the step unchanged", async () => {
 test("an unknown id is a clear error", () => {
   assert.throws(() => jobState("nope1234", tmp()), /No audit with id nope1234/);
 });
+
+test("a crawl still running after the app closed counts as running, and can be cancelled", async () => {
+  const { spawn } = await import("node:child_process");
+  const folder = tmp();
+  const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], { stdio: "ignore" });
+  try {
+    mkdirSync(join(folder, "mcp-jobs"), { recursive: true });
+    const state = {
+      id: "orph0001",
+      kind: "audit",
+      state: "running",
+      pid: 2147480000,
+      childPid: child.pid,
+      startedAt: new Date().toISOString(),
+      step: 0,
+      steps: 4,
+    };
+    writeFileSync(join(folder, "mcp-jobs", "orph0001.json"), JSON.stringify(state));
+    assert.equal(jobState("orph0001", folder).state, "running");
+    assert.equal(runningJob(folder), "orph0001");
+    assert.equal(cancelJob("orph0001", folder), true);
+    await new Promise(r => child.once("exit", r));
+    assert.equal(jobState("orph0001", folder).state, "cancelled");
+  } finally {
+    child.kill();
+  }
+});
+
+test("a job's own state file failing to save never crashes the server", async () => {
+  const folder = tmp();
+  let crashed = null;
+  const onCrash = e => (crashed = e);
+  process.on("unhandledRejection", onCrash);
+  try {
+    const jobs = join(folder, "mcp-jobs");
+    startJob({
+      kind: "audit",
+      folder,
+      steps: [
+        { script: "-e", args: [`require("fs").rmSync(${JSON.stringify(jobs)}, { recursive: true, force: true })`] },
+        { script: "-e", args: ["0"] },
+      ],
+    });
+    await new Promise(r => setTimeout(r, 1500));
+    assert.equal(crashed, null, String(crashed));
+  } finally {
+    process.off("unhandledRejection", onCrash);
+  }
+});
+
+test("a bare address on this computer means http, as dev servers serve", async () => {
+  assert.equal((await normalSite("localhost:3000")).url, "http://localhost:3000/");
+  assert.equal((await normalSite("127.0.0.1:8080/shop")).url, "http://127.0.0.1:8080/shop");
+  assert.equal((await normalSite("www.example.com")).url, "https://www.example.com/");
+});
