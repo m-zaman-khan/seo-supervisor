@@ -1,6 +1,6 @@
 // @ts-check
 // seo_audit: start or cancel the quick audit (crawl, report, fix kit) of one site or one page, in the background.
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import * as z from "zod";
 import { reply, tool } from "./tool.mjs";
@@ -14,6 +14,17 @@ action "start": crawls the site (up to max pages, default 500), checks it, write
 action "cancel": stops a running audit (give site and id).
 
 Give site as the address, like "https://www.example.com". page audits one page only. folder: a coding agent's own seo-audit folder (otherwise each site gets one under Documents/SEO Supervisor). It contacts only the site being audited.`;
+
+/** A new quick audit would hide behind an older full audit's file, so that one moves to history/ with its verdicts.
+ * @param {string} audit */
+function fileOldFullAudit(audit) {
+  const full = join(audit, "seo-audit.json");
+  if (!existsSync(full)) return;
+  const to = join(audit, "history", `full-audit-${new Date().toISOString().replace(/[:.]/g, "-")}`);
+  mkdirSync(to, { recursive: true });
+  renameSync(full, join(to, "seo-audit.json"));
+  if (existsSync(join(audit, "judge"))) renameSync(join(audit, "judge"), join(to, "judge"));
+}
 
 /** @param {any} server @param {import("./tool.mjs").Ctx} ctx */
 export function register(server, ctx) {
@@ -54,6 +65,7 @@ export function register(server, ctx) {
           true,
         );
       mkdirSync(audit, { recursive: true });
+      fileOldFullAudit(audit);
       const max = args.page ? 1 : args.max || 500;
       const s = ctx.scripts,
         crawl = join(audit, "seo-crawl.json");
@@ -63,6 +75,11 @@ export function register(server, ctx) {
         data: { url: n.url, max, quick: true },
         steps: [
           { script: join(s, "seo-crawl.mjs"), args: ["--url", n.url, "--max", String(max), "--out", crawl] },
+          // "Since last audit": the crawler files the previous crawl in history/, seo-diff compares the two.
+          {
+            script: join(s, "seo-diff.mjs"),
+            args: ["--history", join(audit, "history"), crawl, "--out", join(audit, "seo-diff.json")],
+          },
           { script: join(s, "render-report.mjs"), args: [crawl, "--out", join(audit, "report.html")] },
           { script: join(s, "fix-kit.mjs"), args: ["--audit", crawl, "--out", join(audit, "fix-kit")] },
         ],
