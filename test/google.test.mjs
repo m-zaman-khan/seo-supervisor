@@ -173,7 +173,7 @@ test("no Google client secret ships with the skill", () => {
   assert.deepEqual(hits, []);
 });
 
-test("sign in with no client of the owner's own points to setting one up, the shared env vars unset too", async () => {
+test("sign in with no client of the owner's own prints the steps to make one, the shared env vars unset too", async () => {
   const home = tmp(),
     env = { ...homeEnv(home) };
   delete env.SEO_GOOGLE_SHARED_CLIENT_ID;
@@ -182,7 +182,7 @@ test("sign in with no client of the owner's own points to setting one up, the sh
     await assert.rejects(node([CLI, "connect", "--no-browser"], { env: e, timeout: 20000 }), x => {
       assert.equal(x.code, 2, x.stderr);
       assert.match(x.stderr, /no built-in Google sign-in/);
-      assert.match(x.stderr, /node google\.mjs guide/);
+      assert.match(x.stderr, /auth\/overview\/personal[\s\S]*"Desktop app"[\s\S]*Download JSON/);
       return true;
     });
   assert.equal(existsSync(tokenPath(home)), false);
@@ -195,7 +195,7 @@ test("sign in without the shared client explains it isn't set up yet and points 
     e => {
       assert.equal(e.code, 2);
       assert.match(e.stderr, /no built-in Google sign-in/);
-      assert.match(e.stderr, /node google\.mjs guide/);
+      assert.match(e.stderr, /auth\/overview\/personal/);
       assert.match(e.stderr, /--client-file/);
       return true;
     },
@@ -212,7 +212,9 @@ test("guide prints numbered steps for a Desktop client and for a service account
   assert.match(stdout, /service account/i);
   assert.match(stdout, /--client-file/);
   assert.match(stdout, /--service-account/);
-  assert.match(stdout, /Audience → Publish app/);
+  for (const id of ["searchconsole", "analyticsdata", "analyticsadmin"])
+    assert.ok(stdout.includes(`/apis/library/${id}.googleapis.com`), id);
+  assert.match(stdout, /"Desktop app"[\s\S]*Download JSON/);
   assert.match(stdout, /7 days/);
 });
 

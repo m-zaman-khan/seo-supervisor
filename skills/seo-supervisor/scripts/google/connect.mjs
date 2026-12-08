@@ -56,10 +56,51 @@ const readJson = f => {
 export const str = v => (typeof v === "string" ? v : null);
 
 // ---------- connect ----------
-export const SHARED_MISSING = `google: SEO Supervisor has no built-in Google sign-in, since Google doesn't allow publishing one. Make your own once, in about 10 minutes:
-  1. Run: node google.mjs guide
-  2. Follow its steps to make your own Google sign-in file.
-  3. Run: node google.mjs connect --client-file <the file you downloaded>`;
+// Labels as Google's help pages give them: support.google.com/cloud/answer/15544987 (Personal mode).
+export const GUIDE = `Connect Google Search Console and Analytics: a one-time setup, about 10 minutes.
+You make your own private Google sign-in file. Pick A or B.
+
+A. Your own sign-in file (best for most people)
+  Before you start, sign in to Google in your browser with the account that sees your site in Search Console.
+  Only the account that makes the file can sign in with it.
+
+  1. Open https://console.cloud.google.com/auth/overview/personal
+     It's Google's page for apps only you use: no app review, no warning screen, and your sign-in
+     doesn't expire after 7 days.
+  2. Project: keep the one Google makes for you (personal-mode-app). If you've been here before,
+     pick your project from the "Personal mode project" list.
+  3. Application type: choose "Desktop app". Leave "Use this client for an AI-powered agent" unticked.
+  4. Tick the Terms of Service box, then click Continue.
+  5. In the "OAuth client created" box, click "Download JSON" right away: Google shows the secret only once.
+     Keep the file out of your project folder (Downloads is fine). Never commit it or paste it in a chat.
+  6. Turn on Google's APIs in the same project. Open each link, check that the project name at the top
+     is the one from step 2, and click Enable:
+       Google Search Console API:   https://console.cloud.google.com/apis/library/searchconsole.googleapis.com
+       Google Analytics Data API:   https://console.cloud.google.com/apis/library/analyticsdata.googleapis.com
+       Google Analytics Admin API:  https://console.cloud.google.com/apis/library/analyticsadmin.googleapis.com
+     No Google Analytics? The first one is enough.
+  7. Run: node google.mjs connect --client-file <the downloaded file>
+     Your browser opens. Choose the same Google account and allow read-only access.
+     When it says connected, delete the downloaded file: connect has kept what it needs.
+
+  If Google answers "client_user_mismatch", you chose a different account from the one that made the file.
+  On a work account (Google Workspace), your admin may have to allow the app first.
+
+B. A service account (for servers and CI, where no browser can open)
+  1. Open https://console.cloud.google.com/iam-admin/serviceaccounts, pick or create a project, and click
+     "Create service account". Then open it: Keys → Add key → Create new key → JSON. Keep the file private.
+  2. Turn on the same APIs as in A, step 6, in that project.
+  3. In Search Console, open Settings → Users and permissions → Add user. Add the service account's email
+     (it ends in .iam.gserviceaccount.com) with Restricted permission, or Full if you want submit-sitemap.
+  4. In Google Analytics, open Admin → Property access management → Add users. Add the same email as a Viewer.
+  5. Run: node google.mjs connect --service-account <the key file>
+
+Either way, access is read-only. submit-sitemap --yes asks for its one extra permission only when you use it.
+Undo it all any time with: node google.mjs disconnect`;
+
+export const SHARED_MISSING = `google: SEO Supervisor has no built-in Google sign-in, since Google doesn't allow publishing one. Here's how to make yours:
+
+${GUIDE}`;
 
 export function openBrowser(url) {
   // cmd reads & as a command separator, so it's escaped; the empty "" is start's window title.
@@ -484,27 +525,3 @@ export async function submitSitemap(args, usage = "") {
   console.log(lines.join("\n"));
   return 0;
 }
-
-export const GUIDE = `Set up Google access yourself (about 10 minutes). Pick one.
-
-A. Your own sign-in (best for most people)
-  1. Open https://console.cloud.google.com/auth/overview/personal and sign in with the Google account that sees your site in Search Console.
-  2. Follow the steps to create a project and a client. When asked for the application type, choose "Desktop app".
-  3. Turn on three APIs. Open https://console.cloud.google.com/apis/library, search for each one and click Enable:
-     "Google Search Console API", "Google Analytics Data API" and "Google Analytics Admin API".
-  4. On the client's page, click "Download JSON". Keep the file private.
-  5. Run: node google.mjs connect --client-file <the downloaded file>
-     Your browser opens. Sign in and allow read-only access. Then delete the downloaded file: connect keeps what it needs.
-  If you made the client through the regular Google Cloud setup instead of the personal page in step 1, also open
-  Google Auth Platform → Audience → Publish app, so sign-ins don't expire after 7 days.
-
-B. A service account (for servers and CI; no browser)
-  1. In Google Cloud, open IAM & Admin → Service accounts and create one. Then open it → Keys → Add key → JSON. Keep the file private.
-  2. Turn on the same three APIs as in A, step 3.
-  3. In Search Console, open Settings → Users and permissions → Add user, and add the service account's email (it ends in .iam.gserviceaccount.com) with Restricted permission
-     (Full, if you want it to submit sitemaps with submit-sitemap).
-  4. In Google Analytics, open Admin → Property access management → Add users, and add the same email as a Viewer.
-  5. Run: node google.mjs connect --service-account <the key file>
-
-Either way, access is read-only. Submitting a sitemap (submit-sitemap --yes) asks for that one extra permission
-when you use it. Undo it all any time with: node google.mjs disconnect`;
