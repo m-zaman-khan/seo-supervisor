@@ -107,7 +107,7 @@ test("titles and descriptions streamed into the body (Next.js 15.2+) are read; a
   assert.ok(has(r, "canonical-missing") || has(r, "canonical-missing-sitewide"), "the body's canonical doesn't count");
 });
 
-test("product prices in other formats, superscript cents and variant prices aren't mismatches", async () => {
+test("product prices in other formats, superscript cents, variant prices and React's split text aren't mismatches", async () => {
   const product = (offers, shown) =>
     `<!doctype html><html><head><title>A product for the price test | Shop</title><script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "Product", name: "P", offers })}</script></head><body><main><h1>P</h1><p>${shown}</p><p>${words}</p></main></body></html>`;
   const offer = price => ({
@@ -118,13 +118,15 @@ test("product prices in other formats, superscript cents and variant prices aren
     hasMerchantReturnPolicy: {},
   });
   const r = await crawlPages({
-    "/": `<!doctype html><html><head><title>Shop home for the price test</title></head><body><main><h1>Shop</h1><p>${words}</p><a href="/fr/">fr</a> <a href="/sup/">sup</a> <a href="/variant/">variant</a> <a href="/wrong/">wrong</a></main></body></html>`,
+    "/": `<!doctype html><html><head><title>Shop home for the price test</title></head><body><main><h1>Shop</h1><p>${words}</p><a href="/fr/">fr</a> <a href="/sup/">sup</a> <a href="/variant/">variant</a> <a href="/react/">react</a> <a href="/wrong/">wrong</a></main></body></html>`,
     "/fr/": product(offer("1299.00"), "Prix : 1 299,00 €"),
     "/sup/": product(offer("49.99"), "$49<sup>99</sup> with 30-day returns"),
     "/variant/": product([offer("10.00"), offer("20.00")], "Large: $20.00"),
+    // React's server rendering puts an empty comment between text pieces; a browser shows £8.50.
+    "/react/": product(offer("8.50"), "Now £<!-- -->8<!-- -->.<!-- -->50"),
     "/wrong/": product(offer("19.99"), "Now only $24.99"),
   });
-  for (const p of ["/fr/", "/sup/", "/variant/"]) assert.ok(!has(r, "product-price-mismatch", p), p);
+  for (const p of ["/fr/", "/sup/", "/variant/", "/react/"]) assert.ok(!has(r, "product-price-mismatch", p), p);
   assert.ok(has(r, "product-price-mismatch", "/wrong/"), "a real mismatch is still caught");
 });
 

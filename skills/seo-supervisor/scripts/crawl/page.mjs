@@ -60,6 +60,7 @@ import {
   authorProblems,
 } from "../checks/schema.mjs";
 import { isBusinessType, isLocalBusinessType, isSchemaA } from "../lib/business.mjs";
+import { shownAmounts } from "../lib/amounts.mjs";
 import { mainWords as pickMainWords } from "../keyword-ideas.mjs";
 import { lazySrc, hintsOf, domShape, htmlImages, unsizedEmbeds } from "../checks/media.mjs";
 import {
@@ -352,33 +353,7 @@ export function analyze(url, html, headers, xRobotsLines, site) {
         prices, // every offer's price: the page may show any one variant
       };
     });
-  // Parses a shown amount whatever its thousands and decimal separators.
-  const toNum = s => {
-    s = s.replace(/\s/g, "");
-    const i = Math.max(s.lastIndexOf("."), s.lastIndexOf(","));
-    return i >= 0 && s.length - i - 1 !== 3
-      ? Number(s.slice(0, i).replace(/[.,]/g, "") + "." + s.slice(i + 1))
-      : Number(s.replace(/[.,]/g, ""));
-  };
-  // A number is grouped in threes ("1 299,00", "10.000", "1,299.00") or plain ("29.99"), and "$49 99" (superscript
-  // cents) reads as 49.99 too. Every reading is kept, so a mismatch needs all of them to differ from the schema.
-  const NUM = String.raw`\d{1,3}(?:[.,\s  ]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?`,
-    CUR = String.raw`[$€£¥₹]|\b(?:USD|EUR|GBP|CAD|AUD|INR)\b`;
-  const amounts = products.length
-    ? [
-        ...text.matchAll(
-          new RegExp(
-            `(?:${CUR})\\s?(${NUM})(?:\\s(\\d{2})(?!\\d))?|(${NUM})\\s?(?:[€£]|\\b(?:USD|EUR|GBP|CAD|AUD|INR)\\b)`,
-            "g",
-          ),
-        ),
-      ]
-        .flatMap(m => {
-          const n = toNum(m[1] ?? m[3]);
-          return m[2] && !/[.,]\d{1,2}$/.test(m[1]) ? [n, n + Number(m[2]) / 100] : [n];
-        })
-        .filter(x => !isNaN(x))
-    : [];
+  const amounts = products.length ? shownAmounts(raw) : [];
   const refresh = refreshOf(metas.find(m => (m["http-equiv"] || "").toLowerCase() === "refresh")?.content);
   const emptyRoot = /<div[^>]+id=["'](root|app|__next|__nuxt)["'][^>]*>\s*<\/div>/i.test(bodyRaw),
     nextError = /<html\b[^>]*\sid\s*=\s*["']?__next_error__\b/i.test(html);
