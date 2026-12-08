@@ -2,7 +2,7 @@
 // The report's model: the audit read once, with check settings applied and the score worked out.
 import { inTopic, topicLabel, topicOf } from "../lib/topics.mjs";
 import { readdirSync, readFileSync } from "node:fs";
-import { basename } from "node:path";
+import { basename, join } from "node:path";
 import { EARN, isOpen, buildRules as rulesOf, score, scoreSummary } from "../lib/score.mjs";
 import { plural, obj, isText } from "./format.mjs";
 import { byStake, stakeOf } from "./traffic.mjs";
@@ -33,6 +33,17 @@ const idsIn = s =>
       (_, i) => `${p}-${String(Number(a) + i).padStart(a.length, "0")}`,
     );
   });
+// Whether settings.json beside the audit records the owner's yes to the off-site brand lookup; an older
+// "outsideChecks": true means the default list, which has it.
+function brandApproved(dir) {
+  try {
+    const o = JSON.parse(readFileSync(join(dir, "settings.json"), "utf8").replace(/^\uFEFF/, "")).outsideChecks;
+    return o === true || (o?.on === true && Array.isArray(o.approved) && o.approved.includes("brand"));
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The rules that apply but appear nowhere in passed, findings or notChecked: every rule in rules/, and those of the
  * site types the audit names in site.siteTypes. @param {any} raw
@@ -148,6 +159,17 @@ export function buildModel(raw, dir) {
               ? `${notReported.ids.length} of the ${notReported.total} rules that need the code or content files`
               : `${notReported.ids.length} of the ${notReported.total} rules that apply`,
             reason: `${live ? "Live site only: the site's code and content files weren't read, so these rules weren't checked" : "The audit has no result for them (a pass, a finding or a reason it couldn't check), so they weren't checked in this run"} and the score leaves them out: ${notReported.ids.slice(0, 20).join(", ")}${notReported.ids.length > 20 ? `, and ${notReported.ids.length - 20} more` : ""}.`,
+          },
+        ]
+      : []),
+    // A step the owner said yes to, left undone, shows here, so the report never looks complete without it.
+    ...(!isCrawl && !isScan && run.mode !== "review" && !topic && !obj(raw.brandLookup) && brandApproved(dir)
+      ? [
+          {
+            rule: "AI-06",
+            area: "AI-06 Off-site brand presence",
+            reason:
+              "The owner approved the off-site brand lookup in settings.json, but the audit records none (brandLookup), so what review sites and other sites say about the brand wasn't checked. Run it: look the brand up on Trustpilot, Google reviews, the main review sites of its country and trade, Wikipedia and Wikidata, Reddit, YouTube and LinkedIn.",
           },
         ]
       : []),
