@@ -178,8 +178,9 @@ export function installMcp(t, { entry, created, root, show }) {
         lines.push(`removed  the MCP server from ${show(f)} (--no-mcp)`);
       continue;
     }
-    if (x.pluginDir && (pluginOn(x.pluginDir) || pluginOn(x.pluginDir, `${MCP_NAME}-tools`))) {
-      lines.push("skipped  the MCP server for Claude Code: an SEO Supervisor plugin is on, and brings it");
+    // Only the tools plugin brings the server; the main plugin is the skill alone.
+    if (x.pluginDir && pluginOn(x.pluginDir, `${MCP_NAME}-tools`)) {
+      lines.push("skipped  the MCP server for Claude Code: the SEO Supervisor Tools plugin is on, and brings it");
       continue;
     }
     const twin = (x.alsoReads || []).find(holdsOurs);

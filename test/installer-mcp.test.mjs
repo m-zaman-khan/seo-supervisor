@@ -161,7 +161,7 @@ test("npx seo-supervisor mcp prints the setup for any app and writes nothing", a
     cwd = tmp();
   const { readdirSync } = await import("node:fs");
   const r = await node([BIN, "mcp"], { env: env(home), cwd });
-  assert.match(r.stdout, new RegExp(`seo-supervisor-mcp@${version.replace(/\./g, "\.")}`));
+  assert.match(r.stdout, new RegExp(`seo-supervisor-mcp@${version.replace(/\./g, "\\.")}`));
   assert.match(r.stdout, /"mcpServers"/);
   assert.match(r.stdout, /\[mcp_servers\.seo-supervisor\]/);
   assert.match(r.stdout, /Customize → MCPs/);
@@ -187,4 +187,16 @@ test("a TOML seo-supervisor entry written another way is found, and the file is 
   const other = join(tmp(), "config.toml");
   writeFileSync(other, '[mcp_servers.docs]\nargs = ["-y", "seo-supervisor-mcp"]\n');
   assert.equal(addMcp("toml", other, ENTRY, [], ""), null);
+});
+
+test("with only the main SEO Supervisor plugin on, Claude Code still gets the MCP server", async () => {
+  const home = tmp(),
+    cwd = tmp();
+  mkdirSync(join(home, ".claude"), { recursive: true });
+  writeFileSync(
+    join(home, ".claude", "settings.json"),
+    JSON.stringify({ enabledPlugins: { "seo-supervisor@seo-supervisor": true } }),
+  );
+  await node([BIN, "--agent", "claude-code", "--scope", "user"], { env: env(home), cwd });
+  assert.match(readFileSync(join(home, ".claude.json"), "utf8"), /seo-supervisor-mcp/);
 });
