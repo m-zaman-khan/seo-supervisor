@@ -494,7 +494,7 @@ test("the likely-fakes note says the audit's own probes come from this computer,
     "perplexitybot.json": "30.0.0.0/24",
   });
   const probes =
-    /up to 10 pages as Googlebot.*--ai-bot-probe.*OAI-SearchBot, Claude-SearchBot, PerplexityBot, ChatGPT-User and Claude-User.*this computer's address/;
+    /up to 10 pages as Googlebot.*--ai-bot-probe.*OAI-SearchBot, Claude-SearchBot, PerplexityBot, GPTBot, ClaudeBot, CCBot, ChatGPT-User and Claude-User.*this computer's address/;
   assert.match(fakesNote(await scanLines(hits(UA.google, 3, 0), ["--verify-ips", lists])), probes);
   const pplx = "Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)";
   assert.match(fakesNote(await scanLines(hits(pplx, 3, 0), ["--verify-ips", lists])), probes);

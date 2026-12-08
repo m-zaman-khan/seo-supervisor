@@ -708,12 +708,6 @@
       "source": "crawler"
     },
     {
-      "rule": "MAP-06",
-      "title": "The AI crawler policy is a deliberate, written decision",
-      "category": "Sitemaps & robots",
-      "source": "crawler"
-    },
-    {
       "rule": "META-05",
       "title": "The page language is declared",
       "category": "Metadata",
@@ -895,7 +889,7 @@
     {
       "rule": "AI-02",
       "area": "AI-02 AI crawler access through the CDN/WAF",
-      "reason": "robots.txt is checked; firewall behaviour toward OAI-SearchBot, Claude-SearchBot and PerplexityBot isn't visible locally."
+      "reason": "robots.txt is checked; how the firewall treats AI crawlers is seen only with --ai-bot-probe, which didn't run."
     },
     {
       "rule": "URL-07",

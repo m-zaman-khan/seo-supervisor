@@ -95,17 +95,12 @@ export async function checkAssets(site, { images, shareImages }) {
   const imageRows = [];
   const imageInfo = new Map(); // caching, CDN and creator data per weighed image
   let weighed = 0; // PERF-08 counts as checked only when at least one image could be weighed
-  const unweighed = { "redirected off the site or kept out": 0, "answered with an error": 0, "sent no size": 0 };
+  // Images skipped without a word elsewhere; a busy or broken one has its own note or finding.
+  const unweighed = { "redirected off the site or kept out": 0, "sent no size": 0 };
   for (const [src, page] of imageList) {
     const r = await firstBytes(src);
-    if (r && busy(r)) continue; // the rate-limit note above covers it
-    const why = !r
-      ? "redirected off the site or kept out"
-      : r.status < 200 || r.status > 299
-        ? "answered with an error"
-        : !r.size
-          ? "sent no size"
-          : null;
+    if (r && (busy(r) || r.status < 200 || r.status > 299)) continue;
+    const why = !r ? "redirected off the site or kept out" : !r.size ? "sent no size" : null;
     if (why) {
       unweighed[why]++;
       continue;
@@ -135,7 +130,7 @@ export async function checkAssets(site, { images, shareImages }) {
   const missed = Object.entries(unweighed).filter(([, n]) => n);
   if (missed.length)
     notes.push(
-      `${missed.reduce((s, [, n]) => s + n, 0)} of the ${imageList.length} images checked couldn't be weighed: ${missed.map(([why, n]) => `${n} ${why}`).join(", ")}. Weights cover the other ${weighed}.`,
+      `${missed.reduce((s, [, n]) => s + n, 0)} of the ${imageList.length} images checked couldn't be weighed: ${missed.map(([why, n]) => `${n} ${why}`).join(", ")}.${weighed ? ` Weights cover ${weighed} image(s).` : ""}`,
     );
   // The first 64 KB that firstBytes reads is enough for the pixel size.
   let shareRead = 0,
