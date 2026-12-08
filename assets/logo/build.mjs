@@ -1,5 +1,5 @@
-// Renders the logo PNGs from assets/logo/icon.svg and docs/favicon.svg in local headless Chrome; nothing is fetched.
-// docs/social.png also has to be uploaded by hand as the GitHub repo's social preview.
+// Renders the logo PNGs from assets/logo/icon.svg in local headless Chrome; nothing is fetched.
+// assets/logo/social.png also has to be uploaded by hand as the GitHub repo's social preview.
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,8 +9,7 @@ import { findBrowser } from "../../skills/seo-supervisor/scripts/checks/render.m
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const read = (p, enc) => readFileSync(join(root, p), enc);
-const master = read("assets/logo/icon.svg", "utf8"),
-  small = read("docs/favicon.svg", "utf8");
+const master = read("assets/logo/icon.svg", "utf8");
 const square = svg => svg.replace(/ rx="\d+"/, ""); // full bleed
 const data = (type, buf) => `data:${type};base64,${Buffer.from(buf).toString("base64")}`;
 const img = (svg, s) => `<img src="${data("image/svg+xml", svg)}" width="${s}" height="${s}" alt="">`;
@@ -27,13 +26,11 @@ code{font:500 28px/1 Mono;color:#e6ebf2;background:#1c2a39;border-radius:10px;pa
 </style><div class="card">${img(master, 232)}<div><h1>SEO Supervisor</h1>
 <p>Audits, fixes and guards your site's SEO from inside your coding agent.</p><code>npx seo-supervisor</code></div></div>`;
 
-// Full bleed where the host rounds the corners itself: the plugin directory and iOS.
+// Full bleed where the host rounds the corners itself: the plugin directory.
 const JOBS = [
   [".claude-plugin/icon.png", 1024, img(square(master), 1024)],
   ["assets/logo/icon-256.png", 256, img(master, 256)],
-  ["docs/apple-touch-icon.png", 180, img(square(master), 180)],
-  ["docs/favicon-32.png", 32, img(small, 32)], // for browsers without SVG favicons
-  ["docs/social.png", [1280, 640], social],
+  ["assets/logo/social.png", [1280, 640], social],
 ];
 
 const dir = mkdtempSync(join(tmpdir(), "seo-supervisor-logo-"));

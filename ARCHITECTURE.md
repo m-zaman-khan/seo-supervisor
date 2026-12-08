@@ -78,8 +78,8 @@ The skill itself. Agents copy it as one folder.
 
 ### `docs/` and `assets/logo/`
 
-- `docs/` holds the sample report (`index.html`), the privacy policy (`privacy.html`) and the README's pictures (`images/readme/`, made by `build.mjs` there from the sample report). The website, seo-supervisor.zamankhan.dev, is a separate project: it serves the sample report at /report and the policy at /privacy.
-- `assets/logo/` holds the logo sources and the script that renders its PNGs.
+- `docs/` holds the sample report (`index.html`, with its drafts and fonts), the report screenshots and the README's pictures (`images/readme/`, made by `build.mjs` there from the sample report). The website, seo-supervisor.zamankhan.dev, is a separate project: it serves a copy of the sample report at /report and holds the privacy policy at /privacy.
+- `assets/logo/` holds the logo sources, the GitHub social preview (`social.png`) and the script that renders its PNGs.
 
 ## Rules that hold everywhere
 
