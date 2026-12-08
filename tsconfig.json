@@ -15,5 +15,6 @@
     "skipLibCheck": true,
     "resolveJsonModule": true
   },
-  "include": ["bin/**/*.mjs", "skills/seo-supervisor/scripts/**/*.mjs"]
+  "include": ["bin/**/*.mjs", "skills/seo-supervisor/scripts/**/*.mjs", "mcp/**/*.mjs"],
+  "exclude": ["mcp/node_modules", "mcp/skills"]
 }

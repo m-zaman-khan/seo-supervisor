@@ -6,3 +6,6 @@ seo-audit/
 Thumbs.db
 evals/results/
 docs/images/readme/shots/
+# The copy of the skill packed into seo-supervisor-mcp, and built extensions.
+mcp/skills/
+dist/

@@ -24,7 +24,7 @@ jobs:
       - name: Check syntax
         run: for f in bin/*.mjs skills/seo-supervisor/scripts/*.mjs; do node --check "$f"; done
       - name: Type-check
-        run: npm ci && npm run typecheck
+        run: npm ci && npm ci --prefix mcp && npm run typecheck
       - name: Check formatting
         run: npm run format:check
       - name: Test

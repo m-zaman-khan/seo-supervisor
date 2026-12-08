@@ -24,8 +24,8 @@
     "demo": "node skills/seo-supervisor/scripts/render-report.mjs skills/seo-supervisor/examples/local-business-audit.json --out docs/index.html --no-md && node skills/seo-supervisor/scripts/render-report.mjs skills/seo-supervisor/examples/local-business-audit.json --out skills/seo-supervisor/examples/sample-report.html && node -e \"require('node:fs').cpSync('skills/seo-supervisor/examples/drafts', 'docs/drafts', { recursive: true })\"",
     "typecheck": "tsc -p tsconfig.json",
     "sources": "node test/sources/check.mjs",
-    "format": "prettier --write \"{bin,skills,test,assets}/**/*.{mjs,js}\"",
-    "format:check": "prettier --check \"{bin,skills,test,assets}/**/*.{mjs,js}\""
+    "format": "prettier --write \"{bin,skills,test,assets,mcp}/**/*.{mjs,js}\"",
+    "format:check": "prettier --check \"{bin,skills,test,assets,mcp}/**/*.{mjs,js}\""
   },
   "engines": {
     "node": ">=22"
