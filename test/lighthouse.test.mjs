@@ -129,7 +129,10 @@ const args = process.argv.slice(2), url = args.find(a => !a.startsWith("--"));
 const dir = args.find(a => a.startsWith("--chrome-flags="))?.match(/--user-data-dir="([^"]+)"/)?.[1];
 appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, chrome: process.env.CHROME_PATH || null, profileExisted: !!dir }) + "\\n");
 if (url.includes("/broken")) { console.error("Runtime error encountered: the page didn't load"); process.exit(1); }
-writeFileSync(args.find(a => a.startsWith("--output-path=")).slice(14), JSON.stringify({ requestedUrl: url, ...${JSON.stringify(LHR)} }));
+const lhr = ${JSON.stringify(LHR)};
+// /banned/ lands on an error page after a good first answer, as a firewall's rate-limit page does.
+if (url.includes("/banned")) lhr.audits["http-status-code"] = { title: "Page has unsuccessful HTTP status code", score: 0 };
+writeFileSync(args.find(a => a.startsWith("--output-path=")).slice(14), JSON.stringify({ requestedUrl: url, ...lhr }));
 `,
   );
   return {
@@ -356,6 +359,22 @@ test("checkLighthouse runs up to five pages, home first, and notes the ones that
     r.notes.some(n => /Lighthouse ran on 4 of 5 sample page/.test(n) && /\/broken\//.test(n)),
     r.notes.join("\n"),
   );
+});
+
+test("a run that ended on an error page is left out, and Lighthouse stops there", async () => {
+  const lh = fakeLighthouse(),
+    o = "http://127.0.0.1:1";
+  const r = await checkLighthouse(lh.bin, [`${o}/a/`, `${o}/banned/`, `${o}/c/`, `${o}/`]);
+  assert.deepEqual(
+    lh.calls().map(c => new URL(c.args[0]).pathname),
+    ["/", "/a/", "/banned/"],
+  );
+  assert.deepEqual(
+    r.results.map(x => new URL(x.url).pathname),
+    ["/", "/a/"],
+  );
+  assert.match(r.notes[0], /Lighthouse ran on 2 of 3 sample page.*\/banned\/: it ended on an error page/);
+  assert.match(r.notes[0], /1 more page\(s\) weren't run/);
 });
 
 test("checkLighthouse with all runs every page up to the cap, estimates the time first and notes the cut", async () => {

@@ -178,6 +178,17 @@ export async function runLighthouse(bin, url, { chromePath, timeoutMs = 90000, h
         removeProfile(dir);
         const why = lhr?.runtimeError?.message || (err && (String(stderr).trim().split("\n").pop() || err.message));
         if (why || !lhr) fail(new Error(redact(String(why || "Lighthouse wrote no report")).slice(0, 200)));
+        // Lighthouse judges the first answer only, so a page that lands on an error page afterwards (a firewall's
+        // rate-limit page) is still scored; its own status check fails then.
+        else if (lhr.audits?.["http-status-code"]?.score === 0)
+          fail(
+            Object.assign(
+              new Error(
+                "it ended on an error page, not the page (Lighthouse's own check “Page has unsuccessful HTTP status code” failed), so its scores were left out",
+              ),
+              { wall: true },
+            ),
+          );
         else {
           const agentic = takeAgentic(lhr);
           ok({ ...parse(lhr, url), ...(agentic ? { agentic } : {}) });
@@ -212,12 +223,15 @@ export async function checkLighthouse(
   );
   const results = [],
     failures = [];
+  let walled = false;
   for (const url of sample) {
     try {
       results.push(await runLighthouse(bin, url, { chromePath }));
     } catch (e) {
       failures.push(`${new URL(url).pathname}: ${e.message.split("\n")[0]}`);
-      if (!results.length) break; // the first page failing usually means Lighthouse or Chrome can't start
+      // The first page failing usually means Lighthouse or Chrome can't start; an error page, a block that more runs
+      // would keep going.
+      if ((walled = !!e.wall) || !results.length) break;
     }
   }
   const tried = results.length + failures.length;
@@ -225,7 +239,7 @@ export async function checkLighthouse(
     ? ` Failed: ${failures.slice(0, 5).join("; ")}${failures.length > 5 ? ` and ${failures.length - 5} more` : ""}`
     : "";
   const notes = [
-    `Lighthouse ran on ${results.length} of ${tried} ${all ? "" : "sample "}page(s) (mobile, simulated throttling).${failed}`,
+    `Lighthouse ran on ${results.length} of ${tried} ${all ? "" : "sample "}page(s) (mobile, simulated throttling).${failed}${walled && sample.length > tried ? ` It stopped there, so ${sample.length - tried} more page(s) weren't run: more visits keep a rate limit or a ban going.` : ""}`,
   ];
   if (all && urls.length > max)
     notes.push(

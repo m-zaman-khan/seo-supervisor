@@ -30,6 +30,13 @@ export function settleLazyLcp(findings, lab) {
 
 /** @typedef {{ trend?: any, lcpBreakdown?: any, note?: string }} TrendResult */
 
+// The firewall page Chrome got in place of the site, once one phase met it: the later phases don't visit again, since
+// each visit keeps a rate limit or a ban going. One crawl runs per process.
+/** @type {{ gate: string, url: string } | null} */
+let walled = null;
+const wallNote = what =>
+  `${what} didn't run: the site's firewall had already shown Chrome ${walled?.gate} at ${walled?.url}, so it would have measured that page instead. Run the audit again later, or ask the host to let this computer's address through.`;
+
 // Real-user speed from PageSpeed Insights and the CrUX history, phone and with --desktop desktop. Outside checks only.
 export async function realUserSpeed({
   add,
@@ -191,6 +198,10 @@ export async function renderChecks({
           if (blocked.length) add("csp-blocks", u, cspDetail(blocked));
         } catch (e) {
           renderFailure ||= String(e.message).split("\n")[0].slice(0, 120);
+          if (e.wall) {
+            walled = { gate: e.wall, url: u };
+            break;
+          }
         }
       }
     if (rendered) {
@@ -268,18 +279,24 @@ export async function browserLoads({
         },
       };
     };
-    const both = sessionError
-      ? failed(sessionError)
-      : await browserChecks(browser, renderSample, {
-          add,
-          screenshotDir: resolve(dirname(OUT), "screenshots"),
-          rawWords: new Map(htmlPages.filter(p => !p.clientOnly).map(p => [p.finalUrl, p.words])),
-          clean: CLEAN_SHOTS,
-          chosen,
-          session,
-        }).catch(failed);
+    const both = walled
+      ? {
+          visual: { checked: 0, lab: [], notes: [wallNote("Loading the sample pages at phone size")], bfTested: 0 },
+          more: { checked: 0, pages: [], chosen: null, notes: [wallNote("The render checks")] },
+        }
+      : sessionError
+        ? failed(sessionError)
+        : await browserChecks(browser, renderSample, {
+            add,
+            screenshotDir: resolve(dirname(OUT), "screenshots"),
+            rawWords: new Map(htmlPages.filter(p => !p.clientOnly).map(p => [p.finalUrl, p.words])),
+            clean: CLEAN_SHOTS,
+            chosen,
+            session,
+          }).catch(failed);
     await session?.close();
     const v = both.visual;
+    walled ||= v.walled ?? null;
     more = both.more;
     if (v.lab.length) labSpeed = v.lab;
     const settled = settleLazyLcp(findings, v.lab);
@@ -338,6 +355,7 @@ export async function lighthouseRun({
     notes.push(
       "Lighthouse isn't installed, so it didn't run. Add it with `npx seo-supervisor --with-lighthouse` (about 170 MB, outside the project), or `npm i -g lighthouse`.",
     );
+  else if (lighthouseBin && walled) notes.push(wallNote("Lighthouse"));
   else if (lighthouseBin) {
     // all: every page meant to rank, without the sample's one-per-folder pick; the estimate prints before the runs.
     const every = [...new Set(htmlPages.filter(p => indexable(p) && !p.refreshTo).map(p => p.finalUrl))];

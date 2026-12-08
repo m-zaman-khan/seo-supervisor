@@ -15,7 +15,7 @@ import { installedBrowser } from "../lib/settings-dir.mjs";
 import { decode as htmlDecode, jsonLdNodes, norm, stripNonContent, textOf, typesOf, wordsOf } from "../lib/html.mjs";
 import { privateIp } from "./outbound.mjs";
 import { hashRoutes } from "./page.mjs";
-import { challengeOf } from "./challenge.mjs";
+import { firewallOf } from "./challenge.mjs";
 
 export const CHECKS = {
   // Google asks sites not to change the canonical with JavaScript, and not all bots run it.
@@ -378,7 +378,14 @@ async function renderIn(session, url, timeoutMs, dns, navigated = [], blocked = 
     const why = chromeError(dom),
       gate = why ? null : gateOf(dom);
     if (why) throw new Error(redact(`Chrome couldn't load ${url}: ${why}`));
-    if (gate) throw new Error(redact(`Chrome showed ${gate} at ${url}, so it wasn't compared with the raw HTML`));
+    // wall: a firewall's page, after which the sample stops (more visits keep a block going)
+    if (gate)
+      throw Object.assign(
+        new Error(redact(`Chrome showed ${gate} at ${url}, so it wasn't compared with the raw HTML`)),
+        {
+          wall: firewallOf(dom),
+        },
+      );
     return dom;
   } finally {
     clearTimeout(timer);
@@ -411,7 +418,14 @@ export async function renderPage(browser, url, { timeoutMs = 20000, dns, navigat
           fail(err);
         } else if (why) fail(Object.assign(new Error(redact(`Chrome couldn't load ${url}: ${why}`)), { stderr }));
         else if (gate)
-          fail(new Error(redact(`Chrome showed ${gate} at ${url}, so it wasn't compared with the raw HTML`)));
+          fail(
+            Object.assign(
+              new Error(redact(`Chrome showed ${gate} at ${url}, so it wasn't compared with the raw HTML`)),
+              {
+                wall: firewallOf(stdout),
+              },
+            ),
+          );
         else ok(stdout);
       }),
     );
@@ -559,19 +573,11 @@ export function renderFindings(url, rawHtml, renderedHtml, { add, clientRendered
 // A login screen or paywall where the page should be, or null; never filled in or clicked through. A login needs the
 // title or H1 to say so, so a login box in the header doesn't count. tp-modal and tp-backdrop are Piano's paywall.
 // https://developers.google.com/search/docs/appearance/structured-data/paywalled-content
-// A firewall's challenge page is a gate too: against the HTML it would look like the site rewriting its tags.
+// A firewall's page is a gate too: against the HTML it would look like the site rewriting its tags.
 export function gateOf(html) {
-  const bot = challengeOf({ headers: new Headers(), body: html, finalUrl: "" });
-  if (bot) return `${bot}'s bot check`;
+  const wall = firewallOf(html);
+  if (wall) return wall;
   const markup = html.replace(/<(script|style|template|noscript)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->/gi, " ");
-  // Near-empty only, so an article about the error isn't one.
-  if (
-    /\bError\s*1020\b/i.test(markup) &&
-    /cloudflare/i.test(markup) &&
-    /access denied/i.test(markup) &&
-    wordsOf(textOf(stripNonContent(markup))).length < 80
-  )
-    return "Cloudflare's block page (Error 1020)";
   const text = re => (markup.match(re)?.[1] || "").replace(/<[^>]+>/g, " ");
   if (
     /<input\b[^>]*\btype\s*=\s*["']?password\b/i.test(markup) &&

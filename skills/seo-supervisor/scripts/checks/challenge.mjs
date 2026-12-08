@@ -29,6 +29,19 @@ export function challengeOf(r) {
             : null;
   return by && wordsOf(textOf(stripNonContent(body))).length < 50 ? by : null;
 }
+// A firewall's page where the site's should be, read from the page alone (Chrome's DOM has no headers): a bot
+// challenge, or one of Cloudflare's 1xxx error pages, 1020 access denied and 1015 rate limited among them. Near-empty
+// only, so an article about the error isn't one.
+// https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/
+export function firewallOf(html) {
+  const bot = challengeOf({ headers: new Headers(), body: html, finalUrl: "" });
+  if (bot) return `${bot}'s bot check`;
+  const text = textOf(stripNonContent(html)),
+    code = text.match(/\bError\s*(10\d\d)\b/i)?.[1];
+  return code && /cloudflare/i.test(text) && wordsOf(text).length < 150
+    ? `Cloudflare's block page (Error ${code}${code === "1015" ? ": rate limited" : ""})`
+    : null;
+}
 // Whose firewall served a 403 block page, or null: Cloudflare's Error 1020 or Vercel's deny.
 // https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/error-1020/
 // https://vercel.com/docs/vercel-firewall/firewall-concepts

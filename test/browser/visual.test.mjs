@@ -1,7 +1,7 @@
 // Phone layout, tap targets, field zoom and the DevTools helper, in real Chrome.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
@@ -402,6 +402,50 @@ test("form fields under 16 px give input-zoom; 16 px fields don't", { skip, time
   assert.match(note, /main text is under 16 px on 1 page: \/small\/ \(14 px\)/, r.notes.join(" "));
   assert.match(note, /Information only/);
 });
+
+test(
+  "a firewall's rate-limit page stops the browser checks: it isn't measured or photographed, and later pages wait",
+  { skip, timeout: 240000 },
+  async () => {
+    const limited =
+      '<!doctype html><html><head><title>Access denied | shop.example used Cloudflare to restrict access</title></head><body><div id="cf-error-details"><h1>Error <span class="cf-error-code">1015</span></h1><h2>You are being rate limited</h2><p>The owner of this website (shop.example) has banned you temporarily from accessing this website.</p><p>Your IP: 203.0.113.7</p><p>Performance &amp; security by Cloudflare</p></div></body></html>';
+    const dir = tmp(),
+      shots = join(tmp(), "screenshots");
+    for (const name of ["first", "later"]) {
+      mkdirSync(join(dir, name));
+      writeFileSync(join(dir, name, "index.html"), doc(`<main><h1>${name}</h1><p>${words(200)}</p></main>`));
+    }
+    let later = 0;
+    const site = await serve(dir, {
+      before: (req, res) => {
+        if (req.url.startsWith("/later")) later++;
+        if (!req.url.startsWith("/limited")) return false;
+        res.writeHead(429, { "content-type": "text/html" }).end(limited);
+        return true;
+      },
+    });
+    let r;
+    try {
+      r = await checkVisual(browser, [`${site.url}/first/`, `${site.url}/limited/`, `${site.url}/later/`], {
+        screenshotDir: shots,
+      });
+    } finally {
+      await site.close();
+    }
+    assert.equal(r.checked, 1, r.notes.join(" "));
+    assert.deepEqual(
+      r.lab.map(l => new URL(l.url).pathname),
+      ["/first/"],
+    );
+    assert.equal(later, 0, "the page after the block isn't visited");
+    assert.match(
+      r.notes.join(" "),
+      /Chrome got Cloudflare's block page \(Error 1015: rate limited\) at .*\/limited\/ instead of the page, so the browser checks stopped there: 1 more sample page\(s\) weren't loaded/,
+    );
+    assert.ok(!readdirSync(shots).some(f => f.startsWith("limited")), "no screenshot of the block page");
+    assert.equal(r.walled?.gate, "Cloudflare's block page (Error 1015: rate limited)");
+  },
+);
 
 // Chrome escapes non-ASCII as \uXXXX in protocol JSON, so this guards the decoding rather than reproducing a split.
 test("the DevTools helper round-trips multi-byte text longer than one pipe read", { skip }, async () => {

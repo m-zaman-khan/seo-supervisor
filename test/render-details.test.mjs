@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gateOf } from "../skills/seo-supervisor/scripts/checks/render.mjs";
+import { firewallOf } from "../skills/seo-supervisor/scripts/checks/challenge.mjs";
 import {
   CHECKS,
   MORE_CHECKS,
@@ -410,4 +411,16 @@ test("a firewall's bot check or block page in Chrome is a gate, so it's never co
   );
   const article = `<html><head><title>How Cloudflare works</title></head><body><main><h1>Access denied errors</h1><p>${"Cloudflare's Error 1020 means a firewall rule refused the request. ".repeat(20)}</p></main></body></html>`;
   assert.equal(gateOf(article), null, "an article about the error is a page");
+  // Cloudflare's rate-limit page, as its 1xxx error pages lay it out.
+  const limited =
+    '<html><head><title>Access denied | shop.example used Cloudflare to restrict access</title></head><body><div id="cf-error-details">' +
+    '<h1><span class="cf-error-type">Error</span> <span class="cf-error-code">1015</span></h1><h2>You are being rate limited</h2>' +
+    '<div id="what-happened-section"><h2>What happened?</h2><p>The owner of this website (shop.example) has banned you temporarily from accessing this website.</p></div>' +
+    '<p>Cloudflare Ray ID: 8f2a0000aaaa0000</p><p>Your IP: <span class="hidden">203.0.113.7</span></p><p>Performance &amp; security by Cloudflare</p></div></body></html>';
+  assert.equal(gateOf(limited), "Cloudflare's block page (Error 1015: rate limited)");
+  assert.equal(firewallOf(limited), "Cloudflare's block page (Error 1015: rate limited)");
+  assert.equal(firewallOf(cloudflare), "Cloudflare's bot check");
+  assert.equal(firewallOf(article), null);
+  const login = `<html><head><title>Sign in</title></head><body><h1>Sign in</h1><form><input type="password"></form></body></html>`;
+  assert.equal(firewallOf(login), null, "a login screen is a gate, not a firewall");
 });

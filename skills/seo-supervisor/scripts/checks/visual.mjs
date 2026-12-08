@@ -9,6 +9,7 @@ import { quote } from "../lib/findings.mjs";
 import { jsonLdNodes, typesOf } from "../lib/html.mjs";
 import { redact } from "../lib/redact.mjs";
 import { addressCheck, compareRendered, gateOf, openSession } from "./render.mjs";
+import { firewallOf } from "./challenge.mjs";
 import {
   hiddenHow,
   hiddenTextOf,
@@ -400,7 +401,7 @@ const slugOf = (url, used) => {
  * @param {string} browser
  * @param {string[]} urls
  * @param {{ add?: AddFinding, screenshotDir?: string, pageBudgetMs?: number, session?: Session | null }} [options]
- * @returns {Promise<{ checked: number, lab: any[], notes: string[], bfTested: number }>} */
+ * @returns {Promise<{ checked: number, lab: any[], notes: string[], bfTested: number, walled: { gate: string, url: string } | null }>} */
 export async function checkVisual(browser, urls, { pageBudgetMs = 50000, ...options } = {}) {
   return (await checkPages(browser, urls, { ...options, pageBudgetMs, more: false })).visual;
 }
@@ -445,7 +446,13 @@ export async function checkPages(
     more = true,
   } = {},
 ) {
-  const V = { checked: 0, lab: [], notes: [], bfTested: 0 },
+  const V = {
+      checked: 0,
+      lab: [],
+      notes: [],
+      bfTested: 0,
+      walled: /** @type {{ gate: string, url: string } | null} */ (null),
+    },
     M = { checked: 0, pages: [], chosen: null, notes: [] };
   const list = urls.slice(0, 10),
     used = new Set(),
@@ -501,6 +508,9 @@ export async function checkPages(
           url,
           { device: DESKTOP, userAgent: ua.desktop, settleMs: more ? 500 : 200, ...at, ...(hosts ? { hosts } : {}) },
           async p => {
+            // A firewall's page in place of the site is neither photographed nor measured.
+            const wall = firewallOf(await evaluate(p, "document.documentElement.outerHTML"));
+            if (wall) return { wall };
             const x = {};
             if (visual) {
               await png(p, "desktop");
@@ -522,6 +532,15 @@ export async function checkPages(
         if (visual) V.notes.push(`Couldn't load ${url} for the phone checks (${why(e)}).`);
         if (more) M.notes.push(`Couldn't load ${url} for the render checks (${why(e)}).`);
         continue;
+      }
+      if (d.wall) {
+        // Each further visit keeps a rate limit or a ban going, so the rest of the sample waits for another run.
+        const left = list.length - i - 1;
+        V.walled = { gate: d.wall, url };
+        (visual ? V : M).notes.push(
+          `Chrome got ${d.wall} at ${url} instead of the page, so the browser checks stopped there${left ? `: ${left} more sample page(s) weren't loaded, since more visits keep a block going` : ""}. Nothing was measured or photographed on that page. Run the audit again later, or ask the host to let this computer's address through.`,
+        );
+        break;
       }
       const gate = more && d.m.gate; // a login screen or paywall isn't measured for the render checks
       if (gate) {
