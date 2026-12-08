@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.0.1 (unreleased)
+## 3.1.0 (2026-12-08)
 
 Fixes and checks from two side-by-side tests of 3.0.0, on a live SaaS site and on a live shop behind Cloudflare.
 

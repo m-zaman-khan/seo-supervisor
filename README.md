@@ -321,7 +321,7 @@ For pages competing for one query, also export each important page's queries fro
 
 At most once a week the agent asks npm for the latest version number (only the package name is sent) and tells you once when there's a new one. It never updates anything by itself.
 
-- **Installed with `npx`:** run `npx seo-supervisor@latest` again; keep the `@latest`, or npx may reuse an old cached copy. From 3.0.1, `npx seo-supervisor update` does the same. (`npx update seo-supervisor` is a different command: it runs another npm package called `update`.)
+- **Installed with `npx`:** run `npx seo-supervisor@latest` again; keep the `@latest`, or npx may reuse an old cached copy. From 3.1.0, `npx seo-supervisor update` does the same. (`npx update seo-supervisor` is a different command: it runs another npm package called `update`.)
 - **Installed as a Claude Code plugin:** update it from Claude Code's `/plugin` menu.
 
 Your logins, keys and settings in `~/.seo-supervisor/` and your reports in `seo-audit/` stay as they are. To turn the notices off, run `node <skill folder>/scripts/update-check.mjs off` (or set `SEO_SUPERVISOR_NO_UPDATE_CHECK=1`); they're also off in CI.
