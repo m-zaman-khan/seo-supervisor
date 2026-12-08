@@ -169,3 +169,22 @@ test("npx seo-supervisor mcp prints the setup for any app and writes nothing", a
   assert.deepEqual(readdirSync(home), []);
   assert.deepEqual(readdirSync(cwd), []);
 });
+
+test("a TOML seo-supervisor entry written another way is found, and the file is left alone", () => {
+  const forms = [
+    '[mcp_servers."seo-supervisor"]\ncommand = "mine"\n',
+    '[mcp_servers]\nseo-supervisor = { command = "mine" }\n',
+    'mcp_servers = { "seo-supervisor" = { command = "mine" } }\n',
+    'mcp_servers.seo-supervisor.command = "mine"\n',
+    "[mcp_servers.'seo-supervisor'.env]\nKEY = \"1\"\n",
+  ];
+  for (const t0 of forms) {
+    const toml = join(tmp(), "config.toml");
+    writeFileSync(toml, t0);
+    assert.match(String(addMcp("toml", toml, ENTRY, [], "")), /isn't SEO Supervisor's/, t0);
+    assert.equal(readFileSync(toml, "utf8"), t0);
+  }
+  const other = join(tmp(), "config.toml");
+  writeFileSync(other, '[mcp_servers.docs]\nargs = ["-y", "seo-supervisor-mcp"]\n');
+  assert.equal(addMcp("toml", other, ENTRY, [], ""), null);
+});
