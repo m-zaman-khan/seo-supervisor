@@ -130,6 +130,25 @@ test("a file that answers 429 is asked once more after the slow-down; one still 
   }
 });
 
+// An image proxy (Rails' Active Storage among them) may stream a file with no Content-Length and ignore the Range.
+test("a file sent without its size is weighed to its end, and only its start is kept", async () => {
+  const big = Buffer.alloc(150 * 1024, 7);
+  const site = await listen((req, res) => {
+    res.writeHead(200, { "Content-Type": "image/jpeg", "Transfer-Encoding": "chunked" });
+    for (let i = 0; i < big.length; i += 16 * 1024) res.write(big.subarray(i, i + 16 * 1024));
+    res.end();
+  });
+  try {
+    const { firstBytes } = createFetcher({ startOrigin: site.origin, ua: "test", toCrawl: u => u });
+    const r = await firstBytes(site.origin + "/streamed.jpg");
+    assert.equal(r?.status, 200, JSON.stringify(r));
+    assert.equal(r.size, big.length);
+    assert.ok(r.bytes.length >= 65536 && r.bytes.length < big.length, `kept ${r.bytes.length} bytes`);
+  } finally {
+    site.close();
+  }
+});
+
 test("an image or stylesheet that's rate-limited isn't reported as broken; one still busy gets a couldn't-check note", async () => {
   const hits = new Map();
   const before = (req, res) => {

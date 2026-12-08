@@ -430,24 +430,25 @@ export function createFetcher({
           url = next;
           continue;
         }
+        const known = Number(
+          r.status === 206 ? r.headers.get("content-range")?.match(/\/(\d+)$/)?.[1] : r.headers.get("content-length"),
+        );
         const chunks = [];
         let n = 0;
+        // A whole file sent without its size (streamed, the range ignored) is counted to its end, up to 20 MB, and
+        // kept only to max: an image proxy that streams would otherwise weigh nothing.
         if (r.body)
           for await (const c of r.body) {
-            chunks.push(c);
-            if ((n += c.length) >= max) break;
+            if (n < max) chunks.push(c);
+            n += c.length;
+            if (n >= max && (known || r.status !== 200 || n >= 20 * 1024 * 1024)) break;
           }
         return {
           status: r.status,
           type: r.headers.get("content-type") || "",
           headers: r.headers,
           bytes: Buffer.concat(chunks),
-          size:
-            Number(
-              r.status === 206
-                ? r.headers.get("content-range")?.match(/\/(\d+)$/)?.[1]
-                : r.headers.get("content-length"),
-            ) || 0,
+          size: known || (r.status === 200 ? n : 0),
         };
       }
       return { status: 0, error: "too many redirects" };
