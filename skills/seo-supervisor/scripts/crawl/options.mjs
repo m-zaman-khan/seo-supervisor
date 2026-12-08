@@ -55,8 +55,8 @@ Outside checks (each contacts more than the server being crawled, so each needs 
                              (it never types)
   --clean-screenshots        with --outside: also save screenshots with cookie bars and chat
                              boxes hidden
-  --ai-bot-probe             with --outside: ask up to 3 pages again as AI search crawlers, to see
-                             whether a firewall turns them away
+  --ai-bot-probe             with --outside: ask up to 3 pages again as AI search and training
+                             crawlers, to see whether a firewall turns them away
   --hreflang-other-sites     with --outside: visit up to 20 language versions on other sites, to
                              see whether they link back
   --outbound-links           visit up to 100 links to other sites, and up to 20 sameAs profiles in

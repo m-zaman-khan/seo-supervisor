@@ -27,7 +27,8 @@ export function checkRobots(robotsRes, { add, evalRules, startOrigin: START_ORIG
   // https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt
   const robotsHops = robotsRes.error === "too many redirects";
   const robotsDown = !robotsHops && (robotsRes.status >= 500 || robotsRes.status === 429 || robotsRes.status === 0);
-  evalRules("CRAWL-01", ...(robotsDown ? [] : ["MAP-01", "MAP-05", "MAP-06"]));
+  // MAP-06 asks for a written decision, which only the profile shows: its findings come from here, its pass from a judge.
+  evalRules("CRAWL-01", ...(robotsDown ? [] : ["MAP-01", "MAP-05"]));
   const star = robots ? groupFor(robots, "*") : null;
   if (robotsDown)
     add(

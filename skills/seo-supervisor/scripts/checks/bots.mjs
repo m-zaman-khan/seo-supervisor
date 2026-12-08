@@ -144,10 +144,18 @@ export async function aiBotProbe(site, { page, botSample, aiProbe: AI_PROBE, out
   // https://support.claude.com/en/articles/8896518
   const AI_PROBE_UAS = Object.fromEntries(BOTS.filter(b => b.probeUa).map(b => [b.name, b.probeUa])); // data/ai-bots.json
   // Fetchers for users turned away are listed, not findings: OpenAI says robots.txt rules may not apply to them.
-  const FOR_USERS = new Set(BOTS.filter(b => b.kind === "user").map(b => b.name));
+  // Training crawlers turned away are a note: keeping out of training while letting AI search in is a valid policy.
+  const FOR_USERS = new Set(BOTS.filter(b => b.kind === "user").map(b => b.name)),
+    TRAINING = new Set(BOTS.filter(b => b.kind === "training").map(b => b.name));
+  // What each bot got, the worst answer over the pages asked: "page" or what it got instead.
+  /** @type {Record<string, string>} */
+  const heard = {};
+  const hear = (bot, what) => {
+    if (!heard[bot] || heard[bot] === "page") heard[bot] = what;
+  };
   if (AI_PROBE && !OUTSIDE)
     notes.push(
-      "--ai-bot-probe runs only with outside checks on (--outside) and the owner's own yes: it asks a few pages again as OAI-SearchBot, Claude-SearchBot and PerplexityBot, and as the ChatGPT-User and Claude-User fetchers. It didn't run.",
+      "--ai-bot-probe runs only with outside checks on (--outside) and the owner's own yes: it asks a few pages again as OAI-SearchBot, Claude-SearchBot and PerplexityBot, as the training crawlers GPTBot, ClaudeBot and CCBot, and as the ChatGPT-User and Claude-User fetchers. It didn't run.",
     );
   else if (AI_PROBE)
     await Promise.all(
@@ -158,7 +166,8 @@ export async function aiBotProbe(site, { page, botSample, aiProbe: AI_PROBE, out
         const v = pageOf(vr);
         if (!v) return; // the visitor got no page either
         const got = [],
-          forUsers = [];
+          forUsers = [],
+          training = [];
         let fightMode = false;
         for (let [i, br] of brs.entries()) {
           if (busy(br)) br = await askAgain(u, uas[i][1]);
@@ -171,6 +180,7 @@ export async function aiBotProbe(site, { page, botSample, aiProbe: AI_PROBE, out
               bot: uas[i][0],
               ...(price ? { price: price.slice(0, 100) } : {}),
             });
+            hear(uas[i][0], "paid access (402)");
             continue;
           }
           // A Cloudflare challenge points to Bot Fight Mode, which custom firewall rules can't skip (sources at
@@ -180,18 +190,23 @@ export async function aiBotProbe(site, { page, botSample, aiProbe: AI_PROBE, out
               challenge &&
               (/^challenge$/i.test(br.headers.get("cf-mitigated") || "") ||
                 /\/cdn-cgi\/challenge-platform\//.test(br.body || ""));
-          const user = FOR_USERS.has(uas[i][0]),
-            list = user ? forUsers : got;
-          fightMode ||= cf && !user;
+          const bot = uas[i][0],
+            user = FOR_USERS.has(bot),
+            train = TRAINING.has(bot),
+            list = user ? forUsers : train ? training : got;
+          fightMode ||= cf && !user && !train;
           const b = pageOf(br);
+          let instead = null;
           if (challenge || br.status >= 400 || br.status === 0)
-            list.push(
-              `${uas[i][0]} got ${challenge ? `a ${cf ? "Cloudflare " : ""}bot challenge (${br.status})` : br.status || `no answer (${br.error})`}`,
-            );
+            instead = challenge
+              ? `a ${cf ? "Cloudflare " : ""}bot challenge (${br.status})`
+              : br.status
+                ? String(br.status)
+                : `no answer (${br.error})`;
           else if (b && (b.title ?? "") !== (v.title ?? "") && muchShorter(b, v))
-            list.push(
-              `${uas[i][0]} got another title and under half the words (200: “${b.title ?? "no title"}”, ${b.words} words against ${v.words})`,
-            );
+            instead = `another title and under half the words (200: “${b.title ?? "no title"}”, ${b.words} words against ${v.words})`;
+          if (instead) list.push(`${bot} got ${instead}`);
+          hear(bot, instead ?? "page");
         }
         if (got.length)
           add(
@@ -202,5 +217,14 @@ export async function aiBotProbe(site, { page, botSample, aiProbe: AI_PROBE, out
         if (forUsers.length)
           (extra.aiUserRefused ??= []).push({ url: vr.finalUrl, detail: `${forUsers.join("; ")}, a visitor 200` });
       }),
+    );
+  if (!Object.keys(heard).length) return;
+  extra.aiProbe = heard;
+  const kept = Object.keys(heard).filter(n => TRAINING.has(n) && heard[n] !== "page"),
+    open = Object.keys(heard).filter(n => BOTS.find(b => b.name === n)?.kind === "search" && heard[n] === "page");
+  const and = a => new Intl.ListFormat("en-GB").format(a);
+  if (kept.length)
+    notes.push(
+      `The firewall turned away AI training crawlers that a visitor got through: ${and(kept.map(n => `${n} got ${heard[n]}`))}. That keeps the site out of AI training data, not out of AI search${open.length ? `: ${and(open)} got the page` : ""}. When nobody chose this, a CDN's AI-crawler setting usually did (Cloudflare's AI Crawl Control, for one). Write the choice down in the profile (MAP-06).`,
     );
 }

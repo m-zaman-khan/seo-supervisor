@@ -13,6 +13,7 @@ export function markNotChecked({
   robotsDown,
   redirectSources,
   botCompared,
+  aiProbed,
   DIR,
   BANNED,
   VERIFY,
@@ -46,11 +47,16 @@ export function markNotChecked({
       "Spam policies (scaled content, doorways, site reputation, back-button hijacking)",
       'Needs a read of content strategy and scripts. The crawler covers parts of it: near-duplicate pages, links in comment sections without rel="ugc" or "nofollow", affiliate links without rel="sponsored" or "nofollow", inline scripts that may trap the Back button, and text for AI tools hidden in comments, hidden elements and data attributes; scripts loaded from files aren\'t read.',
     ],
-    [
-      "AI-02",
-      "AI crawler access through the CDN/WAF",
-      "robots.txt is checked; firewall behaviour toward OAI-SearchBot, Claude-SearchBot and PerplexityBot isn't visible locally.",
-    ],
+    // With --ai-bot-probe the firewall was asked, so the rule judges read its answers.
+    ...(aiProbed
+      ? []
+      : [
+          [
+            "AI-02",
+            "AI crawler access through the CDN/WAF",
+            "robots.txt is checked; how the firewall treats AI crawlers is seen only with --ai-bot-probe, which didn't run.",
+          ],
+        ]),
   ];
   for (const [rule, area, reason] of NOT_CRAWLABLE) skip(rule, reason, `${rule} ${area}`);
   // A build folder has no server of its own: the host sets the headers, status codes and redirects once it's deployed,
@@ -75,7 +81,7 @@ export function markNotChecked({
   }
   // MAP-01 is half the robots.txt Sitemap: line, so only a sitemap finding settles it while robots.txt is down.
   if (robotsDown)
-    for (const rule of ["MAP-01", "MAP-05", "MAP-06"])
+    for (const rule of ["MAP-01", "MAP-05"])
       if (![...findings.keys()].some(k => CHECKS[k][0] === rule))
         skip(
           rule,

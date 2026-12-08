@@ -582,7 +582,7 @@ const CRAWL_OUTSIDE = [
   [
     "ai-bot-probe",
     "--ai-bot-probe",
-    "This asks up to 3 pages again pretending to be AI search crawlers. A strict firewall may block this computer for a while.",
+    "This asks up to 3 pages again pretending to be AI search and training crawlers. A strict firewall may block this computer for a while.",
   ],
   ["desktop", "--desktop", "This sends the sample pages to Google PageSpeed again, for desktop."],
   [

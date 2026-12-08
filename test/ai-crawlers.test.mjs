@@ -178,12 +178,13 @@ test("OAuth protected-resource and authorization-server files are listed when th
   );
 });
 
-test("the AI crawler probe runs only with --outside and --ai-bot-probe, and flags a refused AI crawler", async () => {
+test("the AI crawler probe runs only with --outside and --ai-bot-probe, flags a refused AI search crawler and notes refused training crawlers", async () => {
   const seen = new Set();
   const before = (req, res) => {
     const ua = req.headers["user-agent"] || "";
-    for (const t of ["OAI-SearchBot", "Claude-SearchBot", "PerplexityBot"]) if (ua.includes(t)) seen.add(t);
-    if (ua.includes("PerplexityBot")) {
+    for (const t of ["OAI-SearchBot", "Claude-SearchBot", "PerplexityBot", "GPTBot", "ClaudeBot", "CCBot"])
+      if (ua.includes(t)) seen.add(t);
+    if (ua.includes("PerplexityBot") || ua.includes("GPTBot")) {
       res.writeHead(403, { "Content-Type": "text/html" }).end("<!doctype html><title>Forbidden</title>");
       return true;
     }
@@ -207,13 +208,30 @@ test("the AI crawler probe runs only with --outside and --ai-bot-probe, and flag
     noOutside.notes.join("\n"),
   );
   const on = await crawlSite(PAGES, { args: [...outside, "--ai-bot-probe"], env, before });
-  assert.deepEqual([...seen].sort(), ["Claude-SearchBot", "OAI-SearchBot", "PerplexityBot"]);
+  assert.deepEqual([...seen].sort(), [
+    "CCBot",
+    "Claude-SearchBot",
+    "ClaudeBot",
+    "GPTBot",
+    "OAI-SearchBot",
+    "PerplexityBot",
+  ]);
   const f = findingOf(on, "ai-bot-refused");
   assert.deepEqual([f.rule, f.severity, f.count], ["MAP-06", "needs-decision", 2]);
   assert.ok(
     f.evidence.every(e => e.detail === "PerplexityBot got 403, a visitor 200"),
     JSON.stringify(f.evidence),
+    "a refused training crawler isn't part of the finding",
   );
+  assert.equal(on.aiProbe.GPTBot, "403");
+  assert.equal(on.aiProbe.ClaudeBot, "page");
+  assert.equal(on.aiProbe["OAI-SearchBot"], "page");
+  assert.match(
+    on.notes.find(n => /training crawlers/.test(n)) || "",
+    /turned away AI training crawlers that a visitor got through: GPTBot got 403. That keeps the site out of AI training data, not out of AI search: OAI-SearchBot and Claude-SearchBot got the page/,
+  );
+  assert.ok(!on.notChecked.some(n => n.rule === "AI-02"), "the firewall was asked, so AI-02 goes to a judge");
+  assert.ok(off.notChecked.some(n => n.rule === "AI-02" && /--ai-bot-probe, which didn't run/.test(n.reason)));
 });
 
 // ---------- log-scan ----------
@@ -491,6 +509,36 @@ test("the AI panel shows the bot table, landmarks and Lighthouse's agentic check
   assert.equal(withAi.md.replace(section, "").replace(/## Search & AI\n\n.*\n\n(?=## )/, ""), without.md);
   assert.ok(!/(^|[^\\])<img src=x/m.test(withAi.md));
   assert.equal(without.html.includes('class="how aibots"'), false, "nothing without the data");
+});
+
+test("the AI crawlers table shows what each probed crawler got from the firewall, beside robots.txt", async () => {
+  const data = {
+    site: { name: "Site", url: ORIGIN },
+    run: { date: "2026-11-21" },
+    findings: [],
+    passed: [],
+    aiBots: [
+      { bot: "GPTBot", vendor: "OpenAI", kind: "training", robots: "allowed" },
+      { bot: "OAI-SearchBot", vendor: "OpenAI", kind: "search", robots: "allowed" },
+      { bot: "CCBot", vendor: "Common Crawl", kind: "training", robots: "allowed" },
+      { bot: "Bytespider", vendor: "ByteDance", kind: "training", robots: "allowed" },
+    ],
+    aiProbe: { GPTBot: "403", "OAI-SearchBot": "page", CCBot: "a Cloudflare bot challenge (403)" },
+  };
+  const r = await renderReport(data),
+    plain = await renderReport({ ...data, aiProbe: undefined });
+  const panel = r.html.match(/<details class="fold how aibots">[\s\S]*?<\/details>/)?.[0] || "";
+  assert.match(panel, /Firewall test/);
+  for (const [bot, got] of [
+    ["GPTBot", "Refused (403)"],
+    ["OAI-SearchBot", "Got the page"],
+    ["CCBot", "A Cloudflare bot challenge (403)"],
+    ["Bytespider", "Not tested"],
+  ])
+    assert.match(panel, new RegExp(`<code>${bot}</code>[\\s\\S]*?${got.replace(/[()]/g, "\\$&")}`), bot);
+  assert.match(r.md, /\| Crawler \| Vendor \| Kind \| robots\.txt \| Firewall test \|/);
+  assert.match(r.md, /\| GPTBot \| OpenAI \| Training \| Allowed \| Refused \(403\) \|/);
+  assert.doesNotMatch(plain.html, /Firewall test/, "no column without the probe");
 });
 
 test("with --verify-ips, the refused crawler's evidence page is one its real requests were refused on", async () => {

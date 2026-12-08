@@ -77,6 +77,16 @@ export function aiPanels({ raw, lighthouse }) {
   const AGENTIC_INTRO =
     "Lighthouse's Agentic browsing checks (experimental; Lighthouse 13.3 or later with Chrome 150 or later): whether AI agents can read and use the page. There's no 0–100 score, only the checks passed.";
   const aiBotStatus = b => AI_STATUS[b.robots] + (b.mayIgnore ? " (may ignore robots.txt)" : "");
+  // What each crawler got when --ai-bot-probe asked as it: "page", or what it got instead. Only the bots asked.
+  const probe = obj(raw.aiProbe) ? raw.aiProbe : null;
+  const PROBE_NOTE =
+    " The firewall test column is what each crawler got when the crawl asked a few pages as it, from this computer's address, beside a visitor: a firewall that checks the vendors' addresses is right to refuse that test.";
+  const probed = b => {
+    const v = probe?.[b.bot];
+    if (typeof v !== "string") return "Not tested";
+    if (v === "page") return "Got the page";
+    return /^\d+$/.test(v) ? `Refused (${v})` : v[0].toUpperCase() + v.slice(1);
+  };
   const landmarkLine = () =>
     `${num(noLandmarks.count)} of ${num(noLandmarks.checked)} pages lack one or more landmarks (main, nav, header, footer), which screen readers and AI agents use to find their way around a page (AI-05).`;
   const agenticRow = a =>
@@ -90,15 +100,18 @@ export function aiPanels({ raw, lighthouse }) {
       title: "AI crawlers and agents",
       count: aiBots.length ? plural(aiBots.length, "crawler") : "",
       blocks: [
-        aiBots.length && { p: { html: esc(AI_INTRO), md: AI_INTRO } },
         aiBots.length && {
-          head: ["Crawler", "Vendor", "Kind", "robots.txt"],
-          align: ["---", "---", "---", "---"],
+          p: { html: esc(AI_INTRO + (probe ? PROBE_NOTE : "")), md: AI_INTRO + (probe ? PROBE_NOTE : "") },
+        },
+        aiBots.length && {
+          head: ["Crawler", "Vendor", "Kind", "robots.txt", ...(probe ? ["Firewall test"] : [])],
+          align: ["---", "---", "---", "---", ...(probe ? ["---"] : [])],
           rows: aiBots.map(b => [
             { html: `<code>${esc(b.bot)}</code>`, md: noteMd(b.bot) },
             b.vendor,
             AI_KIND[b.kind] || b.kind,
             { inl: aiBotStatus(b) },
+            ...(probe ? [probed(b)] : []),
           ]),
         },
         trainingLine() && { p: { inl: trainingLine() } },

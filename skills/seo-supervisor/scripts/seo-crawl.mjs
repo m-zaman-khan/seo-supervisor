@@ -879,6 +879,7 @@ markNotChecked({
   robotsDown,
   redirectSources,
   botCompared,
+  aiProbed: AI_PROBE && OUTSIDE,
   DIR,
   BANNED,
   VERIFY,

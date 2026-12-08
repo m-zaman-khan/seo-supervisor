@@ -28,6 +28,7 @@ const SOURCES = /** @type {[string, string, string[][]][]} */ ([
         "botPreferenceSync",
         "aiBotPaid",
         "aiUserRefused",
+        "aiProbe",
         "landmarks",
       ],
       ["writingNotes"],

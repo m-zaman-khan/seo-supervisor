@@ -286,7 +286,7 @@ To switch them on for one run, say so: `/seo-audit with outside checks`. Real-us
 - **Testing every page in a browser** (`--render all`) runs every page's own scripts, analytics included, up to 200 pages. It's asked about separately, with the time it will take.
 - **Bing URL submission** (`connect-keys.mjs submit-bing`) sends the URLs you choose to Bing Webmaster Tools, within Bing's daily quota. It only sends after your yes. IndexNow already tells Bing about changed pages.
 - **hreflang on other sites** (`--hreflang-other-sites`) visits up to 20 of your language versions hosted on other sites, to check that they link back.
-- **The AI crawler test** (`--ai-bot-probe`) asks up to 3 of your pages again as ChatGPT's, Claude's and Perplexity's search crawlers, and as ChatGPT-User and Claude-User, which fetch a page when someone asks, to see whether a firewall turns them away.
+- **The AI crawler test** (`--ai-bot-probe`) asks up to 3 of your pages again as ChatGPT's, Claude's and Perplexity's search crawlers, as OpenAI's, Anthropic's and Common Crawl's training crawlers, and as ChatGPT-User and Claude-User, which fetch a page when someone asks, to see whether a firewall turns them away.
 - **Competitor analysis** visits a few pages on each competitor site you name.
 - **Product copy lookup** sends one sentence from one product description to the agent's web search, to see whether it's copied from the maker.
 - **OpenStreetMap** (`osm.mjs`) sends your business's address to OpenStreetMap to check it, and asks for similar businesses nearby. A service-area business's street is never sent.

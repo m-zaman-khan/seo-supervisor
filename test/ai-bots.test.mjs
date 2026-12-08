@@ -50,8 +50,17 @@ test("the robots table is the data file's AI crawlers, in its order", () => {
   );
   assert.deepEqual(
     DATA.filter(b => b.probeUa).map(b => b.name),
-    ["OAI-SearchBot", "Claude-SearchBot", "PerplexityBot", "ChatGPT-User", "Claude-User"],
-    "the probe's user agents: three AI search crawlers and two fetchers for users",
+    [
+      "OAI-SearchBot",
+      "Claude-SearchBot",
+      "PerplexityBot",
+      "GPTBot",
+      "ClaudeBot",
+      "CCBot",
+      "ChatGPT-User",
+      "Claude-User",
+    ],
+    "the probe's user agents: three AI search crawlers, three training crawlers and two fetchers for users",
   );
 });
 

@@ -618,12 +618,11 @@ suite("crawler", { concurrency: 4 }, () => {
       const f = r.findings.find(f => f.check === "robots-server-error");
       assert.deepEqual([f?.rule, f?.severity], ["CRAWL-01", "high"]);
       assert.ok(!r.findings.some(f => f.check === "robots-missing"));
-      for (const rule of ["MAP-05", "MAP-06"])
-        assert.ok(
-          !r.passed.some(p => p.rule === rule) &&
-            r.notChecked.some(n => n.rule === rule && /couldn't be read/.test(n.reason)),
-          rule,
-        );
+      assert.ok(
+        !r.passed.some(p => p.rule === "MAP-05") &&
+          r.notChecked.some(n => n.rule === "MAP-05" && /couldn't be read/.test(n.reason)),
+        "MAP-05",
+      );
     }
     assert.equal(evidenceOf(down, "robots-server-error")["/robots.txt"], "status 503");
     assert.equal(evidenceOf(busy, "robots-server-error")["/robots.txt"], "status 429");
@@ -633,11 +632,14 @@ suite("crawler", { concurrency: 4 }, () => {
       !missing.findings.some(f => f.check === "robots-server-error") && missing.passed.some(p => p.rule === "CRAWL-01"),
     );
     assert.ok(!fine.findings.some(f => /^robots-/.test(f.check)));
-    for (const rule of ["CRAWL-01", "MAP-05", "MAP-06"])
+    for (const rule of ["CRAWL-01", "MAP-05"])
       assert.ok(
         fine.passed.some(p => p.rule === rule),
         rule,
       );
+    // MAP-06 asks for a written decision: the crawler raises its findings, a rule judge reads the profile for the pass.
+    for (const r of [down, fine])
+      assert.ok(!r.passed.some(p => p.rule === "MAP-06") && !r.notChecked.some(n => n.rule === "MAP-06"));
   });
 
   test("MAP-01 isn't passed while robots.txt is down, as its Sitemap: line went unread; a sitemap finding still counts", async () => {
