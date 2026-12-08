@@ -23,7 +23,7 @@ if (!["offline", "browser", "all"].includes(job)) {
 // Like GitHub's ubuntu runners: Linux, 2 CPUs, 7 GB. The working copy is copied in without node_modules or .git.
 const LIMITS = ["--cpus", "2", "--memory", "7g", "--shm-size", "2g"];
 const COPY =
-  "mkdir -p /work && tar -C /src --exclude=./node_modules --exclude=./.git -cf - . | tar -C /work -xf - && cd /work";
+  "mkdir -p /work && tar -C /src --exclude=./node_modules --exclude=./mcp/node_modules --exclude=./mcp/skills --exclude=./dist --exclude=./.git -cf - . | tar -C /work -xf - && cd /work";
 const docker = (cmd, input) =>
   spawnSync("docker", cmd, { stdio: input ? ["pipe", "inherit", "inherit"] : "inherit", input });
 const run = (image, script) =>
@@ -40,7 +40,7 @@ if (job !== "browser")
     console.log(`\n=== Node ${v}: syntax, types, formatting, offline tests ===`);
     const code = run(
       `node:${v}-bookworm`,
-      'for f in bin/*.mjs skills/seo-supervisor/scripts/*.mjs; do node --check "$f"; done; npm ci --no-audit --no-fund; npm run typecheck; npm run format:check; npm test',
+      'for f in bin/*.mjs skills/seo-supervisor/scripts/*.mjs; do node --check "$f"; done; npm ci --no-audit --no-fund; npm ci --prefix mcp --no-audit --no-fund; npm run typecheck; npm run format:check; npm test',
     );
     results.push([`Node ${v}`, code]);
   }
@@ -62,6 +62,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends wget ca-certifi
         run(IMAGE, "npm ci --no-audit --no-fund; npm run test:browser"),
       ]);
     }
+}
+
+if (job !== "browser") {
+  // ci.yml's mcp-inspector job: the MCP project's own Inspector, in each protocol era.
+  console.log("\n=== MCP server, official Inspector (Node 24) ===");
+  const era = `npx -y @modelcontextprotocol/inspector@2.18.0 --cli --protocol-era "$era" node mcp/server.mjs --method tools/list`;
+  results.push([
+    "MCP Inspector",
+    run(
+      "node:24-bookworm",
+      `npm ci --prefix mcp --no-audit --no-fund; for era in legacy auto modern; do ${era} > "/tmp/i-$era.json"; grep -q seo_audit "/tmp/i-$era.json" || { echo "no seo_audit in the $era era"; exit 1; }; echo "$era: ok"; done`,
+    ),
+  ]);
 }
 
 console.log("\n=== Summary ===");
