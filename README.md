@@ -255,6 +255,8 @@ There's nothing else to install: zero dependencies, plus two optional add-ons ke
 SEO Supervisor also runs as an MCP server, so a site owner can audit their site from a chat app, no terminal needed.
 
 - **Claude Desktop:** download `seo-supervisor-3.2.0.mcpb` from the [latest release](https://github.com/m-zaman-khan/seo-supervisor/releases/latest) and double-click it. Claude Desktop brings its own Node. Then ask "audit mysite.com".
+
+  Before it installs, Claude Desktop warns that the extension gets access to everything on your computer and that its developer details aren't verified by Anthropic. It shows that warning for every extension installed from a file rather than from Anthropic's directory. SEO Supervisor runs like any app you install; what it actually uses is each site's folder under `Documents/SEO Supervisor`, its own settings folder for your keys, the site you audit, and the services you connect.
 - **Claude Code and Cowork:** add the `seo-supervisor-tools` plugin from this marketplace (`/plugin marketplace add m-zaman-khan/seo-supervisor`, then `/plugin install seo-supervisor-tools@seo-supervisor`).
 - **Cursor, Codex, Devin, Gemini CLI, Antigravity, GitHub Copilot, OpenCode, Grok Build, Cline, Amp, Goose, Zed, Warp:** `npx seo-supervisor` adds the server to each app's MCP settings, beside your other servers (`--no-mcp` to skip). For any other app, `npx seo-supervisor mcp` prints the setup: the server is `npx -y seo-supervisor-mcp@3.2.0`.
 
