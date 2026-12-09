@@ -150,3 +150,14 @@ test(
     assert.equal(readFileSync(siteCrawl, "utf8"), before);
   },
 );
+
+test("long findings move to the next page instead of being dropped", async () => {
+  const { pageRows } = await import("../mcp/summary.mjs");
+  const rows = Array.from({ length: 8 }, (_, i) => `${i}:` + "x".repeat(2000));
+  const pages = pageRows(rows, 8, 7500);
+  assert.deepEqual(pages.flat(), rows);
+  assert.ok(pages.every(p => p.join("\n").length <= 7500));
+  assert.deepEqual(pageRows(["a", "b", "c"], 2, 7500), [["a", "b"], ["c"]]);
+  const [[huge]] = pageRows(["y".repeat(9000)], 8, 7500);
+  assert.ok(huge.length <= 7500 && /action "finding"/.test(huge));
+});

@@ -98,22 +98,36 @@ export async function findingsPage(audit, { level, area, page = 1, format = "con
     );
   list.sort((a, b) => LEVELS.indexOf(a.severity) - LEVELS.indexOf(b.severity));
   if (!list.length) return "No open findings match.";
-  const size = PAGE[format] ?? PAGE.concise,
-    pages = Math.ceil(list.length / size),
-    p = Math.min(Math.max(1, Math.floor(page)), pages);
-  const rows = [];
+  const rows = list.map(f =>
+    format === "detailed" ? `${line(f)}\n  ${f.what || ""}\n  Fix: ${f.fix || ""}` : line(f),
+  );
+  const pages = pageRows(rows, PAGE[format] ?? PAGE.concise, BUDGET),
+    p = Math.min(Math.max(1, Math.floor(page)), pages.length);
+  const foot =
+    p < pages.length
+      ? `Page ${p} of ${pages.length} (${list.length} findings). Next: page ${p + 1}, or narrow it with level or area.`
+      : `Page ${p} of ${pages.length} (${list.length} findings).`;
+  return [...pages[p - 1], "", foot].join("\n");
+}
+
+/**
+ * Rows in pages of at most size rows and budget characters, so a long row moves on rather than being dropped.
+ * @param {string[]} rows @param {number} size @param {number} budget @returns {string[][]}
+ */
+export function pageRows(rows, size, budget) {
+  /** @type {string[][]} */
+  const pages = [[]];
   let used = 0;
-  for (const f of list.slice((p - 1) * size, p * size)) {
-    const row = format === "detailed" ? `${line(f)}\n  ${f.what || ""}\n  Fix: ${f.fix || ""}` : line(f);
-    if (used + row.length > BUDGET) break;
-    rows.push(row);
+  for (const whole of rows) {
+    const row = whole.length > budget ? `${whole.slice(0, budget - 60)} … (action "finding" gives it in full)` : whole;
+    if (pages.at(-1).length >= size || (pages.at(-1).length && used + row.length > budget)) {
+      pages.push([]);
+      used = 0;
+    }
+    pages.at(-1).push(row);
     used += row.length + 1;
   }
-  const foot =
-    p < pages
-      ? `Page ${p} of ${pages} (${list.length} findings). Next: page ${p + 1}, or narrow it with level or area.`
-      : `Page ${p} of ${pages} (${list.length} findings).`;
-  return [...rows, "", foot].join("\n");
+  return pages;
 }
 
 /** @param {string} audit @param {string} id */
