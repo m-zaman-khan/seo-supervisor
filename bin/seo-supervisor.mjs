@@ -68,7 +68,7 @@ if (process.argv[2] === "mcp") {
       "",
       `Devin's cloud agent: Customize → MCPs → New MCP, command npx, arguments -y ${pkg}.`,
       `Claude Desktop: download seo-supervisor-${version}.mcpb from the GitHub release and double-click it.`,
-      "To add it to the apps on this computer for you, run npx seo-supervisor.",
+      "To add it to the apps on this computer for you, run npx seo-supervisor --mcp.",
     ].join("\n"),
   );
   process.exit(0);
@@ -116,9 +116,11 @@ With no options it asks where to install and for which agents.
                     Code, Codex, Cursor, GitHub Copilot, Devin and Cline; added to their hook files (Claude Code's
                     settings.json) next to any hooks you have, and left to the Claude Code plugin when it's on.
                     Cline runs it in its CLI, SDK and Kanban only, not yet in the VS Code or JetBrains extension.
-  --no-mcp          Don't add SEO Supervisor's MCP server (npx seo-supervisor-mcp) to the apps' MCP settings. It's
-                    added beside your other servers for Claude Code, Codex, Cursor, Devin, Gemini CLI, Antigravity,
-                    GitHub Copilot, OpenCode, Grok Build, Cline, Amp, Goose, Zed and Warp, never twice in one app.
+  --mcp             Also add SEO Supervisor's MCP server (npx seo-supervisor-mcp), for using it in a chat app such
+                    as Cursor's or the Codex app. The skill alone needs no server. It's added beside your other
+                    servers for Claude Code, Codex, Cursor, Devin, Gemini CLI, Antigravity, GitHub Copilot, OpenCode,
+                    Grok Build, Cline, Amp, Goose, Zed and Warp, never twice in one app; later updates keep it current.
+  --no-mcp          Take out the MCP server --mcp added
   --force           Replace a skill folder, command or subagent file that isn't SEO Supervisor's
                     (copied to ~/.seo-supervisor/backups first, as is a skill folder you changed)
   --with-lighthouse Also install the optional Lighthouse add-on (about 170 MB, in the settings folder's tools: ~/.seo-supervisor/tools, or SEO_SUPERVISOR_HOME; not your project)
@@ -164,6 +166,7 @@ for (let n = 0; n < argv.length; n++) {
     "--agents": "agents",
     "--uninstall": "uninstall",
     "--no-guard": "noGuard",
+    "--mcp": "mcp",
     "--no-mcp": "noMcp",
     "--force": "force",
     "--with-image-tools": "imageTools",
@@ -203,6 +206,10 @@ try {
 let scope = opts.scope || (opts.project ? "project" : null);
 if (scope && !["user", "project"].includes(scope)) {
   console.error(`Unknown scope: ${scope}. Use "user" or "project".`);
+  process.exit(2);
+}
+if (opts.mcp && opts.noMcp) {
+  console.error("--mcp adds the MCP server and --no-mcp takes it out: give one of them.");
   process.exit(2);
 }
 
@@ -515,7 +522,8 @@ for (const t of targetsFor(keys, scope, c)) {
     console.error(`skipped  ${p}`);
     problems++;
   }
-  const m = installMcp(t, { entry: opts.noMcp ? null : mcpEntry(version), created, root, show });
+  const mode = opts.noMcp ? "remove" : opts.mcp ? "add" : "update";
+  const m = installMcp(t, { mode, entry: mcpEntry(version), created, root, show });
   for (const line of m.lines) console.log(line);
   for (const n of m.notes) console.log(`note     ${n}`);
   prune(created, root); // a folder emptied by --no-guard
@@ -611,6 +619,10 @@ console.log(
     ? `In Claude Code run /seo-audit (or /seo-setup for a site with no SEO yet).${names.length > 1 ? ' In the other agents, ask: "audit the SEO of this site".' : ""}`
     : `Open your agent and ask: "audit the SEO of this site".`,
 );
+if (!opts.mcp && !opts.noMcp)
+  console.log(
+    "To use it in a chat app: Claude Desktop takes the .mcpb from the GitHub release; Cursor's chat, the Codex app and the rest, npx seo-supervisor --mcp. See https://github.com/m-zaman-khan/seo-supervisor#claude-desktop-and-other-ai-apps-mcp",
+  );
 // Codex runs a new or changed hook only once it's trusted in /hooks. https://learn.chatgpt.com/docs/hooks
 if (!opts.noGuard && keys.some(k => agentByKey(k).key === "codex"))
   console.log("Codex runs the guard hook once you trust it: type /hooks in Codex.");

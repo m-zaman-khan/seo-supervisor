@@ -5,7 +5,7 @@
 ## Use it
 
 - **Claude Desktop:** download `seo-supervisor-<version>.mcpb` from the [latest release](https://github.com/m-zaman-khan/seo-supervisor/releases/latest) and double-click it.
-- **Coding agents:** `npx seo-supervisor` installs the skill and adds this server to each app's MCP settings.
+- **Coding agents:** `npx seo-supervisor` installs the skill, which needs no server; `npx seo-supervisor --mcp` also adds this server to each app's MCP settings.
 - **Any other MCP app:** run `npx -y seo-supervisor-mcp@<version>` as a stdio server (`npx seo-supervisor mcp` prints the JSON and TOML entries).
 
 `--read-only` serves only the audit, the results and the writing help.

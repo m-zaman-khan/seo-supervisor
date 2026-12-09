@@ -278,7 +278,7 @@ In chat, give: the score and band, and while blockers are open, the score fixing
 
 ### 5. Fix (fix mode only)
 
-**The seo-supervisor MCP tools** (`seo_audit`, `seo_results` and the rest), when an app has them, run these same scripts; a coding agent may use them or the scripts.
+**The seo-supervisor MCP tools** (`seo_audit`, `seo_results` and the rest), when an app has them, run these same scripts; a coding agent may use them or the scripts. In a project, give them `folder` as the full path of the project's `seo-audit` folder, so the audit stays with the project (without it, it goes in `Documents/SEO Supervisor`).
 
 **Live site only (`run.scope: "live"`):** there's no code to edit, so build the fix kit instead. Run `node <skill-dir>/scripts/fix-kit.mjs --audit seo-audit/seo-audit.json` (add `--platform <name>` once the owner confirms their builder); it writes `seo-audit/fix-kit/` with the findings and pages as CSV, the pages whose title or description needs work, the redirects to set, and the steps for their builder. Then fill it: the new title and description columns of `titles-and-descriptions.csv` (from the page's own content and the profile's facts, by META-01, META-02 and META-09), one JSON-LD file in `fix-kit/schema/` per open schema finding (only the types the builder doesn't add itself; the README says which), and a corrected `fix-kit/robots.txt` when CRAWL-01 is open (not for Squarespace, which can't edit it). The builder is a guess from the site's code: tell the owner and ask them to confirm it before they follow its steps. Nothing is marked fixed until a crawl of the live site confirms it.
 

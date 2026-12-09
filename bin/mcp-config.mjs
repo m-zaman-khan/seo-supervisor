@@ -165,16 +165,23 @@ function tidy(format, o) {
 export const holdsOurs = file => existsSync(file) && readFileSync(file, "utf8").includes(PKG);
 
 /**
- * One target's MCP entries. @param {any} t a target from targetsFor
- * @param {{ entry: { command: string, args: string[] } | null, created: string[], root: string, show: (p: string) => string }} o
+ * One target's MCP entries. mode "add" (--mcp), "update" (a plain install: only moves an entry already ours to this
+ * version, so the skill alone costs no server) or "remove" (--no-mcp). @param {any} t a target from targetsFor
+ * @param {{ mode: "add" | "update" | "remove", entry: { command: string, args: string[] }, created: string[], root: string,
+ *   show: (p: string) => string }} o
  */
-export function installMcp(t, { entry, created, root, show }) {
+export function installMcp(t, { mode, entry, created, root, show }) {
   const lines = [],
     notes = [];
   for (const x of t.extras.filter(x => x.kind === "mcp")) {
-    if (!entry) {
+    if (mode === "remove") {
       for (const [, f] of removeMcp(x.format, x.path, created, root))
         lines.push(`removed  the MCP server from ${show(f)} (--no-mcp)`);
+      continue;
+    }
+    if (mode === "update") {
+      if (holdsOurs(x.path) && !addMcp(x.format, x.path, entry, created, root))
+        lines.push(`mcp      ${show(x.path)} (updated)`);
       continue;
     }
     // Only the tools plugin brings the server; the main plugin is the skill alone.

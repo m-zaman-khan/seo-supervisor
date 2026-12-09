@@ -279,10 +279,9 @@ test("Codex: where the owner keeps hooks in config.toml, the guard goes there to
   assert.equal(readFileSync(toml, "utf8"), owner, "byte for byte");
   assert.match(stdout, /kept +~\/\.codex\/config\.toml/);
 
-  // A config.toml with no hooks: hooks.json as usual, and config.toml untouched by the guard (--no-mcp: Codex reads
-  // MCP servers only from config.toml, so the MCP server would go there).
+  // A config.toml with no hooks: hooks.json as usual, and config.toml untouched.
   writeFileSync(toml, 'model = "gpt-5.5"\n');
-  await node([BIN, "--agent", "codex", "--yes", "--no-mcp"], { env: env(home), cwd });
+  await node([BIN, "--agent", "codex", "--yes"], { env: env(home), cwd });
   assert.ok(existsSync(join(dir, "hooks.json")));
   assert.equal(readFileSync(toml, "utf8"), 'model = "gpt-5.5"\n');
 });

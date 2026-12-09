@@ -113,23 +113,24 @@ test("a seo-supervisor entry that isn't ours, and a file with comments, are left
   assert.equal(readFileSync(jsonc, "utf8"), '{\n  // my settings\n  "theme": "One"\n}\n');
 });
 
-test("the installer adds the server to Cursor and Codex, and --no-mcp adds nothing", async () => {
+test("--mcp adds the server to Cursor and Codex, and --no-mcp takes it out", async () => {
   const home = tmp(),
     cwd = tmp();
   mkdirSync(join(home, ".cursor"));
   mkdirSync(join(home, ".codex"));
-  const r = await node([BIN, "--agent", "cursor,codex", "--scope", "user"], { env: env(home), cwd });
+  const r = await node([BIN, "--agent", "cursor,codex", "--scope", "user", "--mcp"], { env: env(home), cwd });
   assert.match(r.stdout, /mcp {6}/);
   const cursor = json(join(home, ".cursor", "mcp.json")).mcpServers["seo-supervisor"];
   assert.equal(cursor.type, "stdio");
   assert.ok(JSON.stringify(cursor).includes(`seo-supervisor-mcp@${version}`));
   assert.match(readFileSync(join(home, ".codex", "config.toml"), "utf8"), /\[mcp_servers\.seo-supervisor\]/);
+  await node([BIN, "--agent", "cursor,codex", "--scope", "user", "--no-mcp"], { env: env(home), cwd });
+  assert.equal(existsSync(join(home, ".cursor", "mcp.json")), false);
+  const toml = join(home, ".codex", "config.toml");
+  assert.ok(!existsSync(toml) || !readFileSync(toml, "utf8").includes("seo-supervisor-mcp"));
+  await node([BIN, "--agent", "cursor", "--scope", "user", "--mcp"], { env: env(home), cwd });
   await node([BIN, "--uninstall", "--scope", "user"], { env: env(home), cwd });
   assert.equal(existsSync(join(home, ".cursor", "mcp.json")), false);
-  const home2 = tmp();
-  mkdirSync(join(home2, ".cursor"));
-  await node([BIN, "--agent", "cursor", "--scope", "user", "--no-mcp"], { env: env(home2), cwd });
-  assert.equal(existsSync(join(home2, ".cursor", "mcp.json")), false);
 });
 
 test("an app that already reads the server from another app's file isn't given it twice", async () => {
@@ -137,7 +138,7 @@ test("an app that already reads the server from another app's file isn't given i
     cwd = tmp();
   mkdirSync(join(home, ".grok"));
   writeFileSync(join(home, ".claude.json"), JSON.stringify({ mcpServers: { "seo-supervisor": mcpEntry(version) } }));
-  const r = await node([BIN, "--agent", "grok", "--scope", "user"], { env: env(home), cwd });
+  const r = await node([BIN, "--agent", "grok", "--scope", "user", "--mcp"], { env: env(home), cwd });
   assert.match(r.stdout, /already reads SEO Supervisor's MCP server/);
   const grok = join(home, ".grok", "config.toml");
   assert.ok(!existsSync(grok) || !readFileSync(grok, "utf8").includes("seo-supervisor-mcp"));
@@ -151,7 +152,7 @@ test("with an SEO Supervisor plugin on, Claude Code gets no second copy", async 
     join(home, ".claude", "settings.json"),
     JSON.stringify({ enabledPlugins: { "seo-supervisor-tools@seo-supervisor": true } }),
   );
-  await node([BIN, "--agent", "claude-code", "--scope", "user"], { env: env(home), cwd });
+  await node([BIN, "--agent", "claude-code", "--scope", "user", "--mcp"], { env: env(home), cwd });
   const cfg = join(home, ".claude.json");
   assert.ok(!existsSync(cfg) || !readFileSync(cfg, "utf8").includes("seo-supervisor-mcp"));
 });
@@ -197,6 +198,34 @@ test("with only the main SEO Supervisor plugin on, Claude Code still gets the MC
     join(home, ".claude", "settings.json"),
     JSON.stringify({ enabledPlugins: { "seo-supervisor@seo-supervisor": true } }),
   );
-  await node([BIN, "--agent", "claude-code", "--scope", "user"], { env: env(home), cwd });
+  await node([BIN, "--agent", "claude-code", "--scope", "user", "--mcp"], { env: env(home), cwd });
   assert.match(readFileSync(join(home, ".claude.json"), "utf8"), /seo-supervisor-mcp/);
+});
+
+test("a plain install adds no MCP server, as 3.1.0 did, and says how to get one", async () => {
+  const home = tmp(),
+    cwd = tmp();
+  mkdirSync(join(home, ".cursor"));
+  mkdirSync(join(home, ".codex"));
+  mkdirSync(join(home, ".claude"));
+  const r = await node([BIN, "--agent", "cursor,codex,claude-code", "--scope", "user"], { env: env(home), cwd });
+  assert.equal(existsSync(join(home, ".cursor", "mcp.json")), false);
+  const toml = join(home, ".codex", "config.toml");
+  assert.ok(!existsSync(toml) || !readFileSync(toml, "utf8").includes("seo-supervisor-mcp"));
+  const cfg = join(home, ".claude.json");
+  assert.ok(!existsSync(cfg) || !readFileSync(cfg, "utf8").includes("seo-supervisor-mcp"));
+  assert.match(r.stdout, /--mcp/);
+});
+
+test("a plain update moves a server added earlier with --mcp to the new version", async () => {
+  const home = tmp(),
+    cwd = tmp();
+  mkdirSync(join(home, ".cursor"));
+  writeFileSync(
+    join(home, ".cursor", "mcp.json"),
+    JSON.stringify({ mcpServers: { "seo-supervisor": mcpEntry("3.1.0") } }),
+  );
+  await node([BIN, "--agent", "cursor", "--scope", "user"], { env: env(home), cwd });
+  const entry = JSON.stringify(json(join(home, ".cursor", "mcp.json")).mcpServers["seo-supervisor"]);
+  assert.ok(entry.includes(`seo-supervisor-mcp@${version}`), entry);
 });

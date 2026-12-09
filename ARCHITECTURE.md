@@ -67,7 +67,7 @@ The skill itself. Agents copy it as one folder.
 - `.claude-plugin/`: the plugin and marketplace manifests, and the icon.
 - `mcp/`: the `seo-supervisor-mcp` npm package, the MCP server for chat apps and every MCP agent, on the official MCP library (its only dependencies; `seo-supervisor` keeps none). `server.mjs` serves both MCP eras; `tools/` holds the nine tools, each running the skill's scripts as child processes, slow work as background jobs (`jobs.mjs`) in one folder per site (`paths.mjs`). `manifest.json` and `build-mcpb.mjs` make the Claude Desktop extension; `copy-skill.mjs` packs the skill beside the server.
 - `plugins/seo-supervisor-tools/`: the second Claude plugin, carrying the MCP server and a short chat skill.
-- `bin/mcp-config.mjs` adds the server to each app's own MCP settings file, and takes it out on uninstall.
+- `bin/mcp-config.mjs` adds the server to each app's own MCP settings file with `--mcp`, keeps an entry it added current on later installs, and takes it out with `--no-mcp` or on uninstall.
 - `.cursor-plugin/`: the Cursor plugin's manifest, and the guard's hooks in Cursor's format (Cursor would read `hooks/hooks.json` as its own).
 - `skills/seo-supervisor/agents/openai.yaml`: how Codex and the ChatGPT app show the skill. It's in the skill folder, so every install copies it.
 - `evals/`: plain owner questions for `claude plugin eval`, each checking that the skill runs (and one that it stays out of an unrelated request).
