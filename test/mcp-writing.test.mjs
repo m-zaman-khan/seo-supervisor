@@ -100,3 +100,20 @@ test("page_text never follows a redirect to a private address", { skip: SKIP }, 
   assert.ok(Date.now() - t0 < 8000, "answers at once");
   assert.match(text(r), /isn't a public web address|wasn't visited/);
 });
+
+test("check_copy cleans up its temp folder", { skip: SKIP }, async () => {
+  const { readdirSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const drafts = () => readdirSync(tmpdir()).filter(n => n.startsWith("seo-supervisor-draft-"));
+  const before = new Set(drafts());
+  const r = await call("seo_writing", {
+    action: "check_copy",
+    folder,
+    draft: "# A page\n\nLorem ipsum dolor sit amet.",
+  });
+  assert.equal(r.isError, false, text(r));
+  assert.deepEqual(
+    drafts().filter(n => !before.has(n)),
+    [],
+  );
+});

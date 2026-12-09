@@ -1,7 +1,7 @@
 // @ts-check
 // seo_writing: what a chat AI needs to write well for the site: the skill's guidance, a page's own words, keyword
 // ideas and the content checks on a draft. Reads only; page_text may fetch one page of the audited site.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
@@ -145,12 +145,17 @@ async function keywordIdeas(scripts, audit, crawlFile) {
 async function checkCopy(scripts, draft) {
   if (!draft?.trim()) return reply("Give the draft as draft (Markdown).", true);
   const dir = join(tmpdir(), `seo-supervisor-draft-${process.pid}-${Date.now()}`);
-  mkdirSync(join(dir, "md"), { recursive: true });
-  writeFileSync(join(dir, "md", "draft.md"), draft);
-  const out = join(dir, "scan.json");
-  const r = await runScript(scripts, "content-scan.mjs", ["--md", join(dir, "md"), "--out", out]);
-  if (!existsSync(out)) return reply(`Couldn't check the draft: ${whyFailed(r)}`, true);
-  const scan = JSON.parse(readFileSync(out, "utf8"));
+  let scan;
+  try {
+    mkdirSync(join(dir, "md"), { recursive: true });
+    writeFileSync(join(dir, "md", "draft.md"), draft);
+    const out = join(dir, "scan.json");
+    const r = await runScript(scripts, "content-scan.mjs", ["--md", join(dir, "md"), "--out", out]);
+    if (!existsSync(out)) return reply(`Couldn't check the draft: ${whyFailed(r)}`, true);
+    scan = JSON.parse(readFileSync(out, "utf8"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
   const found = (scan.findings || []).map(f => `- ${f.severity}: ${f.title}. ${f.fix || ""}`.trim());
   return reply(
     found.length ? `The content checks found:\n${found.join("\n")}` : "The content checks found nothing to fix.",
