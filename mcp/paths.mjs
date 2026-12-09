@@ -2,7 +2,7 @@
 // Where things live: the skill's scripts, the reports folder, one folder per site, and which addresses may be audited.
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -27,7 +27,15 @@ export function siteFolder(site, folder, root = reportsRoot()) {
   const u = new URL(site);
   const host = u.hostname + (u.port ? "-" + u.port : ""); // no colon: Windows folder names can't hold one
   const dir = join(root, host);
-  return { host, dir, audit: folder || join(dir, "seo-audit") };
+  return { host, dir, audit: folder ? fullFolder(folder) : join(dir, "seo-audit") };
+}
+
+/** A folder an AI names must be a full path: a relative one would land wherever the app started the server.
+ * @param {string} folder */
+export function fullFolder(folder) {
+  if (isAbsolute(folder)) return folder;
+  const like = process.platform === "win32" ? "C:\\Users\\you\\site\\seo-audit" : "/Users/you/site/seo-audit";
+  throw new Error(`folder must be a full path, like ${like}; "${folder}" isn't one.`);
 }
 
 /** @param {string} input @returns {Promise<{ ok: boolean, url?: string, error?: string }>} */

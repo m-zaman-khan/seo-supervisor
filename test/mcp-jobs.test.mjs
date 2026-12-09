@@ -215,3 +215,12 @@ test("a step that crashes gives its error as the reason, not Node's version line
     'file:///x.mjs:1\nthrow new Error("boom")\n^\n\nError: boom\n    at file:///x.mjs:1:7\n\nNode.js v26.14.0\n';
   assert.equal(whyFailed({ stderr: crash, stdout: "" }), "Error: boom");
 });
+
+test("a folder must be a full path, since the server's own working folder isn't the owner's", async () => {
+  const { auditFolderOf } = await import("../mcp/where.mjs");
+  assert.throws(() => siteFolder("https://www.example.com/", "seo-audit"), /full path/);
+  await assert.rejects(auditFolderOf({ folder: "./seo-audit" }), /full path/);
+  const full = join(tmp(), "seo-audit");
+  assert.equal(siteFolder("https://www.example.com/", full).audit, full);
+  assert.equal((await auditFolderOf({ folder: full })).audit, full);
+});
