@@ -48,10 +48,19 @@ export async function openKeyPage(scripts, service, { open = () => {}, timeoutMs
   let finish = () => {};
   const done = new Promise(r => (finish = r));
   let port = 0;
+  const capsFile = join(loginDir(), "caps.json");
+  const savedCap = () => {
+    try {
+      const c = JSON.parse(readFileSync(capsFile, "utf8"))[service];
+      return Number.isFinite(c) ? c : paid.cap;
+    } catch {
+      return paid.cap;
+    }
+  };
   const form = (problem = "") =>
     page(
       `Connect ${s.name}`,
-      `<h1>Connect ${esc(s.name)}</h1><p>For SEO Supervisor on this computer. The key is saved on this computer only, in your own settings folder.</p>${problem ? `<p role="alert"><strong>${esc(problem)}</strong></p>` : ""}<form method="post"><label for="key">${esc(s.name)} key</label><input id="key" name="key" type="password" autocomplete="off" required>${(s.fields || []).map(f => `<label for="${esc(f.id)}">${esc(f.ask)}</label><input id="${esc(f.id)}" name="${esc(f.id)}">`).join("")}${paid ? `<label for="cap">Most to spend per audit (${esc(paid.unit)})</label><input id="cap" name="cap" inputmode="decimal" value="${paid.cap}"><p class="small">SEO Supervisor won't make a request that would go over this.</p>` : ""}<button type="submit">Save</button></form>${s.where ? `<p class="small">Where to find it: ${esc(s.where)}</p>` : ""}`,
+      `<h1>Connect ${esc(s.name)}</h1><p>For SEO Supervisor on this computer. The key is saved on this computer only, in your own settings folder.</p>${problem ? `<p role="alert"><strong>${esc(problem)}</strong></p>` : ""}<form method="post"><label for="key">${esc(s.name)} key</label><input id="key" name="key" type="password" autocomplete="off" required>${(s.fields || []).map(f => `<label for="${esc(f.id)}">${esc(f.ask)}</label><input id="${esc(f.id)}" name="${esc(f.id)}">`).join("")}${paid ? `<label for="cap">Most to spend per audit (${esc(paid.unit)})</label><input id="cap" name="cap" inputmode="decimal" value="${savedCap()}"><p class="small">SEO Supervisor won't make a request that would go over this.</p>` : ""}<button type="submit">Save</button></form>${s.where ? `<p class="small">Where to find it: ${esc(s.where)}</p>` : ""}`,
     );
   const server = createServer((req, res) => {
     const headers = {
@@ -78,11 +87,12 @@ export async function openKeyPage(scripts, service, { open = () => {}, timeoutMs
         const values = Object.fromEntries((s.fields || []).map(f => [f.id, p.get(f.id) || ""]));
         setKey(service, p.get("key") || "", values);
         if (paid) {
-          const cap = Number(p.get("cap"));
-          if (Number.isFinite(cap) && cap >= 0) {
-            const f = join(loginDir(), "caps.json");
-            const caps = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : {};
-            writePrivate(f, JSON.stringify({ ...caps, [service]: cap }, null, 2) + "\n");
+          // An empty field keeps the saved cap; Number("") would be 0.
+          const raw = (p.get("cap") || "").trim();
+          const cap = Number(raw);
+          if (raw && Number.isFinite(cap) && cap >= 0) {
+            const caps = existsSync(capsFile) ? JSON.parse(readFileSync(capsFile, "utf8")) : {};
+            writePrivate(capsFile, JSON.stringify({ ...caps, [service]: cap }, null, 2) + "\n");
           }
         }
       } catch (e) {

@@ -96,3 +96,18 @@ test("seo_connect google without a sign-in file gives the steps to make one", { 
   assert.match(t, /auth\/overview\/personal/);
   assert.match(t, /Desktop app/);
 });
+
+test("the key page shows the saved spending cap, so saving a new key keeps it", async () => {
+  const { writeFileSync } = await import("node:fs");
+  writeFileSync(join(home, "caps.json"), JSON.stringify({ semrush: 1200 }));
+  const page = await openKeyPage(SCRIPTS, "semrush", { open: () => {} });
+  try {
+    const form = await (await fetch(page.url)).text();
+    assert.match(form, /id="cap" name="cap" inputmode="decimal" value="1200"/);
+    assert.equal((await post(page.url, { key: "abcdef123456semrush", cap: "" })).status, 200);
+    await page.done;
+    assert.equal(JSON.parse(readFileSync(join(home, "caps.json"), "utf8")).semrush, 1200);
+  } finally {
+    page.close();
+  }
+});
