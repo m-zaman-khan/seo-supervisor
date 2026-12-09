@@ -199,3 +199,19 @@ test("a bare address on this computer means http, as dev servers serve", async (
   assert.equal((await normalSite("127.0.0.1:8080/shop")).url, "http://127.0.0.1:8080/shop");
   assert.equal((await normalSite("www.example.com")).url, "https://www.example.com/");
 });
+
+test("a step that crashes gives its error as the reason, not Node's version line", async () => {
+  const folder = tmp();
+  const { id } = startJob({
+    kind: "audit",
+    folder,
+    steps: [{ script: "-e", args: ['throw new Error("the crawl broke here")'] }],
+  });
+  const s = await until(id, folder);
+  assert.equal(s.state, "failed");
+  assert.match(s.reason, /the crawl broke here/);
+  const { whyFailed } = await import("../mcp/run.mjs");
+  const crash =
+    'file:///x.mjs:1\nthrow new Error("boom")\n^\n\nError: boom\n    at file:///x.mjs:1:7\n\nNode.js v26.14.0\n';
+  assert.equal(whyFailed({ stderr: crash, stdout: "" }), "Error: boom");
+});

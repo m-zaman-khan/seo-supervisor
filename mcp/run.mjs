@@ -27,10 +27,13 @@ export function runScript(scripts, name, args, { cwd, timeoutMs = 45000, env } =
   });
 }
 
-/** The last line a failed script wrote, for the owner. @param {{ stderr: string, stdout: string }} r */
-export const whyFailed = r =>
-  (r.stderr || r.stdout)
+/** A script's last own line: a crash prints its stack and Node's version below the error. @param {string} text */
+export const lastSaid = text =>
+  String(text || "")
     .split(/\r?\n/)
     .map(l => l.trim())
-    .filter(Boolean)
-    .at(-1) || "it stopped without saying why";
+    .filter(l => l && l !== "^" && !/^at\s/.test(l) && !/^Node\.js v\d/.test(l))
+    .at(-1) || "";
+
+/** The last line a failed script wrote, for the owner. @param {{ stderr: string, stdout: string }} r */
+export const whyFailed = r => lastSaid(r.stderr) || lastSaid(r.stdout) || "it stopped without saying why";

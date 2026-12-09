@@ -14,6 +14,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { lastSaid } from "./run.mjs";
 
 /** @typedef {{ script: string, args: string[] }} Step */
 /** @typedef {{ id: string, kind: string, state: "running" | "done" | "failed" | "cancelled" | "stopped", pid: number,
@@ -40,14 +41,7 @@ const alive = pid => {
   }
 };
 
-const lastLine = file => {
-  if (!existsSync(file)) return "";
-  const lines = readFileSync(file, "utf8")
-    .split(/\r?\n/)
-    .map(l => l.trim())
-    .filter(Boolean);
-  return lines.at(-1) || "";
-};
+const lastLine = file => (existsSync(file) ? lastSaid(readFileSync(file, "utf8")) : "");
 
 /** @param {Step} step @param {string} folder @param {string} base @param {{ child: any }} entry
  * @param {(pid: number) => void} started @returns {Promise<number>} */
