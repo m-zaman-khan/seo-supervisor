@@ -3,6 +3,7 @@
 // tool, so the app asks the owner before it runs; annotations are hints, never the gate.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import * as z from "zod";
 import { reply, tool } from "./tool.mjs";
 import { auditFolderOf, remember } from "../where.mjs";
@@ -28,6 +29,10 @@ const CHECKS = {
     flags: ["--outbound-links"],
     says: "up to 100 other sites the pages link to, and sameAs profiles",
   },
+  "your-analytics": {
+    flags: [],
+    says: "the owner's own connected accounts: Search Console and Google Analytics, and Bing Webmaster Tools, PostHog, Matomo, Microsoft Clarity and the other keys added with seo_connect",
+  },
 };
 
 /** The crawler's flags for the checks, each once, in order. @param {string[]} checks */
@@ -37,7 +42,29 @@ const CHECKS_DESCRIPTION = `Run the checks that contact more than the site itsel
 checks: ${Object.entries(CHECKS)
   .map(([k, v]) => `"${k}" (${v.says})`)
   .join("; ")}.
-It crawls the site again with those checks, in the background, and returns an id: poll seo_results action "status".`;
+They run in the background and return an id: poll seo_results action "status". The others crawl the site again; "your-analytics" only fetches the owner's numbers (clicks, searches, visits) into the report, for the suggestions.`;
+
+/** The connected accounts "your-analytics" reads: Google's sign-in, and the key services connect-keys fetch asks.
+ * @param {string} scripts */
+async function connected(scripts) {
+  const lib = p => import(pathToFileURL(join(scripts, p)).href);
+  const [{ googleFile }, { SERVICES }, { activeKeys }] = await Promise.all([
+    lib("lib/settings-dir.mjs"),
+    lib("keys/services.mjs"),
+    lib("keys/store.mjs"),
+  ]);
+  const keys = activeKeys();
+  return {
+    google: existsSync(googleFile()),
+    // The same services connect-keys fetch asks; YouTube needs topics, so it's left to the skill.
+    keys: Object.entries(SERVICES)
+      .filter(([id, s]) => !s.answers && !s.script && id !== "youtube" && keys[id])
+      .map(([, s]) => s.name),
+  };
+}
+
+const NONE_CONNECTED =
+  'None of the owner\'s accounts is connected yet. Connect Search Console and Google Analytics with seo_connect action "google", or add a Bing Webmaster Tools, PostHog, Matomo or Microsoft Clarity key with seo_connect action "key", then run this again.';
 
 const DATA_DESCRIPTION = `Buy SEO numbers from the owner's own account: DataForSEO or Semrush (what "keywords": volumes and difficulty), or Ahrefs (what "backlinks", "refdomains" or "organic"). It spends the owner's money or API units: call seo_results action "cost" first, tell the owner the cost, and only call this after they say yes. It refuses anything over the cap the owner set.
 If this app has the company's own connector (Ahrefs, Semrush, DataForSEO), prefer it and pass its numbers to seo_save action "outside_data".`;
@@ -75,26 +102,71 @@ export function register(server, ctx) {
         // A finished full audit stays the report's source; the new crawl data reaches it as a result file beside it.
         input = existsSync(join(audit, "seo-audit.json")) ? join(audit, "seo-audit.json") : crawl;
       const { url, max } = last.data;
+      const recrawl = args.checks.some(c => CHECKS[c].flags.length);
+      if (!recrawl && !existsSync(crawl)) return reply('Run the audit first (seo_audit action "start").', true);
+      /** @type {import("../jobs.mjs").Step[]} */
+      const data = [];
+      const says = args.checks.filter(c => c !== "your-analytics").map(c => CHECKS[c].says);
+      if (args.checks.includes("your-analytics")) {
+        const has = await connected(s),
+          site = `--site=${new URL(url).origin}`;
+        if (!has.google && !has.keys.length) return reply(NONE_CONNECTED, true);
+        // Soft: an account that doesn't answer is a note, and the others still reach the report.
+        if (has.google)
+          data.push({
+            script: join(s, "google.mjs"),
+            args: ["fetch", site, `--crawl=${crawl}`, `--out=${join(audit, "google.json")}`],
+            soft: true,
+            label: "Search Console and Google Analytics",
+          });
+        if (has.keys.length)
+          data.push({
+            script: join(s, "connect-keys.mjs"),
+            args: ["fetch", site, `--out=${join(audit, "keys.json")}`, "--yes"],
+            soft: true,
+            label: has.keys.join(", "),
+          });
+        says.push(`the owner's own accounts: ${data.map(d => d.label).join(", ")}`);
+      }
       const { id } = startJob({
         kind: "audit",
         folder: audit,
         data: { url, max, outside: args.checks },
         steps: [
+          ...(recrawl
+            ? [
+                {
+                  script: join(s, "seo-crawl.mjs"),
+                  args: ["--url", url, "--max", String(max), ...flagsFor(args.checks), "--out", crawl],
+                  label: "crawling the site",
+                },
+                {
+                  script: join(s, "seo-diff.mjs"),
+                  args: ["--history", join(audit, "history"), crawl, "--out", join(audit, "seo-diff.json")],
+                  label: "comparing with the last audit",
+                },
+              ]
+            : []),
+          ...data,
           {
-            script: join(s, "seo-crawl.mjs"),
-            args: ["--url", url, "--max", String(max), ...flagsFor(args.checks), "--out", crawl],
+            script: join(s, "render-report.mjs"),
+            args: [input, "--out", join(audit, "report.html"), "--with-data"],
+            label: "writing the report",
           },
-          {
-            script: join(s, "seo-diff.mjs"),
-            args: ["--history", join(audit, "history"), crawl, "--out", join(audit, "seo-diff.json")],
-          },
-          { script: join(s, "render-report.mjs"), args: [input, "--out", join(audit, "report.html")] },
-          { script: join(s, "fix-kit.mjs"), args: ["--audit", input, "--out", join(audit, "fix-kit")] },
+          ...(recrawl
+            ? [
+                {
+                  script: join(s, "fix-kit.mjs"),
+                  args: ["--audit", input, "--out", join(audit, "fix-kit")],
+                  label: "writing the fix kit",
+                },
+              ]
+            : []),
         ],
       });
       remember(id, audit);
       return reply(
-        `Started (id ${id}). It contacts: ${args.checks.map(c => CHECKS[c].says).join("; ")}. Poll seo_results action "status" with this id.`,
+        `Started (id ${id}). It contacts: ${says.join("; ")}. Poll seo_results action "status" with this id.`,
       );
     },
   );

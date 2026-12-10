@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { scriptsDir } from "./paths.mjs";
 import { outsideNote } from "./outside-data.mjs";
+import { yourDataNote } from "./your-data.mjs";
 
 const LEVELS = ["blocker", "high", "decision", "medium", "low"];
 const PAGE = { concise: 25, detailed: 8 };
@@ -74,6 +75,8 @@ export async function summarize(audit, format = "concise") {
   );
   const outside = outsideNote(audit);
   if (outside) out.push(outside);
+  const own = yourDataNote(audit);
+  if (own) out.push(own);
   if (crawlOnly)
     out.push(
       "",

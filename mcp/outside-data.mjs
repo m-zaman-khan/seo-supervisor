@@ -140,7 +140,8 @@ async function fetchOne(scripts, audit, q) {
     saveOutside(audit, [{ source: "Ahrefs API v3 (owner's key)", date: got.fetchedAt.slice(0, 10), kind, value }]);
   }
   const input = inputOf(audit);
-  if (input) await runScript(scripts, "render-report.mjs", [input.file, "--out", join(audit, "report.html")]);
+  if (input)
+    await runScript(scripts, "render-report.mjs", [input.file, "--out", join(audit, "report.html"), "--with-data"]);
   return `${r.stdout.trim()}\n\nRecorded against the cap: ${fmt(used, d.cap.unit)}. The report is rebuilt with the new numbers.`;
 }
 

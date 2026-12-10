@@ -1,0 +1,127 @@
+// @ts-check
+// The owner's own numbers that seo_outside_checks "your-analytics" fetched (google.json, keys.json), in a few lines a
+// chat AI can base its suggestions on. They explain the report; they never change the score.
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const BUDGET = 6000; // characters, well under a tool result's limit
+const TOP = 6;
+
+const read = f => {
+  try {
+    return existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null;
+  } catch {
+    return null;
+  }
+};
+const num = n => Number(n).toLocaleString("en-US");
+const pathOf = u => {
+  try {
+    const x = new URL(u);
+    return x.pathname + x.search;
+  } catch {
+    return String(u);
+  }
+};
+/** The pages with the most of key, as [page, row]. @param {any} map @param {string} key */
+const top = (map, key) =>
+  Object.entries(map && typeof map === "object" ? map : {})
+    .filter(([, v]) => Number(v?.[key]) > 0)
+    .sort((a, b) => b[1][key] - a[1][key])
+    .slice(0, TOP);
+const sum = (map, key) => Object.values(map || {}).reduce((s, v) => s + (Number(v?.[key]) || 0), 0);
+const pct = (a, b) => `${b >= a ? "+" : ""}${Math.round((100 * (b - a)) / a)}%`;
+const searchRow = q =>
+  `"${q.query}": ${num(q.clicks)} clicks, shown ${num(q.impressions)} times${Number.isFinite(q.position) ? `, position ${q.position}` : ""}`;
+const titles = list => (Array.isArray(list) ? list.map(f => f?.title).filter(Boolean) : []);
+
+/** @param {string} audit @returns {string | null} */
+export function yourData(audit) {
+  const g = read(join(audit, "google.json")),
+    k = read(join(audit, "keys.json"));
+  if (!g && !k) return null;
+  const L = [
+    "The owner's own numbers, fetched from their accounts. They explain the report; they never change the score.",
+  ];
+  if (g) {
+    const now = g.trafficChange?.current,
+      was = g.trafficChange?.previous;
+    const clicks = now?.clicks ?? sum(g.traffic, "clicks"),
+      shown = now?.impressions ?? sum(g.traffic, "impressions");
+    L.push(
+      "",
+      `Search Console (${g.period || "the last 90 days"}): ${num(clicks)} clicks, shown ${num(shown)} times${was?.clicks ? `; clicks ${pct(was.clicks, clicks)} against ${was.from} to ${was.to}` : ""}.`,
+    );
+    const searches = (Array.isArray(g.queries) ? g.queries : []).slice(0, TOP);
+    if (searches.length) L.push("Top searches:", ...searches.map(q => `- ${searchRow(q)}`));
+    const pages = top(g.traffic, "clicks");
+    if (pages.length)
+      L.push(
+        "Top pages:",
+        ...pages.map(([p, v]) => `- ${pathOf(p)}: ${num(v.clicks)} clicks, shown ${num(v.impressions)} times`),
+      );
+    const slipping = (Array.isArray(g.slippingQueries) ? g.slippingQueries : []).map(q => q?.query).filter(Boolean);
+    if (slipping.length) L.push(`Searches slipping down the results: ${slipping.slice(0, TOP).join(", ")}.`);
+    const visits = top(g.analytics, "visits");
+    if (visits.length)
+      L.push(
+        "Google Analytics, visits from search by landing page:",
+        ...visits.map(([p, v]) => `- ${pathOf(p)}: ${num(v.visits)}`),
+      );
+    const seen = titles(g.findings);
+    if (seen.length) L.push("What Search Console shows:", ...seen.slice(0, 8).map(t => `- ${t}`));
+  }
+  if (k) {
+    const bing = k.bing;
+    if (bing) {
+      const pages = top(bing.traffic, "clicks");
+      L.push("", `Bing: ${num(sum(bing.traffic, "clicks"))} clicks.`);
+      if (Array.isArray(bing.queries) && bing.queries.length)
+        L.push("Top Bing searches:", ...bing.queries.slice(0, TOP).map(q => `- ${searchRow(q)}`));
+      if (pages.length) L.push("Top Bing pages:", ...pages.map(([p, v]) => `- ${pathOf(p)}: ${num(v.clicks)} clicks`));
+    }
+    for (const [id, name] of [
+      ["posthog", "PostHog"],
+      ["matomo", "Matomo"],
+    ]) {
+      const pages = top(k[id]?.traffic, "visits");
+      if (pages.length)
+        L.push(
+          "",
+          `${name}, visits from search by page:`,
+          ...pages.map(([p, v]) => `- ${pathOf(p)}: ${num(v.visits)}`),
+        );
+    }
+    const clarity = k.clarity;
+    const busy = top(clarity?.traffic, "sessions");
+    if (busy.length) {
+      const extra = v =>
+        [
+          ["rageClicks", "rage clicks"],
+          ["deadClicks", "dead clicks"],
+          ["quickBacks", "quick backs"],
+          ["scrollDepth", "% scrolled"],
+        ]
+          .filter(([f]) => Number.isFinite(v[f]))
+          .map(([f, w]) => (f === "scrollDepth" ? `${v[f]}${w}` : `${num(v[f])} ${w}`));
+      L.push(
+        "",
+        `Microsoft Clarity (last ${clarity.days || 3} days): ${busy
+          .map(([p, v]) => [`${pathOf(p)}: ${num(v.sessions)} sessions`, ...extra(v)].join(", "))
+          .join("; ")}.`,
+      );
+    }
+    const seen = titles(k.findings);
+    if (seen.length) L.push("", "What the other accounts show:", ...seen.slice(0, 8).map(t => `- ${t}`));
+  }
+  const notes = [...(g?.notes || []), ...(k?.notes || [])].filter(n => typeof n === "string").slice(0, 4);
+  if (notes.length) L.push("", "Notes:", ...notes.map(n => `- ${n.length > 220 ? n.slice(0, 219) + "…" : n}`));
+  const text = L.join("\n");
+  return text.length > BUDGET ? text.slice(0, BUDGET - 1) + "…" : text;
+}
+
+/** One line for the status summary. @param {string} audit */
+export const yourDataNote = audit =>
+  existsSync(join(audit, "google.json")) || existsSync(join(audit, "keys.json"))
+    ? 'The owner\'s own numbers (Search Console, Analytics and the other connected accounts) are in the report; seo_results action "your_data" gives them, to base suggestions on.'
+    : null;

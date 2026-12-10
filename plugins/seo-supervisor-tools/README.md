@@ -24,7 +24,7 @@ Audits run on your computer and stay there. SEO Supervisor has no server: nothin
 ### What it fetches
 
 - The pages of the site you audit.
-- Only when you ask: real-user speed from Google PageSpeed Insights, your Search Console and Analytics data, keyword and backlink numbers from your own DataForSEO, Semrush or Ahrefs account, and the pages other sites you link to.
+- Only when you ask: real-user speed from Google PageSpeed Insights, your Search Console and Analytics data, your Bing Webmaster Tools, PostHog, Matomo and Microsoft Clarity numbers, keyword and backlink numbers from your own DataForSEO, Semrush or Ahrefs account, and the pages other sites you link to.
 - npm downloads `seo-supervisor-mcp` the first time the server starts.
 
 Keys are saved on your computer only, in `~/.seo-supervisor/keys.json`, readable by you alone where the system allows.

@@ -12,6 +12,7 @@ import { openPath } from "../open.mjs";
 import { changesText } from "../changes.mjs";
 import { nextRules } from "../full-audit.mjs";
 import { costText } from "../outside-data.mjs";
+import { yourData } from "../your-data.mjs";
 
 const STEP = {
   audit: ["crawling the site", "comparing with the last audit", "writing the report", "writing the fix kit"],
@@ -26,6 +27,7 @@ action "finding": one finding in full (give finding, like "C-001").
 action "changes": the fixes as changes for the owner's website builder (page, field, value now, new value, and whether the builder's own connector can make it or the owner pastes it), with the builder's steps. builder overrides the guess: WordPress, Yoast SEO, Rank Math, Shopify, Wix, Squarespace or Webflow. A big site comes in pages: page for more.
 action "cost": a dry run of a paid request: DataForSEO or Semrush (what "keywords", with seeds or the keyword ideas) or Ahrefs (what "backlinks", "refdomains" or "organic"): what it would ask, what it costs, and the owner's cap. Nothing is sent.
 action "next_rules": the full audit, after the quick one: the next batch of rules to judge, with the site's pages. Judge them, save with seo_save action "judgements", repeat until every batch is saved.
+action "your_data": the owner's own numbers (Search Console searches and pages, Google Analytics, Bing, PostHog, Matomo, Microsoft Clarity) that seo_outside_checks "your-analytics" fetched, to base suggestions on.
 action "open_report": opens the HTML report in the browser.
 response_format "detailed" gives more per finding.`;
 
@@ -39,7 +41,17 @@ export function register(server, ctx) {
       title: "Read an audit's results",
       description: DESCRIPTION,
       inputSchema: z.object({
-        action: z.enum(["status", "list", "findings", "finding", "changes", "next_rules", "cost", "open_report"]),
+        action: z.enum([
+          "status",
+          "list",
+          "findings",
+          "finding",
+          "changes",
+          "next_rules",
+          "cost",
+          "your_data",
+          "open_report",
+        ]),
         site: z.string().optional(),
         folder: z.string().optional(),
         id: z.string().optional(),
@@ -84,6 +96,11 @@ export function register(server, ctx) {
           return reply(await costText(ctx.scripts, audit, args));
         case "next_rules":
           return reply(await nextRules(ctx.scripts, audit));
+        case "your_data":
+          return reply(
+            yourData(audit) ??
+              'None of the owner\'s own numbers are here yet. Connect their accounts (seo_connect action "google" or "key"), then run seo_outside_checks with checks ["your-analytics"].',
+          );
         case "open_report": {
           const file = join(audit, "report.html");
           if (!existsSync(file)) return reply(`No report yet in ${audit}. Run an audit first.`, true);
@@ -106,14 +123,15 @@ async function status(audit, id, format) {
   const secs = Math.round((Date.parse(job.endedAt || new Date().toISOString()) - Date.parse(job.startedAt)) / 1000);
   if (job.state === "running")
     return reply(
-      `Still running: step ${job.step + 1} of ${job.steps} (${STEP[job.kind]?.[job.step] || "working"}), ${secs} s so far.`,
+      `Still running: step ${job.step + 1} of ${job.steps} (${job.labels?.[job.step] || STEP[job.kind]?.[job.step] || "working"}), ${secs} s so far.`,
     );
   if (job.state === "failed") return reply(`The ${job.kind} failed: ${job.reason}`, true);
   if (job.state === "stopped" || job.state === "cancelled")
     return reply(job.reason || `The ${job.kind} was ${job.state}.`, true);
   {
     const sum = await summarize(audit, format);
-    return reply(sum.text, sum.isError);
+    const notes = (job.notes || []).map(n => `Note: ${n}`).join("\n");
+    return reply(notes ? `${sum.text}\n\n${notes}` : sum.text, sum.isError);
   }
 }
 

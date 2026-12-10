@@ -29,11 +29,12 @@ In Claude Desktop chat, a plugin's own tools don't run. If `seo_audit` isn't ava
 - If this app has the company's own connector (Ahrefs, Semrush, DataForSEO), fetch its numbers there and pass them to `seo_save` with `action: "outside_data"`, each with the connector tool's name and the date.
 - Otherwise the person's own key: `seo_connect` with `action: "key"` opens a private page in their browser. Never ask for a key, password or token in the chat.
 - Paid calls: `seo_results` with `action: "cost"` first, tell the person the cost, and call `seo_outside_data` only after they say yes. It refuses anything over the cap they set.
-- Google Search Console and Analytics: `seo_connect` with `action: "google"`.
+- Google Search Console and Analytics: `seo_connect` with `action: "google"`. Bing, PostHog, Matomo and Microsoft Clarity: `action: "key"`.
+- The person's own numbers: once an account is connected and they say yes, `seo_outside_checks` with `checks: ["your-analytics"]` fetches them into the report; `seo_results` with `action: "your_data"` gives them to you, to base suggestions on.
 
 ## Checks that contact others
 
-`seo_outside_checks` (PageSpeed, Lighthouse, the AI-bot test, the live certificate, outbound links) and `seo_submit_sitemap` contact other services. Say what each contacts and ask before calling it.
+`seo_outside_checks` (PageSpeed, Lighthouse, the AI-bot test, the live certificate, outbound links, the person's own accounts) and `seo_submit_sitemap` contact other services. Say what each contacts and ask before calling it.
 
 ## Writing
 

@@ -87,7 +87,7 @@ export function register(server, ctx) {
             script: join(s, "seo-diff.mjs"),
             args: ["--history", join(audit, "history"), crawl, "--out", join(audit, "seo-diff.json")],
           },
-          { script: join(s, "render-report.mjs"), args: [crawl, "--out", join(audit, "report.html")] },
+          { script: join(s, "render-report.mjs"), args: [crawl, "--out", join(audit, "report.html"), "--with-data"] },
           { script: join(s, "fix-kit.mjs"), args: ["--audit", crawl, "--out", join(audit, "fix-kit")] },
         ],
       });

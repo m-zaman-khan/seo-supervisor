@@ -224,3 +224,26 @@ test("a folder must be a full path, since the server's own working folder isn't 
   assert.equal(siteFolder("https://www.example.com/", full).audit, full);
   assert.equal((await auditFolderOf({ folder: full })).audit, full);
 });
+
+test("a soft step that fails becomes a note, and the steps after it still run", async () => {
+  const folder = tmp();
+  const { id } = startJob({
+    kind: "audit",
+    folder,
+    steps: [
+      { script: "-e", args: ['console.error("an earlier warning")'] },
+      {
+        script: "-e",
+        args: ['console.log("PostHog: the key was refused"); process.exit(1)'],
+        soft: true,
+        label: "PostHog",
+      },
+      { script: "-e", args: ['require("fs").writeFileSync("after.txt", "ran")'] },
+    ],
+  });
+  const s = await until(id, folder);
+  assert.equal(s.state, "done");
+  assert.deepEqual(s.notes, ["PostHog didn't answer: PostHog: the key was refused"]);
+  assert.equal(readFileSync(join(folder, "after.txt"), "utf8"), "ran");
+  assert.deepEqual(s.labels, ["", "PostHog", ""]);
+});

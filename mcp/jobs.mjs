@@ -11,14 +11,17 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { lastSaid } from "./run.mjs";
 
-/** @typedef {{ script: string, args: string[] }} Step */
+/** soft: a failure becomes a note and the job goes on; label: the step's name in status and notes.
+ * @typedef {{ script: string, args: string[], soft?: boolean, label?: string }} Step */
 /** @typedef {{ id: string, kind: string, state: "running" | "done" | "failed" | "cancelled" | "stopped", pid: number,
- *   childPid?: number, startedAt: string, endedAt?: string, step: number, steps: number, reason?: string, data?: any }} JobState */
+ *   childPid?: number, startedAt: string, endedAt?: string, step: number, steps: number, reason?: string, data?: any,
+ *   labels?: string[], notes?: string[] }} JobState */
 
 /** @type {Map<string, { child: import("node:child_process").ChildProcess | null, cancelled: boolean }>} */
 const live = new Map();
@@ -41,7 +44,9 @@ const alive = pid => {
   }
 };
 
-const lastLine = file => (existsSync(file) ? lastSaid(readFileSync(file, "utf8")) : "");
+const sizeOf = file => (existsSync(file) ? statSync(file).size : 0);
+// What a step wrote to a log the job's steps share: the part after where it began.
+const after = (file, at) => (existsSync(file) ? readFileSync(file).subarray(at).toString("utf8") : "");
 
 /** @param {Step} step @param {string} folder @param {string} base @param {{ child: any }} entry
  * @param {(pid: number) => void} started @returns {Promise<number>} */
@@ -80,7 +85,17 @@ export function startJob({ kind, steps, folder, data }) {
   const id = randomUUID().slice(0, 8);
   mkdirSync(jobsDir(folder), { recursive: true });
   /** @type {JobState} */
-  let state = { id, kind, state: "running", pid: process.pid, startedAt: now(), step: 0, steps: steps.length, data };
+  let state = {
+    id,
+    kind,
+    state: "running",
+    pid: process.pid,
+    startedAt: now(),
+    step: 0,
+    steps: steps.length,
+    data,
+    ...(steps.some(s => s.label) ? { labels: steps.map(s => s.label || "") } : {}),
+  };
   save(folder, state);
   const entry = { child: null, cancelled: false };
   live.set(id, entry);
@@ -101,11 +116,15 @@ export function startJob({ kind, steps, folder, data }) {
       if (entry.cancelled) break;
       state = { ...state, step: i };
       keep();
+      const from = [sizeOf(base + ".err"), sizeOf(base + ".log")];
       // The step's own pid: if the app closes, the step may still run, and status must say so.
       const code = await runStep(steps[i], folder, base, entry, pid => ((state = { ...state, childPid: pid }), keep()));
       if (entry.cancelled) break;
-      if (code !== 0)
-        return finish("failed", lastLine(base + ".err") || lastLine(base + ".log") || `step ${i + 1} failed`);
+      if (code === 0) continue;
+      const why = lastSaid(after(base + ".err", from[0])) || lastSaid(after(base + ".log", from[1]));
+      if (!steps[i].soft) return finish("failed", why || `step ${i + 1} failed`);
+      const name = steps[i].label || `Step ${i + 1}`;
+      state = { ...state, notes: [...(state.notes || []), `${name} didn't answer${why ? `: ${why}` : "."}`] };
     }
     finish(entry.cancelled ? "cancelled" : "done");
   })().catch(e => finish("failed", e?.message || String(e)));

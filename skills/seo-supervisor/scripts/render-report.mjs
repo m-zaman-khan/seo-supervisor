@@ -51,13 +51,14 @@ import { speedGlance, linksGlance } from "./report/glance-more.mjs";
 /**
  * Builds the report as text and writes nothing.
  * @param {any} raw the parsed JSON
- * @param {{ dir?: string, mdFile?: string | null }} [opts] dir: the audit's folder, whose settings.json applies;
- *   mdFile: the Markdown file's name for the page to mention, or null for no Markdown (md is then null too)
+ * @param {{ dir?: string, mdFile?: string | null, withData?: boolean }} [opts] dir: the audit's folder, whose
+ *   settings.json applies; mdFile: the Markdown file's name for the page to mention, or null for no Markdown (md is
+ *   then null too); withData: a crawl also shows the result files beside it, as an audit does
  * @returns {{ html: string, md: string | null, receipt: string[], model: any }} receipt: the lines printed before
  *   "Wrote:"; model: what --fail-on reads
  */
-export function render(raw, { dir = process.cwd(), mdFile = null } = {}) {
-  const { raw: full, notShown } = loadSources(raw, dir),
+export function render(raw, { dir = process.cwd(), mdFile = null, withData = false } = {}) {
+  const { raw: full, notShown } = loadSources(raw, dir, { withData }),
     m = { raw: full, mdFile, notShown, ...buildModel(full, dir) }; // adds the result files beside the audit
   const plan = raw.plan && typeof raw.plan === "object" ? raw.plan : null;
   // Each module builds its parts from the model; what one needs from another is passed in by name.
@@ -416,9 +417,10 @@ async function printPdf(htmlPath, pdf) {
 
 // Exits 0 when written, 1 when only the PDF failed, 2 on a usage error or an input that's missing or isn't JSON.
 // --fail-on adds 1 for what it gates and 2 for an audit that couldn't run; the report is written first either way.
-const USAGE = `Usage: node render-report.mjs <audit.json|seo-crawl.json|content-scan.json> [--out report.html] [--md report.md] [--no-md] [--pdf] [--csv <folder>] [--fail-on <level,IDs> [--format github]]
+const USAGE = `Usage: node render-report.mjs <audit.json|seo-crawl.json|content-scan.json> [--out report.html] [--md report.md] [--no-md] [--pdf] [--csv <folder>] [--with-data] [--fail-on <level,IDs> [--format github]]
 
 --csv <folder>   also write findings.csv and pages.csv there, for a spreadsheet
+--with-data      a crawl also shows the data files beside it (google.json, keys.json and the others), as an audit does
 
 --fail-on high   for CI: exit 1 when a finding at that level or worse is open (blocker, high, medium
                  or low), or when a rule (TRUST-07) or check (cert-expired) it names is open or
@@ -429,7 +431,7 @@ async function main(argv) {
   // The input file is the one word that isn't an option, wherever it sits (--out x.html audit.json works too).
   const args = parseArgs(argv, {
       flags: ["out", "md", "fail-on", "format", "csv"],
-      booleans: ["no-md", "pdf"],
+      booleans: ["no-md", "pdf", "with-data"],
       positionals: 1,
       usage: USAGE,
     }),
@@ -471,6 +473,7 @@ async function main(argv) {
   const { html, md, receipt, model } = render(raw, {
     dir: dirname(resolve(inPath)),
     mdFile: mdPath ? basename(mdPath) : null,
+    withData: args["with-data"] === true,
   });
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, html);

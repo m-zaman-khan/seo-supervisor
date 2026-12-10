@@ -117,18 +117,20 @@ const isDate = d => typeof d === "string" && !isNaN(Date.parse(d));
 
 /**
  * notShown has a note for each file that had data but couldn't be used. Raw tool output (a crawl or content scan
- * rendered on its own) is returned as it is.
+ * rendered on its own) is returned as it is, unless withData: a chat app's quick audit draws its crawl with the
+ * owner's account data and other companies' numbers beside it.
  * @param {any} raw the audit JSON
  * @param {string} dir the audit file's folder
+ * @param {{ withData?: boolean }} [opts]
  * @returns {{ raw: any, notShown: { what: string, why: string }[] }}
  */
-export function loadSources(raw, dir) {
-  if (raw.tool) return { raw, notShown: [] };
+export function loadSources(raw, dir, { withData = false } = {}) {
+  if (raw.tool && !withData) return { raw, notShown: [] };
   const out = { ...raw },
     from = {},
     notShown = [];
   const site = hostOf(raw.site?.url ?? raw.siteOrigin),
-    crawled = isDate(raw.run?.date) ? raw.run.date : null;
+    crawled = [raw.run?.date, raw.crawledAt].find(isDate) ?? null;
   for (const [file, what, groups] of SOURCES) {
     // Only the groups the audit has none of; a file that would add nothing isn't read.
     const want = groups.map(g => g.map(f => f.split("="))).filter(g => g.every(([to]) => raw[to] === undefined));

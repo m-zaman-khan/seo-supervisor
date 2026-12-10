@@ -107,6 +107,7 @@ export function register(server, ctx) {
         input.file,
         "--out",
         join(audit, "report.html"),
+        "--with-data",
       ]);
       await refreshKit(ctx.scripts, audit, input.file);
       const note =
