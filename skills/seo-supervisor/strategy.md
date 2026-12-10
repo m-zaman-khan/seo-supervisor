@@ -92,7 +92,7 @@ graph LR
 
 `scripts/keyword-ideas.mjs` turns Search Console data (`google.json` or `gsc.json`) and the crawl into ideas, each with its source and evidence, in `seo-audit/keyword-ideas.json` and `.md`. It reads local files only, and never adds volumes or difficulty.
 
-- **Almost there:** a query at position 8–20, and the page that shows for it. This is per query; the almost-page-one finding (INTENT-04) is per page. Don't report a query again as a finding.
+- **Almost there:** a query at position 8 to 20, and the page that shows for it. This is per query; the almost-page-one finding (INTENT-04) is per page. Don't report a query again as a finding.
 - **Shown for, but no page is about it:** no page's title or H1 holds the query's main words. It's a candidate for a cluster gap above, once the owner agrees.
 - **Questions people search:** material for "Questions to answer" in a brief.
 - **Searched on your site:** what visitors typed into the site's own search box, from Google Analytics (`google.mjs fetch` reads it when Analytics is connected and Enhanced measurement's Site search is on). Each term is something people expected the site to have; one no page is about is a candidate for a page or a section.
@@ -185,7 +185,7 @@ Source: {Search engine, date · Search Console export, period · owner}
 Who searches this, what they want, and the intent type. If you looked at the results: the engine, the date, the mix of result types and the search features shown. If you couldn't, the intent from the words, labelled as such.
 
 #### Target and related phrases
-The main phrase with its source, then 3–8 related phrases from Search Console, the results you saw, or the site's own wording. Label each phrase's source. No invented volumes.
+The main phrase with its source, then 3 to 8 related phrases from Search Console, the results you saw, or the site's own wording. Label each phrase's source. No invented volumes.
 
 #### Title and description
 A draft title and meta description: the main phrase in the searcher's words, true to the page, and unique on the site (META-01, META-02). The owner approves the wording.

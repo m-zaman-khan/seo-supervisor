@@ -1235,7 +1235,7 @@ suite("crawler", { concurrency: 4 }, () => {
 
   test("the rule text matches the checks: short titles, and Book actions still in use", () => {
     const read = f => readFileSync(join(ROOT, "skills", "seo-supervisor", "rules", f), "utf8");
-    assert.match(read("metadata.md"), /`title-short` \(flagged under 20 characters; aim for about 30–60\)/);
+    assert.match(read("metadata.md"), /`title-short` \(flagged under 20 characters; aim for about 30 to 60\)/);
     const meta04 = read("metadata.md").split("### META-04 ·")[1].split("\n### ")[0];
     for (const key of ["og-missing", "twitter-card-missing", "twitter-card-invalid"])
       assert.match(meta04.split("\n")[1], new RegExp("`" + key + "`"), `META-04's Check line names ${key}`);

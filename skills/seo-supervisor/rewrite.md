@@ -30,6 +30,7 @@ Keep that voice in every rewrite. A plain rewrite in a different voice is a wors
 - **-ion and -ment nouns:** turn them back into verbs: "the installation of the boiler" becomes "we install the boiler".
 - **Sentences all about the same length:** let a short one make the key point. Never vary them just to vary them.
 - **Generic headings** ("Introduction", "Conclusion"): say what the section holds.
+- **Em and en dashes** (`—`, `–`): the rewrite uses none. A full stop, a comma or brackets instead, and "to" for ranges.
 - **Few checkable facts** on a guide: add the owner's numbers, dates and names, or `[owner: …]` where you don't have them.
 - **Jargon:** explain it in a few words, or use a common word.
 - **Filler** ("very", "really", "in order to") and **needless passive voice**: "the form is checked by our team" becomes "our team checks the form".
@@ -52,11 +53,11 @@ The target phrases are the profile's (`docs/seo-profile.md`, "Target phrases") a
 
 1. **Show before → after** for each paragraph you change. Skip the ones you don't. Under each, say in one line what changed, such as "split one long sentence; cut 'delve into'".
 2. **Apply only on the owner's yes.** They may say yes to some paragraphs and no to others.
-3. **Content in a CMS** follows fix steps 3–4 in SKILL.md: the owner's go-ahead first, drafts where the CMS has them, and publish only when the owner says so.
+3. **Content in a CMS** follows fix steps 3 to 4 in SKILL.md: the owner's go-ahead first, drafts where the CMS has them, and publish only when the owner says so.
 4. **Re-check:** rebuild and re-crawl. The page's writing notes should drop. If one stays, say why, such as a long legal sentence that had to stay.
 5. **Invent nothing.** No new facts, numbers, reviews or claims. If a paragraph needs a fact you don't have, ask the owner.
 
-Before you show a version, check it against the same notes with `content-scan.mjs --md`, as SKILL.md says: no sentence over about 35 words, no paragraph over about 150, and none of the stock phrases or tone words.
+Before you show a version, check it against the same notes with `content-scan.mjs --md --draft`, as SKILL.md says: no sentence over about 35 words, no paragraph over about 150, none of the stock phrases or tone words, and no dashes.
 
 ## Other languages
 

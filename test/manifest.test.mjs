@@ -175,7 +175,7 @@ test("setup fixes the audit's code findings after approval, and the plan shows w
   const planning = readFileSync(join(SKILL, "planning.md"), "utf8");
   assert.match(planning, /## 5\. Fix the audit's code findings/);
   assert.match(planning, /`plan\.alsoFixes`/);
-  assert.match(planning, /\| `approved` \| Steps 4–8/);
+  assert.match(planning, /\| `approved` \| Steps 4 to 8/);
   assert.match(readFileSync(join(SKILL, "report-format.md"), "utf8"), /`plan\.alsoFixes`/);
   assert.match(readFileSync(join(ROOT, "commands", "seo-setup.md"), "utf8"), /fixes the audit's other code findings/);
 });
@@ -253,7 +253,7 @@ test("rewrite mode: the agent rewrites, nothing changes without the owner's yes,
   for (const re of [
     /before → after/,
     /owner's yes/,
-    /fix steps 3–4/,
+    /fix steps 3 to 4/,
     /no API/i,
     /Invent nothing/,
     /`examples`/,

@@ -38,4 +38,6 @@ In Claude Desktop chat, a plugin's own tools don't run. If `seo_audit` isn't ava
 
 ## Writing
 
+Use no em or en dashes (`—`, `–`) in anything you write for the person: a full stop, a comma or brackets instead, and "to" for ranges. `check_copy` counts them.
+
 `seo_writing` with `action: "guide"` gives SEO Supervisor's own guidance for a growth plan, a content brief, a rewrite or a strategy, one section at a time. `page_text` gives a page's own words, `keyword_ideas` the ideas from the audit, and `check_copy` runs the content checks on a draft. Save finished work with `seo_save`, `action: "draft"`.

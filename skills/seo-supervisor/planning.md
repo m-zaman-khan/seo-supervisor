@@ -18,9 +18,9 @@ Read `plan.status` in `seo-audit/seo-audit.json` first:
 
 | `plan.status` | What `/seo-setup` does |
 | --- | --- |
-| No plan | Steps 1–3: understand, measure, propose. Then stop. |
+| No plan | Steps 1 to 3: understand, measure, propose. Then stop. |
 | `proposed` | Show the plan and ask for approval. Apply any changes the owner asks for, re-render, and ask again. |
-| `approved` | Steps 4–8: build, fix, draft, verify, hand off. |
+| `approved` | Steps 4 to 8: build, fix, draft, verify, hand off. |
 | `built` | Create the pages whose drafts the owner has approved, re-check them, then point to `/seo-audit` and `/seo-fix`. |
 
 If no one can answer (for example a subagent run), stop at `proposed`. A proposed plan is a complete result.
@@ -57,7 +57,7 @@ Crawl and run a content scan exactly as an audit does (SKILL.md step 2, pre-laun
 - **One pattern row for any set of more than 20 pages of one type** (posts, products, docs, cities). It holds `pattern`, `count`, title, description and H1 **templates**, and up to 3 `samples` with their resolved values. The owner approves the template, not thousands of titles.
 - **Each row says what the agent will do.** Use `status`: `exists` if it's already right, `to-build`, or `to-create`. Give the planned `title`, `description`, `h1`, `schema`, `parent` and `linksTo`.
 - **Anything the owner must supply goes in `owner`:** `{ "needs": "copy" | "facts" | "decision" | "yes", "what", "draft", "done": false }`.
-- **A missing parent page also gets `intro`:** its 1–2 sentence intro, built only from facts already on the site. The Plan tab shows it, so approving the plan approves exactly these words.
+- **A missing parent page also gets `intro`:** its 1 to 2 sentence intro, built only from facts already on the site. The Plan tab shows it, so approving the plan approves exactly these words.
 
 **Schema by business type.** The crawl's `businessType` guesses what the business is from the home page and the schema already there. `scripts/data/business-types.json` maps each guess to its schema.org type, key fields, the Google feature it can unlock and the usual mistakes. Use it to choose the business node's type and the rows' `schema`:
 - **A `strong` guess:** plan that type, in place of a plain Organization or LocalBusiness.

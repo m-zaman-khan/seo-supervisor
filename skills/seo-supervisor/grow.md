@@ -144,7 +144,7 @@ The rules in SKILL.md apply throughout, most of all **Plain language (CONTENT-13
 | --- | --- | --- | --- |
 | `linked-page-broken` | Other sites link to a page that's gone, so their visitors hit a dead end | A 301 to the closest live page | Agent · fix |
 | `trafficChange.drops` | A page lost at least 20 clicks and 30% of them | Look up the page in `diff`: `status-error`, `noindex-added`, `canonical-changed`, `title-changed`, `content-shrunk`, `lost-internal-links`, `left-sitemap`. If you find one, undo it. If not, say no cause was found in the data | Agent · fix, when there's a cause. Otherwise the owner decides |
-| `almost-page-one` | The page sits at position 8–20 for queries with impressions | Read its top queries in `pageQueries`. Check that the title, H1 and first paragraph answer them, and add links to it from related pages | Agent · fix for links. Owner's yes · rewrite for text |
+| `almost-page-one` | The page sits at position 8 to 20 for queries with impressions | Read its top queries in `pageQueries`. Check that the title, H1 and first paragraph answer them, and add links to it from related pages | Agent · fix for links. Owner's yes · rewrite for text |
 | `low-ctr` | The page is shown often but rarely clicked | A new title and description from its top queries, true to the page | Agent drafts, owner approves · rewrite (wording in content) or fix (built in code) |
 | `query-competition` | Two of the site's pages split one query | The owner picks the page that should rank. Then the other links to it. Merging pages needs its own yes (fix steps 3 and 5) | Owner decides · then fix |
 | `orphan`, `deep-page`, low `linksIn` | Few links lead to the page, so it looks unimportant | Links from its hub and from related pages | Agent · fix |
@@ -174,7 +174,7 @@ The rules in SKILL.md apply throughout, most of all **Plain language (CONTENT-13
 
 **Goal:** one ordered to-do list in `seo-audit/grow-plan.md`, short enough to act on this month.
 
-**Inputs:** the candidate items from Stages 1–3, the owner's picks, and the earlier `grow-plan.md` if there is one.
+**Inputs:** the candidate items from Stages 1 to 3, the owner's picks, and the earlier `grow-plan.md` if there is one.
 
 **Steps:**
 1. Order the items in these groups, most impressions first within each group, then the quicker `effort` first:
@@ -188,7 +188,7 @@ The rules in SKILL.md apply throughout, most of all **Plain language (CONTENT-13
 3. Record the baseline: for each item's page, the clicks, impressions, click rate and position from `traffic`, with the period, plus `positions` for the whole site. Stage 6 compares against it. Give each item its **Watch** line from "How to tell it worked" below.
 4. Set "Check again after" to 40 days after today. Stage 5 moves it to 40 days after the last item goes live.
 5. On a later run, keep each item's number, status and baseline. Add new items under the old ones, and never renumber.
-6. Every idea you looked at and left out (from Stages 1–3, or one the owner turned down) gets a row in "Considered, not recommended": what you found and the real reason. Keep the rows on later runs, so the same idea isn't suggested again without new evidence.
+6. Every idea you looked at and left out (from Stages 1 to 3, or one the owner turned down) gets a row in "Considered, not recommended": what you found and the real reason. Keep the rows on later runs, so the same idea isn't suggested again without new evidence.
 7. Before saving, re-read the plan against CONTENT-13.
 
 **The file:**
@@ -211,7 +211,7 @@ Check again after: {YYYY-MM-DD}
 
 ## To do
 ### 1. {What to do, in one plain sentence}
-- **Evidence:** {numbers, page and source, e.g. "Search Console, 18 Aug–15 Nov 2026: position 11.2, 3,400 impressions, 41 clicks"}
+- **Evidence:** {numbers, page and source, e.g. "Search Console, 18 Aug to 15 Nov 2026: position 11.2, 3,400 impressions, 41 clicks"}
 - **Who:** agent | owner
 - **Mode:** fix | rewrite | brief | none (owner's own task)
 - **Finding:** {F-012, when there is one}

@@ -54,7 +54,7 @@ In chat, name the most important missing items in a sentence or two.
 
 ## 5. Filling the gaps
 
-A missing item turns into new copy only through brief mode or rewrite mode, and only with the owner's yes. Use only facts the owner gave you or that are already on the site: never invent prices, reviews, proof or credentials. Content in a CMS follows fix steps 3–4: drafts first, and publish only on the owner's go-ahead.
+A missing item turns into new copy only through brief mode or rewrite mode, and only with the owner's yes. Use only facts the owner gave you or that are already on the site: never invent prices, reviews, proof or credentials. Content in a CMS follows fix steps 3 to 4: drafts first, and publish only on the owner's go-ahead.
 
 In setup mode, a missing item can become an owner item on the plan row for that page (`owner.needs: "copy"`), not copy you write unasked.
 

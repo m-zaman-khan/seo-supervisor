@@ -177,3 +177,22 @@ test("Markdown drafts get the writing notes, and a chatbot's own words are a pla
   assert.match(JSON.stringify(ph?.evidence || []), /As an AI language model/);
   assert.ok(!r.findings.some(f => /writing|stock/i.test(f.check)), "the writing notes are never findings");
 });
+
+test("--draft counts em and en dashes in a draft; an owner's own content isn't checked for them", async () => {
+  const dir = tmp();
+  const { mkdirSync } = await import("node:fs");
+  mkdirSync(join(dir, "md"));
+  writeFileSync(
+    join(dir, "md", "brief.md"),
+    "# Brief\n\nWe fix boilers fast — usually the same day.\n\nOpen 9–5, Monday to Friday.\n\n`a–b` in code doesn't count.\n",
+  );
+  const scan = async (...extra) => {
+    const out = join(tmp(), "scan.json");
+    await node([join(SCRIPTS, "content-scan.mjs"), "--md", join(dir, "md"), "--out", out, ...extra]);
+    return JSON.parse(readFileSync(out, "utf8"));
+  };
+  const draft = await scan("--draft");
+  assert.equal(draft.writingNotes?.[0]?.dashes, 2);
+  const own = await scan();
+  assert.equal(own.writingNotes?.[0]?.dashes ?? 0, 0, "only drafts are checked for dashes");
+});

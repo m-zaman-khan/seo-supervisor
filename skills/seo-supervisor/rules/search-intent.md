@@ -22,7 +22,7 @@
 - **Fix:** rewrite the title and description from the page's top queries. Keep them true to the page; never promise what it doesn't have.
 
 ### INTENT-04 · Pages almost on page one get attention first · low
-- **Check:** `gsc-import.mjs`: average position 8–20 with 50+ impressions.
+- **Check:** `gsc-import.mjs`: average position 8 to 20 with 50+ impressions.
 - **Pass:** these pages are worked on before pages with no impressions.
 - **Fix:** add internal links from related pages (code, the agent can do it). Content changes are the owner's: set `fixBy: "owner"` and suggest matching the main query's intent; comparing with what the top results cover needs outside checks on.
 

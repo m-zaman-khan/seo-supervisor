@@ -48,8 +48,8 @@ Last reviewed: 2026-11-17 · Owner: Head of web
 | `/compliance/{framework}/` | Service | Home › Compliance › {Framework} | yes | Service |
 | `/solutions/{solution}/` | Service | Home › Solutions › {Solution} | yes | Service |
 | `/pricing/` | Pricing | Home › Pricing | yes | Service + Offers |
-| `/platform/{feature}/` | Product | – | only when live | – |
-| `/r/{id}/` | Scan result | – | noindex | none |
+| `/platform/{feature}/` | Product | none | only when live | none |
+| `/r/{id}/` | Scan result | none | noindex | none |
 
 "Resources" appears only in the breadcrumb, never in URLs. Every breadcrumb parent is a real page. Post and category slugs share `/blog/{slug}/`, and guide and topic slugs share `/learn/{slug}/`, so a unique check covers both.
 
@@ -61,7 +61,7 @@ Scan result links, internal search, browse pages under 3 items, account and sign
 
 ## Internal linking
 - **Up:** breadcrumb as in the map.
-- **Across:** 3–6 tools from the same family, and 3–5 posts or guides from the same category or topic.
+- **Across:** 3 to 6 tools from the same family, and 3 to 5 posts or guides from the same category or topic.
 - **Forward / loops:** blog post → glossary → learn guide → tool → template or checklist → path → service page → back to posts and guides. Inside each tool family, "next check" links form a loop.
 
 ## Claims

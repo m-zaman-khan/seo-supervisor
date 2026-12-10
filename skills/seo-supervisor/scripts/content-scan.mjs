@@ -47,10 +47,10 @@ const FLAGS = [
 ];
 
 const USAGE =
-  "Usage: node content-scan.mjs --in content.json | --csv file.csv | --md dir  [--id] [--url] [--title] [--desc] [--text] [--faq] [--publish] [--group] [--strip] [--required] [--banned] [--verify] [--threshold 0.5] [--date field] [--max-age 12] [--fail-on checks] [--out file]";
+  "Usage: node content-scan.mjs --in content.json | --csv file.csv | --md dir  [--id] [--url] [--title] [--desc] [--text] [--faq] [--publish] [--group] [--strip] [--required] [--banned] [--verify] [--threshold 0.5] [--date field] [--max-age 12] [--fail-on checks] [--draft] [--out file]";
 
 function main(argv) {
-  const args = parseArgs(argv, { flags: FLAGS, positionals: 0, usage: USAGE });
+  const args = parseArgs(argv, { flags: FLAGS, booleans: ["draft"], positionals: 0, usage: USAGE });
   if (!["in", "csv", "md"].some(k => typeof args[k] === "string")) throw new Fail(USAGE);
   const list = v =>
     typeof v === "string"
@@ -500,10 +500,22 @@ function main(argv) {
   });
 
   // Markdown drafts get the crawler's writing notes, never findings; English unless the front matter says otherwise.
+  // --draft is text the agent wrote: the owner's rule is no em or en dashes in it. An owner's own content isn't checked.
+  const dashes = body =>
+    (
+      String(body || "")
+        .replace(/^(```|~~~)[\s\S]*?^\1[^\n]*$/gm, "")
+        .replace(/`[^`\n]*`/g, "")
+        .match(/[—–]/g) || []
+    ).length;
   const writingNotes =
     typeof args.md === "string"
       ? records
-          .map((r, i) => ({ url: urlOf(r, i), ...writingFeatures(markdownText(r.body), r.lang || r.language || "en") }))
+          .map((r, i) => ({
+            url: urlOf(r, i),
+            ...writingFeatures(markdownText(r.body), r.lang || r.language || "en"),
+            ...(args.draft === true ? { dashes: dashes(r.body) } : {}),
+          }))
           .filter(n => noteCount(n))
       : [];
   const findings = store.list({ source: "content-scan", prefix: "D", category: "Content data" });

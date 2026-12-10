@@ -33,15 +33,15 @@ Asked once, in setup or grow mode, in the owner's own words. Never guessed; "not
 | Pagination | `?page=N`, self-canonical | |
 | Thin browse pages | noindex below {3} items | |
 | FAQ schema | only where the FAQ is visible | No Google rich result since May 2026 |
-| Title / description limits | ≤60 / 120–160 | |
+| Title / description limits | ≤60 / 120 to 160 | |
 
 ## URL map
 | Pattern | Page type | Breadcrumb | Indexable | Sitemap | Schema |
 | --- | --- | --- | --- | --- | --- |
-| `/` | Home | – | yes | yes | Organization, WebSite |
+| `/` | Home | none | yes | yes | Organization, WebSite |
 | `/{section}/` | Hub | Home › {Section} | yes | yes | CollectionPage, ItemList, BreadcrumbList |
 | `/{section}/{item}/` | {type} | Home › {Section} › {Item} | yes | yes | {…} |
-| `/search/` | Search | – | noindex | no | – |
+| `/search/` | Search | none | noindex | no | none |
 
 ## Hubs that must exist
 {Every breadcrumb level and section landing page, e.g. `/resources/`, `/blog/`, `/tools/`.}

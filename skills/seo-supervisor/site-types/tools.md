@@ -10,12 +10,12 @@ type Tool = {
   name: string;            // "SSL Checker"
   family: string;          // "ssl-tls": groups tools on the hub; not part of the URL unless the profile says so
   status: "draft" | "live" | "retired";
-  summary: string;         // 120–160 chars → meta description
+  summary: string;         // 120 to 160 chars → meta description
   intro: string;           // a short answer-first paragraph under the H1 (CONTENT-06)
   checks: string[];        // what the tool tests, in plain words
   faqs: { q: string; a: string }[];
-  related: string[];       // 3–6 sibling slugs, same family
-  next: string[];          // 1–2 "next check" slugs
+  related: string[];       // 3 to 6 sibling slugs, same family
+  next: string[];          // 1 to 2 "next check" slugs
   guides: string[];        // guide slugs that explain findings
   templates: string[];     // template/checklist slugs that help fix findings
   updatedAt: string;       // last real content OR check-logic change (not deploys, dependency bumps, CSS)
@@ -25,14 +25,14 @@ type Tool = {
 ```
 - Only `live` tools are routable, listed and linked. `retired` with a successor 301s to it; without one, it returns 410 and leaves the sitemap. `draft` returns 404 in production.
 - When tools come from a separate API, serve the registry from a cacheable endpoint (`GET /v1/tools`, `GET /v1/tools/{slug}`, with `ETag` and `Cache-Control`). The site reads it at build or revalidation time, never per visitor.
-- The engineers who build each tool write 4–6 real FAQs while building it. Take the questions from support tickets, Reddit threads and "People also ask". Each answer is short, and its first sentence answers the question directly (CONTENT-06).
+- The engineers who build each tool write 4 to 6 real FAQs while building it. Take the questions from support tickets, Reddit threads and "People also ask". Each answer is short, and its first sentence answers the question directly (CONTENT-06).
 
 ### TOOL-02 · The tool page follows a fixed order · high
 1. Breadcrumb.
 2. H1 with the tool name people search for ("DMARC Record Checker").
 3. A short intro that answers first (CONTENT-06).
 4. **The tool, visible without scrolling** on desktop and mobile.
-5. How to use it (3–5 steps).
+5. How to use it (3 to 5 steps).
 6. What it checks.
 7. How to read your results.
 8. Common problems and fixes (links to guides).
@@ -48,7 +48,7 @@ Under the H1 or at the end, a line reads "Reviewed by {name}, {credential} · Up
 - Input types:
   - **Domain / host:** `type=text inputmode=url autocapitalize=none spellcheck=false`. `type=url` rejects `example.com`. Accept `https://example.com/path` and strip it down yourself.
   - **Email:** `type=email`.
-  - **Port:** `inputmode=numeric` with a 1–65535 check.
+  - **Port:** `inputmode=numeric` with a 1 to 65535 check.
   - **IP:** `type=text`. IPv6 has letters and colons.
   - **Password checker:** `type=password` with a show button and `autocomplete=off`.
 - Errors are text tied to the field (`aria-describedby`, `role=alert`) that say how to fix it: "Enter a domain without spaces, like example.com."
@@ -66,9 +66,9 @@ Under the H1 or at the end, a line reads "Reviewed by {name}, {credential} · Up
 
 ### TOOL-04 · Results are real HTML · high
 - **Structure:** a "Results for {domain}" heading, then one sub-heading per group of checks. Tables are real `<table>`s with a `<caption>` and `<th scope>`; key/value data uses `<dl>`. Nothing lives only in a canvas, an image or a tooltip.
-- **Status:** written in words ("Pass", "Warning", "Fail"), with icons marked `aria-hidden`. A–F grades are shown as text, not colour alone.
+- **Status:** written in words ("Pass", "Warning", "Fail"), with icons marked `aria-hidden`. A to F grades are shown as text, not colour alone.
 - **Layout:** the results area reserves its space, so it doesn't push content down (CLS).
-- **Waiting and failure:** loading text names the step and the usual time ("Checking certificate chain… usually 3–5 seconds"). Errors give the cause and the fix ("We couldn't reach example.com on port 443. Check the domain resolves and the port is open.").
+- **Waiting and failure:** loading text names the step and the usual time ("Checking certificate chain… usually 3 to 5 seconds"). Errors give the cause and the fix ("We couldn't reach example.com on port 443. Check the domain resolves and the port is open.").
 - **Finding codes:** each finding has a stable code that maps, through the registry, to a fix guide and a related tool:
 ```json
 { "target": "example.com", "grade": "B", "findings": [
@@ -98,8 +98,8 @@ Password, hash, JWT, key and Base64 tools run client-side and say so under the f
 
 ### TOOL-09 · Up, sideways, forward: the loops · medium
 - **Up:** breadcrumb to the tools hub and to `/resources/` (or whatever the profile's parent is).
-- **Sideways:** 3–6 siblings from the registry's `related` list, or from the same family if `related` is empty.
-- **Forward:** 1–2 `next` checks; the last tool in a family points back to the first.
+- **Sideways:** 3 to 6 siblings from the registry's `related` list, or from the same family if `related` is empty.
+- **Forward:** 1 to 2 `next` checks; the last tool in a family points back to the first.
 - **Cross-family bridge:** where a check belongs to two families (SPF and DMARC are email settings stored in DNS), one bridge link per tool.
 - **Guides:** findings link to fix guides, and each guide has a "Test it now" link near the top and again at the end.
 ```ts

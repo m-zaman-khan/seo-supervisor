@@ -11,7 +11,7 @@ If you think you've found a security problem in one of our services, please tell
 
 ## How to report it
 
-Email **[security contact — the owner adds this]** with:
+Email **[security contact: the owner adds this]** with:
 
 - the service and the address where you found the problem;
 - the steps to reproduce it;

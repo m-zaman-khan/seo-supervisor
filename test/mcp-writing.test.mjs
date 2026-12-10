@@ -136,3 +136,14 @@ test("check_copy applies the site's banned list and gives the writing notes", { 
     rmSync(join(folder, "settings.json"), { force: true });
   }
 });
+
+test("check_copy tells the AI to take out em and en dashes", { skip: SKIP }, async () => {
+  const t = text(
+    await call("seo_writing", {
+      action: "check_copy",
+      folder,
+      draft: "# Repairs\n\nWe fix bikes fast — often the same day.",
+    }),
+  );
+  assert.match(t, /1 em or en dash: use a full stop, a comma or brackets/);
+});

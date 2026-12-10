@@ -218,6 +218,8 @@ export function noteParts(n) {
     k(n.heavyNouns) && `${num(k(n.heavyNouns))} -ion and -ment nouns`,
     isObj(n.sameLength) && "sentences all about the same length",
     generic.length && `generic ${generic.length > 1 ? "headings" : "heading"}: ${quoted(generic)}`,
+    k(n.dashes) &&
+      `${num(k(n.dashes))} em or en ${k(n.dashes) === 1 ? "dash" : "dashes"}: use a full stop, a comma or brackets, and "to" for ranges`,
     few &&
       Number.isInteger(few.specifics) &&
       Number.isInteger(few.words) &&
@@ -233,6 +235,7 @@ export const noteCount = w =>
   w.longParagraphs +
   w.stockPhrases.length +
   w.genericHeadings.length +
+  (w.dashes || 0) +
   [w.toneWords.length, w.formalWords.length, w.heavyNouns, w.sameLength, w.fewSpecifics].filter(Boolean).length;
 
 /** A page's own sentences of 8 words or more, each once, for the sentences repeated across pages (any language).

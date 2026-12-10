@@ -31,14 +31,14 @@ Inside each group, items chain into a loop. Across content types, each type poin
 - **Pages in Google Search the crawl never reached:** `google.mjs fetch` (or `gsc-import.mjs --crawl`) flags Search Console pages with clicks or impressions that the crawl didn't meet as a page, an error or a redirect: `search-page-unreached` (medium). No link or sitemap entry leads there, so a live one is an orphan and a gone one needs a redirect. Files and `?query` pages, which the crawl doesn't fetch, are left out. Under a crawl capped by `--max`, kept to one section, or past its 500 kept redirects, they're a note instead. To tell them apart, crawl them with `--urls` (`old-urls.mjs --google` writes the list) and read Search Console again: the dead ones become `search-page-dead`.
   - **Never link a page you don't recognise.** Some may be pages the owner never made, injected into a hacked site. Google's hacked-site help says to "do a "site:" search to find pages that you have not created" and to use URL Inspection, as "many hackers make changes that are visible only to Google machines" (Security issues report, https://support.google.com/webmasters/answer/9044101). Spotting them from Search Console's pages against the crawl is our own check, not Google's.
 - **Pages with one incoming link:** every whole-site crawl lists pages that can be indexed with exactly one other page linking to them (`linkedOnce`, the first 20; the home page aside). Information only: a page linked from one place is easy to miss, so link it from its hub or related pages too.
-- **Internal link strength:** every whole-site crawl gives each indexable page a 0–100 strength (`linkStrength`), our own measure from the PageRank formula on the site's own links, not Google's PageRank. Information only: pages people find in search with little strength are worth links from the strongest pages.
+- **Internal link strength:** every whole-site crawl gives each indexable page a 0 to 100 strength (`linkStrength`), our own measure from the PageRank formula on the site's own links, not Google's PageRank. Information only: pages people find in search with little strength are worth links from the strongest pages.
 
 ### LINK-03 · Circular linking: up, across, forward, and across content types · high
 - **Check:** code: related-content components and the data behind them. Content: a sample of pages of each type.
 - **Pass:**
   - **Up:** breadcrumb plus the hub link.
-  - **Across:** 3–6 siblings from the same group, both ways (adding an item updates its siblings).
-  - **Forward:** 1–2 "next step" links. Chain each group so its last item points back to its first.
+  - **Across:** 3 to 6 siblings from the same group, both ways (adding an item updates its siblings).
+  - **Forward:** 1 to 2 "next step" links. Chain each group so its last item points back to its first.
   - **Across types:** each content type points to the next one, ending at the pages that make money, which link back. A typical cycle: blog post → glossary term → guide → tool → template or checklist → path → service page → back to posts and guides. Local sites: service ↔ city ↔ nearby cities ↔ projects ↔ reviews. Shops: category ↔ product ↔ buying guide ↔ comparison.
   - **Comparisons:** each comparison page ("X vs Y", "alternatives to X") links to the other comparisons that share a product, both ways, and to the pages of the products it compares. A comparisons hub lists every comparison, grouped by product or category, and each comparison links back to it.
 - **Fix:** generate these links from data (related, next and guide fields), never by hand.
@@ -53,7 +53,7 @@ Inside each group, items chain into a loop. Across content types, each type poin
 
 ### LINK-06 · Link blocks stay focused · low
 - **Check:** crawler `too-many-links` (more than 150 per page).
-- **Pass:** about 12–15 relevant contextual links on a content page, up to 6 siblings and 2 next steps. The footer links to hubs, not to every item. Nav doesn't list programmatic pages such as service × city.
+- **Pass:** about 12 to 15 relevant contextual links on a content page, up to 6 siblings and 2 next steps. The footer links to hubs, not to every item. Nav doesn't list programmatic pages such as service × city.
 - **Links to other sites:** every crawl counts them per page, and per site linked to (`linksToOtherSites` in seo-crawl.json), without visiting them. Information only: pages that make claims should link to their sources (CONTENT-10). Only `--outbound-links` visits them, to find broken ones (CRAWL-07).
 
 ### LINK-08 · An HTML sitemap page lists every hub and item · low

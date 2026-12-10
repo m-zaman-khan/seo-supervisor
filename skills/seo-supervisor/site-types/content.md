@@ -4,10 +4,10 @@
 Clusters map to the site's services or product areas. The pillar page comes first, and every post links to its pillar, at least one money page (in a sentence, not a CTA box), and about 3 related posts from the same cluster. Pillars link to every post in their cluster.
 
 ### BLOG-02 · The shape of a post · medium
-A question-led or problem-led title. An answer of 50 words or less right under the H1. Question-form H2s, each opening with a short, self-contained answer, in the format a featured snippet for it shows (CONTENT-06). Tables for comparisons and costs, numbered steps for processes, 3–5 unique FAQs, and cited sources for factual and regulatory claims. Length follows the topic, never a word count: stop when the question is fully answered.
+A question-led or problem-led title. An answer of 50 words or less right under the H1. Question-form H2s, each opening with a short, self-contained answer, in the format a featured snippet for it shows (CONTENT-06). Tables for comparisons and costs, numbered steps for processes, 3 to 5 unique FAQs, and cited sources for factual and regulatory claims. Length follows the topic, never a word count: stop when the question is fully answered.
 
 ### BLOG-03 · Research before writing · medium
-Read the top 2–3 ranking pages and cover the sections they all share, then add what they miss. Take questions from "People also ask" and support tickets. Use the buyer's vocabulary. Record the primary keyword, its sources and the FAQ sources per post. One primary keyword per post, and no two posts share one.
+Read the top 2 to 3 ranking pages and cover the sections they all share, then add what they miss. Take questions from "People also ask" and support tickets. Use the buyer's vocabulary. Record the primary keyword, its sources and the FAQ sources per post. One primary keyword per post, and no two posts share one.
 
 Name each gap by its kind, with the page you saw it on:
 - **coverage:** a question none of them answers
@@ -27,7 +27,7 @@ Don't mass-publish AI-generated or templated posts without expert review and uni
 Flat post URLs with the category in the breadcrumb, or nested; follow the profile. Category pages have intros. A browse page with fewer than 3 posts is noindex, and tag pages appear only once there's volume. Pagination is crawlable and self-canonical. A post slug can't clash with a category slug.
 
 ### BLOG-07 · Publishing cadence and freshness · low
-A steady cadence (e.g. 2 posts a month) beats bursts. Review evergreen posts every 6–12 months, and update or merge decaying ones instead of publishing near-duplicates.
+A steady cadence (e.g. 2 posts a month) beats bursts. Review evergreen posts every 6 to 12 months, and update or merge decaying ones instead of publishing near-duplicates.
 - **A feed:** Google accepts an RSS 2.0 or Atom 1.0 feed as a sitemap of the newest posts, and with one, WebSub can announce new posts (developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap). With 3 or more article pages and no `<link rel="alternate" type="application/rss+xml">` (or Atom) on any page, the crawl adds a note, information only.
 
 ### BLOG-08 · Topics that need extra care, and who, how and why · medium

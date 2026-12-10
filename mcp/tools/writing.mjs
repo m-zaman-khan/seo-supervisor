@@ -160,6 +160,7 @@ async function checkCopy(scripts, draft, audit) {
       join(dir, "md"),
       "--out",
       out,
+      "--draft",
       ...["banned", "verify"].filter(k => profile[k]).map(k => `--${k}=${profile[k]}`),
     ]);
     if (!existsSync(out)) return reply(`Couldn't check the draft: ${whyFailed(r)}`, true);
