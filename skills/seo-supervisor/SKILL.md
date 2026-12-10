@@ -21,6 +21,7 @@ Supervise a site's SEO the way a senior technical SEO would: measure, cite evide
 | **launch** | Going live or switching indexing on | Never | Pass/fail gate |
 | **setup** | No SEO yet, "set up SEO", "SEO from scratch" | Only after the plan is approved | Same report, with a Plan tab |
 | **brief** | "write a brief", "content brief for…" | Never | `seo-audit/briefs/<slug>.md` |
+| **write** | "write a page about…", "write the post from this brief" | Never (writes only a draft) | `seo-audit/drafts/<slug>.md` |
 | **rewrite** | "rewrite this page", "rewrite what the writing notes flagged" | Only paragraphs the owner said yes to | Before → after for each paragraph, then the edited text |
 | **grow** | "get more visitors", "grow traffic", "what next" | Never | `seo-audit/grow-plan.md` |
 | **watch** | "what changed?", "did my change help?", "did a Google update hit us?", several sites at once | Never | An answer in chat; its files go to `seo-audit/watch/` |
@@ -46,7 +47,7 @@ If the request matches none of these, run **audit**. Finish an audit by offering
 **Which command, when it's close:**
 - Problems on the site: `/seo-audit`. Problems a change or PR brings: `/seo-review`.
 - Fixing findings: `/seo-fix`. Building SEO a site doesn't have yet: `/seo-setup`, which hands its listed code findings to fix mode.
-- Planning a page: `/seo-brief`. Changing the words of a page that exists: `/seo-rewrite`.
+- Planning a page: `/seo-brief`. Writing a new page or post: `/seo-write`. Changing the words of a page that exists: `/seo-rewrite`.
 - What to do next for more visitors: `/seo-grow`. Whether a past change worked, or what changed: `/seo-watch`.
 - Going live or moving a site: `/seo-launch`. Checking every deploy after that: `/seo-watch`.
 - Connecting accounts and keys: `/seo-connect`. Using their data in a report: `/seo-audit`.
@@ -374,6 +375,14 @@ Only when the owner asks. Follow `rewrite.md` exactly.
 - Target phrases stay in the title, the H1 and the opening paragraph.
 - Before changing the title or H1 of a page in Search Console's top 3 for a search, warn the owner first ("Defend the top 3" in `rewrite.md`).
 - Re-crawl afterwards: the writing notes should drop.
+
+### 10b. Write mode
+
+Only when the owner asks. Follow `write.md` exactly.
+- Start from the brief in `seo-audit/briefs/`; with none, make one first and get the owner's OK on its intent and outline.
+- The owner's facts only, with `[owner: …]` where one is missing; never an invented number, review, quote or author.
+- Check the draft with `content-scan.mjs --md seo-audit/drafts --draft` and fix every note before showing it.
+- Write only `seo-audit/drafts/<slug>.md`, and never publish it.
 
 ### 11. Grow mode
 

@@ -17,6 +17,7 @@ const mdFiles = dir =>
 test("the guidance and examples an AI reads have no em or en dashes", () => {
   const files = [
     ...mdFiles(SKILL),
+    ...mdFiles(join(ROOT, "commands")),
     join(ROOT, "plugins", "seo-supervisor-tools", "skills", "seo-supervisor-tools", "SKILL.md"),
     join(ROOT, "mcp", "instructions.mjs"),
   ];

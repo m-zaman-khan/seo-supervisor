@@ -14,7 +14,7 @@ import { runScript, whyFailed } from "../run.mjs";
 
 const DESCRIPTION = `Help for writing a page, a content brief, a rewrite or a growth plan, from the site's own audit.
 
-action "guide": the skill's guidance. topic: growth, brief, rewrite or strategy. Without section it lists the sections; with section it gives that one.
+action "guide": the skill's guidance. topic: growth, brief, write (a new page from the brief), rewrite or strategy. Without section it lists the sections; with section it gives that one.
 action "page_text": a page's title, description, headings and main text (give page, an address on the audited site).
 action "keyword_ideas": ideas from the site's pages, and from Search Console when Google is connected.
 action "check_copy": the content checks (placeholder text, banned words and others) on a draft you give as draft (Markdown).
@@ -71,7 +71,7 @@ export function register(server, ctx) {
       description: DESCRIPTION,
       inputSchema: z.object({
         action: z.enum(["guide", "page_text", "keyword_ideas", "check_copy"]),
-        topic: z.enum(["growth", "brief", "rewrite", "strategy"]).optional(),
+        topic: z.enum(["growth", "brief", "write", "rewrite", "strategy"]).optional(),
         section: z.string().optional(),
         page: z.string().optional(),
         draft: z.string().optional(),
@@ -82,7 +82,7 @@ export function register(server, ctx) {
     },
     async args => {
       if (args.action === "guide") {
-        if (!args.topic) return reply("Give topic: growth, brief, rewrite or strategy.", true);
+        if (!args.topic) return reply("Give topic: growth, brief, write, rewrite or strategy.", true);
         return reply(guide(ctx.scripts, args.topic, args.section));
       }
       const { audit } = await auditFolderOf(args);

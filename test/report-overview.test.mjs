@@ -260,7 +260,7 @@ const matches = (rule, cmd) =>
 const ROOTDIR = "/home/owner/.claude/plugins/cache/seo-supervisor/seo-supervisor/2.0.0";
 test("each command names the exact path its pre-approved scripts match, and works without the plugin", () => {
   const names = readdirSync(join(ROOT, "commands")).filter(f => f.endsWith(".md"));
-  assert.equal(names.length, 10);
+  assert.equal(names.length, 11);
   for (const name of names) {
     const text = readFileSync(join(ROOT, "commands", name), "utf8").replaceAll("${CLAUDE_PLUGIN_ROOT}", ROOTDIR);
     const [, head, body] = /** @type {RegExpMatchArray} */ (text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/));

@@ -15,6 +15,7 @@ const COMMANDS = [
   "seo-rewrite",
   "seo-grow",
   "seo-watch",
+  "seo-write",
   "seo-connect",
 ];
 const withHome = home => {

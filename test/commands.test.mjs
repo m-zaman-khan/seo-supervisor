@@ -7,9 +7,19 @@ import { join } from "node:path";
 import { ROOT, SKILL } from "./helpers.mjs";
 
 const S = join(SKILL, "scripts");
-const NAMES = ["audit", "brief", "connect", "fix", "grow", "launch", "review", "rewrite", "setup", "watch"].map(
-  n => `seo-${n}`,
-);
+const NAMES = [
+  "audit",
+  "brief",
+  "connect",
+  "fix",
+  "grow",
+  "launch",
+  "review",
+  "rewrite",
+  "setup",
+  "watch",
+  "write",
+].map(n => `seo-${n}`);
 const read = (/** @type {string} */ p) => readFileSync(p, "utf8");
 const cmd = (/** @type {string} */ n) => read(join(ROOT, "commands", `${n}.md`));
 const skill = read(join(SKILL, "SKILL.md"));
@@ -45,7 +55,7 @@ const accepts = (script, flag) => {
   return src.includes(`"${flag}"`) || src.includes(`--${flag}`) || src.includes(`'${flag}'`);
 };
 
-test("all ten commands exist, with valid frontmatter", () => {
+test("all eleven commands exist, with valid frontmatter", () => {
   assert.deepEqual(
     readdirSync(join(ROOT, "commands"))
       .filter(f => f.endsWith(".md"))
@@ -130,13 +140,25 @@ test("every script a command or SKILL.md names exists, and every flag next to it
   assert.ok(scripts > 60 && flags > 80, `${scripts} script names and ${flags} flags checked`);
 });
 
-test("the modes table has ten rows, routes plain words, and points both ways", () => {
+test("the modes table has eleven rows, routes plain words, and points both ways", () => {
   const table = skill.split("## Modes")[1].split("\n\n")[1];
   const rows = table
     .split("\n")
     .filter(l => /^\| \*\*[a-z]+\*\*/.test(l))
     .map(l => l.match(/\*\*([a-z]+)\*\*/)?.[1]);
-  assert.deepEqual(rows, ["audit", "fix", "review", "launch", "setup", "brief", "rewrite", "grow", "watch", "connect"]);
+  assert.deepEqual(rows, [
+    "audit",
+    "fix",
+    "review",
+    "launch",
+    "setup",
+    "brief",
+    "write",
+    "rewrite",
+    "grow",
+    "watch",
+    "connect",
+  ]);
   for (const ask of ["is ChatGPT citing me?", "where do I rank around town?", "did my change help?", "is my setup OK?"])
     assert.ok(skill.includes(ask), `routes "${ask}"`);
   assert.match(skill, /one-page audit|checks that one page/i);
@@ -144,6 +166,7 @@ test("the modes table has ten rows, routes plain words, and points both ways", (
     ["seo-audit", "seo-review"],
     ["seo-fix", "seo-setup"],
     ["seo-brief", "seo-rewrite"],
+    ["seo-write", "seo-brief"],
     ["seo-grow", "seo-watch"],
     ["seo-launch", "seo-watch"],
     ["seo-connect", "seo-audit"],
@@ -207,7 +230,7 @@ test("a brief checks for a page that already answers the topic, fix and rewrite 
   assert.doesNotMatch(grow, /"Check again after" to 30 days/);
 });
 
-test("the README, package and marketplace list all ten commands", () => {
+test("the README, package and marketplace list all eleven commands", () => {
   const readme = read(join(ROOT, "README.md")),
     table = readme.split("## Commands")[1].split("\n## ")[0];
   for (const n of NAMES) assert.match(table, new RegExp("`/" + n + "[ `]"), `README table: /${n}`);

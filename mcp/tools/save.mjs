@@ -12,7 +12,7 @@ import { redraw, saveOutside } from "../outside-data.mjs";
 const DESCRIPTION = `Save work into the audit's folder on this computer (nothing leaves it).
 
 action "changes": new titles, descriptions, schema (JSON-LD) or robots.txt you wrote for the fix kit. items: [{ page, field: "title" | "description" | "schema" | "robots", value, finding }] (finding, like "C-004", for schema).
-action "draft": finished writing: items: [{ kind: "brief" | "rewrite" | "grow-plan", slug (lowercase words joined by -, for brief and rewrite), text (Markdown) }].
+action "draft": finished writing: items: [{ kind: "brief" | "page" | "rewrite" | "grow-plan", slug (lowercase words joined by -, for brief, page and rewrite), text (Markdown) }]. A page is a new page or post written from its brief (seo_writing guide "write"); check it with seo_writing "check_copy" first.
 action "outside_data": numbers another connector in this app fetched (Ahrefs, Semrush, DataForSEO): items: [{ source: the connector tool's name, date: "YYYY-MM-DD", kind: "backlinks" | "refdomains" | "keywords" | "positions", page (optional), value }]. The report charts refdomains given as a list of { domain, domain_rating, dofollow_links, first_seen } and keywords as a list of { keyword, volume, best_position, best_position_url }. Items without a source or date are refused. They never change the score.
 action "judgements": one batch of the full audit, as seo_results action "next_rules" describes: batch, and items: [the batch's verdicts]. Verdicts outside the batch or without proof are refused.
 Give site (or folder) as for seo_results.`;
@@ -56,7 +56,15 @@ export function register(server, ctx) {
         const drawn = await redraw(ctx.scripts, audit);
         return reply(`Saved ${saved} item(s) to outside-data.json${drawn ? "; the report is rebuilt with them" : ""}.`);
       }
-      if (args.action === "draft") return reply(`Saved ${saveDrafts(audit, items).join(", ")}.`);
+      if (args.action === "draft") {
+        const files = saveDrafts(audit, items),
+          n = items.reduce((sum, it) => sum + dashes(it?.text), 0);
+        // The owner's rule: no em or en dashes in what the agent writes.
+        const note = n
+          ? ` It has ${n} em or en ${n === 1 ? "dash" : "dashes"}: take ${n === 1 ? "it" : "them"} out (a full stop, a comma or brackets, and "to" for ranges).`
+          : "";
+        return reply(`Saved ${files.join(", ")}.${note}`);
+      }
       if (args.action === "judgements") {
         if (!args.batch) return reply('Give batch, as seo_results action "next_rules" named it.', true);
         return reply(await saveJudgements(ctx.scripts, audit, args.batch, items[0]));
@@ -66,7 +74,14 @@ export function register(server, ctx) {
   );
 }
 
-const DRAFT_DIR = { brief: "briefs", rewrite: "rewrites" };
+const DRAFT_DIR = { brief: "briefs", page: "drafts", rewrite: "rewrites" };
+const dashes = text =>
+  (
+    String(text ?? "")
+      .replace(/^(```|~~~)[\s\S]*?^\1[^\n]*$/gm, "")
+      .replace(/`[^`\n]*`/g, "")
+      .match(/[—–]/g) || []
+  ).length;
 
 /** Briefs and rewrites by slug, the growth plan as one file, as the skill saves them. @param {string} audit
  * @param {any[]} items @returns {string[]} */
@@ -82,7 +97,7 @@ function saveDrafts(audit, items) {
         throw new Error(`"${it.slug}" isn't a slug: lowercase words joined by -, like "bike-repair".`);
       mkdirSync(join(audit, DRAFT_DIR[it.kind]), { recursive: true });
       file = join(audit, DRAFT_DIR[it.kind], `${it.slug}.md`);
-    } else throw new Error(`A draft's kind is brief, rewrite or grow-plan (got "${it.kind}").`);
+    } else throw new Error(`A draft's kind is brief, page, rewrite or grow-plan (got "${it.kind}").`);
     writeFileSync(file, text + "\n");
     done.push(file);
   }

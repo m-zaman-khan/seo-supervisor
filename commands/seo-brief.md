@@ -26,4 +26,4 @@ Follow the brief format in `strategy.md` exactly, with its headings: Intent · T
 
 Finish with the brief's path (or the cluster's index) and the facts it still needs from the owner.
 
-For changing the words of a page that exists, use `/seo-rewrite`. For which pages to work on next, use `/seo-grow`.
+For writing the page from the brief, use `/seo-write`. For changing the words of a page that exists, use `/seo-rewrite`. For which pages to work on next, use `/seo-grow`.

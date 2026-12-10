@@ -137,6 +137,7 @@ test("the skill and every command are wired to the same skill name", () => {
     "seo-rewrite.md",
     "seo-setup.md",
     "seo-watch.md",
+    "seo-write.md",
   ]);
   for (const c of commands) {
     const body = readFileSync(join(ROOT, "commands", c), "utf8");
@@ -340,7 +341,10 @@ test("the docs agree with the code and keep every outside or content step behind
     );
   const readme = read("README.md");
   assert.doesNotMatch(readme, /no API keys?\b/i);
-  assert.match(readme, /`\/seo-brief`, `\/seo-rewrite`, `\/seo-grow`, `\/seo-watch` and `\/seo-connect` commands/);
+  assert.match(
+    readme,
+    /`\/seo-brief`, `\/seo-write`, `\/seo-rewrite`, `\/seo-grow`, `\/seo-watch` and `\/seo-connect` commands/,
+  );
   assert.match(
     read(S + "NOTICE"),
     /Schema\.org[\s\S]*CC BY-SA 3\.0/,

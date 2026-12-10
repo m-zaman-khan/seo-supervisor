@@ -18,7 +18,7 @@ Follow `rewrite.md` exactly.
 - **Never change:** facts, numbers, prices, dates, names, brand or product terms, what a claim means, legal text, quotes, testimonials, code, URLs or links.
 - **Target phrases** (the profile's and the page's top Search Console queries) stay in the title, the H1 and the opening paragraph.
 - **Defend the top 3:** before changing the title or H1 of a page in Search Console's top 3 for a search, warn the owner and name the searches it could lose, as `rewrite.md` says.
-- **Nothing changes without the owner's yes.** Show before → after for each paragraph first. Content in a CMS follows fix steps 3–4: drafts, and publish only when the owner says so.
+- **Nothing changes without the owner's yes.** Show before → after for each paragraph first. Content in a CMS follows fix steps 3 to 4: drafts, and publish only when the owner says so.
 - **Other languages:** only with the owner's yes, as the writing notes are English-only.
 
 Finish with a re-crawl: the writing notes should drop. List what changed, and what still waits for the owner.

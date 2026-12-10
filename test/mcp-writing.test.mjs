@@ -147,3 +147,18 @@ test("check_copy tells the AI to take out em and en dashes", { skip: SKIP }, asy
   );
   assert.match(t, /1 em or en dash: use a full stop, a comma or brackets/);
 });
+
+test("the chat apps get the write guide, and save a page draft by slug with a dash note", { skip: SKIP }, async () => {
+  const sections = text(await call("seo_writing", { action: "guide", topic: "write", folder }));
+  assert.match(sections, /write guide \(write\.md\)/);
+  assert.match(sections, /Read the voice first/);
+  const saved = text(
+    await call("seo_save", {
+      action: "draft",
+      folder,
+      items: [{ kind: "page", slug: "boiler-service", text: "# Boiler service\n\nWe service boilers — every year." }],
+    }),
+  );
+  assert.ok(existsSync(join(folder, "drafts", "boiler-service.md")), saved);
+  assert.match(saved, /1 em or en dash/);
+});

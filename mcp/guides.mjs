@@ -4,7 +4,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 // commands/seo-brief.md follows strategy.md; commands/seo-grow.md follows grow.md.
-const FILES = { growth: "grow.md", brief: "strategy.md", strategy: "strategy.md", rewrite: "rewrite.md" };
+const FILES = {
+  growth: "grow.md",
+  brief: "strategy.md",
+  strategy: "strategy.md",
+  write: "write.md",
+  rewrite: "rewrite.md",
+};
 const CAP = 12000;
 
 /** @param {string} scripts @param {string} topic @param {string} [section] */

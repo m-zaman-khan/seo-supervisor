@@ -65,6 +65,7 @@ New site with no SEO yet? Run `/seo-setup` instead: it plans first, then builds.
 | `/seo-launch [url]` | A pass/fail gate before you switch indexing on, plus the launch-day checklist and the checks for a site move | Never |
 | `/seo-setup [url]` | For a site with **no SEO yet**: proposes a full SEO plan, then builds it once you approve | Only after you approve the plan |
 | `/seo-brief [topic or URL]` | Writes a content brief: intent, outline, questions to answer, the facts it needs from you, internal links | Writes only the brief |
+| `/seo-write [topic or brief]` | Writes a new page or post from the brief, in your facts and plain words, and checks it before you see it | Writes only the draft |
 | `/seo-rewrite [page or file]` | Rewrites a page in plain words, keeping facts, links and target phrases | Only what you say yes to |
 | `/seo-grow [goal or page]` | An ordered to-do list for more visitors, from your own data, and when to check the results | Writes only the plan |
 | `/seo-watch [date or pages]` | What changed since the last audit, whether a change helped, and Google updates in the period | Writes only its notes |
@@ -218,7 +219,7 @@ Claude Code puts the plugin name in front of plugin commands, so they appear as 
 
 The skill goes into each agent's own skills folder, and agents that share a folder get one copy. Each agent also gets what it supports:
 
-- **The `/seo-audit`, `/seo-fix`, `/seo-review`, `/seo-launch`, `/seo-setup`, `/seo-brief`, `/seo-rewrite`, `/seo-grow`, `/seo-watch` and `/seo-connect` commands:** Claude Code, OpenCode, Roo Code, Augment and Gemini CLI. Most other agents show the skill itself as `/seo-supervisor`.
+- **The `/seo-audit`, `/seo-fix`, `/seo-review`, `/seo-launch`, `/seo-setup`, `/seo-brief`, `/seo-write`, `/seo-rewrite`, `/seo-grow`, `/seo-watch` and `/seo-connect` commands:** Claude Code, OpenCode, Roo Code, Augment and Gemini CLI. Most other agents show the skill itself as `/seo-supervisor`.
 - **Subagents** (`seo-auditor`, `seo-reviewer`, `seo-rule-judge`): Claude Code, Cursor, OpenCode and GitHub Copilot.
 - **The guard hook**: Claude Code (in its `settings.json`), Codex, Cursor, GitHub Copilot, Devin and Cline. It's added next to any hooks you already have. With the Claude Code plugin switched on, npx leaves Claude Code's guard and subagents to the plugin, so nothing asks twice. Codex runs it once you trust it in `/hooks`. Cline runs it in its CLI, SDK and Kanban only: its VS Code and JetBrains extensions don't run plugins yet. `--no-guard` leaves it out.
 
