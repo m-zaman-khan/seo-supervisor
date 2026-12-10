@@ -139,10 +139,16 @@ async function fetchOne(scripts, audit, q) {
     const kind = got.what === "organic" ? "keywords" : got.what;
     saveOutside(audit, [{ source: "Ahrefs API v3 (owner's key)", date: got.fetchedAt.slice(0, 10), kind, value }]);
   }
+  await redraw(scripts, audit);
+  return `${r.stdout.trim()}\n\nRecorded against the cap: ${fmt(used, d.cap.unit)}. The report is rebuilt with the new numbers.`;
+}
+
+/** Rebuilds the report so it shows the outside numbers just saved. @param {string} scripts @param {string} audit */
+export async function redraw(scripts, audit) {
   const input = inputOf(audit);
   if (input)
     await runScript(scripts, "render-report.mjs", [input.file, "--out", join(audit, "report.html"), "--with-data"]);
-  return `${r.stdout.trim()}\n\nRecorded against the cap: ${fmt(used, d.cap.unit)}. The report is rebuilt with the new numbers.`;
+  return !!input;
 }
 
 /** Numbers another connector fetched: each must name its source and date. @param {string} audit @param {any[]} items */

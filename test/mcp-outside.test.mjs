@@ -229,3 +229,22 @@ test("two paid calls at once can't both spend the same cap", { skip: SKIP }, asy
   assert.ok(hits.length - before <= 2);
   rmSync(join(home, "caps.json"), { force: true });
 });
+
+test("numbers a connector fetched show in the report once saved", { skip: SKIP, timeout: 120000 }, async () => {
+  const r = await call("seo_save", {
+    action: "outside_data",
+    folder,
+    items: [
+      {
+        source: "ahrefs.site-explorer-referring-domains",
+        date: "2026-12-09",
+        kind: "refdomains",
+        value: [{ domain: "news.example", domain_rating: 52, dofollow_links: 2 }],
+      },
+    ],
+  });
+  assert.equal(r.isError, false, text(r));
+  const html = readFileSync(join(folder, "report.html"), "utf8");
+  assert.ok(html.includes("Sites that link to you"));
+  assert.ok(html.includes("From Ahrefs through this app's Ahrefs connector, 9 Dec 2026."));
+});

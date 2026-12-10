@@ -78,17 +78,20 @@ const blocksHtml = blocks => {
   return list.map(b => blockHtml(b, open)).join("");
 };
 
+/** A list drawn as bars. @param {{ label: Text, pct: number, cls?: string, main: Text, sub?: Text }[]} bars */
+export const barsHtml = bars =>
+  `<ol class="bars">${bars
+    .map(
+      r =>
+        `<li><span class="bl">${H(r.label)}</span><span class="bt ${r.cls || "b5"}" aria-hidden="true"><i style="width:${Math.max(2, Math.min(100, +r.pct.toFixed(1)))}%"></i></span><span class="bv ${r.cls || "b5"}">${H(r.main)}${r.sub ? `<small>${H(r.sub)}</small>` : ""}</span></li>`,
+    )
+    .join("")}</ol>`;
+
 /** @param {Block} b @param {boolean} [open] a list inside starts open @returns {string} */
 function blockHtml(b, open = true) {
   if (b.mdOnly || b.card) return "";
   if ("quiet" in b) return `\n    <p class="quiet">${H(b.quiet)}</p>`;
-  if ("bars" in b)
-    return `<ol class="bars">${(b.cap ? b.bars.slice(0, b.cap) : b.bars)
-      .map(
-        r =>
-          `<li><span class="bl">${H(r.label)}</span><span class="bt ${r.cls || "b5"}" aria-hidden="true"><i style="width:${Math.max(2, Math.min(100, +r.pct.toFixed(1)))}%"></i></span><span class="bv ${r.cls || "b5"}">${H(r.main)}${r.sub ? `<small>${H(r.sub)}</small>` : ""}</span></li>`,
-      )
-      .join("")}</ol>`;
+  if ("bars" in b) return barsHtml(b.cap ? b.bars.slice(0, b.cap) : b.bars);
   if ("p" in b || "page" in b) return `<p>${H(b.p ?? b.page)}</p>`;
   if ("head" in b)
     return `<div class="tablewrap"><table><thead><tr>${b.head.map(h => `<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${capped(

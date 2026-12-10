@@ -5,6 +5,7 @@ import { esc, fmtDate, num, obj, plural, isCount, isText, notePath } from "./for
 import { periodOf, sameSource } from "./sources.mjs";
 import { visitsOf, isoDates } from "./traffic.mjs";
 import { COL, TINTS, split, mbars, ba, chipsOf, pills, kpi, weekCols } from "./glance.mjs";
+import { outsideCards } from "./glance-outside.mjs";
 
 const arr = x => (Array.isArray(x) ? x.filter(obj) : []);
 const fin = Number.isFinite;
@@ -227,6 +228,7 @@ export function searchGlance({ raw, findings }, parts) {
   return {
     kpis,
     cards: [
+      ...outsideCards(raw),
       parts.pages && {
         t: "Pages with the most clicks",
         lede: isText(per) ? `Google Search, ${esc(lc(per))}.` : "",
