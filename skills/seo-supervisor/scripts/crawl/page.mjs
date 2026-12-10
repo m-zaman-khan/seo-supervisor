@@ -25,7 +25,7 @@ import { canonicalsOf, relIs } from "./canonical.mjs";
 import { RETIRED, KEPT, SHOP_FIELDS } from "./catalog.mjs";
 import { trustFeatures } from "../checks/trust.mjs";
 import { agentFeatures, bingAiRules } from "../checks/agents.mjs";
-import { writingText, writingFeatures } from "../checks/writing.mjs";
+import { writingText, writingFeatures, proseSentences } from "../checks/writing.mjs";
 import { linkHreflang, mergeHreflang, languageFeatures } from "../checks/hreflang.mjs";
 import { insecureResources } from "../checks/technical.mjs";
 import { errorTraceOf } from "../checks/serving.mjs";
@@ -75,6 +75,7 @@ import {
   unrenderedMarkup,
   placeholderText,
   wordpressStarter,
+  aiMarkup,
 } from "../checks/content.mjs";
 import { localFeatures } from "../checks/local.mjs";
 import { googleRobots, LOAD_MORE, LANG_ATTR } from "./light.mjs";
@@ -564,7 +565,10 @@ export function analyze(url, html, headers, xRobotsLines, site) {
   rec.trust = trustFeatures(html, url, rec.base, { nodes, bodyRaw, resolve });
 
   rec.agent = agentFeatures(html);
-  rec.writing = writingFeatures(writingText(mainHtml), rec.lang);
+  const ownProse = writingText(mainHtml);
+  rec.writing = writingFeatures(ownProse, rec.lang, { headings });
+  rec.proseSentences = proseSentences(ownProse); // for the sentences repeated across pages; not written to the crawl
+  rec.aiMarkup = aiMarkup(mainHtml);
 
   // The home page's main text feeds the business-type guess, minus post teasers (two or more <article>s).
   if (url === START.href || new URL(url).pathname === "/")
@@ -955,7 +959,9 @@ export function analyze(url, html, headers, xRobotsLines, site) {
   // Dates are read from the whole body, not the main text, since an article's <header> often holds them.
   rec.obsolete.push(...obsoleteMore(html, noScripts));
   const newest = newestDate(body, nodes);
-  rec.guideDate = isGuide(url, rec.title, types) ? newest : null;
+  const guide = isGuide(url, rec.title, types);
+  rec.guideDate = guide ? newest : null;
+  if (!guide) rec.writing.fewSpecifics = null; // asked of guides only, where readers expect facts they can check
   rec.yearAhead = yearAhead([rec.title, headings.find(h => h.level === 1)?.text], newest);
   rec.dates = pageDates(body, nodes);
   rec.keywordUse = /^en(?![a-z])/i.test(rec.lang || "")

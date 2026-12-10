@@ -902,6 +902,26 @@
       "reason": "Pass --banned and --verify with the profile's claim lists."
     }
   ],
+  "repeatedSentences": [
+    {
+      "sentence": "It has some real words in it so that it is not treated as a page rendered only by JavaScript, but it has no main heading, no canonical tag and the same default title as every other page on the site.",
+      "pages": 4,
+      "urls": [
+        "http://127.0.0.1:<port>/",
+        "http://127.0.0.1:<port>/pricing/",
+        "http://127.0.0.1:<port>/about/"
+      ]
+    },
+    {
+      "sentence": "This page was built with a framework starter and nobody has touched its search settings yet.",
+      "pages": 4,
+      "urls": [
+        "http://127.0.0.1:<port>/",
+        "http://127.0.0.1:<port>/pricing/",
+        "http://127.0.0.1:<port>/about/"
+      ]
+    }
+  ],
   "agents": {
     "pages": [],
     "ucp": null,
@@ -915,6 +935,12 @@
       "longParagraphs": 0,
       "stockPhrases": [],
       "readingEase": null,
+      "toneWords": [],
+      "formalWords": [],
+      "heavyNouns": 0,
+      "sameLength": null,
+      "genericHeadings": [],
+      "fewSpecifics": null,
       "examples": [
         "It has some real words in it so that it is not…"
       ]
@@ -926,6 +952,12 @@
       "longParagraphs": 0,
       "stockPhrases": [],
       "readingEase": null,
+      "toneWords": [],
+      "formalWords": [],
+      "heavyNouns": 0,
+      "sameLength": null,
+      "genericHeadings": [],
+      "fewSpecifics": null,
       "examples": [
         "It has some real words in it so that it is not…"
       ]
@@ -937,6 +969,12 @@
       "longParagraphs": 0,
       "stockPhrases": [],
       "readingEase": null,
+      "toneWords": [],
+      "formalWords": [],
+      "heavyNouns": 0,
+      "sameLength": null,
+      "genericHeadings": [],
+      "fewSpecifics": null,
       "examples": [
         "It has some real words in it so that it is not…"
       ]
@@ -948,6 +986,12 @@
       "longParagraphs": 0,
       "stockPhrases": [],
       "readingEase": null,
+      "toneWords": [],
+      "formalWords": [],
+      "heavyNouns": 0,
+      "sameLength": null,
+      "genericHeadings": [],
+      "fewSpecifics": null,
       "examples": [
         "It has some real words in it so that it is not…"
       ]

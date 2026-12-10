@@ -141,3 +141,39 @@ test("TBD and [PDF] aren't placeholders; [CITY] and a draft's gaps wait until it
   assert.ok(!on("missing-field").includes("draft"), "a draft's gaps are its own until it's live");
   assert.deepEqual(on("unpublished"), ["draft"]);
 });
+
+test("Markdown drafts get the writing notes, and a chatbot's own words are a placeholder", async () => {
+  const dir = tmp(),
+    out = join(tmp(), "scan.json");
+  const { mkdirSync } = await import("node:fs");
+  mkdirSync(join(dir, "md"));
+  writeFileSync(
+    join(dir, "md", "boiler-guide.md"),
+    [
+      "---",
+      "title: Boiler guide",
+      "---",
+      "# Boiler guide",
+      "",
+      "In today's fast-paced world, we delve into what makes a boiler last.",
+      "",
+      "- a list line that is not prose",
+      "- another list line",
+      "",
+      "As an AI language model, I don't have real-time prices for your area.",
+      "",
+      "```",
+      "code is left out",
+      "```",
+    ].join("\n"),
+  );
+  await node([join(SCRIPTS, "content-scan.mjs"), "--md", join(dir, "md"), "--out", out]);
+  const r = JSON.parse(readFileSync(out, "utf8"));
+  const [n] = r.writingNotes || [];
+  assert.equal(n?.url, "boiler-guide");
+  assert.deepEqual(n.stockPhrases, ["in today's fast-paced world", "delve into"]);
+  assert.ok(!JSON.stringify(n).includes("list line") && !JSON.stringify(n).includes("code is left"));
+  const ph = r.findings.find(f => f.check === "placeholder");
+  assert.match(JSON.stringify(ph?.evidence || []), /As an AI language model/);
+  assert.ok(!r.findings.some(f => /writing|stock/i.test(f.check)), "the writing notes are never findings");
+});

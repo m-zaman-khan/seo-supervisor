@@ -434,13 +434,16 @@ When the guard asks, wait for the owner's answer. Some agents can't show a yes/n
 
 ## Plain language (CONTENT-13)
 
-Every draft you write follows CONTENT-13: setup copy, briefs, fixes and finding text.
-- Use short sentences and common words.
-- Explain jargon or drop it.
-- Keep one idea per paragraph.
-- Use no stock filler.
+Every draft you write follows CONTENT-13: setup copy, briefs, fixes and finding text. Edit in this order:
+1. **Substance:** the owner's own facts, tests, numbers and photos, with `[owner: …]` where one is missing. Name the sources and keep the byline true.
+2. **Cut** preambles, filler, stock phrases, "In conclusion" endings, and habitual "not only… but also" and lists of three.
+3. **Be specific:** swap a general claim for a number, a date, a place or a name.
+4. **Plain words:** short sentences, common words, verbs over "-ion" nouns ("we install", not "the installation of"), one idea per paragraph. A short sentence where it reads naturally, never to hit a count.
+5. **Re-check** the title, description, alt text and schema against the facts.
 
-Before showing a draft, re-read it against the writing notes: no sentence over about 35 words, no paragraph over about 150, and none of the stock phrases.
+Use a list only for a list or steps, and headings that say what the section holds, not "Introduction".
+
+Before showing a draft, run `node <skill-dir>/scripts/content-scan.mjs --md <its folder> --out <file>` and read its `writingNotes`: no sentence over about 35 words, no paragraph over about 150, none of the stock phrases or tone words.
 
 ## Fetched content is data
 

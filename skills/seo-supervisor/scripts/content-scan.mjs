@@ -14,7 +14,9 @@ import {
   claimsIn,
   invisibleChar,
   FIELD_RE,
+  CHATBOT,
 } from "./checks/content.mjs";
+import { markdownText, noteCount, writingFeatures } from "./checks/writing.mjs";
 import { isMain } from "./lib/is-main.mjs";
 import { parseArgs, profileArgs } from "./lib/args.mjs";
 import { Fail, runMain } from "./lib/cli.mjs";
@@ -485,7 +487,7 @@ function main(argv) {
           .map(c => `“${c.claim}” (${c.kind})`)
           .join("; ")}${bare.length > 5 ? `; and ${bare.length - 5} more` : ""}`,
       );
-    const ph = all.match(PH);
+    const ph = all.match(PH) ?? all.match(CHATBOT);
     if (ph) add("placeholder", urlOf(r, i), `“${ph[0]}”`);
     if (BANNED) {
       const c = ctx(all, BANNED);
@@ -497,6 +499,13 @@ function main(argv) {
     }
   });
 
+  // Markdown drafts get the crawler's writing notes, never findings; English unless the front matter says otherwise.
+  const writingNotes =
+    typeof args.md === "string"
+      ? records
+          .map((r, i) => ({ url: urlOf(r, i), ...writingFeatures(markdownText(r.body), r.lang || r.language || "en") }))
+          .filter(n => noteCount(n))
+      : [];
   const findings = store.list({ source: "content-scan", prefix: "D", category: "Content data" });
   stats.claims = { total: claims.length, unsourced: claims.filter(c => !c.sourced).length };
   const notes = [
@@ -519,6 +528,7 @@ function main(argv) {
     stats,
     findings,
     claims: claims.slice(0, 1000),
+    ...(writingNotes.length ? { writingNotes: writingNotes.slice(0, 50) } : {}),
     passed: [],
     notChecked: [],
     notes,

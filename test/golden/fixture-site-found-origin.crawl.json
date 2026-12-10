@@ -1764,6 +1764,17 @@
       "reason": "Pass --banned and --verify with the profile's claim lists."
     }
   ],
+  "repeatedSentences": [
+    {
+      "sentence": "Security teams use this page to understand certificates, headers and records in plain language with clear next steps.",
+      "pages": 5,
+      "urls": [
+        "http://127.0.0.1:<port>/",
+        "http://127.0.0.1:<port>/tools/",
+        "http://127.0.0.1:<port>/snippetless/"
+      ]
+    }
+  ],
   "agents": {
     "pages": [],
     "ucp": null,
@@ -1777,6 +1788,12 @@
       "longParagraphs": 1,
       "stockPhrases": [],
       "readingEase": 48,
+      "toneWords": [],
+      "formalWords": [],
+      "heavyNouns": 0,
+      "sameLength": null,
+      "genericHeadings": [],
+      "fewSpecifics": null,
       "examples": []
     },
     {
@@ -1786,6 +1803,12 @@
       "longParagraphs": 0,
       "stockPhrases": [],
       "readingEase": null,
+      "toneWords": [],
+      "formalWords": [],
+      "heavyNouns": 0,
+      "sameLength": null,
+      "genericHeadings": [],
+      "fewSpecifics": null,
       "examples": [
         "Older pages like this one were moved during a redesign and still…"
       ]
@@ -1797,6 +1820,12 @@
       "longParagraphs": 0,
       "stockPhrases": [],
       "readingEase": null,
+      "toneWords": [],
+      "formalWords": [],
+      "heavyNouns": 0,
+      "sameLength": null,
+      "genericHeadings": [],
+      "fewSpecifics": null,
       "examples": [
         "This version of the page exists to test language alternates, so it…"
       ]
@@ -1808,6 +1837,12 @@
       "longParagraphs": 0,
       "stockPhrases": [],
       "readingEase": null,
+      "toneWords": [],
+      "formalWords": [],
+      "heavyNouns": 0,
+      "sameLength": null,
+      "genericHeadings": [],
+      "fewSpecifics": null,
       "examples": [
         "Older pages like this one were moved during a redesign and still…"
       ]
@@ -1819,6 +1854,12 @@
       "longParagraphs": 1,
       "stockPhrases": [],
       "readingEase": 49,
+      "toneWords": [],
+      "formalWords": [],
+      "heavyNouns": 0,
+      "sameLength": null,
+      "genericHeadings": [],
+      "fewSpecifics": null,
       "examples": []
     },
     {
@@ -1828,6 +1869,12 @@
       "longParagraphs": 1,
       "stockPhrases": [],
       "readingEase": 47,
+      "toneWords": [],
+      "formalWords": [],
+      "heavyNouns": 0,
+      "sameLength": null,
+      "genericHeadings": [],
+      "fewSpecifics": null,
       "examples": []
     },
     {
@@ -1837,6 +1884,12 @@
       "longParagraphs": 1,
       "stockPhrases": [],
       "readingEase": 47,
+      "toneWords": [],
+      "formalWords": [],
+      "heavyNouns": 0,
+      "sameLength": null,
+      "genericHeadings": [],
+      "fewSpecifics": null,
       "examples": []
     },
     {
@@ -1846,6 +1899,12 @@
       "longParagraphs": 1,
       "stockPhrases": [],
       "readingEase": 48,
+      "toneWords": [],
+      "formalWords": [],
+      "heavyNouns": 0,
+      "sameLength": null,
+      "genericHeadings": [],
+      "fewSpecifics": null,
       "examples": []
     }
   ],

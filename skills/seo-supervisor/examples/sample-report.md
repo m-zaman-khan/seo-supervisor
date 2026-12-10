@@ -1178,7 +1178,7 @@ Two spots were checked again after a timeout.
 
 ### Writing notes
 
-Long sentences, long paragraphs and stock phrases on English pages, with Flesch reading ease (0 to 100, higher is easier) as a rough guide. Code and tables are left out. These notes help the writing; they never change the score.
+Long sentences and paragraphs, stock phrases, tone words that add no fact, formal or noun-heavy wording, sentences all of one length, generic headings and guides with few checkable facts, on English pages, with Flesch reading ease (0 to 100, higher is easier) as a rough guide. Code and tables are left out. These notes help the writing; they never change the score.
 
 - `/blog/heat-pump-guide/` 11 sentences over 35 words · stock phrases: “in today's fast-paced world”, “look no further” · reading ease 40 · longest sentence: “When you choose a heat pump & a buffer tank for an older house in Zürich, there are many “rules of thumb”…”
 - `/blog/bleed-a-radiator/` 10 sentences over 35 words · 1 paragraph over 150 words · stock phrases: “peace of mind” · reading ease 41 · longest sentence: “If the radiator is warm at the bottom but cold at the top, air is trapped inside, so switch the heating off, wait until the radiators are cool and hold a cloth under the valve while you turn the key a quarter turn and let the hiss stop on its own before you close it again.”

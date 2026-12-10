@@ -1,6 +1,6 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SKILL, tmp } from "./helpers.mjs";
 import { serve } from "./serve.mjs";
@@ -116,4 +116,23 @@ test("check_copy cleans up its temp folder", { skip: SKIP }, async () => {
     drafts().filter(n => !before.has(n)),
     [],
   );
+});
+
+test("check_copy applies the site's banned list and gives the writing notes", { skip: SKIP }, async () => {
+  writeFileSync(join(folder, "settings.json"), JSON.stringify({ profile: { banned: "best in town" } }));
+  try {
+    const t = text(
+      await call("seo_writing", {
+        action: "check_copy",
+        folder,
+        draft: "# Repairs\n\nIn today's fast-paced world, we are the best in town at fixing bikes.",
+      }),
+    );
+    assert.match(t, /banned text/);
+    assert.match(t, /Writing notes/);
+    assert.match(t, /stock phrases: “in today's fast-paced world”/);
+    assert.match(t, /never change the score/);
+  } finally {
+    rmSync(join(folder, "settings.json"), { force: true });
+  }
 });

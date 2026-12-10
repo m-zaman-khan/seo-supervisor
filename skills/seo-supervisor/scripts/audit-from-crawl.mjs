@@ -18,6 +18,7 @@ const COPY = [
   "trustSignals",
   "agents",
   "writingNotes",
+  "repeatedSentences",
   "businessType",
   "outboundLinks",
   "images",

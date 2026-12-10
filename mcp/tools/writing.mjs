@@ -91,7 +91,7 @@ export function register(server, ctx) {
       const crawl = JSON.parse(readFileSync(crawlFile, "utf8"));
       if (args.action === "page_text") return pageText(ctx.scripts, crawl, args.page);
       if (args.action === "keyword_ideas") return keywordIdeas(ctx.scripts, audit, crawlFile);
-      return checkCopy(ctx.scripts, args.draft);
+      return checkCopy(ctx.scripts, args.draft, audit);
     },
   );
 }
@@ -141,23 +141,41 @@ async function keywordIdeas(scripts, audit, crawlFile) {
   return reply(`${said.length > 6000 ? said.slice(0, 6000) + " …" : said}\nAll ideas: ${out}${note}`);
 }
 
-/** @param {string} scripts @param {string | undefined} draft */
-async function checkCopy(scripts, draft) {
+/** @param {string} scripts @param {string | undefined} draft @param {string} audit the site's folder, whose
+ * settings.json holds the owner's banned and unconfirmed wording */
+async function checkCopy(scripts, draft, audit) {
   if (!draft?.trim()) return reply("Give the draft as draft (Markdown).", true);
+  const lib = p => import(pathToFileURL(join(scripts, p)).href);
+  const [{ profileArgs }, { noteParts }] = await Promise.all([lib("lib/args.mjs"), lib("checks/writing.mjs")]);
+  // The scan reads settings.json beside its output, which is a temp folder here, so the site's lists are passed on.
+  const profile = profileArgs(audit);
   const dir = join(tmpdir(), `seo-supervisor-draft-${process.pid}-${Date.now()}`);
   let scan;
   try {
     mkdirSync(join(dir, "md"), { recursive: true });
     writeFileSync(join(dir, "md", "draft.md"), draft);
     const out = join(dir, "scan.json");
-    const r = await runScript(scripts, "content-scan.mjs", ["--md", join(dir, "md"), "--out", out]);
+    const r = await runScript(scripts, "content-scan.mjs", [
+      "--md",
+      join(dir, "md"),
+      "--out",
+      out,
+      ...["banned", "verify"].filter(k => profile[k]).map(k => `--${k}=${profile[k]}`),
+    ]);
     if (!existsSync(out)) return reply(`Couldn't check the draft: ${whyFailed(r)}`, true);
     scan = JSON.parse(readFileSync(out, "utf8"));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
   const found = (scan.findings || []).map(f => `- ${f.severity}: ${f.title}. ${f.fix || ""}`.trim());
+  const notes = (scan.writingNotes || []).flatMap(noteParts);
   return reply(
-    found.length ? `The content checks found:\n${found.join("\n")}` : "The content checks found nothing to fix.",
+    [
+      found.length ? `The content checks found:\n${found.join("\n")}` : "The content checks found nothing to fix.",
+      notes.length &&
+        `\nWriting notes (they help the writing; they never change the score):\n${notes.map(n => `- ${n}`).join("\n")}`,
+    ]
+      .filter(Boolean)
+      .join("\n"),
   );
 }

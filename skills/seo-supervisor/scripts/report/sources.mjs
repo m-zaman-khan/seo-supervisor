@@ -31,7 +31,7 @@ const SOURCES = /** @type {[string, string, string[][]][]} */ ([
         "aiProbe",
         "landmarks",
       ],
-      ["writingNotes"],
+      ["writingNotes", "repeatedSentences"],
       ["hstsPreload"],
       ["sections", "siteSize", "indexing"],
       ["templatedDescriptions", "keywordUse"],

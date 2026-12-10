@@ -442,10 +442,27 @@ export function placeholderText(fields, text, html) {
   const stock = s => BARE.test(s.trim()) || STOCK_PART.test(s.trim());
   for (const [label, v] of fields)
     if (v && (PH.test(v) || v.split(TITLE_PARTS).some(stock))) return `${label} “${v.slice(0, 80)}”`;
-  const m = text.match(PH);
+  const m = text.match(PH) ?? text.match(CHATBOT);
   if (m) return `“${m[0]}”`;
   const h = html.match(SERVER_TAG) ?? html.match(STOCK_TEXT);
   return h ? `“${decode(h[0].replace(/^>\s*|\s*<$/g, ""))}”` : null;
+}
+
+// A chatbot's own words on a page, a rater-guideline sign of the lowest quality; a lead, as articles may quote one.
+// https://static.googleusercontent.com/media/guidelines.raterhub.com/en//searchqualityevaluatorguidelines.pdf
+export const CHATBOT =
+  /\bas an AI(?: language model)?\b|\bas a (?:large )?language model\b|\bmy (?:knowledge|training)(?: data)? cut-?off\b|\bas of my last (?:knowledge|training) update\b|\bI (?:don['’]?t|do not) have (?:access to )?real-time\b/i;
+
+/** What a chatbot's copy button leaves in the markup, as the finding's detail, or null: data-start attributes on the
+ * copied elements and links tagged utm_source=chatgpt.com. Readers never see them. @param {string} html */
+export function aiMarkup(html) {
+  const marks = (html.match(/<[a-z][^>]*\sdata-start=["']?\d/gi) || []).length,
+    links = (html.match(/\shref=["']?[^"'\s>]*[?&]utm_source=chatgpt\.com/gi) || []).length;
+  return marks || links
+    ? [marks && `${marks} element(s) with data-start`, links && `${links} link(s) with utm_source=chatgpt.com`]
+        .filter(Boolean)
+        .join(", ")
+    : null;
 }
 // WordPress's sample post, sample page and old default tagline. Title-link asks titles to avoid boilerplate.
 // https://developers.google.com/search/docs/appearance/title-link

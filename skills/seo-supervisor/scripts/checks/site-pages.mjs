@@ -393,6 +393,7 @@ export function checkPages(site) {
     if (p.titleCount > 1) add("title-multiple", u, `${p.titleCount} <title> tags`);
     if (p.placeholder) add("placeholder-text", u, p.placeholder);
     if (p.wpStarter) add("wordpress-starter-content", u, p.wpStarter);
+    if (p.aiMarkup) add("ai-markup", u, p.aiMarkup);
     const fake = p.fakeContact.filter(
       x => !x.host || ![...selfHosts].some(h => x.host === h || x.host.endsWith("." + h)),
     );

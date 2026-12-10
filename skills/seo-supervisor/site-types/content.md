@@ -43,6 +43,7 @@ A steady cadence (e.g. 2 posts a month) beats bursts. Review evergreen posts eve
   - **Who** made it: a byline where readers expect one, and an author page (BLOG-04). Never a made-up person (CONTENT-11).
   - **How** it was made, beyond whether AI helped: "Sharing details about the processes involved can help readers and visitors better understand" the content. For a review, Google suggests saying "the number of products that were tested, what the test results were, and how the tests were conducted". For a guide: its sources and who checked it. For data: where it came from and when. Where AI or automation helped, say so (CONTENT-12).
   - **Why:** to help people. Content made mainly to attract search visits is what Google warns against.
+  - **Sources:** list them on the page. Readers trust content less when they learn AI helped write it, and listing the sources "largely counteracted" that penalty (Toff & Simon 2024, doi.org/10.1177/19401612241308697). Never label a page "AI-written" in place of an accurate byline and sources.
 - **Check:** content review of the posts on these topics and of the about and author pages. A missing "how" note is a suggestion for the owner, never invented: only the owner knows how the work was done.
 
 ### BLOG-09 · Publishers: editorial standards and Google News · medium

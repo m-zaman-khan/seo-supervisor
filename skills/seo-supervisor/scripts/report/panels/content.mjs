@@ -2,36 +2,40 @@
 // The content panels on the Site & content tab.
 import { esc, noteMd, notePath, num, obj, plural, isCount, isText } from "../format.mjs";
 import { listedIn } from "../panel.mjs";
+import { noteParts } from "../../checks/writing.mjs";
 
 export function contentPanels({ raw, mdFile }) {
   // Writing notes quote crawled sentences and URLs, so they're escaped.
   const writingNotes = (Array.isArray(raw.writingNotes) ? raw.writingNotes : []).filter(
     n => obj(n) && typeof n.url === "string",
   );
-  const noteText = n => {
-    const k = x => Math.max(0, Math.floor(Number(x) || 0)),
-      stock = Array.isArray(n.stockPhrases) ? n.stockPhrases.filter(s => typeof s === "string") : [];
-    return [
-      k(n.longSentences) && `${plural(k(n.longSentences), "sentence")} over 35 words`,
-      k(n.longParagraphs) && `${plural(k(n.longParagraphs), "paragraph")} over 150 words`,
-      stock.length && `stock phrases: ${stock.map(s => `“${s}”`).join(", ")}`,
-      Number.isFinite(n.readingEase) && `reading ease ${n.readingEase}`,
-      typeof n.longestSentence === "string" && n.longestSentence && `longest sentence: “${n.longestSentence}”`,
-    ]
-      .filter(Boolean)
-      .join(" · ");
-  };
+  const noteText = n => noteParts(n).join(" · ");
+  // Sentences on 3 or more pages, quoted from the crawl, so they're escaped.
+  const repeated = (Array.isArray(raw.repeatedSentences) ? raw.repeatedSentences : []).filter(
+    r => obj(r) && isText(r.sentence) && isCount(r.pages),
+  );
   const WRITING_INTRO =
-    "Long sentences, long paragraphs and stock phrases on English pages, with Flesch reading ease (0 to 100, higher is easier) as a rough guide. Code and tables are left out. These notes help the writing; they never change the score.";
+    "Long sentences and paragraphs, stock phrases, tone words that add no fact, formal or noun-heavy wording, sentences all of one length, generic headings and guides with few checkable facts, on English pages, with Flesch reading ease (0 to 100, higher is easier) as a rough guide. Code and tables are left out. These notes help the writing; they never change the score.";
   const writing = () =>
-    writingNotes.length && {
+    (writingNotes.length || repeated.length) && {
       cls: "writing",
       title: "Writing notes",
-      count: plural(writingNotes.length, "page"),
+      count: writingNotes.length ? plural(writingNotes.length, "page") : plural(repeated.length, "repeated sentence"),
       blocks: [
         { p: WRITING_INTRO },
-        { rows: writingNotes.map(n => [{ code: notePath(n.url) }, noteText(n)]), cap: 10 },
+        writingNotes.length && { rows: writingNotes.map(n => [{ code: notePath(n.url) }, noteText(n)]), cap: 10 },
         writingNotes.length > 10 && listedIn(writingNotes.length, mdFile),
+        repeated.length && {
+          sub: "Sentences on 3 or more pages",
+          blocks: [
+            {
+              rows: repeated.map(r => [
+                `“${r.sentence}”`,
+                `on ${num(r.pages)} pages${Array.isArray(r.urls) && r.urls.length ? `, like ${r.urls.filter(isText).map(notePath).join(", ")}` : ""}`,
+              ]),
+            },
+          ],
+        },
       ],
     };
 

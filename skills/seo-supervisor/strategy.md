@@ -195,6 +195,8 @@ What this page gives that the pages already ranking don't: first-hand experience
 
 "More detail", "longer" or "more up to date" isn't an answer on its own: name the new thing. If there's nothing new yet, say so and list what the owner could supply.
 
+Then the commodity test: could a model have written this page without the owner? Google says: "Don't just recycle what others on the internet have already said, or could easily be produced by a generative AI model", and calls common-knowledge "commodity content" low in unique insight (Google, "Optimizing your website for generative AI features on Google Search", developers.google.com/search/docs/fundamentals/ai-optimization-guide, checked 11 Dec 2026). If the answer is yes, the brief isn't ready.
+
 Name the gaps you saw in the ranking pages, each with the page:
 - **Coverage:** a question none of them answers.
 - **Depth:** they mention it and move on.

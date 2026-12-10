@@ -18,6 +18,12 @@ const NONE = {
   longParagraphs: 0,
   stockPhrases: [],
   readingEase: null,
+  toneWords: [],
+  formalWords: [],
+  heavyNouns: 0,
+  sameLength: null,
+  genericHeadings: [],
+  fewSpecifics: null,
   examples: [],
 };
 // What rewrite mode searches the source for: the first 12 words of a long sentence, and each stock phrase in context.
@@ -204,4 +210,204 @@ test("writing notes and agent info never change the score", async () => {
     "crawled text is escaped",
   );
   assert.ok(!/(^|[^\\])<img src=x/m.test(withInfo.md) && withInfo.md.includes("\\<img src=x onerror=alert(1)\\>"));
+});
+
+// The notes added from the research on how LLM text differs (reports: AI writing patterns and content quality).
+const words = (n, w = "the boiler is checked and the water is hot again") => {
+  const pool = w.split(" ");
+  return Array.from({ length: n }, (_, i) => pool[i % pool.length]).join(" ");
+};
+
+test("stock phrases match their word forms, and the frames expert readers name", () => {
+  const found = t => writingFeatures(t, "en").stockPhrases;
+  assert.deepEqual(found("The study delves into how heat moves."), ["delve into"]);
+  assert.deepEqual(found("A game-changing deal on boilers."), ["game-changer"]);
+  assert.deepEqual(found("Insulation plays an important role in heat loss."), ["plays a crucial role"]);
+  assert.deepEqual(found("In conclusion, call us first."), ["in conclusion"]);
+  assert.deepEqual(
+    found("We said in conclusion of the visit that it works."),
+    [],
+    "only when a paragraph opens with it",
+  );
+  assert.deepEqual(found("It's not about price, it's about trust."), ["it's not about …, it's about …"]);
+  assert.deepEqual(found("The boiler is not only quiet but also cheap to run."), ["not only … but also"]);
+  assert.deepEqual(
+    found(
+      "In a world where heating costs rise, it's crucial to act, paving the way for a vibrant tapestry of savings.",
+    ),
+    ["it's crucial to", "paving the way", "in a world where", "vibrant tapestry"],
+  );
+});
+
+test("tone words are noted only when several crowd a page", () => {
+  const dense =
+    "We delve into the pivotal parts of the job and showcase each one. It is a tapestry of small steps done well. " +
+    words(150);
+  const w = writingFeatures(dense, "en");
+  assert.deepEqual(w.toneWords, ["delve", "pivotal", "showcase", "tapestry"]);
+  assert.ok(
+    w.examples.some(e => e.includes("pivotal parts")),
+    "each word is quoted in context for rewrite mode",
+  );
+  assert.deepEqual(writingFeatures("We delve into the job. " + words(150), "en").toneWords, [], "one word is fine");
+  assert.deepEqual(
+    writingFeatures("We delve into the pivotal job and showcase it. " + words(2000), "en").toneWords,
+    [],
+    "three words in 2,000 is not crowded",
+  );
+});
+
+test("formal words get their plain swap, from three uses", () => {
+  const w = writingFeatures("Prior to the visit we utilise a camera in order to look inside the flue.", "en");
+  assert.deepEqual(w.formalWords, ["prior to → before", "utilise → use", "in order to → to"]);
+  assert.deepEqual(writingFeatures("We utilise a camera in order to look.", "en").formalWords, [], "two is fine");
+});
+
+test("noun-heavy wording is noted with its worst sentence; everyday -ion words don't count", () => {
+  const heavy =
+    "The implementation of the optimization requires consideration of the establishment of improvement and the assessment of requirement fulfilment. " +
+    words(60);
+  const w = writingFeatures(heavy, "en");
+  assert.ok(w.heavyNouns >= 6, String(w.heavyNouns));
+  assert.ok(w.examples.some(e => e.startsWith("The implementation of the optimization")));
+  assert.equal(
+    writingFeatures("Ask a question for more information about the location of the station. " + words(60), "en")
+      .heavyNouns,
+    0,
+  );
+});
+
+test("sentences all of one length get a rhythm note; varied ones and short pages don't", () => {
+  // Sentences start with a capital, as the sentence splitter expects.
+  const sentence = n => `${words(n).replace(/^t/, "T")}.`;
+  const same = Array.from({ length: 18 }, (_, i) => sentence(11 + (i % 2))).join(" ");
+  const w = writingFeatures(same, "en");
+  assert.ok(w.sameLength && w.sameLength.spread < 0.2 && w.sameLength.sentences === 18, JSON.stringify(w.sameLength));
+  const varied = Array.from({ length: 18 }, (_, i) => sentence([3, 22, 9, 15, 5, 28][i % 6])).join(" ");
+  assert.equal(writingFeatures(varied, "en").sameLength, null);
+  assert.equal(writingFeatures(same.split(". ").slice(0, 10).join(". "), "en").sameLength, null, "under 15 sentences");
+});
+
+test("generic headings and guides with few checkable specifics are noted", () => {
+  const h = [
+    { level: 2, text: "Introduction" },
+    { level: 2, text: "How we fix a boiler" },
+    { level: 3, text: "Conclusion" },
+  ];
+  assert.deepEqual(writingFeatures(words(50) + ".", "en", { headings: h }).genericHeadings, [
+    "Introduction",
+    "Conclusion",
+  ]);
+  const vague = words(450) + ".";
+  assert.deepEqual(writingFeatures(vague, "en").fewSpecifics, { words: 450, specifics: 0 });
+  const specific = `${vague} It costs £90, takes 2 hours, and Gas Safe checked it in March 2026.`;
+  assert.equal(writingFeatures(specific, "en").fewSpecifics, null);
+  assert.equal(writingFeatures(words(300) + ".", "en").fewSpecifics, null, "under 400 words");
+});
+
+test("the crawl notes repeated sentences, chatbot leftovers, generic headings and vague guides", async () => {
+  const doc = (title, body) =>
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title></head><body><main><h1>${title}</h1>${body}</main></body></html>`;
+  const STOCK_LINE = "Call our friendly team today for a free quote on any job.";
+  const own = s => `<p>${s} ${words(40, "each page has its own words about the boiler work we did")}.</p>`;
+  const vague = `<p>${words(450).replace(/^t/, "T")}.</p>`;
+  const pages = {
+    "/": doc(
+      "Northwind",
+      `<p>Home.</p>${["a", "b", "c", "chat", "markup", "guides/heat", "about"].map(p => `<a href="/${p}/">${p}</a>`).join(" ")}`,
+    ),
+    "/a/": doc("Boilers", own("Boilers first.") + `<p>${STOCK_LINE}</p>`),
+    "/b/": doc("Taps", own("Taps next.") + `<p>${STOCK_LINE}</p>`),
+    "/c/": doc("Leaks", `<h2>Introduction</h2>${own("Leaks last.")}<p>${STOCK_LINE}</p>`),
+    "/chat/": doc("Prices", "<p>As an AI language model, I don't have real-time prices for your area.</p>"),
+    "/markup/": doc(
+      "Radiators",
+      '<p data-start="0" data-end="40">We bleed radiators the same day.</p><p>See <a href="https://parts.example/valve?utm_source=chatgpt.com">this valve</a>.</p>',
+    ),
+    "/guides/heat/": doc("Heating guide", vague),
+    "/about/": doc("About us", vague),
+  };
+  const dir = tmp(),
+    out = join(tmp(), "crawl.json");
+  for (const [p, html] of Object.entries(pages)) {
+    mkdirSync(join(dir, p), { recursive: true });
+    writeFileSync(join(dir, p, "index.html"), html);
+  }
+  writeFileSync(join(dir, "robots.txt"), "User-agent: *\nAllow: /\n");
+  const site = await serve(dir);
+  try {
+    await node([
+      join(SCRIPTS, "seo-crawl.mjs"),
+      "--url",
+      site.url,
+      "--site-origin",
+      "https://site.example",
+      "--out",
+      out,
+    ]);
+  } finally {
+    await site.close();
+  }
+  const r = JSON.parse(readFileSync(out, "utf8"));
+  const path = u => new URL(u).pathname;
+  assert.deepEqual(
+    (r.repeatedSentences || []).map(x => [x.sentence, x.pages]),
+    [[STOCK_LINE, 3]],
+    "a sentence of 8 words or more on 3 pages",
+  );
+  const finding = check => r.findings.find(f => f.check === check);
+  assert.match(JSON.stringify(finding("placeholder-text")?.evidence || []), /As an AI language model/);
+  const markup = finding("ai-markup");
+  assert.equal(markup?.severity, "low");
+  assert.match(JSON.stringify(markup.evidence), /data-start/);
+  assert.match(JSON.stringify(markup.evidence), /utm_source=chatgpt\.com/);
+  const note = p => r.writingNotes.find(n => path(n.url) === p);
+  assert.deepEqual(note("/c/")?.genericHeadings, ["Introduction"]);
+  assert.deepEqual(note("/guides/heat/")?.fewSpecifics, { words: 450, specifics: 0 });
+  assert.equal(note("/about/")?.fewSpecifics ?? null, null, "only guides are asked for specifics");
+});
+
+test("the report shows the new writing notes and the sentences repeated across pages, escaped", async () => {
+  const r = await writingSite(),
+    evil = "<b>x</b>";
+  const { html, md } = await render({
+    ...r,
+    writingNotes: [
+      {
+        url: "https://site.example/guide/",
+        longSentences: 0,
+        longParagraphs: 0,
+        stockPhrases: [],
+        readingEase: 60,
+        toneWords: ["delve", "pivotal", "tapestry"],
+        formalWords: ["utilise → use", "prior to → before", "in order to → to"],
+        heavyNouns: 8,
+        sameLength: { spread: 0.12, sentences: 18 },
+        genericHeadings: ["Introduction"],
+        fewSpecifics: { words: 450, specifics: 0 },
+        examples: [],
+      },
+    ],
+    repeatedSentences: [
+      {
+        sentence: `Call our team today for a free quote ${evil}.`,
+        pages: 4,
+        urls: ["https://site.example/a/", "https://site.example/b/", "https://site.example/c/"],
+      },
+    ],
+  });
+  const panel = html.match(/<details class="fold how writing">[\s\S]*?<\/details>\n/)?.[0] || "";
+  for (const s of [
+    "tone words: “delve”, “pivotal”, “tapestry”",
+    "formal words: utilise → use, prior to → before, in order to → to",
+    "8 -ion and -ment nouns",
+    "sentences all about the same length",
+    "generic heading: “Introduction”",
+    "few checkable facts: 0 numbers, dates or names in 450 words",
+    "Sentences on 3 or more pages",
+    "on 4 pages",
+  ])
+    assert.ok(panel.includes(s), `${s}\n${panel}`);
+  assert.ok(!panel.includes(evil) && panel.includes("&lt;b&gt;x&lt;/b&gt;"), "crawled sentences are escaped");
+  assert.match(md, /Sentences on 3 or more pages/);
 });

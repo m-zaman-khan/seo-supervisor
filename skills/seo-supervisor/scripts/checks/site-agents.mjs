@@ -1,6 +1,7 @@
 // @ts-check
 // Site-wide AI agent checks over the crawled pages. site is the crawl's context (seo-crawl.mjs).
 import { agentFiles, BING_PREFS } from "./agents.mjs";
+import { noteCount } from "./writing.mjs";
 
 // Unnamed controls (AI-05 counts as checked once a page has a control), plus WebMCP tools, agent files and writing
 // notes for the report. UA is the crawler's user agent, for the agent file requests.
@@ -19,13 +20,25 @@ export async function agentData(site, UA) {
         `${[f.length && `${f.length} field(s)`, b.length && `${b.length} button(s)`].filter(Boolean).join(" and ")}, e.g. \`${f[0] || b[0]}\``,
       );
     if (webmcpTools.length) tools.push({ url: p.finalUrl, tools: webmcpTools });
-    const w = p.writing,
-      count = w.longSentences + w.longParagraphs + w.stockPhrases.length;
-    if (count) writingNotes.push({ url: p.finalUrl, ...w, count });
+    const count = noteCount(p.writing);
+    if (count) writingNotes.push({ url: p.finalUrl, ...p.writing, count });
   }
   writingNotes.sort((a, b) => b.count - a.count || (a.url < b.url ? -1 : 1));
   if (writingNotes.length > 50)
     notes.push(`Writing notes list the 50 pages with the most notes, of ${writingNotes.length}.`);
+  // near-duplicate drops text found on 80% of pages, so a stock paragraph on every post only shows here.
+  const seen = new Map();
+  for (const p of htmlPages) {
+    if (!p.proseSentences || !indexable(p) || p.clientOnly) continue;
+    for (const s of p.proseSentences) seen.set(s, [...(seen.get(s) || []), p.finalUrl]);
+  }
+  const repeated = [...seen]
+    .filter(([, urls]) => urls.length >= 3)
+    .sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1));
+  if (repeated.length)
+    extra.repeatedSentences = repeated
+      .slice(0, 20)
+      .map(([sentence, urls]) => ({ sentence: sentence.slice(0, 300), pages: urls.length, urls: urls.slice(0, 3) }));
   const files = await agentFiles(
     u =>
       fetch(u, {

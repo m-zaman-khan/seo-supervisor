@@ -25,6 +25,12 @@ Keep that voice in every rewrite. A plain rewrite in a different voice is a wors
 - **Long sentences** (over about 35 words): split them.
 - **Long paragraphs** (over about 150 words): split them, one idea each.
 - **The stock phrases** the writing notes list: cut them, or say the thing plainly.
+- **Tone words** (delve, pivotal, tapestry and the like): cut them, or put the fact they stand in for.
+- **Formal words:** use the plain swap the note gives ("utilise" becomes "use").
+- **-ion and -ment nouns:** turn them back into verbs: "the installation of the boiler" becomes "we install the boiler".
+- **Sentences all about the same length:** let a short one make the key point. Never vary them just to vary them.
+- **Generic headings** ("Introduction", "Conclusion"): say what the section holds.
+- **Few checkable facts** on a guide: add the owner's numbers, dates and names, or `[owner: …]` where you don't have them.
 - **Jargon:** explain it in a few words, or use a common word.
 - **Filler** ("very", "really", "in order to") and **needless passive voice**: "the form is checked by our team" becomes "our team checks the form".
 
@@ -50,7 +56,7 @@ The target phrases are the profile's (`docs/seo-profile.md`, "Target phrases") a
 4. **Re-check:** rebuild and re-crawl. The page's writing notes should drop. If one stays, say why, such as a long legal sentence that had to stay.
 5. **Invent nothing.** No new facts, numbers, reviews or claims. If a paragraph needs a fact you don't have, ask the owner.
 
-Before you show a version, re-read it against the same limits: no sentence over about 35 words, no paragraph over about 150, and none of the stock phrases.
+Before you show a version, check it against the same notes with `content-scan.mjs --md`, as SKILL.md says: no sentence over about 35 words, no paragraph over about 150, and none of the stock phrases or tone words.
 
 ## Other languages
 

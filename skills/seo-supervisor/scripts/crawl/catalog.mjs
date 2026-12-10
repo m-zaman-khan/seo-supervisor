@@ -500,6 +500,13 @@ export const CHECKS = {
     "Crawlers only follow real URLs in <a href>. Navigation done by a click handler hides the page it opens from search engines. Toggles and jump targets aren't counted.",
     "Use real `<a href>` links for navigation and `<button>` for actions.",
   ],
+  "ai-markup": [
+    "CONTENT-09",
+    "low",
+    n => `${n} page(s) carry a chatbot's copy markup`,
+    "The page's code holds what a chatbot's copy button leaves behind: data-start attributes on the pasted elements, or links tagged utm_source=chatgpt.com. Readers don't see it, but it shows the text was pasted unedited.",
+    "Remove the data-start and data-end attributes and the utm_source=chatgpt.com from the links, and read the pasted text again before it stays.",
+  ],
   "placeholder-text": [
     "CONTENT-09",
     "high",
