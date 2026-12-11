@@ -612,12 +612,9 @@ if (opts.browser) {
     );
 }
 
-const usesClaude = keys.includes("claude-code");
 console.log(`\nSEO Supervisor ${version} installed for ${names.join(", ") || "nothing"}.`);
 console.log(
-  usesClaude
-    ? `In Claude Code run /seo-audit (or /seo-setup for a site with no SEO yet).${names.length > 1 ? ' In the other agents, ask: "audit the SEO of this site".' : ""}`
-    : `Open your agent and ask: "audit the SEO of this site".`,
+  `Type /seo-audit in your agent${keys.includes("codex") ? " ($seo-audit in Codex)" : ""}, or /seo-setup for a site with no SEO yet. Or ask: "audit the SEO of this site".`,
 );
 if (!opts.mcp && !opts.noMcp)
   console.log(

@@ -102,6 +102,33 @@ export function commandFile(file, md, format) {
   };
 }
 
+/** A command as a skill of its own, for agents that make skills into slash commands but read no command files: its
+ * SKILL.md runs only when typed, and agents/openai.yaml tells Codex the same. [{ name, text }], by path in the skills
+ * folder. */
+export function commandSkill(file, md, skillRef = "") {
+  const id = file.replace(/\.md$/, ""),
+    { head, body } = frontmatter(md),
+    keep = ["description", "argument-hint"].map(k => field(head, k)).filter(Boolean);
+  const text = body
+    .replace(
+      /^\*\*Script paths:\*\*[^\n]*\n+/m,
+      `Read \`${skillRef}/SKILL.md\` first: it's the SEO Supervisor skill, and its \`<skill-dir>\` is \`${skillRef}\`.\n\n`,
+    )
+    .replaceAll("${CLAUDE_PLUGIN_ROOT}/skills/seo-supervisor", skillRef)
+    .replaceAll("$ARGUMENTS", "the text typed after the command")
+    .trimEnd();
+  return [
+    {
+      name: `${id}/SKILL.md`,
+      text: `---\nname: ${id}\n${keep.join("\n")}\ndisable-model-invocation: true\n---\n${text}\n\n<!-- Installed by ${NAME}; npx ${NAME} --uninstall removes it. -->\n`,
+    },
+    {
+      name: `${id}/agents/openai.yaml`,
+      text: `# Installed by ${NAME}.\npolicy:\n  allow_implicit_invocation: false\n`,
+    },
+  ];
+}
+
 // ---- subagents ----
 /** A Claude Code subagent (agents/*.md) in another agent's format: { name, text }, or null without a name. Only name,
  * description and instructions carry over, since tool and model names differ per agent. ${CLAUDE_PLUGIN_ROOT} becomes
@@ -444,11 +471,27 @@ export function installExtras(t, { src, guard, force, scope, root, created, show
     }
     const files =
       x.kind === "commands"
-        ? src.commands.map(([f, md]) => commandFile(f, md, x.format))
+        ? src.commands.flatMap(([f, md]) =>
+            x.format === "skill" ? commandSkill(f, md, skillRef) : [commandFile(f, md, x.format)],
+          )
         : src.subagents.map(md => subagentFile(md, x.format, skillRef)).filter(Boolean);
-    const added = [];
+    const added = new Set(),
+      theirs = new Set();
     for (const { name, text } of files) {
       const file = join(x.path, name);
+      const folder = name.includes("/") && join(x.path, name.split("/")[0]);
+      if (folder && theirs.has(folder)) continue;
+      // A command skill's folder holding someone else's skill is skipped whole, or with --force replaced whole.
+      const ours = existsSync(file) && mine(readFileSync(file, "utf8"));
+      if (folder && name.endsWith("/SKILL.md") && !ours && existsSync(folder) && readdirSync(folder).length) {
+        if (!force) {
+          problems.push(`${show(folder)}: a different one exists (use --force to replace it)`);
+          theirs.add(folder);
+          continue;
+        }
+        backup?.(folder, "it wasn't SEO Supervisor's");
+        rmSync(folder, { recursive: true, force: true });
+      }
       if (existsSync(file) && !mine(readFileSync(file, "utf8")) && !force) {
         problems.push(`${show(file)}: a different one exists (use --force to replace it)`);
         continue;
@@ -458,11 +501,11 @@ export function installExtras(t, { src, guard, force, scope, root, created, show
         backup?.(file, "you changed it since it was installed");
       put(file, text, created, root);
       wrote[rel(root, file)] = hashOf(Buffer.from(text));
-      added.push(name.replace(/(\.agent)?\.(md|toml)$/, ""));
+      added.add(name.split("/")[0].replace(/(\.agent)?\.(md|toml)$/, ""));
     }
-    if (added.length)
+    if (added.size)
       lines.push(
-        `${x.kind === "commands" ? "commands" : "agents  "} ${added.map(n => (x.kind === "commands" ? "/" : "") + n).join(" ")}  (${show(x.path)})`,
+        `${x.kind === "commands" ? "commands" : "agents  "} ${[...added].map(n => (x.kind === "commands" ? "/" : "") + n).join(" ")}  (${show(x.path)})`,
       );
   }
   return { lines, problems };
@@ -480,8 +523,8 @@ export function removeExtras(t, { src, created, root, known = null, backup }) {
     }
     const names =
       x.kind === "commands"
-        ? [...src.commands.map(([f]) => f), ...RETIRED_COMMANDS.map(n => `${n}.md`)].map(
-            f => commandFile(f, "", x.format).name,
+        ? [...src.commands.map(([f]) => f), ...RETIRED_COMMANDS.map(n => `${n}.md`)].flatMap(f =>
+            x.format === "skill" ? commandSkill(f, "").map(s => s.name) : [commandFile(f, "", x.format).name],
           )
         : src.subagents.map(md => subagentFile(md, x.format)?.name).filter(Boolean);
     for (const name of names) {

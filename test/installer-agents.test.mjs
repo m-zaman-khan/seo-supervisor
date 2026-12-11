@@ -678,3 +678,46 @@ test("the Cursor example hook runs on postToolUse, whose output reaches the agen
   assert.deepEqual(Object.keys(h.hooks), ["postToolUse"]);
   assert.match(h.hooks.postToolUse[0].command, /schema-check\.mjs --hook cursor$/);
 });
+
+test("agents without command files get each command as a skill that runs only when typed", async () => {
+  const home = tmp(),
+    cwd = tmp();
+  const own = join(home, ".cursor", "skills", "seo-audit");
+  mkdirSync(own, { recursive: true });
+  writeFileSync(join(own, "SKILL.md"), "---\nname: seo-audit\ndescription: Someone else's audit skill.\n---\nMine.\n");
+  const r = await node([BIN, "--agent", "cursor,codex,claude-code", "--yes"], { env: env(home), cwd }).catch(e => e);
+  assert.match(r.stderr, /seo-audit.*a different one exists/, "a skill of the same name is reported");
+  assert.equal(readFileSync(join(own, "SKILL.md"), "utf8").includes("Mine."), true, "and left alone");
+  for (const dir of [join(home, ".cursor", "skills"), join(home, ".agents", "skills")])
+    for (const c of COMMANDS) {
+      if (c === "seo-audit" && dir.includes(".cursor")) continue;
+      const md = readFileSync(join(dir, c, "SKILL.md"), "utf8");
+      const head = md.split("\n---\n")[0];
+      assert.match(head, new RegExp(`^---\nname: ${c}\n`), `${c}: its name matches the folder`);
+      assert.match(head, /\ndisable-model-invocation: true/, `${c}: runs only when typed`);
+      assert.ok(/\ndescription: "(.{20,1024})"/.test(head), `${c}: a description within the spec's limit`);
+      assert.doesNotMatch(md, /\$ARGUMENTS|CLAUDE_PLUGIN_ROOT|allowed-tools/, c);
+      assert.ok(md.includes(join(dir, "seo-supervisor").split("\\").join("/") + "/SKILL.md"), `${c} reads the skill`);
+      assert.match(md, /Questions go in the question box/, c);
+    }
+  assert.match(
+    readFileSync(join(home, ".agents", "skills", "seo-fix", "agents", "openai.yaml"), "utf8"),
+    /policy:\n {2}allow_implicit_invocation: false/,
+    "Codex starts it only from $seo-fix",
+  );
+  assert.ok(!existsSync(join(home, ".claude", "skills", "seo-audit")), "Claude Code has real commands instead");
+  assert.match(r.stdout, /commands \/seo-audit .*\/seo-write/);
+
+  await node([BIN, "--uninstall", "--yes"], { env: env(home), cwd });
+  for (const c of COMMANDS) assert.ok(!existsSync(join(home, ".agents", "skills", c)), `${c} removed`);
+  assert.equal(readFileSync(join(own, "SKILL.md"), "utf8").includes("Mine."), true, "the owner's own skill stays");
+});
+
+test("a project install's command skills name the skill by its path in the project", async () => {
+  const home = tmp(),
+    cwd = tmp();
+  await node([BIN, "--agent", "cursor", "--project", "--yes"], { env: env(home), cwd });
+  const md = readFileSync(join(cwd, ".agents", "skills", "seo-grow", "SKILL.md"), "utf8");
+  assert.match(md, /`\.agents\/skills\/seo-supervisor\/SKILL\.md`/);
+  assert.match(md, /grow/);
+});

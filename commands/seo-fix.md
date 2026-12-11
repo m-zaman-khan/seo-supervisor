@@ -1,5 +1,5 @@
 ---
-description: "Fix SEO findings from the last audit (all open ones, or the IDs you give). Answers: can you fix these SEO problems?, fix F-012 for me? For building SEO a site doesn't have yet, use /seo-setup; for page wording, use /seo-rewrite."
+description: "Fix SEO findings from the last audit (the IDs you give, or the ones you pick). Answers: can you fix these SEO problems?, fix F-012 for me? For building SEO a site doesn't have yet, use /seo-setup; for page wording, use /seo-rewrite."
 argument-hint: "[finding IDs, e.g. F-001 F-004]"
 disable-model-invocation: true
 allowed-tools:

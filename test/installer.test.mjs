@@ -70,10 +70,12 @@ test("targets give each agent its own folder, share folders once, and list each 
     user.map(t => t.skills).sort(),
     [join(home, ".agents", "skills"), join(home, ".cursor", "skills")].sort(),
   );
-  assert.ok(
-    user.every(t => !t.extras.some(x => x.kind === "commands")),
-    "Codex and Cursor turn skills into commands themselves",
-  );
+  for (const t of user)
+    assert.deepEqual(
+      t.extras.filter(x => x.kind === "commands").map(x => [x.path, x.format]),
+      [[t.skills, "skill"]],
+      "Codex and Cursor read no command files, so each command is a skill beside the main one, once per folder",
+    );
   assert.deepEqual(
     user.flatMap(t => t.extras.filter(x => x.kind === "hooks").map(x => x.path)).sort(),
     [join(home, ".codex", "hooks.json"), join(home, ".cursor", "hooks.json")].sort(),

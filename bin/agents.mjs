@@ -318,6 +318,9 @@ export function targetsFor(keys, scope, c) {
       }
       t.extras.push(x);
     }
+    // Agents that make skills into slash commands but read no command files get each command as a skill.
+    if (!a.commands && !t.extras.some(x => x.format === "skill"))
+      t.extras.push({ key: a.key, kind: "commands", path: skills, format: "skill" });
   }
   return [...byDir.values()];
 }
