@@ -31,7 +31,7 @@
   </picture>
 </p>
 
-SEO Supervisor is a free, open-source skill for Claude Code, Cursor, Codex and 18 more coding agents. It crawls your site the way Google does, checks it against **179 rules** taken from Google's and Bing's own documentation, and gives you one report: a 0–100 score, every problem with its evidence, and what to fix first. Then it fixes what's safe to fix in code, re-checks each fix, and asks before anything risky.
+SEO Supervisor is a free, open-source skill for Claude Code, Cursor, Codex and 18 more coding agents. It crawls your site the way Google does, checks it against **179 rules** taken from Google's and Bing's own documentation, and gives you one report: a 0–100 score, every problem with its evidence, and what to fix first. Then it fixes what's safe to fix in code, re-checks each fix, and asks before anything risky. No coding agent? It also runs in Claude Desktop and other AI chat apps, as an [MCP server](#claude-desktop-and-other-ai-apps-mcp).
 
 ## Quick start
 
@@ -47,6 +47,8 @@ npx seo-supervisor        # then, in your agent: /seo-audit
 </p>
 
 New site with no SEO yet? Run `/seo-setup` instead: it plans first, then builds. See [Starting from zero](#starting-from-zero).
+
+Rather use a chat app such as Claude Desktop? Install the MCP server instead: see [Claude Desktop and other AI apps](#claude-desktop-and-other-ai-apps-mcp).
 
 ## What it does
 
@@ -223,7 +225,7 @@ Claude Code puts the plugin name in front of plugin commands, so they appear as 
 
 The skill goes into each agent's own skills folder, and agents that share a folder get one copy. Each agent also gets what it supports:
 
-- **The `/seo-audit`, `/seo-fix`, `/seo-review`, `/seo-launch`, `/seo-setup`, `/seo-brief`, `/seo-write`, `/seo-rewrite`, `/seo-grow`, `/seo-watch` and `/seo-connect` commands:** Claude Code, OpenCode, Roo Code, Augment and Gemini CLI. Most other agents show the skill itself as `/seo-supervisor`.
+- **The `/seo-audit`, `/seo-fix`, `/seo-review`, `/seo-launch`, `/seo-setup`, `/seo-brief`, `/seo-write`, `/seo-rewrite`, `/seo-grow`, `/seo-watch` and `/seo-connect` commands:** every agent. OpenCode, Roo Code, Augment and Gemini CLI get them as command files; Claude Code, Cursor, Codex (as `$seo-audit`), GitHub Copilot, Antigravity and the rest as small skills of the same name. The skill itself is `/seo-supervisor`.
 - **Subagents** (`seo-auditor`, `seo-reviewer`, `seo-rule-judge`): Claude Code, Cursor, OpenCode and GitHub Copilot.
 - **The guard hook**: Claude Code (in its `settings.json`), Codex, Cursor, GitHub Copilot, Devin and Cline. It's added next to any hooks you already have. With the Claude Code plugin switched on, npx leaves Claude Code's guard and subagents to the plugin, so nothing asks twice. Codex runs it once you trust it in `/hooks`. Cline runs it in its CLI, SDK and Kanban only: its VS Code and JetBrains extensions don't run plugins yet. `--no-guard` leaves it out.
 
@@ -342,6 +344,8 @@ At most once a week the agent asks npm for the latest version number (only the p
 
 - **Installed with `npx`:** run `npx seo-supervisor@latest` again; keep the `@latest`, or npx may reuse an old cached copy. From 3.1.0, `npx seo-supervisor update` does the same. (`npx update seo-supervisor` is a different command: it runs another npm package called `update`.)
 - **Installed as a Claude Code plugin:** update it from Claude Code's `/plugin` menu.
+- **The Claude Desktop extension:** download the new `.mcpb` from the [latest release](https://github.com/m-zaman-khan/seo-supervisor/releases/latest) and install it. If Claude Desktop keeps the old one, remove it first in Settings → Extensions. Your audits in `Documents/SEO Supervisor` stay.
+- **The MCP server in other apps:** `npx seo-supervisor update` also moves the server `--mcp` added to the new version.
 
 Your logins, keys and settings in `~/.seo-supervisor/` and your reports in `seo-audit/` stay as they are. To turn the notices off, run `node <skill folder>/scripts/update-check.mjs off` (or set `SEO_SUPERVISOR_NO_UPDATE_CHECK=1`); they're also off in CI.
 
