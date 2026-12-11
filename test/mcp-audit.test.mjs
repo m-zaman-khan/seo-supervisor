@@ -53,6 +53,9 @@ test(
     assert.match(t, /fix-kit/);
     const last = t.trim().split("\n\n").at(-1);
     assert.match(last, /End your answer with this question/, "the offer is the last thing the AI reads");
+    assert.match(last, /choices to click/, "apps with their own question buttons use them");
+    for (const choice of ["Yes, the full audit", "Start with the fixes", "Stop here"])
+      assert.ok(last.includes(`"${choice}"`), choice);
     assert.match(last, /Do you want the full audit/);
     assert.match(last, /already asked for a full or deep audit/);
     assert.match(last, /next_rules/);

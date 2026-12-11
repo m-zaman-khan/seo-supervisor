@@ -83,6 +83,7 @@ export async function summarize(audit, format = "concise") {
     out.push(
       "",
       `End your answer with this question, before any other next step: "${ASK_FULL}"`,
+      'If this app gives you a tool that asks the person a question with choices to click (like ask_user_input_v0 or AskUserQuestion), say the first sentence and what the full audit adds in your answer, then ask "Do you want the full audit too?" with that tool, with the choices "Yes, the full audit", "Start with the fixes" and "Stop here".',
       'On a yes, or if they already asked for a full or deep audit: seo_results action "next_rules", batch after batch until every batch is saved, without asking again in between.',
     );
   return { text: out.join("\n"), isError: false };
