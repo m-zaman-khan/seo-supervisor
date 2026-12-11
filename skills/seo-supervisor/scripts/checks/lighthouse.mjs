@@ -27,12 +27,14 @@ const METRICS = {
 
 export { findLighthouse } from "../lib/settings-dir.mjs";
 
-// Windows can't start a .cmd without a shell, so an npm shim is followed to its script, run with this Node. Other .cmd
-// wrappers fail to start; pointing LIGHTHOUSE_PATH at the script itself gets around that.
+// Windows can't start a .cmd without a shell, so an npm shim is followed to its script, run with this Node (in Claude
+// Desktop, the computer's own: the app can't start its built-in one). Other .cmd wrappers fail to start; pointing
+// LIGHTHOUSE_PATH at the script itself gets around that.
 function command(bin) {
+  const node = process.versions.electron ? "node" : process.execPath;
   const js = /\.cmd$/i.test(bin) ? readFileSync(bin, "utf8").match(/"%~?dp0%?\\([^"]+\.[cm]?js)"/i)?.[1] : null;
-  if (js) return [process.execPath, [join(dirname(bin), ...js.split("\\"))]];
-  return /\.[cm]?js$/i.test(bin) ? [process.execPath, [bin]] : [bin, []];
+  if (js) return [node, [join(dirname(bin), ...js.split("\\"))]];
+  return /\.[cm]?js$/i.test(bin) ? [node, [bin]] : [bin, []];
 }
 
 // The files or page elements an audit's details.items point at, each once, up to 10. An insight's "list" nests its

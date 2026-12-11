@@ -1,7 +1,6 @@
 // @ts-check
 // Background jobs: a tool call returns an id at once (Codex stops a call at 60 s, Claude at 240 s) and the steps run
-// here, one after another, each a separate node process so nothing they print reaches the protocol's stdout.
-import { spawn } from "node:child_process";
+// here, one after another, each with its own output so nothing they print reaches the protocol's stdout.
 import { randomUUID } from "node:crypto";
 import {
   closeSync,
@@ -16,6 +15,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { lastSaid } from "./run.mjs";
+import { startNode } from "./start-node.mjs";
 
 /** soft: a failure becomes a note and the job goes on; label: the step's name in status and notes.
  * @typedef {{ script: string, args: string[], soft?: boolean, label?: string }} Step */
@@ -54,14 +54,13 @@ function runStep(step, folder, base, entry, started) {
   return new Promise(resolve => {
     const out = openSync(base + ".log", "a"),
       err = openSync(base + ".err", "a");
-    const child = spawn(process.execPath, [step.script, ...step.args], {
-      cwd: folder,
-      stdio: ["ignore", out, err],
-      windowsHide: true,
-    });
+    const child = startNode(step.script, step.args, { cwd: folder, stdio: ["ignore", out, err] });
     entry.child = child;
     if (child.pid) started(child.pid);
+    let over = false;
     const done = code => {
+      if (over) return; // a step that can't start gives "error" and then "close"
+      over = true;
       closeSync(out);
       closeSync(err);
       entry.child = null;

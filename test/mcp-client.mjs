@@ -70,7 +70,7 @@ export function startServer(args = [], env = {}) {
 }
 
 /** The official client, legacy (initialize) or modern (server/discover, 2026-07-28). */
-export async function connectClient(era, args = [], env = {}) {
+export async function connectClient(era, args = [], env = {}, cwd = undefined) {
   const req = createRequire(join(ROOT, "mcp", "package.json"));
   const { Client } = req("@modelcontextprotocol/client");
   const { StdioClientTransport } = req("@modelcontextprotocol/client/stdio");
@@ -83,6 +83,7 @@ export async function connectClient(era, args = [], env = {}) {
       command: process.execPath,
       args: [SERVER, ...args],
       env: { ...process.env, ...env },
+      cwd,
       stderr: "pipe",
     }),
   );

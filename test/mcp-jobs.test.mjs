@@ -43,6 +43,27 @@ test("normalSite refuses other schemes, private networks and junk with a reason"
 test("reportsRoot defaults to Documents/SEO Supervisor and honours SEO_SUPERVISOR_REPORTS", () => {
   assert.equal(reportsRoot({ HOME: "/h", USERPROFILE: "/h" }), join("/h", "Documents", "SEO Supervisor"));
   assert.equal(reportsRoot({ SEO_SUPERVISOR_REPORTS: "/r" }), "/r");
+  // Claude Desktop passes a folder setting nobody changed as raw text.
+  for (const raw of ["${HOME}/Documents/SEO Supervisor", "${user_config.reports_folder}"])
+    assert.equal(
+      reportsRoot({ HOME: "/h", USERPROFILE: "/h", SEO_SUPERVISOR_REPORTS: raw }),
+      join("/h", "Documents", "SEO Supervisor"),
+    );
+});
+
+test("a step that can't start ends the job with the reason, and the server lives on", async () => {
+  const folder = tmp(),
+    real = process.execPath;
+  process.execPath = join(folder, "no-such-node");
+  try {
+    const { id } = startJob({ kind: "audit", folder, steps: [{ script: "-e", args: ["1"] }] });
+    const s = await until(id, folder);
+    assert.equal(s.state, "failed");
+    assert.match(s.reason, /no-such-node/);
+    await new Promise(r => setTimeout(r, 200));
+  } finally {
+    process.execPath = real;
+  }
 });
 
 test("siteFolder keeps one folder per host, under a root with a space", () => {

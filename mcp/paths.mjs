@@ -15,7 +15,9 @@ export function scriptsDir() {
 
 /** @param {Record<string, string | undefined>} [env] */
 export function reportsRoot(env = process.env) {
-  if (env.SEO_SUPERVISOR_REPORTS) return env.SEO_SUPERVISOR_REPORTS;
+  const set = env.SEO_SUPERVISOR_REPORTS;
+  // Claude Desktop passes a folder nobody changed as the raw "${HOME}/…" text.
+  if (set && !set.includes("${")) return set;
   return join(env.USERPROFILE || env.HOME || homedir(), "Documents", "SEO Supervisor");
 }
 

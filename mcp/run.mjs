@@ -1,21 +1,16 @@
 // @ts-check
 // Runs one of the skill's scripts and waits for it, for calls short enough to answer inline.
-import { spawn } from "node:child_process";
 import { join } from "node:path";
+import { startNode } from "./start-node.mjs";
 
 /**
  * @param {string} scripts @param {string} name @param {string[]} args
- * @param {{ cwd?: string, timeoutMs?: number, env?: Record<string, string> }} [opts]
+ * @param {{ timeoutMs?: number }} [opts]
  * @returns {Promise<{ code: number, stdout: string, stderr: string }>}
  */
-export function runScript(scripts, name, args, { cwd, timeoutMs = 45000, env } = {}) {
+export function runScript(scripts, name, args, { timeoutMs = 45000 } = {}) {
   return new Promise(resolve => {
-    const child = spawn(process.execPath, [join(scripts, name), ...args], {
-      cwd,
-      env: env ? { ...process.env, ...env } : process.env,
-      stdio: ["ignore", "pipe", "pipe"],
-      windowsHide: true,
-    });
+    const child = startNode(join(scripts, name), args, { stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "",
       stderr = "";
     child.stdout.setEncoding("utf8").on("data", d => (stdout += d));
