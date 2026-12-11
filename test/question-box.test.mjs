@@ -30,6 +30,7 @@ test("SKILL.md says how to ask: the box, standing on its own, with a way out, an
     [/tick several/, "lists"],
     [/already answers/, "never asks twice"],
     [/never counts as a yes/, "a closed box or a timeout"],
+    [/keep working while a question is open/, "Cursor's tool doesn't stop the agent"],
     [/[Kk]eys and passwords/, "never in the box"],
     [/numbered list/, "agents without a box"],
     [/CI/, "nobody there to answer"],
