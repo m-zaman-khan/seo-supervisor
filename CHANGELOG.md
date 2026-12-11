@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.2.0 (unreleased)
+## 3.2.0 (2026-12-12)
 
 SEO Supervisor as an MCP server, for site owners in Claude Desktop and for every AI app that speaks MCP.
 
