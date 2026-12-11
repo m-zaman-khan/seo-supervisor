@@ -5,12 +5,50 @@ on:
     tags: ['v*']
 
 permissions:
-  contents: write # attaches the Claude Desktop extension to the GitHub release
-  id-token: write # npm trusted publishing; adds provenance to the package
+  contents: read
 
+# After the tests, the GitHub release and one npm job per package run apart: a package that can't publish yet doesn't
+# hold up the others, and a failed job can be re-run on its own.
 jobs:
-  publish:
+  test:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - run: npm ci && npm ci --prefix mcp
+      - run: npm test
+
+  github-release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # attaches the Claude Desktop extension to the GitHub release
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - run: npm ci --prefix mcp
+      # The Claude Desktop extension, packed with Anthropic's mcpb CLI (a pinned dev dependency of mcp/).
+      - run: npm run build:mcpb --prefix mcp
+      - run: gh release create "$GITHUB_REF_NAME" dist/*.mcpb --title "$GITHUB_REF_NAME" --notes "See CHANGELOG.md." --verify-tag || gh release upload "$GITHUB_REF_NAME" dist/*.mcpb --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  npm:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # npm trusted publishing; adds provenance to the package
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [".", "mcp"]
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -18,14 +56,9 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
       - run: npm install -g npm@^11.15.0 # staged publishing needs npm 11.15.0+
-      - run: npm ci && npm ci --prefix mcp
-      - run: npm test
+      - run: npm ci
       # Staged, not live: a maintainer approves each on npmjs.com with 2FA (https://docs.npmjs.com/staged-publishing).
-      - run: npm stage publish
-      - run: npm stage publish
-        working-directory: mcp
-      # The Claude Desktop extension, packed with Anthropic's mcpb CLI (a pinned dev dependency of mcp/).
-      - run: npm run build:mcpb --prefix mcp
-      - run: gh release create "$GITHUB_REF_NAME" dist/*.mcpb --title "$GITHUB_REF_NAME" --notes "See CHANGELOG.md." --verify-tag || gh release upload "$GITHUB_REF_NAME" dist/*.mcpb --clobber
-        env:
-          GH_TOKEN: ${{ github.token }}
+      # A version already on npm (published by hand the first time) is left as it is.
+      - run: |
+          v="$(node -p "const p = require('./package.json'); p.name + '@' + p.version")"
+          if npm view "$v" version >/dev/null 2>&1; then echo "$v is already on npm"; else npm stage publish; fi
