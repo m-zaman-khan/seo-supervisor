@@ -162,3 +162,23 @@ test("the chat apps get the write guide, and save a page draft by slug with a da
   assert.ok(existsSync(join(folder, "drafts", "boiler-service.md")), saved);
   assert.match(saved, /1 em or en dash/);
 });
+
+test(
+  "pages lists every crawled page with its headings, and the topic coverage map is saved as one file",
+  { skip: SKIP },
+  async () => {
+    const t = text(await call("seo_writing", { action: "pages", folder }));
+    const crawl = JSON.parse(readFileSync(join(folder, "seo-crawl.json"), "utf8"));
+    for (const p of crawl.pages) assert.ok(t.includes(p.url), p.url);
+    assert.match(t, /H1: /);
+    assert.match(t, /Part 1 of 1/);
+    const saved = text(
+      await call("seo_save", {
+        action: "draft",
+        folder,
+        items: [{ kind: "topic-coverage", text: "# Topic coverage\n\nBikes: 7 of 10 answered." }],
+      }),
+    );
+    assert.ok(existsSync(join(folder, "topic-coverage.md")), saved);
+  },
+);

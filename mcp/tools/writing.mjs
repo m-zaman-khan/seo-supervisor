@@ -11,10 +11,12 @@ import { normalSite } from "../paths.mjs";
 import { auditFolderOf } from "../where.mjs";
 import { guide } from "../guides.mjs";
 import { runScript, whyFailed } from "../run.mjs";
+import { pageRows } from "../summary.mjs";
 
 const DESCRIPTION = `Help for writing a page, a content brief, a rewrite or a growth plan, from the site's own audit.
 
-action "guide": the skill's guidance. topic: growth, brief, write (a new page from the brief), rewrite or strategy. Without section it lists the sections; with section it gives that one.
+action "guide": the skill's guidance. topic: growth, brief, write (a new page from the brief), rewrite or strategy (topic clusters, and "What the site covers": the topic coverage map and the site focus check). Without section it lists the sections; with section it gives that one.
+action "pages": every page the audit read, with its title, H1 and H2s, to match topics to pages (part for more).
 action "page_text": a page's title, description, headings and main text (give page, an address on the audited site).
 action "keyword_ideas": ideas from the site's pages, and from Search Console when Google is connected.
 action "check_copy": the content checks (placeholder text, banned words and others) on a draft you give as draft (Markdown).
@@ -70,10 +72,11 @@ export function register(server, ctx) {
       title: "Writing help from the audit",
       description: DESCRIPTION,
       inputSchema: z.object({
-        action: z.enum(["guide", "page_text", "keyword_ideas", "check_copy"]),
+        action: z.enum(["guide", "pages", "page_text", "keyword_ideas", "check_copy"]),
         topic: z.enum(["growth", "brief", "write", "rewrite", "strategy"]).optional(),
         section: z.string().optional(),
         page: z.string().optional(),
+        part: z.number().int().min(1).optional(),
         draft: z.string().optional(),
         site: z.string().optional(),
         folder: z.string().optional(),
@@ -89,11 +92,31 @@ export function register(server, ctx) {
       const crawlFile = join(audit, "seo-crawl.json");
       if (!existsSync(crawlFile)) return reply('There\'s no audit yet. Start one with seo_audit action "start".', true);
       const crawl = JSON.parse(readFileSync(crawlFile, "utf8"));
+      if (args.action === "pages") return reply(pageList(crawl, args.part));
       if (args.action === "page_text") return pageText(ctx.scripts, crawl, args.page);
       if (args.action === "keyword_ideas") return keywordIdeas(ctx.scripts, audit, crawlFile);
       return checkCopy(ctx.scripts, args.draft, audit);
     },
   );
+}
+
+/** The crawled pages with their headings, in parts that fit a tool result. @param {any} crawl @param {number} [part] */
+function pageList(crawl, part = 1) {
+  const rows = (crawl.pages || []).map(p => {
+    const h2s = (p.h2s || []).slice(0, 10).map(h => String(h).slice(0, 80));
+    const seen = [p.noindex && "noindex", p.status !== 200 && `answers ${p.status}`].filter(Boolean);
+    return [
+      `${p.url}${seen.length ? ` (${seen.join(", ")})` : ""}`,
+      `  Title: ${p.title || "(none)"}`,
+      `  H1: ${p.h1Text || "(none)"}`,
+      ...(h2s.length ? [`  H2s: ${h2s.join(" | ")}`] : []),
+    ].join("\n");
+  });
+  if (!rows.length) return "The last audit read no pages.";
+  const parts = pageRows(rows, 60, 8000),
+    n = Math.min(part, parts.length);
+  const next = n < parts.length ? ` Next: part ${n + 1}.` : "";
+  return `${parts[n - 1].join("\n")}\n\nPart ${n} of ${parts.length} (${rows.length} pages read).${next}`;
 }
 
 /** @param {string} scripts @param {any} crawl @param {string | undefined} wanted */

@@ -15,10 +15,11 @@ Follow `write.md` exactly.
 - **A brief first:** use `seo-audit/briefs/<slug>.md` if it exists. If not, make one in brief mode and get the owner's OK on its intent and outline before writing. If a page on the site already answers the topic, say which and offer `/seo-rewrite` instead.
 - **You write it yourself.** No API, and no script writes the text.
 - **Facts:** only the site's, the owner's, or named sources. Anything missing is a visible `[owner: …]` placeholder. Never invent numbers, reviews, quotes, people or credentials.
+- **One page, one question:** every section helps answer the one question in the brief's intent.
 - **How it reads:** the voice of the site, the answer first, the target phrase where it reads naturally, specifics over general claims, plain words, and no em or en dashes.
 - **Check it:** run `content-scan.mjs --md seo-audit/drafts --draft` as `write.md` says, and fix every note before showing the draft.
 - **Writes only** `seo-audit/drafts/<slug>.md`. Never edit the site's code, content or CMS, and never publish.
 
-Finish with the draft's path, its title and description, and the facts it still needs from the owner.
+Finish with the draft's path, its title and description, the facts it still needs from the owner, and the links to add on older pages once it's live.
 
 For planning a page or a cluster first, use `/seo-brief`. For changing the words of a page that exists, use `/seo-rewrite`.

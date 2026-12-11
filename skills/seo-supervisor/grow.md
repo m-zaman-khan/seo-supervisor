@@ -27,6 +27,7 @@ The rules in SKILL.md apply throughout, most of all **Plain language (CONTENT-13
 | `seo-audit/seo-crawl.json` | `crawledAt`, `pages[]` (`url`, `title`, `h1Text`, `linksIn`, `depth`, `noindex`, `words`) |
 | `seo-audit/google.json` (or `gsc.json` from a manual export) | `period`, `traffic`, `queries`, `pageQueries`; from `google.json` only: `positions`, `trafficChange`, `byDevice`, `byCountry` |
 | `seo-audit/keyword-ideas.json` | The ideas from `scripts/keyword-ideas.mjs` |
+| `seo-audit/topic-coverage.md` | The topic coverage map (customer questions and the pages that answer them) and the site focus check |
 | `seo-audit/links.json` | `links.pages`, `links.sites`, `worthALook`, `findings` |
 | `seo-audit/keys.json` | `bing.traffic`, `bing.queries` (Bing's numbers, always labelled Bing) |
 | `docs/seo-profile.md` | "Target phrases", "Audiences", "Claims" |
@@ -43,6 +44,7 @@ The rules in SKILL.md apply throughout, most of all **Plain language (CONTENT-13
 | An audit | Stages 3 and 6 | Audit mode (`/seo-audit`) |
 | Search Console data | Stages 2, 3 and 6: what people search for, and where each page stands | Connect Search Console (SKILL.md step 2, Connections). If the owner already said no (`settings.json` `connections`), don't ask again: offer the manual export and `gsc-import.mjs` instead |
 | Keyword ideas | Stage 2 | `scripts/keyword-ideas.mjs` (Stage 2 shows how) |
+| The topic coverage map | Stage 2: the customer questions no page answers yet. Stage 3: pages that may not fit the site | "What the site covers" in `strategy.md`, from the crawl |
 | The links export | Links other sites give, in Stage 3 | SKILL.md step 2, "Links from other sites (free)" |
 | Audiences | Stage 1 | The audience check, `audience.md` |
 
@@ -89,6 +91,7 @@ The rules in SKILL.md apply throughout, most of all **Plain language (CONTENT-13
 **Inputs:**
 - `seo-audit/keyword-ideas.json`: each idea's phrase, source, evidence (impressions, position, page) and suggested use. Its groups: shown for, but no page is about it · almost there · questions people search · ideas from search results and competitors · searched on your site (GA4 site search) · internal link ideas · searches a page doesn't mention (from the crawl's page words).
 - The profile's "Target phrases" table.
+- `topic-coverage.md`, the topic coverage map: its `partly` and `missing` questions.
 - `google.json` `queries` and `pageQueries`, and `keys.json` `bing.queries`.
 
 **Without them:**
@@ -103,7 +106,8 @@ The rules in SKILL.md apply throughout, most of all **Plain language (CONTENT-13
 **Steps:**
 1. Set aside ideas that are already targets in the profile.
 2. Set aside ideas for things the site doesn't offer, judged from the profile and the site's pages. List them under "Considered, not recommended" with what you found and the reason: the owner may know better.
-3. Show the owner up to 15 ideas, grouped, one line each. For example: `"boiler service cost" · Search Console, 18 Aug–15 Nov 2026 · 640 impressions, position 14 on /pricing/ · idea: a cost section on /pricing/`.
+3. Show the owner up to 15 ideas, grouped, one line each. For example: `"boiler service cost" · Search Console, 18 Aug to 15 Nov 2026 · 640 impressions, position 14 on /pricing/ · idea: a cost section on /pricing/`.
+   From the topic coverage map, show the unanswered questions with them: the `searched` ones with their numbers, then the ones customers ask. A question labelled `our suggestion` has no evidence yet, so ask the owner whether customers really ask it.
 4. The owner picks. Only picked ideas become targets.
 5. Match each pick to one page. If a page already shows for the phrase in `pageQueries`, that page is the target, not a new one. If two pages show for it, Stage 3's `query-competition` covers it.
 6. Adding the picks to the profile's "Target phrases" table is a to-do for fix mode, since the profile is a project file.
@@ -148,6 +152,7 @@ The rules in SKILL.md apply throughout, most of all **Plain language (CONTENT-13
 | `low-ctr` | The page is shown often but rarely clicked | A new title and description from its top queries, true to the page | Agent drafts, owner approves · rewrite (wording in content) or fix (built in code) |
 | `query-competition` | Two of the site's pages split one query | The owner picks the page that should rank. Then the other links to it. Merging pages needs its own yes (fix steps 3 and 5) | Owner decides · then fix |
 | `orphan`, `deep-page`, low `linksIn` | Few links lead to the page, so it looks unimportant | Links from its hub and from related pages | Agent · fix |
+| A page in the site focus check (`topic-coverage.md`) | Its subject doesn't seem to fit what the site is for | Show its clicks and impressions. Keep it, link it to a related page, move the useful part, or redirect it | Owner decides · then fix |
 | `links.pages` | The pages other sites link to most carry the most weight | Link from them to almost-page-one pages on the same topic | Agent · fix |
 
 **Steps:**
@@ -187,9 +192,10 @@ The rules in SKILL.md apply throughout, most of all **Plain language (CONTENT-13
 2. Keep the to-do list to 10 items. Put the rest under "Later", one line each.
 3. Record the baseline: for each item's page, the clicks, impressions, click rate and position from `traffic`, with the period, plus `positions` for the whole site. Stage 6 compares against it. Give each item its **Watch** line from "How to tell it worked" below.
 4. Set "Check again after" to 40 days after today. Stage 5 moves it to 40 days after the last item goes live.
-5. On a later run, keep each item's number, status and baseline. Add new items under the old ones, and never renumber.
-6. Every idea you looked at and left out (from Stages 1 to 3, or one the owner turned down) gets a row in "Considered, not recommended": what you found and the real reason. Keep the rows on later runs, so the same idea isn't suggested again without new evidence.
-7. Before saving, re-read the plan against CONTENT-13.
+5. If the plan has new pages, suggest a pace the owner can keep, from who does the work in the profile's Budget: one good page a month beats four rushed ones. A steady pace keeps the work going. It's advice, not a Google rule, so don't say it lifts rankings, and never trade quality for pace (CONTENT-11).
+6. On a later run, keep each item's number, status and baseline. Add new items under the old ones, and never renumber.
+7. Every idea you looked at and left out (from Stages 1 to 3, or one the owner turned down) gets a row in "Considered, not recommended": what you found and the real reason. Keep the rows on later runs, so the same idea isn't suggested again without new evidence.
+8. Before saving, re-read the plan against CONTENT-13.
 
 **The file:**
 
@@ -198,6 +204,7 @@ The rules in SKILL.md apply throughout, most of all **Plain language (CONTENT-13
 Made: {YYYY-MM-DD} · Updated: {YYYY-MM-DD}
 Data used: {each file with its date or period}
 Check again after: {YYYY-MM-DD}
+Pace: {new pages the owner can keep up, e.g. "one a month, written by the owner", when the plan has any}
 
 ## Missing data
 - {What's missing}: {what it would add}. To get it: {how}.
@@ -256,7 +263,7 @@ Whole site: {share of queries in the top 3 and top 10, from `positions`, with th
 
 | Item | Mode |
 | --- | --- |
-| A new page or section | Brief mode (`/seo-brief`) writes the brief. Who writes the page is the owner's call. |
+| A new page or section | Brief mode (`/seo-brief`) writes the brief. Who writes the page is the owner's call: write mode (`/seo-write`) can draft it from the brief. |
 | Text on a page that exists (audience gaps, almost-page-one) | Rewrite mode (`/seo-rewrite`, `rewrite.md`): before and after, applied on the owner's yes |
 | Titles and descriptions (`low-ctr`) | Rewrite mode when the wording lives in content, fix mode when code builds it. The owner approves the wording. |
 | Internal links, redirects, adding picks to the profile | Fix mode (`/seo-fix`) |

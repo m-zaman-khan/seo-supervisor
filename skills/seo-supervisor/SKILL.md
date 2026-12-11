@@ -36,6 +36,7 @@ Supervise a site's SEO the way a senior technical SEO would: measure, cite evide
 | a page URL with a path ("check https://www.example.com/pricing/") | a one-page audit: audit mode, step 2's **One page** |
 | "is ChatGPT citing me?", "do AI answers mention us?" | the AI answer check (step 2, Connections), offered at the end of an audit |
 | "where do I rank around town?", "how do I show up on the map?" | the geo-grid (step 2, Connections), for a local business |
+| "which topics are we missing?", "do all our pages fit the site?" | grow mode: the topic coverage map and the site focus check (`strategy.md`) |
 | "did my change help?", "what changed?", "did a Google update hit us?" | watch mode |
 | "is my setup OK?", "why did the script fail?", "connect Google" | connect mode, which runs the doctor first |
 | "we're moving domain", "we're changing our URLs" | launch mode, with its site move steps |
@@ -389,13 +390,13 @@ Only when the owner asks. Follow `write.md` exactly.
 For "how do I get more visitors?". If the profile's Goals section is empty, ask once for the goals: KPI, budget and timeline. Then follow `grow.md` stage by stage:
 1. the data on hand
 2. who visits (`audience.md`)
-3. what they search for (`keyword-ideas.json`; the owner picks the targets)
+3. what they search for, and the customer questions no page answers (`keyword-ideas.json`, `topic-coverage.md`; the owner picks the targets)
 4. quick wins from findings already there
 5. the plan
 6. building it
 7. checking it
 
-It writes only `seo-audit/grow-plan.md`: an ordered to-do list. Each item has its evidence, who does it and its mode (brief, rewrite or fix), plus a "check again after" date. Ideas looked at and left out go in its "Considered, not recommended" table, each with its reason.
+It writes only `seo-audit/grow-plan.md`: an ordered to-do list (the topic checks, when the owner wants them, have their own `seo-audit/topic-coverage.md`). Each item has its evidence, who does it and its mode (brief, rewrite or fix), plus a "check again after" date. Ideas looked at and left out go in its "Considered, not recommended" table, each with its reason.
 
 It builds nothing: each item runs in its own mode, with the owner's yes. When a stage's data is missing, say how to get it, and never guess. When brief, rewrite or fix finishes a grow-plan item, mark it done in the plan with the date it went live. The check (Stage 6) uses `change-check.mjs` when Google is connected.
 

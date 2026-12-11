@@ -88,6 +88,46 @@ graph LR
 | --- | --- | --- | --- | --- | --- |
 | Boilers | 5 live, 1 target phrase with no page | 4 of 5 (missing: /boilers/repair/) | 5 of 5 | 1 (`query-competition`, INTENT-02) | 1 (INTENT-05) |
 
+## What the site covers
+
+Two read-only checks, for "which topics are we missing?" and "do all our pages fit?", and when grow mode offers them. Both need a crawl (`seo-audit/seo-crawl.json`: each page's title, H1, H2s and H3s) and go in `seo-audit/topic-coverage.md`. They never edit the site and never change the audit score.
+
+### The topic coverage map
+
+Does the site answer what customers need to know about each thing it offers? Google's own self-check asks: "Does the content provide a substantial, complete, or comprehensive description of the topic?" (Google, "Creating helpful, reliable, people-first content", developers.google.com/search/docs/fundamentals/creating-helpful-content, checked 11 Dec 2026).
+
+1. **Subjects:** the main services, products or topics, from the profile and the site's own pages. Start with up to 5, the ones that matter most to the owner's goals.
+2. **Questions:** for each subject, the 8 to 12 things a customer needs to know before, during and after. Start from evidence: Search Console queries, `keyword-ideas.json`, the site's own search box, and what customers ask the owner ("People also ask" only with outside checks on and `intent` approved). Then fill in the parts most subjects share, where they apply: what it is, types, cost and what changes it, how it works, how long it takes or lasts, common problems, how to choose, who does it, rules and safety, aftercare.
+   - Label each one: `searched` (with its numbers), `asked by customers`, or `our suggestion` (no evidence yet).
+   - One question per need, not per wording: "boiler service Leeds" and "boiler servicing in Leeds" are the same question.
+3. **The owner checks the list** before you count: they strike what doesn't apply and add what's missing.
+4. **Match each question to a page.** Find candidates by title and headings, then open the page and read the part that should answer it. A heading alone isn't an answer.
+   - **answered:** the page answers it directly. Name the page and the heading.
+   - **partly:** it's mentioned but not answered, such as "prices vary" with no range.
+   - **missing:** no page answers it.
+5. **Count** the answered ones per subject: "Boilers: 7 of 10 answered, 1 partly, 2 missing". Say what that is: our count, on the owner's list. Never call it a score, a grade, authority or Google's view, never set it against another site's, and never say a higher count ranks higher.
+6. **Gaps are the owner's decision** (INTENT-05), `searched` ones first. Suggest the smallest fix: a section on the page that already covers the subject, or a new page only when the question has an intent of its own (the grouping rules under Topic clusters).
+
+| Question | Where it comes from | Answered by | Status |
+| --- | --- | --- | --- |
+| What does a boiler service cost? | `searched`: 640 impressions, 18 Aug to 15 Nov 2026 | /boilers/service-cost/, "What you pay" | answered |
+| How long does a service take? | `asked by customers` | /boilers/ only says "it's quick" | partly |
+| What happens if I skip a year? | `our suggestion` | none | missing |
+
+Never plan a page for every wording, or one per town with only the name changed: pages made for every variation of a search are scaled content abuse when they're there to manipulate rankings (CONTENT-11, AI-04).
+
+### The site focus check
+
+Does every page fit what the site is for? Google asks site owners: "Does your site have a primary purpose or focus?" (the same Google page, checked 11 Dec 2026).
+
+1. Write the site's purpose in one sentence, from the profile's "What the site is for" and its main services. Show it to the owner first: a wrong purpose gives a wrong list. If the site covers many subjects on purpose, such as a news site or a general shop, say so and stop.
+2. Go through the indexable pages in the crawl. Leave out the pages every site has: home, contact, about, team, careers, press, legal, login, cart and search.
+3. List only pages whose subject has no clear link to that purpose, judged from the page's text and not its title. If in doubt, leave it off: a page a customer could reasonably need fits. On a plumber's site, "how to bleed a radiator" fits and "how to paint a room" doesn't.
+4. For each page, give its address, what it's about, why it doesn't seem to fit, and its clicks and impressions with their period, or "not known" without Search Console. Add the links other sites give it when `links.json` has them.
+5. **The owner decides:** keep it, link it to a page it relates to, move the useful part to a page that fits, or remove it with a redirect. Removing or merging follows fix step 5.
+
+An off-topic page isn't a penalty, and it may be there for a good reason. Never say it lowers rankings. If every page fits, say so.
+
 ## Keyword ideas
 
 `scripts/keyword-ideas.mjs` turns Search Console data (`google.json` or `gsc.json`) and the crawl into ideas, each with its source and evidence, in `seo-audit/keyword-ideas.json` and `.md`. It reads local files only, and never adds volumes or difficulty.
@@ -211,6 +251,8 @@ The H1, then the H2 sections in order. For each one:
 - the phrase it serves: the main phrase or a related one, none used twice
 - `[snippet: list]` (or `paragraph`, or `table`) where a featured snippet showed for that question, in the format shown
 
+**Every section helps answer the page's one question,** the one in Intent above. Test each H2: would someone who came with that question want it here? If not, link to the page that covers it, or note it as a brief of its own. A page on what a boiler service costs covers the price, what's included and what changes it. How to choose a new boiler is another page, and the company's history belongs on the about page.
+
 Match what the intent needs, not a word count.
 
 #### Questions to answer
@@ -220,7 +262,11 @@ Real questions people ask (from Search Console queries, the results' "People als
 Everything the copy needs that isn't on the site: prices, service area, credentials, a real customer example, photos. Each one is an `[owner: …]` item.
 
 #### Internal links in and out
-Which existing pages should link here (and with what anchor), and which pages this one links to: its hub, related spokes and the next step for the reader. Link only pages that are live in the last crawl; name planned or unreleased pages in prose, unlinked.
+Links are how readers and search engines get from one page to the next, so plan them with the page. Use as many as help the reader: there's no set number.
+- **Out:** its hub, a page where the reader can act (a service, a product or the contact page), related spokes, and the next step. Put them in sentences, where a reader would want them.
+- **In:** its hub, and every older page that already mentions the subject. For each one, give the page, the sentence the link goes in and its anchor, worded a little differently each time (LINK-05). A page nothing links to is an orphan (LINK-02).
+
+Link only pages that are live in the last crawl; name planned or unreleased pages in prose, unlinked.
 
 In setup, the drafted copy follows the brief in the same file (`seo-audit/drafts/<slug>.md`), and the owner approves both at once. `/seo-brief` writes the brief only, to `seo-audit/briefs/<slug>.md`.
 

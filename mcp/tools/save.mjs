@@ -12,7 +12,7 @@ import { redraw, saveOutside } from "../outside-data.mjs";
 const DESCRIPTION = `Save work into the audit's folder on this computer (nothing leaves it).
 
 action "changes": new titles, descriptions, schema (JSON-LD) or robots.txt you wrote for the fix kit. items: [{ page, field: "title" | "description" | "schema" | "robots", value, finding }] (finding, like "C-004", for schema).
-action "draft": finished writing: items: [{ kind: "brief" | "page" | "rewrite" | "grow-plan", slug (lowercase words joined by -, for brief, page and rewrite), text (Markdown) }]. A page is a new page or post written from its brief (seo_writing guide "write"); check it with seo_writing "check_copy" first.
+action "draft": finished writing: items: [{ kind: "brief" | "page" | "rewrite" | "grow-plan" | "topic-coverage", slug (lowercase words joined by -, for brief, page and rewrite), text (Markdown) }]. A page is a new page or post written from its brief (seo_writing guide "write"); check it with seo_writing "check_copy" first.
 action "outside_data": numbers another connector in this app fetched (Ahrefs, Semrush, DataForSEO): items: [{ source: the connector tool's name, date: "YYYY-MM-DD", kind: "backlinks" | "refdomains" | "keywords" | "positions", page (optional), value }]. The report charts refdomains given as a list of { domain, domain_rating, dofollow_links, first_seen } and keywords as a list of { keyword, volume, best_position, best_position_url }. Items without a source or date are refused. They never change the score.
 action "judgements": one batch of the full audit, as seo_results action "next_rules" describes: batch, and items: [the batch's verdicts]. Verdicts outside the batch or without proof are refused.
 Give site (or folder) as for seo_results.`;
@@ -74,6 +74,7 @@ export function register(server, ctx) {
   );
 }
 
+const ONE_FILE = ["grow-plan", "topic-coverage"]; // one per site, so no slug
 const DRAFT_DIR = { brief: "briefs", page: "drafts", rewrite: "rewrites" };
 const dashes = text =>
   (
@@ -91,13 +92,13 @@ function saveDrafts(audit, items) {
     const text = String(it?.text ?? "").trim();
     if (!text) throw new Error("A draft needs its text.");
     let file;
-    if (it.kind === "grow-plan") file = join(audit, "grow-plan.md");
+    if (ONE_FILE.includes(it.kind)) file = join(audit, `${it.kind}.md`);
     else if (DRAFT_DIR[it.kind]) {
       if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(String(it.slug || "")) || it.slug.length > 80)
         throw new Error(`"${it.slug}" isn't a slug: lowercase words joined by -, like "bike-repair".`);
       mkdirSync(join(audit, DRAFT_DIR[it.kind]), { recursive: true });
       file = join(audit, DRAFT_DIR[it.kind], `${it.slug}.md`);
-    } else throw new Error(`A draft's kind is brief, page, rewrite or grow-plan (got "${it.kind}").`);
+    } else throw new Error(`A draft's kind is brief, page, rewrite, grow-plan or topic-coverage (got "${it.kind}").`);
     writeFileSync(file, text + "\n");
     done.push(file);
   }

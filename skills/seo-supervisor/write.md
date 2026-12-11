@@ -31,9 +31,10 @@ Write in this order, as SKILL.md's plain language section says:
 5. **Plain words:** short sentences, common words, verbs over "-ion" nouns, one idea per paragraph. A short sentence where it reads naturally, never to hit a count.
 
 Also:
+- Every section helps answer the page's one question, the brief's intent. If a section answers another question, link to the page that covers it, or tell the owner it needs a page of its own.
 - Headings say what each section holds: never "Introduction" or "Conclusion".
 - A list only for a list or steps.
-- Internal links from the brief, each to a page that exists.
+- Internal links from the brief, each to a page that exists: the hub, a page where the reader can act, and related pages. As many as help the reader, in sentences, with no set number.
 - No em or en dashes (`—`, `–`): a full stop, a comma or brackets, and "to" for ranges.
 - Topics that need extra care (health, money, safety, legal): a named writer or reviewer who knows the topic, primary sources and a review date (BLOG-08, CONTENT-07).
 - Other languages: only with the owner's yes, as the writing notes are English only.
@@ -63,4 +64,5 @@ Then the page in Markdown: the H1, the sections, the links and a sources list.
 Finish with:
 - the draft's path, its title and its description;
 - every `[owner: …]` the page still needs, as a list;
+- the links to add on older pages once it's live, from the brief: each page, the sentence and the anchor;
 - how it goes live: the owner publishes it, or, when the site's content lives in this project, fix mode adds it once the owner says yes (fix steps 3 to 4 for a CMS). Never publish it yourself.

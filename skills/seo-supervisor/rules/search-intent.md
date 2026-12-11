@@ -27,6 +27,6 @@
 - **Fix:** add internal links from related pages (code, the agent can do it). Content changes are the owner's: set `fixBy: "owner"` and suggest matching the main query's intent; comparing with what the top results cover needs outside checks on.
 
 ### INTENT-05 · Content opportunities are the owner's decision · needs-decision
-- **Check:** topic clusters (`strategy.md`): a group of queries or phrases with evidence of demand and no page that answers it. Evidence is required, e.g. "Search Console: 1,200 impressions for 'flatbed towing cost', no page about cost".
+- **Check:** topic clusters and, when there is one, the topic coverage map (`strategy.md`): a group of queries or phrases with evidence of demand and no page that answers it. Evidence is required, e.g. "Search Console: 1,200 impressions for 'flatbed towing cost', no page about cost".
 - **Pass:** each gap is reported once, as a decision with `fixBy: "owner"`, stating its evidence.
 - **Fix:** never create a page from a gap on your own. The owner decides; if they say yes, `/seo-brief` writes the brief.

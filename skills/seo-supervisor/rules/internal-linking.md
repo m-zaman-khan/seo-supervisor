@@ -41,7 +41,7 @@ Inside each group, items chain into a loop. Across content types, each type poin
   - **Forward:** 1 to 2 "next step" links. Chain each group so its last item points back to its first.
   - **Across types:** each content type points to the next one, ending at the pages that make money, which link back. A typical cycle: blog post → glossary term → guide → tool → template or checklist → path → service page → back to posts and guides. Local sites: service ↔ city ↔ nearby cities ↔ projects ↔ reviews. Shops: category ↔ product ↔ buying guide ↔ comparison.
   - **Comparisons:** each comparison page ("X vs Y", "alternatives to X") links to the other comparisons that share a product, both ways, and to the pages of the products it compares. A comparisons hub lists every comparison, grouped by product or category, and each comparison links back to it.
-- **Fix:** generate these links from data (related, next and guide fields), never by hand.
+- **Fix:** generate these links from data (related, next and guide fields), never by hand. When a new page goes live, link to it from its hub and from the older pages that mention its subject ("Internal links in and out" in `strategy.md`).
 
 ### LINK-04 · Links point only at live pages · high
 - **Check:** crawler `broken-internal-link`, `link-to-redirect`. Code: are generated links filtered through the set of published items?

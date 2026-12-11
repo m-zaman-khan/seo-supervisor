@@ -67,7 +67,7 @@ New site with no SEO yet? Run `/seo-setup` instead: it plans first, then builds.
 | `/seo-brief [topic or URL]` | Writes a content brief: intent, outline, questions to answer, the facts it needs from you, internal links | Writes only the brief |
 | `/seo-write [topic or brief]` | Writes a new page or post from the brief, in your facts and plain words, and checks it before you see it | Writes only the draft |
 | `/seo-rewrite [page or file]` | Rewrites a page in plain words, keeping facts, links and target phrases | Only what you say yes to |
-| `/seo-grow [goal or page]` | An ordered to-do list for more visitors, from your own data, and when to check the results | Writes only the plan |
+| `/seo-grow [goal, page or topics]` | An ordered to-do list for more visitors, from your own data, and when to check the results. Ask it for "topics" to see which customer questions no page answers yet | Writes only the plan and the topic map |
 | `/seo-watch [date or pages]` | What changed since the last audit, whether a change helped, and Google updates in the period | Writes only its notes |
 | `/seo-connect [service]` | Connects Search Console, Bing, Clarity and the rest. Keys are typed at a hidden prompt, never in chat | Never |
 
