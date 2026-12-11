@@ -16,8 +16,10 @@ allowed-tools:
 
 Use the **seo-supervisor** skill in **fix** mode for this project.
 
+**Questions go in the question box** (`AskUserQuestion` in Claude Code), never only in the text: "Asking the owner" in SKILL.md says how. Finish with one: the fixes still open, the open decisions, GitHub issues for the rest, or "Stop here".
+
 - If `seo-audit/seo-audit.json` doesn't exist yet, run the audit first, show the results, and ask which findings to fix before changing anything.
-- Otherwise fix these findings: $ARGUMENTS. If none are named, fix all open findings, most serious first.
+- Otherwise fix these findings: $ARGUMENTS. If none are named, ask once which to fix, with the number in each: "All the ones I can fix in code (Recommended)", "Only blockers and high", "Let me pick" or "Not now". With nobody there to answer, running this command is the yes for all the ones you can fix in code, most serious first.
 - Follow the skill's fix rules:
   - Fix the cause in the shared place.
   - **Ask first, and wait for the owner's go-ahead in this conversation, before:**

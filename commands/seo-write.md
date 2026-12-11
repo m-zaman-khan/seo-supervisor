@@ -10,6 +10,8 @@ allowed-tools:
 
 Use the **seo-supervisor** skill in **write** mode for: $ARGUMENTS
 
+**Questions go in the question box** (`AskUserQuestion` in Claude Code), never only in the text: "Asking the owner" in SKILL.md says how. Finish with one: change the draft, write the next page, or "Stop here". Ask for the facts it still needs in chat, since they have no choices to click.
+
 Follow `write.md` exactly.
 
 - **A brief first:** use `seo-audit/briefs/<slug>.md` if it exists. If not, make one in brief mode and get the owner's OK on its intent and outline before writing. If a page on the site already answers the topic, say which and offer `/seo-rewrite` instead.

@@ -17,6 +17,8 @@ allowed-tools:
 
 Use the **seo-supervisor** skill in **setup** mode for this project. Follow its SKILL.md and `planning.md` exactly.
 
+**Questions go in the question box** (`AskUserQuestion` in Claude Code), never only in the text: "Asking the owner" in SKILL.md says how. Finish with one: approve the plan and each "Needs your yes" item, or, once it's built, `/seo-fix`, `/seo-launch` or "Stop here".
+
 - **No plan in `seo-audit/seo-audit.json` yet:**
   1. Work out what the site is, crawl it, and propose the SEO plan.
   2. Render the report. It opens on the Plan tab.

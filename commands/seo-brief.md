@@ -9,6 +9,8 @@ allowed-tools:
 
 Use the **seo-supervisor** skill in **brief** mode for: $ARGUMENTS
 
+**Questions go in the question box** (`AskUserQuestion` in Claude Code), never only in the text: "Asking the owner" in SKILL.md says how. Finish with one: write the page from this brief (`/seo-write`), change the brief, or "Stop here".
+
 Follow the brief format in `strategy.md` exactly, with its headings: Intent · Target and related phrases · Title and description · What's new here · Outline · Questions to answer · Facts needed from the owner · Internal links in and out.
 
 - **Read-only.** Write only in `seo-audit/briefs/`. Never edit the project's code, content or config.

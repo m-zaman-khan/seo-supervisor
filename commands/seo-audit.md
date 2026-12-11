@@ -21,13 +21,15 @@ allowed-tools:
 
 Use the **seo-supervisor** skill in **audit** mode for this project. Follow its SKILL.md exactly: change no source, content or config; crawl the site, inspect the code and content data, then write `seo-audit/seo-audit.json` and render it, which produces `seo-audit/seo-audit.html` and `seo-audit/seo-audit.md`.
 
+**Questions go in the question box** (`AskUserQuestion` in Claude Code), never only in the text: "Asking the owner" in SKILL.md says how. Finish with one: fix the top problems (`/seo-fix`), up to two offers from the list at the end that fit, or "Stop here".
+
 - **One page:** when the user gives a URL with a path (`https://www.example.com/pricing/`), check that one page only. Crawl it with `seo-crawl.mjs --url <that URL> --max 1 --out seo-audit/page/seo-crawl.json` and skip the history step, so the full audit's files stay as they are. Report only the findings whose evidence is that URL, and say "one page only" in the answer. A URL without a path (or none) audits the whole site.
 - **One topic:** when the user names one area (`schema`, `local`, `hreflang`, `speed` and the rest in SKILL.md step 2, **One topic**), check that area only, in `seo-audit/topic/`, and say "<topic> only" in the answer.
 - **Live site only:** when the address isn't this project's site, or this folder has no website code, audit the live site alone (SKILL.md step 2, **Live site only**): crawl it with `--polite`, skip the code steps, and set `run.scope` to `"live"`. When it's the project's own site and its code is here, ask once: "Check the code here and the live site, or the live site only?"
 - **A static site with no server running:** crawl its build folder with `seo-crawl.mjs --dir <folder>` (`out/`, `dist/`, `_site/`). The host's headers, redirects and HTTPS are then listed as not checked.
 - **AI search and local results** are part of the audit: the AI crawler table and AI referrals, and for a local business, the local checks.
 
-Finish with the score and band (and, while blockers are open, the score fixing them unlocks and who has to do it), the verdict, counts by severity, the top three problems, both report paths, and an offer to fix (`/seo-fix`). Then offer, once each and only where it fits:
+Finish with the score and band (and, while blockers are open, the score fixing them unlocks and who has to do it), the verdict, counts by severity, the top three problems and both report paths. Then open the question box. Beside the fix and any open decisions, these are the offers, once each and only where they fit:
 - the data connections not set up yet (`/seo-connect`; record the answers in `seo-audit/settings.json`)
 - GitHub issues for the open findings (`issues.mjs`: a dry run first, `--yes` only after the owner's yes)
 - the AI answer check, for any site: whether ChatGPT, Perplexity or Gemini cite or name it, who they cite instead, and possible wrong facts about it (the owner's own key, at their cost)

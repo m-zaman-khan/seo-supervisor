@@ -101,7 +101,7 @@ On a live site, any robots.txt change beyond adding the `Sitemap:` line is a yes
 **Render, summarise, stop.**
 - Set `plan.status: "proposed"` and render the report. It opens on the Plan tab.
 - In chat, give a short summary: the site's shape, how many pages are planned and to be created, how many audit findings setup will also fix, the "Needs your yes" items as a numbered list, and anything the owner must supply.
-- Then ask: "Approve the plan? And yes or no to each numbered item?"
+- Then ask in the question box: "Approve the plan?", with the number of pages and fixes it covers, and the choices "Yes, build it", "Change something first" and "Not now". Each "Needs your yes" item is a question of its own beside it, with what changes and why, "Yes" and "No". More than 3 items go in a second box.
 - Change nothing outside `seo-audit/` before the answer.
 
 ## 4. Build, after approval
@@ -154,4 +154,4 @@ In chat, give:
 - what is still waiting for the owner (drafts to approve, facts to supply, yes items), with the score that work unlocks
 - next steps: `/seo-fix` for remaining findings, and `/seo-launch` before indexing goes on
 
-Then ask before committing `seo-audit/`.
+Then finish with the question box: `/seo-fix`, `/seo-launch` (if the site isn't live yet) or "Stop here", and, as a second question, whether to commit `seo-audit/`.

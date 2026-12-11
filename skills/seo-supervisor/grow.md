@@ -48,7 +48,7 @@ The rules in SKILL.md apply throughout, most of all **Plain language (CONTENT-13
 | The links export | Links other sites give, in Stage 3 | SKILL.md step 2, "Links from other sites (free)" |
 | Audiences | Stage 1 | The audience check, `audience.md` |
 
-5. Ask the owner once, in one message, which missing pieces to get now. Get the ones they OK, each in its own mode or script with that step's own asks. Then go on with what's there.
+5. Ask the owner once, in one question box to tick, which missing pieces to get now, with what each adds. "None, go on with what's here" is one of the choices. Get the ones they OK, each in its own mode or script with that step's own asks. Then go on with what's there.
 
 **Adds to the plan:** the "Data used" line, and the "Missing data" section with what each missing piece would add.
 
@@ -108,7 +108,7 @@ The rules in SKILL.md apply throughout, most of all **Plain language (CONTENT-13
 2. Set aside ideas for things the site doesn't offer, judged from the profile and the site's pages. List them under "Considered, not recommended" with what you found and the reason: the owner may know better.
 3. Show the owner up to 15 ideas, grouped, one line each. For example: `"boiler service cost" · Search Console, 18 Aug to 15 Nov 2026 · 640 impressions, position 14 on /pricing/ · idea: a cost section on /pricing/`.
    From the topic coverage map, show the unanswered questions with them: the `searched` ones with their numbers, then the ones customers ask. A question labelled `our suggestion` has no evidence yet, so ask the owner whether customers really ask it.
-4. The owner picks. Only picked ideas become targets.
+4. The owner picks, in the question box: tick several, up to 4 ideas in a question and 4 questions in a box, grouped as in step 3, each with its searches and position. Only picked ideas become targets.
 5. Match each pick to one page. If a page already shows for the phrase in `pageQueries`, that page is the target, not a new one. If two pages show for it, Stage 3's `query-competition` covers it.
 6. Adding the picks to the profile's "Target phrases" table is a to-do for fix mode, since the profile is a project file.
 
@@ -258,7 +258,7 @@ Whole site: {share of queries in the top 3 and top 10, from `positions`, with th
 **Inputs:** the "To do" list in `grow-plan.md`.
 
 **Steps:**
-1. Show the owner the top three items, with who does each. Ask which to start. A yes covers that one item only.
+1. Ask in the question box which of the top three items to start, each with what it is, who does it and its evidence, or "Not now". A yes covers that one item only.
 2. Hand each item to its mode, and follow that mode's own rules:
 
 | Item | Mode |

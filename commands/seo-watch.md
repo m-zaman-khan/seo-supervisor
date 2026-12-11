@@ -13,6 +13,8 @@ allowed-tools:
 
 Use the **seo-supervisor** skill in **watch** mode for this project. Follow SKILL.md's Watch mode.
 
+**Questions go in the question box** (`AskUserQuestion` in Claude Code), never only in the text: "Asking the owner" in SKILL.md says how. Finish with one: fix what got worse (`/seo-fix`), run a full audit (`/seo-audit`), or "Stop here".
+
 - **Read-only.** Change no source, content or config.
 - **Never replace the audit's files.** Everything this command writes goes to `seo-audit/watch/`. Leave `seo-audit/seo-crawl.json`, `seo-audit/seo-diff.json`, `seo-audit/history/` and the report as they are.
 - **What changed:** crawl the site with `seo-crawl.mjs --url <the last crawl's startUrl> --out seo-audit/watch/seo-crawl.json`: the same address the last audit crawled (its `startUrl` in `seo-audit/seo-crawl.json`, localhost or live) and the same `--site-origin` and options, without `--outside`. A crawl of another host isn't a comparison: a preview's own noindex would read as a regression. Then compare it with the last audit's crawl: `seo-diff.mjs seo-audit/seo-crawl.json seo-audit/watch/seo-crawl.json --out seo-audit/watch/seo-diff.json`. With no earlier audit, say so and offer `/seo-audit` instead.

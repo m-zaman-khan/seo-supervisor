@@ -7,7 +7,7 @@ It runs only when the owner asks: "write a page about…", "write the post from 
 ## Start from a brief
 
 - **A brief exists** in `seo-audit/briefs/<slug>.md`: use it, and keep to its intent, target phrase, outline, questions and internal links.
-- **No brief yet:** make one first, in brief mode (`/seo-brief`, "The content brief" in `strategy.md`), and get the owner's OK on the intent and the outline before you write. A page without a brief guesses what the searcher wants.
+- **No brief yet:** make one first, in brief mode (`/seo-brief`, "The content brief" in `strategy.md`), and get the owner's OK on the intent and the outline before you write, in the question box: the page's one question, its headings, and "Write it", "Change the outline" or "Not now". A page without a brief guesses what the searcher wants.
 - **A page on the site already answers it:** say which, as the brief checks first. Offer to improve that page (`/seo-rewrite`) unless the owner still wants a new one, since two pages on one search split each other's chances (INTENT-02).
 
 ## Read the voice first

@@ -11,6 +11,8 @@ allowed-tools:
 
 Use the **seo-supervisor** skill in **review** mode. Review: $ARGUMENTS. If nothing is named, review the uncommitted changes plus the current branch's changes against its base branch.
 
+**Questions go in the question box** (`AskUserQuestion` in Claude Code), never only in the text: "Asking the owner" in SKILL.md says how. Finish with one: when there are regressions, fix them all, fix only the serious ones (both with `/seo-fix`), or "Stop here". With none, there's nothing to ask.
+
 - **Before and after:** if the site runs (or builds to a static folder, crawled with `--dir out`), crawl the changed pages with `--out seo-audit/review-crawl.json`, so the branch's crawl stays out of the history. When there's an earlier crawl (a committed one, or the newest in `seo-audit/history/`), compare it with the branch's: `seo-diff.mjs <earlier crawl> seo-audit/review-crawl.json --out seo-audit/review-diff.json`, and include its regressions.
 - **Structured data:** when the change touches JSON-LD or a template that builds it, run `schema-check.mjs` on the built page or the running server's URL, and report its errors.
 

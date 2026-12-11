@@ -10,6 +10,8 @@ allowed-tools:
 
 Use the **seo-supervisor** skill in **rewrite** mode for: $ARGUMENTS
 
+**Questions go in the question box** (`AskUserQuestion` in Claude Code), never only in the text: "Asking the owner" in SKILL.md says how. Finish with one: apply all the new paragraphs, tick the ones to apply, or "Not now".
+
 Follow `rewrite.md` exactly.
 
 - **Which text:** the page or file named, or "writing notes": the pages the last crawl's writing notes list (`writingNotes` in `seo-audit/seo-crawl.json`). If nothing is named, ask which.

@@ -60,7 +60,7 @@ New site with no SEO yet? Run `/seo-setup` instead: it plans first, then builds.
 | Command | What it does | Edits anything? |
 | --- | --- | --- |
 | `/seo-audit [url]` | Crawls your site, reads the code and the content data, and writes the report. Give a page's URL to check just that page | Never |
-| `/seo-fix [F-001 F-004]` | Fixes the named findings, or all open ones, at the root, and re-checks each fix | Only what you approved |
+| `/seo-fix [F-001 F-004]` | Fixes the named findings, or the ones you pick, at the root, and re-checks each fix | Only what you approved |
 | `/seo-review [PR or branch]` | Finds what a change breaks: a lost canonical, an accidental noindex, a dropped H1, made-up ratings | Never |
 | `/seo-launch [url]` | A pass/fail gate before you switch indexing on, plus the launch-day checklist and the checks for a site move | Never |
 | `/seo-setup [url]` | For a site with **no SEO yet**: proposes a full SEO plan, then builds it once you approve | Only after you approve the plan |
@@ -70,6 +70,8 @@ New site with no SEO yet? Run `/seo-setup` instead: it plans first, then builds.
 | `/seo-grow [goal, page or topics]` | An ordered to-do list for more visitors, from your own data, and when to check the results. Ask it for "topics" to see which customer questions no page answers yet | Writes only the plan and the topic map |
 | `/seo-watch [date or pages]` | What changed since the last audit, whether a change helped, and Google updates in the period | Writes only its notes |
 | `/seo-connect [service]` | Connects Search Console, Bing, Clarity and the rest. Keys are typed at a hidden prompt, never in chat | Never |
+
+When it needs an answer, such as what to fix or which accounts to connect, the agent asks in its question box, with choices to click (in an agent without one, as a numbered list). Closing the box is never a yes.
 
 Fix, rewrite and setup run only when you type them. In any agent you can also ask in plain words: "audit the SEO of this site", "did my change help?", "is my setup OK?".
 

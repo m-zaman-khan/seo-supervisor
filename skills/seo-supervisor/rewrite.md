@@ -52,7 +52,7 @@ The target phrases are the profile's (`docs/seo-profile.md`, "Target phrases") a
 ## How it runs
 
 1. **Show before → after** for each paragraph you change. Skip the ones you don't. Under each, say in one line what changed, such as "split one long sentence; cut 'delve into'".
-2. **Apply only on the owner's yes.** They may say yes to some paragraphs and no to others.
+2. **Apply only on the owner's yes.** They may say yes to some paragraphs and no to others. Ask in the question box: "Apply all 6", "Let me pick" (then a box to tick the paragraphs, each named by its first words) or "Apply none".
 3. **Content in a CMS** follows fix steps 3 to 4 in SKILL.md: the owner's go-ahead first, drafts where the CMS has them, and publish only when the owner says so.
 4. **Re-check:** rebuild and re-crawl. The page's writing notes should drop. If one stays, say why, such as a long legal sentence that had to stay.
 5. **Invent nothing.** No new facts, numbers, reviews or claims. If a paragraph needs a fact you don't have, ask the owner.

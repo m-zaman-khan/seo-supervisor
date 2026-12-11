@@ -6,7 +6,7 @@ Does each key page give the people it's for what they came for? This check looks
 
 - **Only the owner names them:** 1 to 4 audiences, each a name plus what they come for. For example, "Landlords: a fixed price for a gas safety certificate".
 - **Where they live:** the "Audiences" section of the SEO profile (`docs/seo-profile.md`, or the draft in `seo-audit/`).
-- **None named yet:** ask the owner once. You may suggest names from what the site already says it does and who it serves, but the owner confirms or changes them.
+- **None named yet:** ask the owner once, in the question box, to tick the ones that fit. You may suggest up to 4 names from what the site already says it does and who it serves, but the owner confirms or changes them, or types their own.
 - **Record the answer** in `seo-audit/settings.json` as `{ "audiences": { "asked": "2026-11-21", "names": [{ "name": "Landlords", "wants": "a fixed price for a gas safety certificate" }] } }`, with an empty `names` list for a no. Once the profile is in `docs/`, put them in its "Audiences" section too. Don't ask again.
 - **Never invent personas.** No made-up names, ages, jobs or quotes, and no audience the owner didn't confirm. Don't add wants the owner didn't give.
 

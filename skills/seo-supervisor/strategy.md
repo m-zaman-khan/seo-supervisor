@@ -100,7 +100,7 @@ Does the site answer what customers need to know about each thing it offers? Goo
 2. **Questions:** for each subject, the 8 to 12 things a customer needs to know before, during and after. Start from evidence: Search Console queries, `keyword-ideas.json`, the site's own search box, and what customers ask the owner ("People also ask" only with outside checks on and `intent` approved). Then fill in the parts most subjects share, where they apply: what it is, types, cost and what changes it, how it works, how long it takes or lasts, common problems, how to choose, who does it, rules and safety, aftercare.
    - Label each one: `searched` (with its numbers), `asked by customers`, or `our suggestion` (no evidence yet).
    - One question per need, not per wording: "boiler service Leeds" and "boiler servicing in Leeds" are the same question.
-3. **The owner checks the list** before you count: they strike what doesn't apply and add what's missing.
+3. **The owner checks the list** before you count: show it, then ask in the question box "Are these the questions your customers ask?", with "Yes, count them", "Some don't apply" and "Some are missing". They strike what doesn't apply and add what's missing.
 4. **Match each question to a page.** Find candidates by title and headings, then open the page and read the part that should answer it. A heading alone isn't an answer.
    - **answered:** the page answers it directly. Name the page and the heading.
    - **partly:** it's mentioned but not answered, such as "prices vary" with no range.
@@ -138,7 +138,7 @@ An off-topic page isn't a penalty, and it may be there for a good reason. Never 
 - **Searched on your site:** what visitors typed into the site's own search box, from Google Analytics (`google.mjs fetch` reads it when Analytics is connected and Enhanced measurement's Site search is on). Each term is something people expected the site to have; one no page is about is a candidate for a page or a section.
 - **Ideas from search results and competitors:** only with outside checks on and `intent` in `outsideChecks.approved`. Save the phrases you saw as `seo-audit/keyword-extra.json`, `[{ "phrase", "source" }]`, with the engine (or the competitor's page) and the date in each source, e.g. `"Google related searches, 2026-11-21"`, and pass `--extra`.
 
-Show the owner the list. Only the ideas the owner picks become target phrases, with their source.
+Show the owner the list, and let them tick their picks in the question box. Only the ideas the owner picks become target phrases, with their source.
 
 ## One page
 

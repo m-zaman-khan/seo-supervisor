@@ -12,6 +12,8 @@ allowed-tools:
 
 Use the **seo-supervisor** skill in **grow** mode for this project. Follow `grow.md` exactly, stage by stage.
 
+**Questions go in the question box** (`AskUserQuestion` in Claude Code), never only in the text: "Asking the owner" in SKILL.md says how. Finish with one: which of the top three items to start, or "Not now".
+
 - **Read-only.** Grow mode's own output is `seo-audit/grow-plan.md`. The steps it runs with the owner's OK, such as `keyword-ideas.mjs`, `change-check.mjs` and the audience check, write their usual files in `seo-audit/`. Never edit the project's code, content or config.
 - **Real data only.** Every item gives its evidence: the file, the numbers and their period. When a stage's data is missing, say what's missing and how to get it, and carry on without it. Never guess.
 - **Topics:** asked which topics are missing, or whether every page fits the site, do "What the site covers" in `strategy.md`: the topic coverage map and the site focus check, in `seo-audit/topic-coverage.md`. The count is ours, never a score, and each gap is the owner's decision.
