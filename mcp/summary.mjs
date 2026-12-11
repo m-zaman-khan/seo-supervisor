@@ -10,6 +10,8 @@ import { yourDataNote } from "./your-data.mjs";
 const LEVELS = ["blocker", "high", "decision", "medium", "low"];
 const PAGE = { concise: 25, detailed: 8 };
 const BUDGET = 7500; // characters a page of findings may take; Claude Code warns past 10,000 tokens
+const ASK_FULL =
+  "This was the quick audit: the checks a crawler can make. Do you want the full audit too? I'd judge the other rules, such as content, search intent and trust, and add them to the score. It takes up to 9 rounds in this chat, so it uses more of your chat limit. Or we can start with the fixes.";
 
 let renderer;
 async function renderOf() {
@@ -80,7 +82,8 @@ export async function summarize(audit, format = "concise") {
   if (crawlOnly)
     out.push(
       "",
-      'This was the quick audit (the crawler\'s checks). Offer the full audit: it judges the other rules in batches, through seo_results action "next_rules".',
+      `End your answer with this question, before any other next step: "${ASK_FULL}"`,
+      'On a yes, or if they already asked for a full or deep audit: seo_results action "next_rules", batch after batch until every batch is saved, without asking again in between.',
     );
   return { text: out.join("\n"), isError: false };
 }

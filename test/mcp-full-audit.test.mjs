@@ -96,6 +96,7 @@ test(
     const s = await statusOf();
     assert.match(s, /SEO health score/);
     assert.doesNotMatch(s, /Crawler checks only/);
+    assert.doesNotMatch(s, /Do you want the full audit/, "it's done, so it isn't offered again");
   },
 );
 

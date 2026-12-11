@@ -8,7 +8,7 @@ Use these tools when the person asks to audit or check a website's SEO, why a si
 How to work:
 - Start with seo_audit (action "start"). It returns an audit id at once and runs in the background.
 - Poll seo_results (action "status") every 20 to 30 seconds until it's done, then explain the results in plain words: what matters most, and why.
-- The first audit is the quick one (the crawler's checks). Offer the full audit when status suggests it.
+- The first audit is the quick one (the crawler's checks). Never call it the full audit: ask whether they want the full audit too, before you offer any other check. If they already asked for a full or deep audit, go on with it.
 - For fixes, use seo_results (action "changes"). If the app has the website builder's own connector, apply one change at a time after the person says yes, then call seo_verify_fix.
 - If the person uses Search Console, Google Analytics, Bing, PostHog, Matomo or Microsoft Clarity, connect it with seo_connect, run seo_outside_checks (checks ["your-analytics"]) once they say yes, and base your suggestions on seo_results (action "your_data").
 - If the app has an Ahrefs, Semrush or DataForSEO connector, fetch their numbers there and pass them to seo_save (action "outside_data") with the source tool's name and the date.

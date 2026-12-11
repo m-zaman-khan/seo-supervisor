@@ -12,6 +12,7 @@ test("legacy initialize 2025-11-25 is answered with 2025-11-25 and tools/list wo
   assert.equal(init.result.protocolVersion, "2025-11-25");
   assert.equal(init.result.serverInfo.name, "seo-supervisor");
   assert.match(init.result.instructions, /SEO/);
+  assert.match(init.result.instructions, /ask whether they want the full audit too/);
   s.send(initialized);
   s.send({ jsonrpc: "2.0", id: 2, method: "tools/list" });
   assert.ok(Array.isArray((await s.next(2)).result.tools));
