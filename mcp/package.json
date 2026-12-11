@@ -1,7 +1,8 @@
 {
   "name": "seo-supervisor-mcp",
+  "mcpName": "io.github.m-zaman-khan/seo-supervisor",
   "version": "3.2.0",
-  "description": "SEO Supervisor as an MCP server: audit a website's SEO, get the fixes for its website builder, add Google, Ahrefs, Semrush or DataForSEO data, from Claude Desktop, Cursor, Codex and any other MCP app. Runs on your own computer.",
+  "description": "SEO Supervisor as an MCP server: audit a site's SEO and get the fixes from Claude Desktop, Cursor, Codex or any MCP app. Runs on your own computer.",
   "type": "module",
   "bin": {
     "seo-supervisor-mcp": "server.mjs"
@@ -36,9 +37,15 @@
     "seo-audit",
     "claude",
     "cursor",
-    "codex"
+    "codex",
+    "model-context-protocol",
+    "claude-desktop",
+    "seo-tool",
+    "website-audit",
+    "ahrefs",
+    "semrush"
   ],
-  "author": "Zaman Khan (https://github.com/m-zaman-khan)",
+  "author": "Muhammad Zaman Khan (https://zamankhan.dev)",
   "license": "MIT",
   "homepage": "https://seo-supervisor.zamankhan.dev/",
   "repository": {

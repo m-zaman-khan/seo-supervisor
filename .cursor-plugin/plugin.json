@@ -3,7 +3,7 @@
   "description": "SEO audit, safe fixes, PR review, a launch gate, setup from scratch, content briefs, plain-words rewrites, growth plans, watching what changed, and connecting your data. Crawls any site, covers AI search and local SEO, scores it 0-100 and writes a polished offline report. A guard asks you before risky SEO changes.",
   "version": "3.2.0",
   "author": {
-    "name": "Zaman Khan"
+    "name": "Muhammad Zaman Khan"
   },
   "homepage": "https://seo-supervisor.zamankhan.dev/",
   "repository": "https://github.com/m-zaman-khan/seo-supervisor",

@@ -2,8 +2,8 @@
   "name": "seo-supervisor",
   "description": "SEO Supervisor for Claude Code: audit, fix, review, launch, setup, brief, rewrite, grow, watch and connect.",
   "owner": {
-    "name": "Zaman Khan",
-    "url": "https://github.com/m-zaman-khan"
+    "name": "Muhammad Zaman Khan",
+    "url": "https://zamankhan.dev"
   },
   "plugins": [
     {

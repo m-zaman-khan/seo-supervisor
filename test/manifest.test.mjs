@@ -109,8 +109,8 @@ test("the skill's description fits every agent's listing and covers the plain qu
     assert.match(yaml, /^ {4}tool: Skill$/m, `${c}: graded on whether the skill ran`);
     assert.equal(covers(prompt), !never, `${c}: “${prompt}”`);
   }
+  assert.match(json("package.json").description, /local and AI search SEO/);
   for (const d of [
-    json("package.json").description,
     json(".claude-plugin/plugin.json").description,
     json(".claude-plugin/marketplace.json").plugins[0].description,
   ])

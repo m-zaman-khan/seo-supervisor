@@ -6,8 +6,8 @@
   "description": "Audit a website's SEO on this computer, get the fixes for its website builder, and add Google, Ahrefs, Semrush or DataForSEO numbers.",
   "long_description": "SEO Supervisor crawls a site on your own computer, checks it against its rules, and writes an offline report and a fix kit with the steps for WordPress, Shopify, Wix, Squarespace or Webflow. Claude explains the results in plain words and can finish the full audit with you. Keys you connect go through a private page in your browser and stay on this computer.",
   "author": {
-    "name": "Zaman Khan",
-    "url": "https://github.com/m-zaman-khan"
+    "name": "Muhammad Zaman Khan",
+    "url": "https://zamankhan.dev"
   },
   "repository": {
     "type": "git",

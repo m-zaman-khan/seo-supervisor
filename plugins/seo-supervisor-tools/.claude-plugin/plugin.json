@@ -4,8 +4,8 @@
   "version": "3.2.0",
   "description": "SEO Supervisor's audit as tools, for Claude Code and Cowork: audit a website's SEO on your computer, get the fixes for its website builder, and add Google, Ahrefs, Semrush or DataForSEO numbers.",
   "author": {
-    "name": "Zaman Khan",
-    "url": "https://github.com/m-zaman-khan"
+    "name": "Muhammad Zaman Khan",
+    "url": "https://zamankhan.dev"
   },
   "homepage": "https://seo-supervisor.zamankhan.dev/",
   "repository": "https://github.com/m-zaman-khan/seo-supervisor",

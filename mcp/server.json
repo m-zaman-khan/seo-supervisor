@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.m-zaman-khan/seo-supervisor",
+  "title": "SEO Supervisor",
+  "description": "Audit a website's SEO on your own computer and get the fixes, from Claude Desktop or any MCP app.",
+  "version": "3.2.0",
+  "repository": {
+    "url": "https://github.com/m-zaman-khan/seo-supervisor",
+    "source": "github"
+  },
+  "websiteUrl": "https://seo-supervisor.zamankhan.dev/",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "seo-supervisor-mcp",
+      "version": "3.2.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

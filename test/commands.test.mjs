@@ -230,12 +230,11 @@ test("a brief checks for a page that already answers the topic, fix and rewrite 
   assert.doesNotMatch(grow, /"Check again after" to 30 days/);
 });
 
-test("the README, package and marketplace list all eleven commands", () => {
+test("the README and the marketplace list all eleven commands (npm's short description is in listing.test.mjs)", () => {
   const readme = read(join(ROOT, "README.md")),
     table = readme.split("## Commands")[1].split("\n## ")[0];
   for (const n of NAMES) assert.match(table, new RegExp("`/" + n + "[ `]"), `README table: /${n}`);
   for (const desc of [
-    JSON.parse(read(join(ROOT, "package.json"))).description,
     ...(m => [m.description, m.plugins[0].description])(
       JSON.parse(read(join(ROOT, ".claude-plugin", "marketplace.json"))),
     ),

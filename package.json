@@ -1,7 +1,7 @@
 {
   "name": "seo-supervisor",
   "version": "3.2.0",
-  "description": "SEO for AI coding agents: audit, safe fixes, PR review, a launch gate, setup from scratch, content briefs, plain-words rewrites, growth plans, watching what changed, and connecting your data. Crawls any site, covers AI search and local SEO, scores it 0-100 and writes a polished offline report.",
+  "description": "SEO audits and safe fixes for AI coding agents. Crawls any site, checks technical, local and AI search SEO, and writes a scored offline report. Zero dependencies.",
   "type": "module",
   "bin": {
     "seo-supervisor": "bin/seo-supervisor.mjs"
@@ -32,17 +32,31 @@
   },
   "keywords": [
     "seo",
-    "technical-seo",
     "seo-audit",
-    "claude-code",
-    "claude-skills",
-    "agent-skills",
-    "claude-code-plugin",
+    "seo-checker",
+    "seo-tool",
+    "technical-seo",
+    "local-seo",
+    "website-audit",
+    "site-audit",
     "crawler",
-    "nextjs",
+    "sitemap",
+    "robots-txt",
     "structured-data",
+    "schema-org",
+    "json-ld",
     "core-web-vitals",
-    "ai-search"
+    "ai-search",
+    "nextjs",
+    "cli",
+    "ai-agents",
+    "agent-skills",
+    "claude-code",
+    "claude-code-plugin",
+    "claude-skills",
+    "cursor",
+    "codex",
+    "mcp"
   ],
   "homepage": "https://seo-supervisor.zamankhan.dev/",
   "repository": {
@@ -52,7 +66,10 @@
   "bugs": {
     "url": "https://github.com/m-zaman-khan/seo-supervisor/issues"
   },
-  "author": "Zaman Khan",
+  "author": {
+    "name": "Muhammad Zaman Khan",
+    "url": "https://zamankhan.dev"
+  },
   "license": "MIT",
   "devDependencies": {
     "@types/node": "22.20.5",
