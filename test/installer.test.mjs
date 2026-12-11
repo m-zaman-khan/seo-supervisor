@@ -51,7 +51,13 @@ test("targets give each agent its own folder, share folders once, and list each 
   assert.deepEqual(shared.agents, ["Codex", "Cursor"], "Codex and Cursor share .agents/skills in a project");
   const claude = project.find(t => t.skills === join(cwd, ".claude", "skills"));
   assert.deepEqual(claude.extras, [
-    { key: "claude-code", kind: "commands", path: join(cwd, ".claude", "commands"), format: "md" },
+    {
+      key: "claude-code",
+      kind: "commands",
+      path: join(cwd, ".claude", "skills"),
+      format: "claude-skill",
+      was: join(cwd, ".claude", "commands"),
+    },
     { key: "claude-code", kind: "subagents", path: join(cwd, ".claude", "agents"), format: "claude" },
     { key: "claude-code", kind: "hooks", path: join(cwd, ".claude", "settings.json"), format: "claude" },
     {
@@ -142,7 +148,7 @@ test("--agent and --scope install straight into those agents' folders, without q
 
   await node([BIN, "--agent", "claude-code,cursor", "--scope", "project", "--yes"], { env: env(home), cwd });
   assert.ok(existsSync(join(cwd, ".claude", "skills", "seo-supervisor", "SKILL.md")));
-  assert.ok(existsSync(join(cwd, ".claude", "commands", "seo-setup.md")));
+  assert.ok(existsSync(join(cwd, ".claude", "skills", "seo-setup", "SKILL.md")));
   assert.ok(existsSync(join(cwd, ".agents", "skills", "seo-supervisor", "SKILL.md")));
 
   await node([BIN, "--uninstall", "--scope", "project"], { env: env(home), cwd });

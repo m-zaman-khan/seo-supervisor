@@ -73,7 +73,7 @@ New site with no SEO yet? Run `/seo-setup` instead: it plans first, then builds.
 
 When it needs an answer, such as what to fix or which accounts to connect, the agent asks in its question box, with choices to click (in an agent without one, as a numbered list). Closing the box is never a yes.
 
-The same commands work in every agent the installer supports: Claude Code, OpenCode, Roo Code, Augment and Gemini CLI read them as commands, and Cursor, GitHub Copilot, Antigravity, Devin, Cline, Kiro and the rest as small skills that run only when typed. In Codex, type `$seo-audit`.
+The same commands work in every agent the installer supports: OpenCode, Roo Code, Augment and Gemini CLI read them as commands, and Claude Code, Cursor, GitHub Copilot, Antigravity, Devin, Cline, Kiro and the rest as small skills of the same name. In Codex, type `$seo-audit`.
 
 Fix, rewrite and setup run only when you type them. In any agent you can also ask in plain words: "audit the SEO of this site", "did my change help?", "is my setup OK?".
 

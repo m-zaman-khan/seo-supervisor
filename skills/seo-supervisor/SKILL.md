@@ -27,7 +27,7 @@ Supervise a site's SEO the way a senior technical SEO would: measure, cite evide
 | **watch** | "what changed?", "did my change help?", "did a Google update hit us?", several sites at once | Never | An answer in chat; its files go to `seo-audit/watch/` |
 | **connect** | "is my setup OK?", "a script failed", "connect Search Console", "add my Bing key" | Never (logins and keys go to `~/.seo-supervisor/`) | Each connection's status, in chat |
 
-**Commands.** Every agent has a command for each mode: `/seo-audit`, `/seo-fix` and so on (in Codex, `$seo-audit`). Claude Code, OpenCode, Roo Code, Augment and Gemini CLI get command files; the other agents get each command as a small skill that runs only when typed and starts this one. This skill itself is `/seo-supervisor`. In any agent the owner can also ask for a mode in words ("audit the SEO", "fix F-001"). When this skill says to offer a command, say both, for example "ask me to fix them, or run `/seo-fix` where your agent has it".
+**Commands.** Every agent has a command for each mode: `/seo-audit`, `/seo-fix` and so on (in Codex, `$seo-audit`). OpenCode, Roo Code, Augment and Gemini CLI get command files. Claude Code (installed with npx) and the other agents get each command as a small skill of the same name that starts this one; outside Claude Code it runs only when typed. This skill itself is `/seo-supervisor`. In any agent the owner can also ask for a mode in words ("audit the SEO", "fix F-001"). When this skill says to offer a command, say both, for example "ask me to fix them, or run `/seo-fix` where your agent has it".
 
 **Plain words, and where they go:**
 

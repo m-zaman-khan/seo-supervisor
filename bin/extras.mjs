@@ -4,7 +4,7 @@
 // this skill's guard.mjs.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative } from "node:path";
+import { basename, dirname, isAbsolute, join, relative } from "node:path";
 
 export const NAME = "seo-supervisor";
 // Command names from earlier versions, so uninstall removes those files too when they're ours.
@@ -105,10 +105,22 @@ export function commandFile(file, md, format) {
 /** A command as a skill of its own, for agents that make skills into slash commands but read no command files: its
  * SKILL.md runs only when typed, and agents/openai.yaml tells Codex the same. [{ name, text }], by path in the skills
  * folder. */
-export function commandSkill(file, md, skillRef = "") {
+export function commandSkill(file, md, skillRef = "", format = "skill") {
   const id = file.replace(/\.md$/, ""),
     { head, body } = frontmatter(md),
-    keep = ["description", "argument-hint"].map(k => field(head, k)).filter(Boolean);
+    keep = ["description", "argument-hint"].map(k => field(head, k)).filter(Boolean),
+    note = `\n\n<!-- Installed by ${NAME}; npx ${NAME} --uninstall removes it. -->\n`;
+  // Claude Code reads every field a command has, so its skill keeps them all, with the scripts' real path.
+  if (format === "claude-skill")
+    return [
+      {
+        name: `${id}/SKILL.md`,
+        text: `---\nname: ${id}\n${head}\n---\n${body.trimEnd()}${note}`.replaceAll(
+          "${CLAUDE_PLUGIN_ROOT}/skills/seo-supervisor",
+          skillRef,
+        ),
+      },
+    ];
   const text = body
     .replace(
       /^\*\*Script paths:\*\*[^\n]*\n+/m,
@@ -120,7 +132,7 @@ export function commandSkill(file, md, skillRef = "") {
   return [
     {
       name: `${id}/SKILL.md`,
-      text: `---\nname: ${id}\n${keep.join("\n")}\ndisable-model-invocation: true\n---\n${text}\n\n<!-- Installed by ${NAME}; npx ${NAME} --uninstall removes it. -->\n`,
+      text: `---\nname: ${id}\n${keep.join("\n")}\ndisable-model-invocation: true\n---\n${text}${note}`,
     },
     {
       name: `${id}/agents/openai.yaml`,
@@ -472,7 +484,7 @@ export function installExtras(t, { src, guard, force, scope, root, created, show
     const files =
       x.kind === "commands"
         ? src.commands.flatMap(([f, md]) =>
-            x.format === "skill" ? commandSkill(f, md, skillRef) : [commandFile(f, md, x.format)],
+            SKILLS.has(x.format) ? commandSkill(f, md, skillRef, x.format) : [commandFile(f, md, x.format)],
           )
         : src.subagents.map(md => subagentFile(md, x.format, skillRef)).filter(Boolean);
     const added = new Set(),
@@ -481,6 +493,17 @@ export function installExtras(t, { src, guard, force, scope, root, created, show
       const file = join(x.path, name);
       const folder = name.includes("/") && join(x.path, name.split("/")[0]);
       if (folder && theirs.has(folder)) continue;
+      // The owner's own command file of that name: a skill of ours would hide it, so it's left out.
+      const own = folder && x.was && join(x.was, `${name.split("/")[0]}.md`);
+      if (own && existsSync(own) && !mine(readFileSync(own, "utf8"))) {
+        if (!force) {
+          problems.push(`${show(own)}: your own command has this name, so SEO Supervisor's is left out`);
+          theirs.add(folder);
+          continue;
+        }
+        backup?.(own, "it wasn't SEO Supervisor's");
+        rmSync(own);
+      }
       // A command skill's folder holding someone else's skill is skipped whole, or with --force replaced whole.
       const ours = existsSync(file) && mine(readFileSync(file, "utf8"));
       if (folder && name.endsWith("/SKILL.md") && !ours && existsSync(folder) && readdirSync(folder).length) {
@@ -507,8 +530,27 @@ export function installExtras(t, { src, guard, force, scope, root, created, show
       lines.push(
         `${x.kind === "commands" ? "commands" : "agents  "} ${[...added].map(n => (x.kind === "commands" ? "/" : "") + n).join(" ")}  (${show(x.path)})`,
       );
+    const old = x.was ? dropOld(x, src, { root, known, backup }) : [];
+    if (old.length)
+      lines.push(`removed  ${old.map(f => "/" + basename(f, ".md")).join(" ")} from ${show(x.was)}  (now skills)`);
   }
   return { lines, problems };
+}
+
+const SKILLS = new Set(["skill", "claude-skill"]);
+/** Removes our command files from where an earlier version put them (x.was); the owner's own stay. */
+function dropOld(x, src, { root, known, backup }) {
+  const gone = [];
+  for (const f of [...src.commands.map(([n]) => n), ...RETIRED_COMMANDS.map(n => `${n}.md`)]) {
+    const file = join(x.was, f);
+    try {
+      if (!mine(readFileSync(file, "utf8"))) continue;
+      if (editedOurs(file, known, root)) backup?.(file, "you changed it since it was installed");
+      rmSync(file);
+      gone.push(file);
+    } catch {}
+  }
+  return gone;
 }
 
 /** Removes one target's extras: its commands (current and retired names), subagents and guard entries. Returns
@@ -524,9 +566,12 @@ export function removeExtras(t, { src, created, root, known = null, backup }) {
     const names =
       x.kind === "commands"
         ? [...src.commands.map(([f]) => f), ...RETIRED_COMMANDS.map(n => `${n}.md`)].flatMap(f =>
-            x.format === "skill" ? commandSkill(f, "").map(s => s.name) : [commandFile(f, "", x.format).name],
+            SKILLS.has(x.format)
+              ? commandSkill(f, "", "", x.format).map(s => s.name)
+              : [commandFile(f, "", x.format).name],
           )
         : src.subagents.map(md => subagentFile(md, x.format)?.name).filter(Boolean);
+    if (x.was) gone.push(...dropOld(x, src, { root, known, backup }).map(f => ["removed", f]));
     for (const name of names) {
       const file = join(x.path, name);
       try {

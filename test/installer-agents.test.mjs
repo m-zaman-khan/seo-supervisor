@@ -705,7 +705,11 @@ test("agents without command files get each command as a skill that runs only wh
     /policy:\n {2}allow_implicit_invocation: false/,
     "Codex starts it only from $seo-fix",
   );
-  assert.ok(!existsSync(join(home, ".claude", "skills", "seo-audit")), "Claude Code has real commands instead");
+  assert.doesNotMatch(
+    readFileSync(join(home, ".claude", "skills", "seo-audit", "SKILL.md"), "utf8"),
+    /allow_implicit|the text typed after the command/,
+    "Claude Code's own command skills keep its settings",
+  );
   assert.match(r.stdout, /commands \/seo-audit .*\/seo-write/);
 
   await node([BIN, "--uninstall", "--yes"], { env: env(home), cwd });

@@ -30,7 +30,7 @@ const plain = (key, name, dir, more = {}) => ({
 
 // Extras besides the skill: commands from commands/*.md ("md" as is, "roo" without $ARGUMENTS, "toml" for Gemini CLI),
 // subagents from agents/*.md, and hooks that run scripts/guard.mjs, each in the agent's own format.
-/** @typedef {{ user: string | ((c: any) => string), project: string, format: string }} Place */
+/** @typedef {{ user: string | ((c: any) => string), project: string, format: string, was?: { user: (c: any) => string, project: string } }} Place */
 // mcp: the app's MCP settings file (bin/mcp-config.mjs). projectFormat when the project file differs; alsoReads: other
 // apps' files it reads too, so it isn't given the server twice; plugin: Claude Code's folder, to check the plugins.
 /** @typedef {Place & { projectFormat?: string, alsoReads?: { user: (c: any) => string[], project: string[] }, plugin?: (c: any) => string }} McpPlace */
@@ -42,7 +42,15 @@ export const AGENTS = [
     detect: c => [claudeHome(c)],
     user: c => join(claudeHome(c), "skills"),
     project: ".claude/skills",
-    commands: { user: c => join(claudeHome(c), "commands"), project: ".claude/commands", format: "md" },
+    // Commands as skills, the format Claude Code now prefers: Cursor reads ~/.claude/commands too, and would list a
+    // command and the other agents' skill of the same name twice. was: where 3.1.0 put them; an update takes ours out.
+    // https://code.claude.com/docs/en/skills
+    commands: {
+      user: c => join(claudeHome(c), "skills"),
+      project: ".claude/skills",
+      format: "claude-skill",
+      was: { user: c => join(claudeHome(c), "commands"), project: ".claude/commands" },
+    },
     // https://code.claude.com/docs/en/sub-agents
     subagents: { user: c => join(claudeHome(c), "agents"), project: ".claude/agents", format: "claude" },
     // https://code.claude.com/docs/en/hooks
@@ -310,6 +318,7 @@ export function targetsFor(keys, scope, c) {
         path: resolve(place, c),
         format: (scope === "project" && a[kind].projectFormat) || a[kind].format,
       };
+      if (a[kind].was) x.was = resolve(scope === "project" ? a[kind].was.project : a[kind].was.user, c);
       if (kind === "mcp") {
         const also = a.mcp.alsoReads;
         x.name = a.name;
