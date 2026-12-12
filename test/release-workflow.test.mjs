@@ -36,3 +36,20 @@ test("each npm package is its own job, staged for approval, and skipped when tha
   assert.match(job("test"), /npm test/);
   assert.match(yml, /^permissions:\n {2}contents: read\n/m, "each job asks only for what it needs");
 });
+
+test("the release's text is how to install, then that version's part of the changelog", async () => {
+  const { notesFor } = await import("../.github/release-notes.mjs");
+  const changelog = readFileSync(join(ROOT, "CHANGELOG.md"), "utf8");
+  const notes = notesFor(changelog, "3.2.0");
+  assert.match(notes, /seo-supervisor-3\.2\.0\.mcpb/, "the Claude Desktop file of this version");
+  assert.match(notes, /npx seo-supervisor@latest/);
+  assert.match(notes, /npx seo-supervisor --mcp/);
+  assert.match(notes, /SEO Supervisor as an MCP server/, "the version's own summary line");
+  assert.doesNotMatch(notes, /## 3\.1\.0/, "only this version");
+  assert.match(notes, /blob\/v3\.2\.0\/CHANGELOG\.md/);
+  assert.doesNotMatch(notes, /[\u2013\u2014]/, "no em or en dashes in what we add");
+  assert.equal(notesFor(changelog, "9.9.9"), null, "a version with no entry gets the plain fallback");
+  const release = yml.split("\n  github-release:\n")[1].split("\n  npm:\n")[0];
+  assert.match(release, /node \.github\/release-notes\.mjs "\$GITHUB_REF_NAME" > notes\.md/);
+  assert.match(release, /--notes-file notes\.md/);
+});

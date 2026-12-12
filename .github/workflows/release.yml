@@ -33,7 +33,9 @@ jobs:
       - run: npm ci --prefix mcp
       # The Claude Desktop extension, packed with Anthropic's mcpb CLI (a pinned dev dependency of mcp/).
       - run: npm run build:mcpb --prefix mcp
-      - run: gh release create "$GITHUB_REF_NAME" dist/*.mcpb --title "$GITHUB_REF_NAME" --notes "See CHANGELOG.md." --verify-tag || gh release upload "$GITHUB_REF_NAME" dist/*.mcpb --clobber
+      # The text: how to install, then this version's section of CHANGELOG.md ("See CHANGELOG.md." without one).
+      - run: node .github/release-notes.mjs "$GITHUB_REF_NAME" > notes.md
+      - run: gh release create "$GITHUB_REF_NAME" dist/*.mcpb --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag || gh release upload "$GITHUB_REF_NAME" dist/*.mcpb --clobber
         env:
           GH_TOKEN: ${{ github.token }}
 
