@@ -261,6 +261,8 @@ There's nothing else to install: zero dependencies, plus two optional add-ons ke
 
 SEO Supervisor also runs as an MCP server, so a site owner can audit their site from a chat app, no terminal needed.
 
+[![SEO Supervisor on Glama](https://glama.ai/mcp/servers/m-zaman-khan/seo-supervisor/badges/score.svg)](https://glama.ai/mcp/servers/m-zaman-khan/seo-supervisor)
+
 Using Claude Code or another coding agent? You don't need it: the skill already does all of this, and `npx seo-supervisor` installs only the skill, as before. Add the server only for an app you want to use it in.
 
 - **Claude Desktop:** download `seo-supervisor-3.2.0.mcpb` from the [latest release](https://github.com/m-zaman-khan/seo-supervisor/releases/latest) and double-click it. Claude Desktop brings its own Node. Then ask "audit mysite.com".
