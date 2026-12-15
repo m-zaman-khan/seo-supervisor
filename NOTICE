@@ -5,3 +5,6 @@ The structured data checker's vocabulary (skills/seo-supervisor/scripts/data/sch
 from the Schema.org vocabulary, version 30.1 (https://schema.org), reduced to type, parent, domain and range
 names. Schema.org is licensed under the Creative Commons Attribution-ShareAlike 3.0 licence
 (CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/). schema-vocab.json is shared under the same licence.
+
+The report's bundled fonts (skills/seo-supervisor/scripts/fonts/: Geist, Geist Mono and Bricolage Grotesque)
+are licensed separately under the SIL Open Font License 1.1; their licence files are in that folder.
