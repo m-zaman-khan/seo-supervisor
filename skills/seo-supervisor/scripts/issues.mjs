@@ -18,15 +18,15 @@ const SEV_LABEL = {
   medium: "Medium",
   low: "Low",
 };
-const REPO = /^[\w.][\w.-]*(\/[\w.][\w.-]*){1,2}$/;
+export const REPO = /^[\w.][\w.-]*(\/[\w.][\w.-]*){1,2}$/;
 // @name in a finding's text (often quoted from a crawled page) would notify that GitHub user: a zero-width space after
 // the @ stops it. An email address (a letter right before the @) is left as it is.
-const noPing = s => String(s ?? "").replace(/(^|[^\w])@(?=\w)/g, "$1@​");
+export const noPing = s => String(s ?? "").replace(/(^|[^\w])@(?=\w)/g, "$1@​");
 // Findings quote crawled pages and other sites, so mdSafe escapes them: `code` spans and **bold** stay, bare URLs
 // become code spans, and the rest is backslash-escaped. Nothing can show as a link, image or tag, or notify anyone.
 const md = s => mdSafe(s, t => noPing(noteMd(t)));
 // gh's own error text, with any secret masked (lib/redact.mjs knows GitHub's token prefixes too).
-const tidy = s =>
+export const tidy = s =>
   redact(
     String(s || "no message")
       .trim()
@@ -83,7 +83,7 @@ export function pickFindings(findings, ids) {
 
 // Never through a shell, so nothing in a title or body is read as a command. gh keeps its own login, so no token is
 // read, stored or printed here.
-const gh = (args, input) =>
+export const gh = (args, input) =>
   new Promise(done => {
     const p = spawn("gh", args, { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     let stdout = "",

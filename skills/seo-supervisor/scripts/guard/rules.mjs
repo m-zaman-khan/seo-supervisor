@@ -655,6 +655,9 @@ const OUTSIDE = {
   issues: a =>
     yes(a) &&
     "This files GitHub issues in the repository with the owner's own gh login. Everyone who can see the repository sees them.",
+  "pr-comment": a =>
+    yes(a) &&
+    "This posts the review as a comment on the pull request, or changes the one it posted before, with the owner's own gh login. Everyone who can see the pull request sees it.",
   "ai-answers": a =>
     yes(a) &&
     "This asks Perplexity, OpenAI or Gemini the owner's questions with the owner's keys, and each question costs money.",
