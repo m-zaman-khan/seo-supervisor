@@ -19,6 +19,17 @@ async function renderOf() {
   return renderer;
 }
 
+/** What fixing a finding could win, in the report's own words, from the owner's Search Console numbers beside the audit.
+ * @param {string} audit @param {any} f */
+async function winText(audit, f) {
+  try {
+    const { winOf } = await import(pathToFileURL(join(scriptsDir(), "report", "findings.mjs")).href);
+    return winOf(JSON.parse(readFileSync(join(audit, "google.json"), "utf8")), f)?.join(" ") ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** The audit file a folder holds: the full audit once it exists, else the crawl. @param {string} audit */
 export function inputOf(audit) {
   const full = join(audit, "seo-audit.json"),
@@ -145,12 +156,14 @@ export async function findingText(audit, id) {
   const urls = (Array.isArray(f.evidence) ? f.evidence : [])
     .slice(0, 10)
     .map(e => `- ${e.url || e.file || ""}${e.detail ? ` (${e.detail})` : ""}`);
+  const win = await winText(audit, f);
   return [
     `${f.id}: ${f.title}`,
     `Level: ${f.severity}. Rule: ${f.rule || "none"}. Status: ${f.status || "open"}.`,
     `What: ${f.what || ""}`,
     `Why: ${f.why || ""}`,
     `Fix: ${f.fix || ""}`,
+    ...(win ? [win] : []),
     ...(urls.length ? ["Where:", ...urls] : []),
     'For the exact change in the owner\'s website builder, call seo_results with action "changes".',
   ].join("\n");

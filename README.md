@@ -95,6 +95,7 @@ One HTML file that works offline, written for an owner who isn't an SEO, with a 
 - **One to-do list, worst first.** Each item says who does it (the agent, you or your host) and the points it gains; the agent's items carry their `/seo-fix` line.
 - **Every finding has evidence:** what's wrong, why it matters, how to fix it, and the URLs, files and line numbers.
 - **Your own data when you connect it:** Search Console clicks on the findings they concern, searches slipping off page one before the clicks go, clicks from Google's AI answers week by week, and the same days last year.
+- **The clicks each fix could win,** estimated from your own click rates in Search Console, with what each number assumes. Fixes your data can't speak for get no number.
 - **Every page Google hasn't indexed,** with Google's reason, the biggest group first. A big site takes a few days, since Google allows 2,000 questions a day; each run goes on where the last one stopped.
 - **Search history that outlives Google's.** Search Console deletes your data after 16 months. Once it's connected, each audit files what's new on your computer, so in time you can compare with two years ago and more.
 

@@ -36,6 +36,16 @@ Your call, your accounts or your go-ahead: the agent won't change these without 
 
 All 5 are under Decisions, below.
 
+## Clicks you could win
+
+The fixes that could bring the most visitors from Google, each month. Estimates from your own click rates.
+
+- **F-015** · saves about 130 clicks a month · 2 page(s) that get search clicks now answer 404, 410 or a server error. You get these clicks now, and lose them while the pages are broken.
+- **F-008** · about +62 clicks a month · 14 titles are longer than 60 characters. If they were clicked as often as your other pages at that position.
+- **F-011** · about +25 clicks a month · 3 pages are linked from nowhere. If they moved one step up the results.
+
+Don't add these up: one page can be in several fixes. The other open fixes have no number, because nothing in your data says what they'd bring.
+
 ## Area scores
 
 | Area | Score | Open findings | Top issue |
@@ -182,6 +192,8 @@ Status: Open · Area: URLs & canonicals · Rule: URL-07 · Cases: 2
 
 **How to fix.** Bring the page back, or 301 it to its closest live page, never just the home page.
 
+**Clicks at risk: about 130 a month.** These pages still get that many from Google, and lose them while they're broken.
+
 | Where | Detail |
 | --- | --- |
 | `https://www.example.com/boiler-service-plans/` | answers 404 · 86 clicks in Search Console · suggested: `https://www.example.com/boilers/servicing/` |
@@ -261,6 +273,8 @@ Status: In progress · Area: Metadata · Rule: META-01 · Cases: 14 · Effort: a
 
 **How to fix.** Shorten the service title pattern in `src/lib/seo.ts` to “{Service} in {Town} | Example Plumbing”.
 
+**Could win about 62 more clicks a month.** That's if these pages were clicked as often as your other pages at the same position. An estimate, not a promise.
+
 | Where | Detail |
 | --- | --- |
 | `https://www.example.com/boilers/repair/` | 74 chars: Boiler Repair Zürich - Fast & Friendly \<24/7\> \| Example Plumbing & Heating |
@@ -329,6 +343,8 @@ Status: Open · Area: Internal linking · Rule: LINK-02 · Cases: 3 · Effort: u
 **Why it matters.** Pages nothing links to are found late and rank poorly.
 
 **How to fix.** Link them from `/about/` or retire them with a 301.
+
+**Could win about 25 more clicks a month.** That's if these pages moved one step up the results and were clicked as often as your pages there. An estimate, not a promise.
 
 | Where | Detail |
 | --- | --- |

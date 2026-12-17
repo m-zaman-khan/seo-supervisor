@@ -5,6 +5,7 @@ import { passes } from "../checks/speed.mjs";
 import { SEV_LABEL, ICON, esc, inl, num, obj, plural, firstSentence, fmtDate } from "./format.mjs";
 import { needsYou } from "./model.mjs";
 import { byStake, stakeOf } from "./traffic.mjs";
+import { GAIN_SUB, gainFigure, gainIf, gainNote, gainOf as clicksOf, gainShort, gainsOf } from "./gain.mjs";
 import { periodOf } from "./sources.mjs";
 
 // Fix first and Needs you, for the page and the Markdown. Needs you takes what /seo-fix won't change unasked: fixBy:
@@ -238,6 +239,7 @@ export function overviewHtml(m) {
   const card = x => {
     const w = whoOf(x),
       g = gainText(x),
+      c = x.f && clicksOf(raw, x.f),
       plain = x.f ? firstSentence(text(x.f.why) || text(x.f.what)) : text(x.d?.context),
       q = asked(x);
     return `<li class="todo" data-ref="${esc(x.id || "")}" data-who="${w}">
@@ -246,13 +248,14 @@ export function overviewHtml(m) {
         <h3>${inl(x.title)}</h3>
         ${plain ? `<p class="plain">${inl(plain)}</p>` : ""}
         ${q ? `<p class="pre">Start here: <a href="#p-decisions">${inl(q.question)}</a></p>` : ""}
-        ${g ? `<p class="gain"><span>Gain</span><b>${g}</b></p>` : ""}
+        ${g ? `<p class="gain"><span>Gain</span><b>${g}</b></p>` : ""}${c ? `<p class="gain"><span>Clicks</span><b class="${c.kind}">${gainShort(c, "")}</b></p>` : ""}
         ${deeper(x)}
       </li>`;
   };
   const row = x => {
-    const g = gainText(x);
-    return `<li data-ref="${esc(x.id || "")}" data-who="${whoOf(x)}"><span class="rank">${rankOf.get(x)}</span><span class="t">${inl(x.title)}<span class="tags">${sevChip(x.sev)}</span></span><span class="who-cell">${whoTag(whoOf(x))}</span><span class="g">${g}</span>${deeper(x)}</li>`;
+    const g = gainText(x),
+      c = x.f && clicksOf(raw, x.f);
+    return `<li data-ref="${esc(x.id || "")}" data-who="${whoOf(x)}"><span class="rank">${rankOf.get(x)}</span><span class="t">${inl(x.title)}<span class="tags">${sevChip(x.sev)}</span></span><span class="who-cell">${whoTag(whoOf(x))}</span><span class="g">${g}${c ? `<small class="${c.kind}">${gainShort(c)}</small>` : ""}</span>${deeper(x)}</li>`;
   };
   const counts = { agent: 0, you: 0, host: 0 };
   todo.forEach(x => counts[whoOf(x)]++);
@@ -300,6 +303,21 @@ export function overviewHtml(m) {
   const tile = (href, k, v, rest) =>
     `<a class="tile lift" href="${href}"><h3 class="k">${k}</h3><span class="v">${v}</span>${rest}</a>`;
   const vit = keys.vitals;
+  const wins = gainsOf(raw, todo);
+  const clicksSection = wins.length
+    ? `<section class="card points clicks" aria-labelledby="h-clicks">
+    <div class="sec-head"><div><h2 id="h-clicks">Clicks you could win</h2><p class="sub">${GAIN_SUB}</p></div></div>
+    <ol class="prows">${wins
+      .map(({ x, g }) => {
+        const [n, unit] = gainFigure(g);
+        return `<li class="${g.kind}"><a class="pr" href="#${esc(x.id)}"><div class="pn"><h3>${inl(x.title)}</h3><p>${gainIf(g, x.f.check)}</p></div><span class="pb" aria-hidden="true"><i style="width:${Math.max(3, Math.round((100 * g.clicks) / wins[0].g.clicks))}%"></i></span><span class="pts">${n}<small>${unit}</small></span></a></li>`;
+      })
+      .join("")}</ol>
+    <p class="foot">${gainNote(todo.length > wins.length)}</p>
+  </section>
+
+  `
+    : "";
   return `
   <div class="hero">
     <section class="card gauge-card" aria-labelledby="h-score">
@@ -348,7 +366,7 @@ export function overviewHtml(m) {
     </details>
   </section>
 
-  <section class="card points" aria-labelledby="h-points">
+  ${clicksSection}<section class="card points" aria-labelledby="h-points">
     <div class="sec-head"><div><h2 id="h-points">Where the points go</h2><p class="sub">Out of 100: what you have, ${impact.cap ? "what the blockers hold back, " : ""}and what each area loses. Biggest first.</p></div></div>
     <div class="split100" role="img" aria-label="${overall.value} points you have${impact.cap ? `, ${impact.cap} held back by the blocker cap` : ""}, ${lost} lost to open findings"><i class="have" style="flex:${overall.value}"></i>${impact.cap ? `<i class="held" style="flex:${impact.cap}"></i>` : ""}${lost ? `<i class="lost" style="flex:${lost}"></i>` : ""}</div>
     <ul class="splitkey"><li><i class="have"></i><b>${overall.value}</b> you have</li>${impact.cap ? `<li><i class="held"></i><b>${impact.cap}</b> held back by the blocker cap</li>` : ""}${lost ? `<li><i class="lost"></i><b>${lost}</b> lost to open findings, by area below</li>` : ""}</ul>

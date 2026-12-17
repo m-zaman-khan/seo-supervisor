@@ -23,6 +23,7 @@ import {
 } from "./format.mjs";
 import { ownLabel } from "./model.mjs";
 import { actions, isOwnersCall } from "./overview.mjs";
+import { gainLine, gainOf } from "./gain.mjs";
 
 // A finding's optional effort; an unknown value shows nothing.
 const EFFORT = { quick: "under 30 minutes", hours: "an hour or two", "half-day": "half a day or more" };
@@ -66,6 +67,16 @@ export const nextStep = (f, decisions = []) =>
       ? `This needs a change in the server, host or CDN settings. \`/seo-fix ${f.id}\` makes it where the project's files hold them; otherwise you change it there. It counts as fixed once the deployed site passes the re-check.`
       : `\`/seo-fix ${f.id}\` ${isOwnersCall(f, decisions) ? "asks you first: the agent won't change this without your go-ahead." : "fixes it and checks the fix."}`;
 
+/** What fixing it could win, while there's something to fix. @returns {[string, string] | null} */
+export const winOf = (raw, f) => {
+  const g = isOpen(f) && f.status !== "wont-fix" && gainOf(raw, f);
+  return g ? gainLine(g, f.check) : null;
+};
+const winHtml = (raw, f) => {
+  const w = winOf(raw, f);
+  return w ? `<p class="win"><b>${w[0]}</b> ${w[1]}</p>` : "";
+};
+
 export function findingTabs(m, { trafficHtml, clarityHtml }) {
   const { findings, decisions, fixed, passed, notChecked, notes, mdFile, notShown = [] } = m;
   const anyRecheck = () => findings.some(f => recheckOf(f));
@@ -106,7 +117,7 @@ export function findingTabs(m, { trafficHtml, clarityHtml }) {
           ${isFixed && f.fixed ? `<div class="donebox"><h4>What was done</h4><p>${inl(f.fixed.summary || "")}</p>${(f.fixed.files || []).length ? `<p class="files">${f.fixed.files.map(x => `<code>${esc(x)}</code>`).join(" ")}</p>` : ""}${verifiedOf(f.fixed) ? `<p class="quiet">${ICON.check} ${inl(verifiedOf(f.fixed))}</p>` : ""}</div>` : ""}
         </div>
       </div>
-      ${trafficHtml(f)}${clarityHtml(f)}${groupsHtml(f)}${evidenceHtml(f)}${nextStep(f, decisions) ? `<div class="ev next"><h4>Next step</h4><p>${inl(nextStep(f, decisions))}</p></div>` : ""}${recheckHtml(f)}
+      ${winHtml(m.raw, f)}${trafficHtml(f)}${clarityHtml(f)}${groupsHtml(f)}${evidenceHtml(f)}${nextStep(f, decisions) ? `<div class="ev next"><h4>Next step</h4><p>${inl(nextStep(f, decisions))}</p></div>` : ""}${recheckHtml(f)}
     </div>
   </article>`;
   }

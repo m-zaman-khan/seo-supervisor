@@ -19,7 +19,8 @@ import {
   againOf,
 } from "./format.mjs";
 import { needsYou, ownLabel } from "./model.mjs";
-import { effortOf, groupsMd, nextStep } from "./findings.mjs";
+import { effortOf, groupsMd, nextStep, winOf } from "./findings.mjs";
+import { GAIN_SUB, gainIf, gainNote, gainShort, gainsOf } from "./gain.mjs";
 import { SCORE_HOW, actions, hostLine, keyNumbers, plainParts, scopeText } from "./overview.mjs";
 
 /**
@@ -147,6 +148,20 @@ export function markdown(
       `All ${allYours.length} are under Decisions, below.`,
       "",
     );
+  const wins = gainsOf(raw, todo);
+  if (wins.length)
+    L.push(
+      "## Clicks you could win",
+      "",
+      GAIN_SUB,
+      "",
+      ...wins.map(
+        ({ x, g }) => `- **${noteMd(x.id)}** · ${gainShort(g)} · ${mdSafe(x.title)}. ${gainIf(g, x.f.check)}.`,
+      ),
+      "",
+      gainNote(todo.length > wins.length),
+      "",
+    );
   if (areas.length) {
     L.push("## Area scores", "", "| Area | Score | Open findings | Top issue |", "| --- | ---: | ---: | --- |");
     for (const a of areas)
@@ -195,6 +210,8 @@ export function markdown(
         `**What was done.** ${mdSafe(f.fixed.summary || "")}${(f.fixed.files || []).length ? ` Files: ${files(f.fixed.files)}.` : ""}${verifiedOf(f.fixed) ? ` Verified: ${mdSafe(verifiedOf(f.fixed))}.` : ""}${againOf(f, m.run?.date) ? ` ${mdSafe(againOf(f, m.run?.date))}` : ""}`,
         "",
       );
+    const w = winOf(raw, f);
+    if (w) L.push(`**${w[0]}** ${w[1]}`, "");
     const t = trafficOf(f);
     if (t) L.push(`${noteMd(t.text)} on ${noteCode(t.path)}`, "");
     const c = clarityOf(f);
