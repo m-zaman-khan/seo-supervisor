@@ -55,6 +55,7 @@ Rather use a chat app such as Claude Desktop? Install the MCP server instead: se
 - **Audit.** `/seo-audit` crawls a production build, reads the code and the content data, and writes one report that an owner can read.
 - **Fix.** `/seo-fix` fixes problems at the root (the shared metadata helper, the sitemap, the layout), re-checks each fix, and asks first before CMS edits, removed pages, robots or redirects.
 - **Guard.** While your agent works, the guard stops a noindex, a robots.txt change, a redirect change or a removed page, and asks you first.
+- **Semantic SEO.** `/seo-grow topics` shows which customer questions your site answers, which pages don't fit it, which pages belong together but don't link, and which services go by several names. See [Semantic SEO](#semantic-seo).
 - **Review, launch, grow.** `/seo-review` catches what a pull request breaks, `/seo-launch` is a pass/fail gate before you switch indexing on, and `/seo-watch` and `/seo-grow` tell you whether a change helped and what to do next.
 
 ## Commands
@@ -162,6 +163,24 @@ As a Claude Code plugin, each command pre-approves the scripts it runs, for that
 | Search intent | 5 | the right kind of page for each phrase, one page per query, pages almost on page one |
 
 **Plus 55 rules for your type of site** (interactive tools, local businesses, blogs and content sites, service businesses, e-commerce), and framework guides for **Next.js**, **Rails** and **React/Vite SPAs**.
+
+## Semantic SEO
+
+Semantic SEO means covering a subject by what it means, not by repeating its keywords. SEO Supervisor does it with your agent's judgement and your own pages: no extra service, no key.
+
+| Part | What you get | Where |
+| --- | --- | --- |
+| Topic coverage | The questions customers have about each service, and the page that answers each: "7 of 10 answered" | `/seo-grow topics` |
+| Site focus | The pages that don't seem to fit what the site is for, with their clicks | `/seo-grow topics` |
+| Links by meaning | Pages that belong together but use different words, with the sentence and the words to link | `/seo-grow topics` |
+| One name for each thing | Services or products whose titles and headings use several names; you pick the main one | `/seo-grow topics` |
+| Topic clusters | A main page with its related pages, and the links missing between them | `/seo-brief`, `/seo-grow` |
+| One page, one question | Each page answers one thing, in the kind of page searchers expect, and two pages don't compete for one search | `/seo-brief`, `/seo-write`, `/seo-audit` |
+| Structured data | What your business, services, products and authors are, in a form search engines read | `/seo-audit`, `/seo-fix` |
+
+The agent judges the meaning; a script counts the names and checks that each suggested link is new and its sentence is really on the page. The first four are suggestions for you to pick from, and they never change the score. The last three also have rules in the audit. There's no "semantic score": Google doesn't publish one, so any number would be made up, and nobody can promise it lifts your rankings.
+
+In a chat app, ask "How is our semantic SEO?" once the audit is done.
 
 ## Starting from zero
 
@@ -271,7 +290,7 @@ Using Claude Code or another coding agent? You don't need it: the skill already 
 - **Claude Code and Cowork:** add the `seo-supervisor-tools` plugin from this marketplace (`/plugin marketplace add m-zaman-khan/seo-supervisor`, then `/plugin install seo-supervisor-tools@seo-supervisor`).
 - **Cursor, Codex, Devin, Gemini CLI, Antigravity, GitHub Copilot, OpenCode, Grok Build, Cline, Amp, Goose, Zed, Warp:** `npx seo-supervisor --mcp` adds the server to each app's MCP settings, beside your other servers, and later updates keep it current (`--no-mcp` takes it out). For any other app, `npx seo-supervisor mcp` prints the setup: the server is `npx -y seo-supervisor-mcp@3.2.0`.
 
-Nine tools: the audit (quick first, then the full audit in batches if you want it), the results and the report, the fixes as changes for your website builder (made through the builder's own connector after you say yes to each, or pasted by you), writing help, your own numbers from Search Console, Google Analytics, Bing, PostHog, Matomo or Microsoft Clarity in the report once you connect them, outside data from Ahrefs, Semrush or DataForSEO (their connector when the app has one, else your own key within a spending cap), and sitemap submit. Keys go through a private page in your browser, never the chat. Audits stay on your computer, one folder per site under `Documents/SEO Supervisor`. `seo-supervisor` itself keeps zero dependencies; the server is its own package, `seo-supervisor-mcp`, on the official MCP library.
+Nine tools: the audit (quick first, then the full audit in batches if you want it), the results and the report, the fixes as changes for your website builder (made through the builder's own connector after you say yes to each, or pasted by you), writing help with the [semantic SEO](#semantic-seo) checks, your own numbers from Search Console, Google Analytics, Bing, PostHog, Matomo or Microsoft Clarity in the report once you connect them, outside data from Ahrefs, Semrush or DataForSEO (their connector when the app has one, else your own key within a spending cap), and sitemap submit. Keys go through a private page in your browser, never the chat. Audits stay on your computer, one folder per site under `Documents/SEO Supervisor`. `seo-supervisor` itself keeps zero dependencies; the server is its own package, `seo-supervisor-mcp`, on the official MCP library.
 
 ## Optional: outside checks and Search Console
 

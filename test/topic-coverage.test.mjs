@@ -91,4 +91,12 @@ test("links by meaning and one name for each thing: the agent judges, the script
   assert.match(read("SKILL.md"), /"semantic SEO"/, "people ask for it by this name");
   assert.match(cmd("seo-grow"), /topic-facts\.mjs/);
   assert.match(read("grow.md"), /Links by meaning/);
+  const readme = readFileSync(join(ROOT, "README.md"), "utf8"),
+    semantic = section(readme, "## Semantic SEO");
+  for (const part of ["Topic coverage", "Site focus", "Links by meaning", "One name for each thing"])
+    assert.ok(semantic.includes(`| ${part} |`), `the README names ${part}`);
+  assert.match(semantic, /never change the score/);
+  assert.match(semantic, /no "semantic score"/);
+  for (const f of ["package.json", "mcp/package.json", ".claude-plugin/plugin.json"])
+    assert.ok(JSON.parse(readFileSync(join(ROOT, f), "utf8")).keywords.includes("semantic-seo"), f);
 });

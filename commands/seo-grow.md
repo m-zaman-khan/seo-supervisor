@@ -1,5 +1,5 @@
 ---
-description: "Plan how to get more visitors from search, from the site's own data. Answers: how do I get more visitors?, what should I work on next?, which topics are we missing?, which searches am I almost winning? For whether a past change helped, use /seo-watch; for one page's brief, use /seo-brief."
+description: "Plan how to get more visitors from search, from the site's own data. Answers: how do I get more visitors?, what should I work on next?, which topics are we missing?, how is our semantic SEO?, which searches am I almost winning? For whether a past change helped, use /seo-watch; for one page's brief, use /seo-brief."
 argument-hint: "[goal, page, audience or topics]"
 allowed-tools:
   - Bash(node ${CLAUDE_PLUGIN_ROOT}/skills/seo-supervisor/scripts/update-check.mjs)

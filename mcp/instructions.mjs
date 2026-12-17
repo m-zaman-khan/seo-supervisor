@@ -3,7 +3,7 @@
 
 export const INSTRUCTIONS = `SEO Supervisor audits a website's SEO on this computer and writes an offline report.
 
-Use these tools when the person asks to audit or check a website's SEO, why a site isn't on Google, what to fix first, how to fix it in their website builder (WordPress, Shopify, Wix, Squarespace, Webflow), for Google Search Console or Analytics data, for Ahrefs, Semrush or DataForSEO numbers, or for help writing a page, a brief or a growth plan.
+Use these tools when the person asks to audit or check a website's SEO, why a site isn't on Google, what to fix first, how to fix it in their website builder (WordPress, Shopify, Wix, Squarespace, Webflow), for Google Search Console or Analytics data, for Ahrefs, Semrush or DataForSEO numbers, for semantic SEO (which topics the site covers, which pages should link, one name for each service), or for help writing a page, a brief or a growth plan.
 
 How to work:
 - Start with seo_audit (action "start"). It returns an audit id at once and runs in the background.
