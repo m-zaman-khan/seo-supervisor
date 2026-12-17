@@ -12,11 +12,12 @@ import { bare } from "./keys/http.mjs";
 import { FINDER, PLACE_ID, clean, mapsLink, request } from "./geo-grid.mjs";
 import { DAYS, phoneKey, weekOf } from "./checks/local.mjs";
 
-// websiteUri, nationalPhoneNumber and regularOpeningHours make it a Place Details Enterprise request.
+// websiteUri, nationalPhoneNumber and regularOpeningHours make it a Place Details Enterprise request; displayName is in
+// the cheaper Pro group, so it adds nothing.
 // https://developers.google.com/maps/documentation/places/web-service/place-details
 // https://developers.google.com/maps/billing-and-pricing/pricing
 const MASK =
-  "id,attributions,businessStatus,formattedAddress,postalAddress,nationalPhoneNumber,websiteUri,regularOpeningHours";
+  "id,displayName,attributions,businessStatus,formattedAddress,postalAddress,nationalPhoneNumber,websiteUri,regularOpeningHours";
 const USAGE = `usage: node business-profile.mjs [--place-id <id>] [--crawl seo-audit/seo-crawl.json] [--out seo-audit/business-profile.json] [--yes]
   --place-id  your business's Google place ID. Without it, the one geo-grid.mjs --find saved next to --out is used.
               Google's Place ID Finder: ${FINDER}
@@ -49,6 +50,41 @@ const pc = s =>
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "");
 const STATUS = { CLOSED_TEMPORARILY: "temporarily closed", CLOSED_PERMANENTLY: "permanently closed" };
+
+// A name's words without case, accents, "the", "and" and a company's legal form, which the two may write differently.
+const SMALL =
+  /^(the|and|ltd|limited|llc|llp|plc|inc|incorporated|co|corp|corporation|company|pty|gmbh|ag|kg|bv|nv|srl|sarl|sas|ab|oy|aps)$/;
+const nameWords = s =>
+  String(s)
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .replace(/['’]/g, "")
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(w => w && !SMALL.test(w));
+/** The profile's name against the site's own names. Google wants the real-world name with nothing added.
+ * https://support.google.com/business/answer/3038177 @param {any} profile @param {(string | null)[]} names */
+function nameCheck(profile, names) {
+  const out = (result, detail) => ({ check: "name", result, detail }),
+    own = names.filter(n => n && nameWords(n).length),
+    theirs = nameWords(profile ?? "");
+  if (!theirs.length) return out("not-checked", "Google gives no name for the profile");
+  if (!own.length) return out("not-checked", "the site's business schema gives no name");
+  const joined = theirs.join("");
+  for (const n of own) {
+    const w = nameWords(n);
+    if (w.join("") === joined) return out("match", "the same name as the site");
+    if (theirs.every(x => w.includes(x))) return out("match", "a shorter form of the site's name");
+  }
+  for (const n of own) {
+    const w = nameWords(n),
+      more = theirs.filter(x => !w.includes(x)).length;
+    if (w.every(x => theirs.includes(x)))
+      return out("no-match", `the profile's name adds ${more} word${more === 1 ? "" : "s"} to the site's name “${n}”`);
+    if (joined.includes(w.join(""))) return out("no-match", `the profile's name adds to the site's name “${n}”`);
+  }
+  return out("no-match", `the profile's name isn't the site's name “${own[0]}”`);
+}
 
 // The linked page as the crawl saw it. Google asks for a link that represents the location and doesn't redirect.
 // https://support.google.com/business/answer/3038177
@@ -90,7 +126,7 @@ function websiteCheck(uri, crawl) {
   return out("match", "the link leads to a working, indexable page", final);
 }
 
-/** The five checks of a Places Place Details answer against a crawl (seo-crawl.json). */
+/** The six checks of a Places Place Details answer against a crawl (seo-crawl.json). */
 export function compareProfile(place, crawl) {
   const lb = crawl.localBusiness,
     out = (check, result, detail) => ({ check, result, detail });
@@ -155,7 +191,20 @@ export function compareProfile(place, crawl) {
         ? out("status", "no-match", `Google lists the business as ${STATUS[status]}`)
         : out("status", "not-checked", "Google gives no business status");
 
-  return [websiteCheck(place.websiteUri, crawl), phoneCheck, addressCheck, hoursCheck, statusCheck];
+  const names = [
+    str(lb?.name),
+    ...String(crawl.options?.brand || "")
+      .split("|")
+      .map(str),
+  ];
+  return [
+    websiteCheck(place.websiteUri, crawl),
+    phoneCheck,
+    addressCheck,
+    hoursCheck,
+    statusCheck,
+    nameCheck(str(place.displayName?.text), names),
+  ];
 }
 
 const FROM =
@@ -183,6 +232,13 @@ const CHECKS = {
     `${FROM} Local rankings lean on the name, address and phone reading the same on the Business Profile, on the site and in its schema. A number or address left over on one of them sends customers to the wrong place.`,
     "Decide which is right, then make the profile, the site and the schema give the same phone number and address, from one business-details setting on the site.",
   ],
+  "profile-name-differs": [
+    "LOCAL-05",
+    "needs-decision",
+    () => "The Business Profile's name isn't the name on the site",
+    `${FROM} Google wants the name customers know the business by, as on its sign, website and stationery. Added words, such as a service, a town or a slogan, aren't allowed and "could result in the suspension of your Business Profile". The site's schema, or the brand name given to the crawl, is what the profile was compared with.`,
+    "Decide which name is on the sign and the invoices. If the profile has words that aren't, take them out in the Business Profile: services go in its services, towns in its service area. If the profile is right, put that name on the site and in its schema. Google may ask for proof of a name, such as a photo of the sign.",
+  ],
   "profile-hours-differ": [
     "LOCAL-16",
     "medium",
@@ -198,7 +254,12 @@ const CHECKS = {
     "If the business is open, mark it open again in the Business Profile. If it's closed for a while, keep the site saying so and when it reopens.",
   ],
 };
-const FINDING = { phone: "profile-nap-differs", address: "profile-nap-differs", hours: "profile-hours-differ" };
+const FINDING = {
+  phone: "profile-nap-differs",
+  address: "profile-nap-differs",
+  hours: "profile-hours-differ",
+  name: "profile-name-differs",
+};
 /** Findings for the checks that didn't match, numbered P-001 on. */
 export function profileFindings(checks, origin) {
   const store = createFindings(CHECKS),
@@ -258,7 +319,7 @@ async function main(argv) {
   if (!yes) {
     console.log(
       [
-        `business-profile: dry run, nothing sent. With --yes it would ask Google's Places API (New) at ${new URL(endpoint).host} once, ${from}, for the Business Profile of place ID ${placeId}: its website link, phone number, address, regular opening hours and whether it's open (Place Details).`,
+        `business-profile: dry run, nothing sent. With --yes it would ask Google's Places API (New) at ${new URL(endpoint).host} once, ${from}, for the Business Profile of place ID ${placeId}: its name, website link, phone number, address, regular opening hours and whether it's open (Place Details).`,
         "That request is billed as Place Details Enterprise: on 26 Nov 2026 Google's price list showed 1,000 free a month, then $20.00 per 1,000 (developers.google.com/maps/billing-and-pricing/pricing).",
         `Only the place ID goes to Google. The profile's details are shown here once and compared with the crawl of ${origin}; only match or no-match is saved, since Google's terms don't allow saving names and addresses.`,
         `Check the place ID is yours: ${mapsLink(placeId)}`,
@@ -295,6 +356,7 @@ async function main(argv) {
   console.log(
     [
       "business-profile: the Business Profile as Google's Places API gives it (shown here, not saved):",
+      `  name: ${clean(place.displayName?.text) || "none"}`,
       `  website: ${clean(place.websiteUri) || "none"}`,
       `  phone: ${clean(place.nationalPhoneNumber) || "none"}`,
       `  address: ${clean(place.formattedAddress) || "none (a service-area business)"}`,

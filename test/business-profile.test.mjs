@@ -27,6 +27,7 @@ const CRAWL = {
   errors: [{ url: `${O}/gone/`, status: 404 }],
   localBusiness: {
     kind: "storefront",
+    name: "Northwind Plumbing",
     type: "Plumber",
     address: { streetAddress: "Unit 3, 12 Park Row", addressLocality: "Leeds", postalCode: "LS1 5JL" },
     phones: ["+44 113 496 0000"],
@@ -37,6 +38,7 @@ const CRAWL = {
 const at = (day, h, m = 0) => ({ day, hour: h, minute: m });
 const PLACE = {
   id: OWN,
+  displayName: { text: "Northwind Plumbing", languageCode: "en" },
   businessStatus: "OPERATIONAL",
   formattedAddress: "12 Park Row, Leeds LS1 5JL, UK",
   postalAddress: { regionCode: "GB", postalCode: "LS1 5JL", locality: "Leeds", addressLines: ["12 Park Row"] },
@@ -105,6 +107,7 @@ test("compareProfile: a profile that matches the site matches on every check", (
     address: "match",
     hours: "match",
     status: "match",
+    name: "match",
   });
   assert.equal(checks.find(c => c.check === "website").url, `${O}/leeds/`, "UTM tags are left out");
   assert.deepEqual(profileFindings(checks, O), []);
@@ -128,6 +131,7 @@ test("compareProfile: each mismatch, with only the site's own values in its deta
     address: "no-match",
     hours: "no-match",
     status: "no-match",
+    name: "match",
   });
   const said = Object.fromEntries(checks.map(c => [c.check, c.detail]));
   assert.equal(said.website, "the linked page is noindex");
@@ -177,6 +181,43 @@ test("compareProfile: the website link, every way it can go wrong", () => {
   );
 });
 
+test("compareProfile: the profile's name with words the site's name doesn't have, or another name", () => {
+  const name = (text, crawl = CRAWL) => {
+    const c = compareProfile({ ...PLACE, displayName: { text } }, crawl).find(x => x.check === "name");
+    return [c.result, c.detail];
+  };
+  for (const same of [
+    "NORTHWIND PLUMBING",
+    "Northwind Plumbing Ltd.",
+    "North Wind Plumbing",
+    "The Northwind Plumbing Co",
+    "Northwind",
+  ])
+    assert.equal(name(same)[0], "match", same);
+  assert.deepEqual(name("Northwind Plumbing | Best Plumber Leeds"), [
+    "no-match",
+    "the profile's name adds 3 words to the site's name “Northwind Plumbing”",
+  ]);
+  assert.deepEqual(name("Dave's Boilers"), [
+    "no-match",
+    "the profile's name isn't the site's name “Northwind Plumbing”",
+  ]);
+  assert.equal(
+    name("Northwind Plumbing Leeds", { ...CRAWL, options: { brand: "Northwind Plumbing Leeds" } })[0],
+    "match",
+  );
+  const accents = { ...CRAWL, localBusiness: { ...CRAWL.localBusiness, name: "Café Zürich & Söhne" } };
+  assert.equal(name("Cafe Zurich and Sohne", accents)[0], "match");
+  const checks = compareProfile({ ...PLACE, displayName: { text: "Northwind Plumbing Best Plumber Leeds" } }, CRAWL),
+    [f] = profileFindings(checks, O);
+  assert.deepEqual(
+    [f.check, f.rule, f.severity, f.status],
+    ["profile-name-differs", "LOCAL-05", "needs-decision", "needs-decision"],
+  );
+  assert.match(f.why, /suspen/);
+  assert.ok(!/Best Plumber/.test(JSON.stringify(checks)), "the profile's own name isn't kept");
+});
+
 test("compareProfile: nothing to compare is not checked, never a mismatch", () => {
   const bare = { ...CRAWL, localBusiness: undefined };
   const checks = compareProfile({ id: OWN, websiteUri: `${O}/` }, bare);
@@ -186,6 +227,7 @@ test("compareProfile: nothing to compare is not checked, never a mismatch", () =
     address: "not-checked",
     hours: "not-checked",
     status: "not-checked",
+    name: "not-checked",
   });
   const sab = compareProfile({ ...PLACE, postalAddress: undefined, formattedAddress: undefined }, CRAWL);
   assert.equal(sab.find(c => c.check === "address").detail, "the profile shows no address (a service-area business)");
@@ -304,6 +346,7 @@ test("with --yes it asks for the profile once, shows it in the run, and saves on
     assert.deepEqual(h.headers["x-goog-fieldmask"].split(",").sort(), [
       "attributions",
       "businessStatus",
+      "displayName",
       "formattedAddress",
       "id",
       "nationalPhoneNumber",
@@ -326,6 +369,7 @@ test("with --yes it asks for the profile once, shows it in the run, and saves on
       address: "match",
       hours: "match",
       status: "match",
+      name: "match",
     });
     assert.deepEqual(
       j.findings.map(f => f.check),
