@@ -1,6 +1,6 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SKILL, tmp } from "./helpers.mjs";
 import { serve } from "./serve.mjs";
@@ -180,5 +180,25 @@ test(
       }),
     );
     assert.ok(existsSync(join(folder, "topic-coverage.md")), saved);
+  },
+);
+
+test(
+  "check_topics proves names and links for the chat apps, without writing to the audit",
+  { skip: SKIP },
+  async () => {
+    const before = readdirSync(folder).sort();
+    const r = await call("seo_writing", {
+      action: "check_topics",
+      folder,
+      names: [{ thing: "The shop", names: ["a name nobody uses"] }],
+      links: [{ from: "/", to: "/no-such-page/" }],
+    });
+    assert.equal(r.isError, false, text(r));
+    assert.match(text(r), /The shop/);
+    assert.match(text(r), /\/no-such-page\/ isn't an indexable page/);
+    assert.deepEqual(readdirSync(folder).sort(), before);
+    const none = await call("seo_writing", { action: "check_topics", folder });
+    assert.match(text(none), /Give names or links/);
   },
 );

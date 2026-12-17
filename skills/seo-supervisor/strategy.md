@@ -90,7 +90,9 @@ graph LR
 
 ## What the site covers
 
-Two read-only checks, for "which topics are we missing?" and "do all our pages fit?", and when grow mode offers them. Both need a crawl (`seo-audit/seo-crawl.json`: each page's title, H1, H2s and H3s) and go in `seo-audit/topic-coverage.md`. They never edit the site and never change the audit score.
+This is the part people call semantic SEO: covering a subject by what it means, not by repeating its keywords. Four read-only checks, for "which topics are we missing?", "do all our pages fit?", "which pages should link to each other?" and "do we use one name for each service?", and when grow mode offers them. Asked for semantic SEO in general, do them in this order, and ask in the question box after each whether to go on.
+
+They need a crawl: `seo-audit/seo-crawl.json` has each page's title, H1, H2s and H3s, and `seo-crawl.words.json` beside it has each page's sentences and the pages it links to. The results go in `seo-audit/topic-coverage.md`. They never edit the site and never change the audit score.
 
 ### The topic coverage map
 
@@ -127,6 +129,39 @@ Does every page fit what the site is for? Google asks site owners: "Does your si
 5. **The owner decides:** keep it, link it to a page it relates to, move the useful part to a page that fits, or remove it with a redirect. Removing or merging follows fix step 5.
 
 An off-topic page isn't a penalty, and it may be there for a good reason. Never say it lowers rankings. If every page fits, say so.
+
+### Links by meaning
+
+Which pages belong together but don't link to each other, because they use different words? `keyword-ideas.mjs` finds link ideas between pages that share words. This finds the rest, such as a page on "boiler service" and one on the "yearly heating check". You judge the meaning, and the script proves the facts.
+
+1. **Pair the pages.** Take one subject at a time, from the coverage map or the topic clusters, and read its pages. Pair two only when a reader of the first would want the second next: it explains something the first one mentions, answers the question that comes after it, or is where they can act. The same subject alone isn't a reason.
+2. **Place each link.** Pick the sentence already on the page where the link belongs, word for word, and the words in it to link, which say what the other page is about (LINK-05). If no sentence fits, leave the sentence out: the owner then approves a new one.
+3. **Check every one.** Save them as `"links"` in `seo-audit/topic-ask.json` (`topic-facts.mjs --help` shows the format) and run `node <skill-dir>/scripts/topic-facts.mjs --crawl seo-audit/seo-crawl.json --in seo-audit/topic-ask.json`. It leaves out a link the page already has (a page in the menu counts as linked), a page that isn't there and a sentence that isn't on the page. Never show one it left out.
+4. **Show up to 10,** first the ones to pages where customers act and to pages few others link to. There's no set number of links: each needs its own reason.
+
+| From | Sentence, with the link | To | Why a reader wants it |
+| --- | --- | --- | --- |
+| /heating/yearly-check/ | "We test the **gas pressure and the flue** on every visit." | /boilers/service/ | What the visit includes, step by step |
+
+The owner ticks the ones to add in the question box. Fix mode adds them, or rewrite mode when a sentence changes; content in a CMS follows fix steps 3 and 4. Links help readers and crawlers find the page. Never say one will lift its ranking.
+
+### One name for each thing
+
+Does the site call each service or product by one main name? A visitor who reads "drain cleaning" in the menu, "drainage care" in the title and "unblocking service" on the form can't tell whether it's one service or three.
+
+1. **List the things:** up to 10 of the main services or products, each with every name the site uses for it, from titles, H1s, the menu, the structured data and the text. Two names belong together only when they mean the same thing: "boiler service" and "boiler repair" are different services. If you can't tell, ask the owner.
+2. **Count with the script,** and never count by eye. Save the list as `"names"` in `seo-audit/topic-ask.json` and run `topic-facts.mjs` as above. For each name it gives the pages that use it and how many have it in the title or H1.
+3. **Show the ones with more than one name in titles and H1s.** The rest are already settled, so say so in one line.
+
+| Service | Name | Pages | In titles and H1s | Where |
+| --- | --- | --- | --- | --- |
+| Drain cleaning | "drain cleaning" | 12 | 5 | /, /drain-cleaning/ |
+| | "drain unblocking" | 4 | 2 | /blocked-drains/ |
+
+4. **The owner picks the main name** in the question box. Put the one customers search for most first, when Search Console shows it, with its impressions and their period. Without that, put the one in most titles first and say that's why.
+5. **Where the main name goes:** the service's own title and H1, the menu, its `name` in the structured data, and the Business Profile. The other names can stay in the text: people use different words, and the text reads better with some variety. Never swap every one, and never add a name where it doesn't read naturally (CONTENT-13).
+
+Web addresses stay as they are. Before a title or H1 changes on a page in the top 3, follow "Defend the top 3" in `rewrite.md`. Using several names isn't an error: never say it lowers rankings.
 
 ## Keyword ideas
 

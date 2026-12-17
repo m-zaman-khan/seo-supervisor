@@ -71,3 +71,24 @@ test("grow mode reads the map, suggests a pace the owner can keep, and hands new
   assert.match(cmd("seo-grow"), /which topics are we missing\?/);
   assert.match(read("SKILL.md"), /"which topics are we missing\?"/);
 });
+
+test("links by meaning and one name for each thing: the agent judges, the script proves, the owner decides", () => {
+  const s = read("strategy.md"),
+    links = section(s, "### Links by meaning"),
+    names = section(s, "### One name for each thing");
+  for (const t of [links, names]) {
+    assert.match(t, /topic-facts\.mjs/, "the facts come from the script");
+    assert.match(t, /question box/, "the owner picks");
+    assert.match(t, /[Nn]ever say/, "no ranking claim");
+  }
+  assert.match(links, /different words/);
+  assert.match(links, /would want the second/, "a reason for the reader, not only a shared subject");
+  assert.match(links, /LINK-05/);
+  assert.match(names, /never count by eye/i);
+  assert.match(names, /can stay in the text/, "variation in the text is natural");
+  assert.match(names, /are different services/, "near names aren't merged");
+  assert.match(names, /Defend the top 3/);
+  assert.match(read("SKILL.md"), /"semantic SEO"/, "people ask for it by this name");
+  assert.match(cmd("seo-grow"), /topic-facts\.mjs/);
+  assert.match(read("grow.md"), /Links by meaning/);
+});

@@ -27,7 +27,7 @@ The rules in SKILL.md apply throughout, most of all **Plain language (CONTENT-13
 | `seo-audit/seo-crawl.json` | `crawledAt`, `pages[]` (`url`, `title`, `h1Text`, `linksIn`, `depth`, `noindex`, `words`) |
 | `seo-audit/google.json` (or `gsc.json` from a manual export) | `period`, `traffic`, `queries`, `pageQueries`; from `google.json` only: `positions`, `trafficChange`, `byDevice`, `byCountry` |
 | `seo-audit/keyword-ideas.json` | The ideas from `scripts/keyword-ideas.mjs` |
-| `seo-audit/topic-coverage.md` | The topic coverage map (customer questions and the pages that answer them) and the site focus check |
+| `seo-audit/topic-coverage.md` | The topic coverage map (customer questions and the pages that answer them), the site focus check, links by meaning and one name for each thing |
 | `seo-audit/links.json` | `links.pages`, `links.sites`, `worthALook`, `findings` |
 | `seo-audit/keys.json` | `bing.traffic`, `bing.queries` (Bing's numbers, always labelled Bing) |
 | `docs/seo-profile.md` | "Target phrases", "Audiences", "Claims" |
@@ -153,13 +153,15 @@ The rules in SKILL.md apply throughout, most of all **Plain language (CONTENT-13
 | `query-competition` | Two of the site's pages split one query | The owner picks the page that should rank. Then the other links to it. Merging pages needs its own yes (fix steps 3 and 5) | Owner decides · then fix |
 | `orphan`, `deep-page`, low `linksIn` | Few links lead to the page, so it looks unimportant | Links from its hub and from related pages | Agent · fix |
 | A page in the site focus check (`topic-coverage.md`) | Its subject doesn't seem to fit what the site is for | Show its clicks and impressions. Keep it, link it to a related page, move the useful part, or redirect it | Owner decides · then fix |
+| A pair under Links by meaning (`topic-coverage.md`) | Two pages belong together, in different words, and don't link yet | Add the links the owner ticked, each in its sentence | Owner picks · then fix |
+| A service under One name for each thing (`topic-coverage.md`) | Titles and H1s call one service by several names | Use the name the owner picked in its title, H1, menu and structured data | Owner picks · then fix or rewrite |
 | `links.pages` | The pages other sites link to most carry the most weight | Link from them to almost-page-one pages on the same topic | Agent · fix |
 
 **Steps:**
 1. Use open findings only. Skip anything `fixed` or `wont-fix`.
 2. For each page, take its numbers: clicks, impressions, position, and its top 3 queries from `pageQueries`, with the period.
 3. One page, one item: a page that is both `almost-page-one` and `low-ctr` gets one item with both reasons.
-4. For each new internal link, name the page it goes on and the link text. The source page must be live, indexable and on the same topic: its title or H1 shares the main words of the target page's top query. Suggest 3 to 5 links per page, with link text that says what the page is about, worded a little differently each time.
+4. For each new internal link, name the page it goes on and the link text. The source page must be live, indexable and on the same topic: its title or H1 shares the main words of the target page's top query, or the two are a pair under Links by meaning. Suggest 3 to 5 links per page, with link text that says what the page is about, worded a little differently each time.
 5. Put pages that match a picked target, or a key page for an audience, first in their group.
 
 **Adds to the plan:** candidate items, each with its signal, numbers and period.

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Semantic SEO: links by meaning, and one name for each thing.** Two new checks beside the topic coverage map and the site focus check (`/seo-grow topics`). Links by meaning pairs pages that belong together but use different words ("boiler service" and "yearly heating check"), which the word-matching link ideas can't see, and names the sentence and the words to link. One name for each thing lists the services or products whose titles and H1s use several names, and the owner picks the main one. The agent judges the meaning; the new `topic-facts.mjs` counts the names and leaves out any link that already exists or whose sentence isn't on the page. It reads the crawl and contacts nothing. In the chat apps it's `seo_writing` `check_topics`. Suggestions only: they never change the score or the site.
+
 ## 3.2.0 (2026-12-12)
 
 SEO Supervisor as an MCP server, for site owners in Claude Desktop and for every AI app that speaks MCP.

@@ -15,10 +15,11 @@ import { pageRows } from "../summary.mjs";
 
 const DESCRIPTION = `Help for writing a page, a content brief, a rewrite or a growth plan, from the site's own audit.
 
-action "guide": the skill's guidance. topic: growth, brief, write (a new page from the brief), rewrite or strategy (topic clusters, and "What the site covers": the topic coverage map and the site focus check). Without section it lists the sections; with section it gives that one.
+action "guide": the skill's guidance. topic: growth, brief, write (a new page from the brief), rewrite or strategy (topic clusters, and "What the site covers", for semantic SEO: the topic coverage map, the site focus check, links by meaning and one name for each thing). Without section it lists the sections; with section it gives that one.
 action "pages": every page the audit read, with its title, H1 and H2s, to match topics to pages (part for more).
 action "page_text": a page's title, description, headings and main text (give page, an address on the audited site).
 action "keyword_ideas": ideas from the site's pages, and from Search Console when Google is connected.
+action "check_topics": the facts for two of those. names: each service or product with every name the site uses for it, to count the pages and titles that use each. links: links you suggest between pages, to leave out any that exists already or whose sentence isn't on the page (leave sentence out when none fits yet). Show the person only what it confirms.
 action "check_copy": the content checks (placeholder text, banned words and others) on a draft you give as draft (Markdown).
 Give site or folder for the audit. Save finished work with seo_save action "draft".`;
 
@@ -72,12 +73,23 @@ export function register(server, ctx) {
       title: "Writing help from the audit",
       description: DESCRIPTION,
       inputSchema: z.object({
-        action: z.enum(["guide", "pages", "page_text", "keyword_ideas", "check_copy"]),
+        action: z.enum(["guide", "pages", "page_text", "keyword_ideas", "check_topics", "check_copy"]),
         topic: z.enum(["growth", "brief", "write", "rewrite", "strategy"]).optional(),
         section: z.string().optional(),
         page: z.string().optional(),
         part: z.number().int().min(1).optional(),
         draft: z.string().optional(),
+        names: z.array(z.object({ thing: z.string(), names: z.array(z.string()) })).optional(),
+        links: z
+          .array(
+            z.object({
+              from: z.string(),
+              to: z.string(),
+              sentence: z.string().optional(),
+              anchor: z.string().optional(),
+            }),
+          )
+          .optional(),
         site: z.string().optional(),
         folder: z.string().optional(),
       }),
@@ -95,6 +107,7 @@ export function register(server, ctx) {
       if (args.action === "pages") return reply(pageList(crawl, args.part));
       if (args.action === "page_text") return pageText(ctx.scripts, crawl, args.page);
       if (args.action === "keyword_ideas") return keywordIdeas(ctx.scripts, audit, crawlFile);
+      if (args.action === "check_topics") return checkTopics(ctx.scripts, crawlFile, args.names, args.links);
       return checkCopy(ctx.scripts, args.draft, audit);
     },
   );
@@ -162,6 +175,19 @@ async function keywordIdeas(scripts, audit, crawlFile) {
     : '\n\nThese come from the site\'s own pages. With Search Console connected (seo_connect action "google"), ideas come from the searches people really make.';
   const said = r.stdout.trim();
   return reply(`${said.length > 6000 ? said.slice(0, 6000) + " …" : said}\nAll ideas: ${out}${note}`);
+}
+
+/** @param {string} scripts @param {string} crawlFile @param {any[]} [names] @param {any[]} [links] */
+async function checkTopics(scripts, crawlFile, names = [], links = []) {
+  if (!names.length && !links.length) return reply("Give names or links to check.", true);
+  const ask = join(tmpdir(), `seo-supervisor-topics-${process.pid}-${Date.now()}.json`);
+  try {
+    writeFileSync(ask, JSON.stringify({ names, links }));
+    const r = await runScript(scripts, "topic-facts.mjs", ["--crawl", crawlFile, "--in", ask]);
+    return r.code === 0 ? reply(r.stdout.trim()) : reply(`Couldn't check them: ${whyFailed(r)}`, true);
+  } finally {
+    rmSync(ask, { force: true });
+  }
 }
 
 /** @param {string} scripts @param {string | undefined} draft @param {string} audit the site's folder, whose
