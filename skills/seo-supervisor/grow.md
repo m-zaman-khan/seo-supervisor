@@ -25,7 +25,8 @@ The rules in SKILL.md apply throughout, most of all **Plain language (CONTENT-13
 | `seo-audit/grow-plan.md` | An earlier plan: its items and their status, the owner's picks, the baseline, the "check again after" date |
 | `seo-audit/seo-audit.json` | `run.date`, `findings[]` (`check`, `rule`, `status`, `severity`, `fixBy`, `effort`, `evidence`), `traffic`, `trafficPeriod`, `positions`, `trafficChange`, `diff`, `googleUpdates`, `anomalies`, `audiences` |
 | `seo-audit/seo-crawl.json` | `crawledAt`, `pages[]` (`url`, `title`, `h1Text`, `linksIn`, `depth`, `noindex`, `words`) |
-| `seo-audit/google.json` (or `gsc.json` from a manual export) | `period`, `traffic`, `queries`, `pageQueries`; from `google.json` only: `positions`, `trafficChange`, `byDevice`, `byCountry` |
+| `seo-audit/google.json` (or `gsc.json` from a manual export) | `period`, `traffic`, `queries`, `pageQueries`; from `google.json` only: `positions`, `trafficChange`, `yearly`, `clickGain`, `byDevice`, `byCountry` |
+| `seo-audit/google-index.json` | `counts`, `reasons[]`: the pages Google hasn't indexed, by its reason (`google.mjs index`) |
 | `seo-audit/keyword-ideas.json` | The ideas from `scripts/keyword-ideas.mjs` |
 | `seo-audit/topic-coverage.md` | The topic coverage map (customer questions and the pages that answer them), the site focus check, links by meaning and one name for each thing |
 | `seo-audit/links.json` | `links.pages`, `links.sites`, `worthALook`, `findings` |
@@ -135,7 +136,7 @@ The rules in SKILL.md apply throughout, most of all **Plain language (CONTENT-13
   - `query-competition` (INTENT-02)
   - `linked-page-broken` (URL-07)
   - `orphan` (LINK-02), `deep-page` (LINK-01), `broken-internal-link` (CRAWL-07)
-- `google.json` (or `gsc.json`): `traffic[path]`, `pageQueries[path]` (each page's queries with clicks, impressions and position), `trafficChange.drops`.
+- `google.json` (or `gsc.json`): `traffic[path]`, `pageQueries[path]` (each page's queries with clicks, impressions and position), `trafficChange.drops`, and from `google.json` `clickGain.pages[path]` and `yearly.pages.drops`.
 - `seo-crawl.json` `pages[]`: `linksIn`, `depth`, `title`, `h1Text`, `noindex`.
 - `links.json` `links.pages`: the site's pages that other sites link to most.
 - `seo-audit.json` `diff` and `googleUpdates`, for pages that lost clicks.
@@ -148,6 +149,8 @@ The rules in SKILL.md apply throughout, most of all **Plain language (CONTENT-13
 | --- | --- | --- | --- |
 | `linked-page-broken` | Other sites link to a page that's gone, so their visitors hit a dead end | A 301 to the closest live page | Agent · fix |
 | `trafficChange.drops` | A page lost at least 20 clicks and 30% of them | Look up the page in `diff`: `status-error`, `noindex-added`, `canonical-changed`, `title-changed`, `content-shrunk`, `lost-internal-links`, `left-sitemap`. If you find one, undo it. If not, say no cause was found in the data | Agent · fix, when there's a cause. Otherwise the owner decides |
+| `yearly.pages.drops` | A page gets fewer clicks than in the same months a year before | Rule out the season first: the comparison already does. Then as for `trafficChange.drops` | As for `trafficChange.drops` |
+| `google-index.json` `reasons[]` labelled fix | Google knows these pages and leaves them out | Take the biggest reason first. Pages that share one often share a template, so look for one fix | Agent · fix, or the owner for thin content |
 | `almost-page-one` | The page sits at position 8 to 20 for queries with impressions | Read its top queries in `pageQueries`. Check that the title, H1 and first paragraph answer them, and add links to it from related pages | Agent · fix for links. Owner's yes · rewrite for text |
 | `low-ctr` | The page is shown often but rarely clicked | A new title and description from its top queries, true to the page | Agent drafts, owner approves · rewrite (wording in content) or fix (built in code) |
 | `query-competition` | Two of the site's pages split one query | The owner picks the page that should rank. Then the other links to it. Merging pages needs its own yes (fix steps 3 and 5) | Owner decides · then fix |
@@ -162,13 +165,13 @@ The rules in SKILL.md apply throughout, most of all **Plain language (CONTENT-13
 2. For each page, take its numbers: clicks, impressions, position, and its top 3 queries from `pageQueries`, with the period.
 3. One page, one item: a page that is both `almost-page-one` and `low-ctr` gets one item with both reasons.
 4. For each new internal link, name the page it goes on and the link text. The source page must be live, indexable and on the same topic: its title or H1 shares the main words of the target page's top query, or the two are a pair under Links by meaning. Suggest 3 to 5 links per page, with link text that says what the page is about, worded a little differently each time.
-5. Put pages that match a picked target, or a key page for an audience, first in their group.
+5. Put pages that match a picked target, or a key page for an audience, first in their group. Within a group, put the pages with the most to win first: `clickGain` `rate` for a `low-ctr` page, `step` for an `almost-page-one` page. Write it as "could bring about 40 more clicks a month (an estimate from this site's own click rates)".
 
 **Adds to the plan:** candidate items, each with its signal, numbers and period.
 
 **Never:**
 - Count a finding the audit marked `fixed` or `wont-fix`.
-- Promise a position, or a number of clicks.
+- Promise a position, or a number of clicks. A `clickGain` number is an estimate: say so each time, and never add the items up.
 - Say a Google update caused a drop. Give the dates side by side and stop there.
 - Suggest buying links, swapping links or paying for posts (LINK-10).
 - Offer disavowing or call a link "toxic" as a way to grow. The "Worth a look" list in the report's links panel is for the owner to review. `scripts/disavow.mjs` is only for real cases, such as a manual action for unnatural links, or links the owner knows were bought, and the owner picks every domain.
@@ -303,7 +306,7 @@ Google says some changes show in a few hours and others take several months, and
 3. **Without the sign-in** (a manual export only): export the 28 days since the go-live date. Then compare each done item's page with its baseline. When the two periods differ in length, compare clicks a day and impressions a day; click rate and position compare as they are.
 4. Give each item one verdict: up, down, no clear change, too early, or too few clicks to tell (under 20 clicks in both periods). From the change check: up for "likely up", down for "likely down", no clear change for "inconclusive".
 5. Name any Google ranking update or data anomaly that falls in either period, by its dates.
-6. If the owner says the business is seasonal, say that a before-and-after comparison can mislead. Comparing with the same weeks last year in Search Console is the better check.
+6. If the owner says the business is seasonal, say that a before-and-after comparison can mislead. Comparing with the same weeks last year is the better check: `google.json` `yearly` has it.
 7. Write the "Results" section, then start the next round from Stage 0.
 
 **Adds to the plan:** the "Results" section: for each item, before → after, both periods and the verdict.

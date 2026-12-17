@@ -118,29 +118,20 @@ export function indexLabel(i, live, hadClicks) {
 // most of the day's.
 // https://developers.google.com/webmaster-tools/limits
 export const INSPECT_MAX = 200;
-// Default sample: pages that lost clicks since the period before, the home page, up to 10 crawled pages (shallowest,
-// most linked), then top pages by clicks, 20 in all. The crawl may be of a local build, so only its paths are used.
-export async function inspectPages({ g, E, who, notes, origin, prop }, crawl, inspect, traffic, urls, drops = []) {
-  const pathOnly = u => {
-    try {
-      const x = new URL(u);
-      return x.pathname + x.search;
-    } catch {
-      return null;
-    }
-  };
-  const crawled = (crawl?.pages || [])
-    .filter(p => p.status === 200 && !p.noindex)
-    .sort((a, b) => (a.depth ?? 99) - (b.depth ?? 99) || (b.linksIn || 0) - (a.linksIn || 0))
-    .map(p => pathOnly(p.url))
-    .filter(Boolean);
-  const top = Object.entries(traffic)
-    .sort((a, b) => b[1].clicks - a[1].clicks || b[1].impressions - a[1].impressions)
-    .map(([p]) => p);
-  const lost = drops.map(d => d.path);
-  let picked = [...new Set([...lost, "/", ...crawled.slice(0, 10), ...top])]
-    .slice(0, 20)
-    .map(p => urls[p] || new URL(p, origin).href);
+export const pathOnly = u => {
+  try {
+    const x = new URL(u);
+    return x.pathname + x.search;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The labeller for a crawl: each record against what the crawl saw of that path.
+ * @param {any} crawl @param {URL} origin
+ */
+export function liveLabels(crawl, origin) {
   // The live view of each crawled path: its page, else the error or redirect the crawl met there.
   const live = new Map(),
     put = (u, v) => {
@@ -151,7 +142,6 @@ export async function inspectPages({ g, E, who, notes, origin, prop }, crawl, in
     put(p.url, { status: p.status, noindex: !!p.noindex, inSitemap: !!p.inSitemap, linksIn: p.linksIn || 0 });
   for (const e of crawl?.errors || []) put(e.url, { status: e.status });
   for (const x of crawl?.redirects || []) put(x.from, { status: x.status, redirected: true });
-  const hadClicks = new Set([...lost, ...top.filter(p => traffic[p].clicks > 0)].map(slashKey));
   // Without a live crawl, only a fix that hangs on the live page (a 404, a server error) softens to check.
   const crawledHost = crawl?.startUrl ? new URL(crawl.startUrl).host : null,
     liveCrawl = !crawledHost || bare(new URL(crawl.startUrl).hostname) === bare(origin.hostname),
@@ -164,6 +154,66 @@ export async function inspectPages({ g, E, who, notes, origin, prop }, crawl, in
           }
         : l;
     };
+  return {
+    liveCrawl,
+    /** @param {any} rec @param {boolean} hadClicks */
+    label: (rec, hadClicks) =>
+      rec.verdict !== "FAIL" && rec.verdict !== "NEUTRAL"
+        ? { label: null, why: null }
+        : liveCrawl
+          ? indexLabel(rec, live.get(slashKey(pathOnly(rec.url) || "")) ?? null, hadClicks)
+          : unjudged(rec, hadClicks),
+  };
+}
+
+// referringUrls link to the URL directly or not; sitemap lists the sitemaps Google knows hold it. 10 of each kept.
+// https://developers.google.com/webmaster-tools/v1/urlInspection.index/UrlInspectionResult
+/** One page asked in URL Inspection: the index record and the whole answer. @param {any} c @param {string} url */
+export async function inspectUrl({ g, E, prop }, url) {
+  const r =
+      (await g.call(`${E.inspection}/urlInspection/index:inspect`, { inspectionUrl: url, siteUrl: prop }))
+        .inspectionResult || {},
+    x = r.indexStatusResult || {};
+  return {
+    r,
+    rec: {
+      url,
+      verdict: x.verdict ?? null,
+      coverageState: x.coverageState ?? null,
+      indexingState: x.indexingState ?? null,
+      robotsTxtState: x.robotsTxtState ?? null,
+      pageFetchState: x.pageFetchState ?? null,
+      googleCanonical: x.googleCanonical ?? null,
+      userCanonical: x.userCanonical ?? null,
+      lastCrawlTime: x.lastCrawlTime ?? null,
+      crawledAs: x.crawledAs ?? null,
+      referringUrls: Array.isArray(x.referringUrls) ? x.referringUrls.slice(0, 10) : [],
+      sitemap: Array.isArray(x.sitemap) ? x.sitemap.slice(0, 10) : [],
+    },
+  };
+}
+// A usage limit (429), a lost connection or a refused sign-in would fail every page after it, so those stop a run.
+export const stops = e => e.status === 429 || e instanceof Fail || e instanceof Refused;
+export const unread = (url, e) =>
+  `${url} (Google answered ${e.status || "with an error"}${/^HTTP \d+$/.test(e.message) ? "" : `: ${e.message}`})`;
+
+// Default sample: pages that lost clicks since the period before, the home page, up to 10 crawled pages (shallowest,
+// most linked), then top pages by clicks, 20 in all. The crawl may be of a local build, so only its paths are used.
+export async function inspectPages({ g, E, who, notes, origin, prop }, crawl, inspect, traffic, urls, drops = []) {
+  const crawled = (crawl?.pages || [])
+    .filter(p => p.status === 200 && !p.noindex)
+    .sort((a, b) => (a.depth ?? 99) - (b.depth ?? 99) || (b.linksIn || 0) - (a.linksIn || 0))
+    .map(p => pathOnly(p.url))
+    .filter(Boolean);
+  const top = Object.entries(traffic)
+    .sort((a, b) => b[1].clicks - a[1].clicks || b[1].impressions - a[1].impressions)
+    .map(([p]) => p);
+  const lost = drops.map(d => d.path);
+  let picked = [...new Set([...lost, "/", ...crawled.slice(0, 10), ...top])]
+    .slice(0, 20)
+    .map(p => urls[p] || new URL(p, origin).href);
+  const hadClicks = new Set([...lost, ...top.filter(p => traffic[p].clicks > 0)].map(slashKey));
+  const { liveCrawl, label } = liveLabels(crawl, origin);
   if (inspect?.length) {
     const on = [],
       off = [];
@@ -193,48 +243,25 @@ export async function inspectPages({ g, E, who, notes, origin, prop }, crawl, in
         .map(i => i.issueMessage),
     ),
   ];
-  // Each page on its own, so one error loses only that page. A usage limit (429), a lost connection or a refused
-  // sign-in would fail every page after it, so those stop the run and keep what was read.
+  // Each page on its own, so one error loses only that page; one that stops the run keeps what was read.
   const toInspect = picked.slice(0, INSPECT_MAX),
     failed = [];
   for (const url of toInspect) {
-    let r;
+    let r, rec;
     try {
-      r =
-        (await g.call(`${E.inspection}/urlInspection/index:inspect`, { inspectionUrl: url, siteUrl: prop }))
-          .inspectionResult || {};
+      ({ r, rec } = await inspectUrl({ g, E, prop }, url));
     } catch (e) {
-      if (e.status === 429 || e instanceof Fail || e instanceof Refused) {
+      if (stops(e)) {
         notes.push(
           `${explain(e, "URL Inspection in Search Console", SC_API, who)} URL Inspection stopped after ${inspection.length + failed.length} of ${toInspect.length} pages; the ones it read are kept.`,
         );
         break;
       }
-      failed.push(
-        `${url} (Google answered ${e.status || "with an error"}${/^HTTP \d+$/.test(e.message) ? "" : `: ${e.message}`})`,
-      );
+      failed.push(unread(url, e));
       continue;
     }
-    const x = r.indexStatusResult || {},
-      rr = r.richResultsResult;
-    // referringUrls link to the URL directly or not; sitemap lists the sitemaps Google knows hold it. 10 of each kept.
-    // https://developers.google.com/webmaster-tools/v1/urlInspection.index/UrlInspectionResult
-    const rec = {
-      url,
-      verdict: x.verdict ?? null,
-      coverageState: x.coverageState ?? null,
-      indexingState: x.indexingState ?? null,
-      robotsTxtState: x.robotsTxtState ?? null,
-      pageFetchState: x.pageFetchState ?? null,
-      googleCanonical: x.googleCanonical ?? null,
-      userCanonical: x.userCanonical ?? null,
-      lastCrawlTime: x.lastCrawlTime ?? null,
-      crawledAs: x.crawledAs ?? null,
-      referringUrls: Array.isArray(x.referringUrls) ? x.referringUrls.slice(0, 10) : [],
-      sitemap: Array.isArray(x.sitemap) ? x.sitemap.slice(0, 10) : [],
-    };
-    const path = slashKey(pathOnly(url) || ""),
-      out = rec.verdict === "FAIL" || rec.verdict === "NEUTRAL";
+    const rr = r.richResultsResult;
+    const path = slashKey(pathOnly(url) || "");
     // Google's pick, where it differs, already redirecting to the declared canonical on the live site: Google's data
     // is older than the fix. https://support.google.com/webmasters/answer/9012289
     const key = u => (u ? slashKey(pathOnly(u) || "") : null),
@@ -249,11 +276,7 @@ export async function inspectPages({ g, E, who, notes, origin, prop }, crawl, in
     inspection.push({
       ...rec,
       ...(fixed ? { canonicalFixed: true } : {}),
-      ...(!out
-        ? { label: null, why: null }
-        : liveCrawl
-          ? indexLabel(rec, live.get(path) ?? null, hadClicks.has(path))
-          : unjudged(rec, hadClicks.has(path))),
+      ...label(rec, hadClicks.has(path)),
       link: r.inspectionResultLink ?? null,
       richResults: rr
         ? {

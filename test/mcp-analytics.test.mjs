@@ -63,6 +63,12 @@ function fakeGoogle(siteUrl) {
         return send(200, { rows: rows.slice(body.startRow || 0) });
       }
       if (path.endsWith("/sitemaps")) return send(200, { sitemap: [] });
+      if (path.endsWith("/urlInspection/index:inspect"))
+        return send(200, {
+          inspectionResult: {
+            indexStatusResult: { verdict: "NEUTRAL", coverageState: "Crawled - currently not indexed" },
+          },
+        });
       if (path.endsWith("/accountSummaries")) return send(200, { accountSummaries: [] });
       send(404, { error: { code: 404, message: "no such fake route" } });
     });
@@ -135,7 +141,10 @@ before(async () => {
   if (SKIP) return;
   const dir = tmp();
   mkdirSync(join(dir, "about"), { recursive: true });
-  writeFileSync(join(dir, "index.html"), page("Bicycle repairs in town"));
+  writeFileSync(
+    join(dir, "index.html"),
+    page("Bicycle repairs in town").replace("</body>", '<a href="/about/">About us</a></body>'),
+  );
   writeFileSync(join(dir, "about", "index.html"), page("About the bicycle workshop"));
   site = await serve(dir);
   google = await fakeGoogle(site.url);
@@ -181,6 +190,29 @@ test(
     const html = readFileSync(join(folder, "report.html"), "utf8");
     assert.ok(html.includes("bicycle repair near me"), "the report shows the Search Console searches");
     assert.equal(statSync(join(folder, "seo-crawl.json")).mtimeMs, crawled, "the site wasn't crawled again");
+  },
+);
+
+test(
+  "google-index asks Search Console about every page Google didn't show lately, and your_data says what it found",
+  { skip: SKIP, timeout: 300000 },
+  async () => {
+    const { call, folder } = await audited(signedIn(), google.env);
+    const started = await call("seo_outside_checks", { checks: ["google-index"], folder });
+    assert.equal(started.isError, false, text(started));
+    assert.match(text(started), /URL Inspection/);
+    const r = await done(call, folder, text(started).match(/\bid ([\w-]{8})\b/)?.[1]);
+    assert.equal(r.isError, false, text(r));
+    const { counts } = JSON.parse(readFileSync(join(folder, "google-index.json"), "utf8"));
+    assert.deepEqual([counts.pages, counts.shown, counts.notIndexed], [2, 1, 1]);
+    assert.match(
+      text(await call("seo_results", { action: "your_data", folder })),
+      /1 of 2 pages.*aren't[\s\S]*1: Crawled - currently not indexed.*\/about\//,
+    );
+    const { call: bare, folder: none } = await audited(tmp("seo-supervisor-index-empty-"));
+    const no = await bare("seo_outside_checks", { checks: ["google-index"], folder: none });
+    assert.equal(no.isError, true);
+    assert.match(text(no), /seo_connect/);
   },
 );
 

@@ -4,6 +4,19 @@ import { gscFindings } from "../gsc-import.mjs";
 import { foundOn } from "../lib/findings.mjs";
 import { anomaliesIn, anomalyNote } from "./search-console.mjs";
 
+// A catalog entry (lib/findings.mjs), shared with google.mjs index, which asks about the whole site.
+export const NOT_INDEXED = [
+  "CRAWL-02",
+  "high",
+  n => `${n} page(s) aren't in Google's index`,
+  "Search Console's URL Inspection says Google hasn't indexed these pages, so they can't appear in search at all.",
+  "Open each page in Search Console's URL Inspection to see the reason. Fix what it names (a noindex, a robots.txt block, a redirect, thin or duplicate content), link to the page from related pages, then click Request indexing.",
+];
+export const notIndexedLine = i => ({
+  url: i.url,
+  detail: `${i.coverageState}${i.lastCrawlTime ? `, last crawled ${i.lastCrawlTime.slice(0, 10)}` : ""}. ${i.why}`,
+});
+
 export function googleFindings(
   notes,
   inspection,
@@ -48,18 +61,15 @@ export function googleFindings(
     notes.push(
       `URL Inspection, checked against the crawl (our own labels): ${labelled("expected").length} page(s) are out of Google's index as expected: ${listed(labelled("expected"))}`,
     );
-  const notIndexed = labelled("fix").map(i => ({
-    url: i.url,
-    detail: `${i.coverageState}${i.lastCrawlTime ? `, last crawled ${i.lastCrawlTime.slice(0, 10)}` : ""}. ${i.why}`,
-  }));
+  const notIndexed = labelled("fix").map(notIndexedLine);
   finding(
     "gsc-not-indexed",
     "CRAWL-02",
     "high",
     "Crawling & indexing",
     `${notIndexed.length} key page(s) aren't in Google's index`,
-    "Search Console's URL Inspection says Google hasn't indexed these pages, so they can't appear in search at all.",
-    "Open each page in Search Console's URL Inspection to see the reason. Fix what it names (a noindex, a robots.txt block, a redirect, thin or duplicate content), link to the page from related pages, then click Request indexing.",
+    NOT_INDEXED[3],
+    NOT_INDEXED[4],
     notIndexed,
   );
   // 40% fewer pages with impressions, from 50 or more, week on week: a local line for an early warning.

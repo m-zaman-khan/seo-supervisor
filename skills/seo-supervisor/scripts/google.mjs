@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @ts-check
 // Search Console and GA4 data for the audit. Read-only, except submit-sitemap, which writes only with --yes.
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { isMain } from "./lib/is-main.mjs";
 import { isHelp, parseArgs } from "./lib/args.mjs";
@@ -22,6 +22,9 @@ import {
   daysOf,
   readRows,
   onSite,
+  bare,
+  inProperty,
+  SC_API,
 } from "./google/search-console.mjs";
 import { connect, status, disconnect, submitSitemap, GUIDE, str } from "./google/connect.mjs";
 import { inspectPages } from "./google/inspection.mjs";
@@ -48,6 +51,10 @@ import {
   analyticsQuality,
 } from "./google/analytics.mjs";
 import { googleFindings, anomalyNotes } from "./google/findings.mjs";
+import { clickGain } from "./google/click-gain.mjs";
+import { readHistory, yearly } from "./google/history.mjs";
+import { A_RUN, checkIndex, wantedPages } from "./google/index-coverage.mjs";
+import { siteSitemaps } from "./crawl/site-sitemaps.mjs";
 
 export { dropStartOf, dropReason, dropNear } from "./google/search-reads.mjs";
 
@@ -74,7 +81,8 @@ export function positionShares(queries) {
 // crawl, a parsed seo-crawl.json, lets URL Inspection sample key pages with no search traffic yet. inspect (paths or
 // URLs) replaces the default sample. brand ("Acme|Acme Ltd", else the crawl's --brand) splits searches Google leaves
 // unlabelled. updates (google-updates.mjs's googleUpdates) and crawlDates (YYYY-MM-DD) are lined up with a click drop.
-/** @param {{ site?: string, days?: number | string, ga4Property?: string, crawl?: any, inspect?: string[], brand?: string, pageSize?: number, home?: string, endpoints?: any, updates?: any, crawlDates?: string[] }} [opts] */
+// history is the search history filed so far (null for none yet); given, the answer carries the new one as `history`.
+/** @param {{ site?: string, days?: number | string, ga4Property?: string, crawl?: any, inspect?: string[], brand?: string, pageSize?: number, home?: string, endpoints?: any, updates?: any, crawlDates?: string[], history?: any }} [opts] */
 export async function fetchGoogle({
   site,
   days = 90,
@@ -87,6 +95,7 @@ export async function fetchGoogle({
   endpoints,
   updates,
   crawlDates = [],
+  history,
 } = {}) {
   const origin = httpUrl(site, "--site must be the site's address", "https://www.example.com");
   days = daysOf(days, "google");
@@ -153,6 +162,7 @@ export async function fetchGoogle({
   const { startDate: prevStart, endDate: prevEnd } = periodBefore(days);
   const trafficChange = await readTrafficChange(c, days, traffic, pagesRead, prevStart, prevEnd);
   const dropStart = await readDropStart(c, days, prevStart, updates, crawlDates);
+  const filed = history === undefined ? null : await readHistory(c, history);
   const pagesWeekly = await readPagesWeekly(c);
   const { newQueries, lostQueries, slippingQueries, before } = await readQueryChanges(
     c,
@@ -192,6 +202,7 @@ export async function fetchGoogle({
     positions: positionShares(queries),
     siteTotals,
     pageQueries,
+    clickGain: clickGain(traffic, pageQueries, names, days),
     trafficChange,
     newQueries,
     lostQueries,
@@ -200,6 +211,7 @@ export async function fetchGoogle({
     searchAppearance,
     neverShown: pagesNeverShown(crawl, traffic, pagesRead, pagesCut),
     dropStart,
+    yearly: filed && yearly(filed, startDate, endDate),
     byDevice,
     byCountry,
     changeBy: was && {
@@ -220,7 +232,29 @@ export async function fetchGoogle({
     anomalies,
     findings,
     notes,
+    ...(filed && { history: filed }),
   };
+}
+
+// Whole or not at all: these files are added to over months, so a run that dies while writing mustn't cut one short.
+const replaceFile = (file, text) => {
+  writeFileSync(file + ".tmp", text);
+  renameSync(file + ".tmp", file);
+};
+
+// The search history filed beside the crawls, one file per site. One that can't be read is left as it is.
+function historyFile(dir, site) {
+  const file = join(
+    dir,
+    "history",
+    `search-console-${bare(httpUrl(site, "--site", "https://www.example.com").hostname)}.json`,
+  );
+  if (!existsSync(file)) return { file, history: null };
+  try {
+    const history = JSON.parse(readFileSync(file, "utf8"));
+    if (history?.source === "search-console-history") return { file, history };
+  } catch {}
+  return { file, history: undefined };
 }
 
 async function fetchCli(args) {
@@ -246,14 +280,15 @@ async function fetchCli(args) {
   try {
     updates = JSON.parse(readFileSync(join(dirname(out), "google-updates.json"), "utf8")).googleUpdates ?? null;
   } catch {}
-  const history = join(dirname(crawlPath), "history"),
+  const crawls = join(dirname(crawlPath), "history"),
     crawlDates = [
       ...(typeof crawl?.crawledAt === "string" ? [crawl.crawledAt.slice(0, 10)] : []),
-      ...(existsSync(history) ? readdirSync(history) : [])
+      ...(existsSync(crawls) ? readdirSync(crawls) : [])
         .map(f => f.match(/^(\d{4}-\d{2}-\d{2}).*-seo-crawl\.json$/)?.[1])
         .filter(Boolean),
     ];
-  const r = await fetchGoogle({
+  const { file, history: old } = historyFile(dirname(out), args.site);
+  const { history, ...r } = await fetchGoogle({
     site: args.site,
     days: args.days ?? 90,
     ga4Property: str(args["ga4-property"]),
@@ -262,19 +297,100 @@ async function fetchCli(args) {
     brand: str(args.brand) ?? undefined,
     updates,
     crawlDates,
+    history: old,
   });
   mkdirSync(dirname(out), { recursive: true });
+  const months = Object.keys(history?.months || {}).sort();
+  if (Object.keys(history?.days || {}).length) {
+    mkdirSync(dirname(file), { recursive: true });
+    replaceFile(file, JSON.stringify({ ...history, site: r.site }));
+  } else if (old === undefined)
+    r.notes.push(
+      `${file} can't be read, so the search history wasn't added to and the file was left as it is. Restore it from a copy, or move it away to start a new one.`,
+    );
   writeFileSync(out, JSON.stringify(r, null, 2));
   console.log(
     `google: ${r.properties.searchConsole}${r.properties.analytics ? ` and GA4 property ${r.properties.analytics}` : ""} · ${Object.keys(r.traffic).length} pages, ${r.queries.length} queries, ${r.inspection.length} URLs inspected, ${r.sitemaps.length} sitemaps, ${Object.keys(r.analytics).length} GA4 landing pages, ${r.findings.length} findings · wrote ${out}`,
   );
+  if (months.length)
+    console.log(
+      `search history: ${months.length} full months kept, ${months[0]} to ${months.at(-1)} · ${file} (Google deletes this data after 16 months, so keep the file)`,
+    );
   for (const n of r.notes) console.log("note: " + n);
+  return 0;
+}
+
+// Asks URL Inspection about every page the site wants in Google, over several runs (google/index-coverage.mjs).
+async function indexCli(args) {
+  if (!str(args.site)) throw new Fail(USAGE);
+  const max = args.max === undefined ? A_RUN : Number(args.max);
+  if (!(Number.isInteger(max) && max >= 1 && max <= 2000))
+    fail(
+      `google: --max must be a whole number from 1 to 2,000, Google's daily limit for a property (got ${args.max}).`,
+    );
+  const origin = httpUrl(args.site, "--site must be the site's address", "https://www.example.com"),
+    crawlPath = str(args.crawl) || "seo-audit/seo-crawl.json",
+    out = resolve(str(args.out) || "seo-audit/google-index.json"),
+    notes = [];
+  let crawl = null,
+    saved = null;
+  try {
+    crawl = JSON.parse(readFileSync(crawlPath, "utf8"));
+  } catch {}
+  if (!Array.isArray(crawl?.pages)) {
+    if (str(args.crawl)) fail(`google: there's no crawl to read at ${crawlPath}. Run seo-crawl.mjs first.`);
+    crawl = { pages: [] };
+    notes.push(
+      "There's no crawl to compare with, so the pages come from the sitemap alone, and Google's reasons weren't checked against the site. Run seo-crawl.mjs first for a fuller answer.",
+    );
+  }
+  const { g, who } = scSession(),
+    prop = await pickProperty(g, origin, who);
+  // A crawl that read the whole site read its sitemap's pages too.
+  const listed =
+    !crawl.pages.length || crawl.stats?.capped || crawl.section
+      ? (await siteSitemaps(origin.origin, notes)).entries.map(e => e.loc)
+      : [];
+  const all = wantedPages(crawl, origin, listed),
+    wanted = all.filter(u => inProperty(prop, new URL(u)));
+  if (!wanted.length)
+    fail(
+      `google: found no page of ${origin.origin} to ask about${all.length ? `: none of its ${all.length} pages is in the Search Console property ${prop}` : ", in the crawl or the sitemap"}.`,
+    );
+  // Google files impressions under pages in its index, so the pages shown in the last 4 weeks needn't be asked about.
+  const shown = new Set();
+  try {
+    const url = `${g.E.searchConsole}/sites/${encodeURIComponent(prop)}/searchAnalytics/query`,
+      sa = body => g.call(url, onSite(prop, origin, { ...periodOf(28), type: "web", ...body }));
+    for (const r of await readRows(sa, ["page"])) {
+      const p = pagePath(r.keys[0], origin.hostname);
+      if (p && r.impressions > 0) shown.add(slashKey(p));
+    }
+  } catch (e) {
+    throw refused(e, explain(e, `${prop} in Search Console`, SC_API, who));
+  }
+  try {
+    const old = JSON.parse(readFileSync(out, "utf8"));
+    if (old?.source === "google-index" && old.site === origin.origin) saved = old;
+  } catch {}
+  mkdirSync(dirname(out), { recursive: true });
+  const r = await checkIndex(
+      { g, E: g.E, prop, who, notes, origin },
+      { crawl, wanted, shown, saved, max, save: x => replaceFile(out, JSON.stringify(x, null, 2)) },
+    ),
+    n = r.counts;
+  console.log(
+    `google: ${prop} · ${n.pages} pages: ${n.indexed} in Google (${n.shown} of them showed in Search in the last 4 weeks), ${n.notIndexed} not, ${n.left} not asked yet · wrote ${out}`,
+  );
+  for (const x of r.reasons) console.log(`  ${x.count} · ${x.reason}`);
+  for (const x of r.notes) console.log("note: " + x);
   return 0;
 }
 
 const USAGE = `usage: node google.mjs connect [--client-file client_secret.json | --service-account key.json] [--no-browser] [--print-url] [--paste]
        node google.mjs guide | status | disconnect
        node google.mjs fetch --site https://www.example.com [--days 90] [--ga4-property <id>] [--crawl seo-audit/seo-crawl.json] [--inspect pages.txt] [--inspect-urls /a/,/b/] [--brand "Acme|Acme Ltd"] [--out seo-audit/google.json]
+       node google.mjs index --site https://www.example.com [--crawl seo-audit/seo-crawl.json] [--max 1800] [--out seo-audit/google-index.json]
        node google.mjs submit-sitemap --site https://www.example.com --sitemap https://www.example.com/sitemap.xml [--yes] [--no-browser] [--print-url]`;
 
 const COMMANDS = {
@@ -282,6 +398,7 @@ const COMMANDS = {
   status,
   disconnect,
   fetch: fetchCli,
+  index: indexCli,
   "submit-sitemap": args => submitSitemap(args, USAGE),
   guide: async () => {
     console.log(GUIDE);
@@ -300,6 +417,7 @@ const FLAGS = [
   "brand",
   "out",
   "sitemap",
+  "max",
 ];
 // Exit codes as in connect-keys.mjs: 1 when Google refuses or can't be reached, or status finds nothing connected;
 // 2 on bad input or no usable sign-in.

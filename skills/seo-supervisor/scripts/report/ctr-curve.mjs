@@ -3,14 +3,14 @@
 // learn from. Our own measure, from Search Console alone. Pages under 100 impressions, and positions with fewer than 3
 // pages to compare, are left out; "more often" is half as much again as the middle page there. All three are our own
 // lines.
-const BANDS = /** @type {[number, number, string][]} */ ([
+export const BANDS = /** @type {[number, number, string][]} */ ([
   [1, 2, "1"],
   [2, 3, "2"],
   [3, 4, "3"],
   [4, 6, "4 to 5"],
   [6, 11, "6 to 10"],
 ]);
-const median = a => {
+export const median = a => {
   const s = [...a].sort((x, y) => x - y);
   return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
 };

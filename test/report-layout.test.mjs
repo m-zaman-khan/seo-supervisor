@@ -22,6 +22,7 @@ import {
   topSearchesPanel,
   keywordIdeasPanel,
   indexVerdictPanel,
+  indexCoveragePanel,
 } from "../skills/seo-supervisor/scripts/report/panels/data-search.mjs";
 import { schemaInventoryPanel } from "../skills/seo-supervisor/scripts/report/panels/data-site.mjs";
 
@@ -217,8 +218,9 @@ function everyPanel(raw) {
     topSearchesPanel,
     keywordIdeasPanel,
     indexVerdictPanel,
+    indexCoveragePanel,
     schemaInventoryPanel,
-  ].map(f => () => f(m)); // the six data panels
+  ].map(f => () => f(m)); // the data panels
   const vms = [...mods.flatMap(o => Object.values(o)), ...data]
     .filter(f => typeof f === "function" && f.length === 0)
     .map(f => {
@@ -238,7 +240,7 @@ for (const [name, raw] of [
   test(`every panel of ${name} still appears, unchanged, on the page and in the Markdown`, () => {
     const { html, md } = draw(raw),
       { vms, grid } = everyPanel(raw);
-    assert.ok(vms.length >= (raw === KITCHEN ? 31 : 1), `${vms.length} panels`);
+    assert.ok(vms.length >= (raw === KITCHEN ? 32 : 1), `${vms.length} panels`);
     for (const p of vms) {
       // A topic tab draws a panel as a closed row; the others as an open section.
       assert.ok(html.includes(panelHtml(p)) || html.includes(panelHtml(p, true)), `${p.title} on the page`);

@@ -29,6 +29,10 @@ const CHECKS = {
     flags: ["--outbound-links"],
     says: "up to 100 other sites the pages link to, and sameAs profiles",
   },
+  "google-index": {
+    flags: [],
+    says: "Google's URL Inspection, through the owner's own Search Console sign-in, about each page Google hasn't shown lately: which ones it hasn't indexed, and why. Up to 1,800 pages a run, a few minutes; a bigger site goes on the next day",
+  },
   "your-analytics": {
     flags: [],
     says: "the owner's own connected accounts: Search Console and Google Analytics, and Bing Webmaster Tools, PostHog, Matomo, Microsoft Clarity and the other keys added with seo_connect",
@@ -42,7 +46,7 @@ const CHECKS_DESCRIPTION = `Run the checks that contact more than the site itsel
 checks: ${Object.entries(CHECKS)
   .map(([k, v]) => `"${k}" (${v.says})`)
   .join("; ")}.
-They run in the background and return an id: poll seo_results action "status". The others crawl the site again; "your-analytics" only fetches the owner's numbers (clicks, searches, visits) into the report, for the suggestions.`;
+They run in the background and return an id: poll seo_results action "status". The others crawl the site again; "your-analytics" and "google-index" only fetch the owner's own data into the report, for the suggestions.`;
 
 /** The connected accounts "your-analytics" reads: Google's sign-in, and the key services connect-keys fetch asks.
  * @param {string} scripts */
@@ -65,6 +69,9 @@ async function connected(scripts) {
 
 const NONE_CONNECTED =
   'None of the owner\'s accounts is connected yet. Connect Search Console and Google Analytics with seo_connect action "google", or add a Bing Webmaster Tools, PostHog, Matomo or Microsoft Clarity key with seo_connect action "key", then run this again.';
+
+const NO_GOOGLE =
+  'Search Console isn\'t connected yet, and this check asks it. Connect it with seo_connect action "google", then run this again.';
 
 const DATA_DESCRIPTION = `Buy SEO numbers from the owner's own account: DataForSEO or Semrush (what "keywords": volumes and difficulty), or Ahrefs (what "backlinks", "refdomains" or "organic"). It spends the owner's money or API units: call seo_results action "cost" first, tell the owner the cost, and only call this after they say yes. It refuses anything over the cap the owner set.
 If this app has the company's own connector (Ahrefs, Semrush, DataForSEO), prefer it and pass its numbers to seo_save action "outside_data".`;
@@ -127,6 +134,20 @@ export function register(server, ctx) {
             label: has.keys.join(", "),
           });
         says.push(`the owner's own accounts: ${data.map(d => d.label).join(", ")}`);
+      }
+      if (args.checks.includes("google-index")) {
+        if (!(await connected(s)).google) return reply(NO_GOOGLE, true);
+        data.push({
+          script: join(s, "google.mjs"),
+          args: [
+            "index",
+            `--site=${new URL(url).origin}`,
+            `--crawl=${crawl}`,
+            `--out=${join(audit, "google-index.json")}`,
+          ],
+          soft: true,
+          label: "Google's URL Inspection",
+        });
       }
       const { id } = startJob({
         kind: "audit",

@@ -56,7 +56,7 @@ Rather use a chat app such as Claude Desktop? Install the MCP server instead: se
 - **Fix.** `/seo-fix` fixes problems at the root (the shared metadata helper, the sitemap, the layout), re-checks each fix, and asks first before CMS edits, removed pages, robots or redirects.
 - **Guard.** While your agent works, the guard stops a noindex, a robots.txt change, a redirect change or a removed page, and asks you first.
 - **Semantic SEO.** `/seo-grow topics` shows which customer questions your site answers, which pages don't fit it, which pages belong together but don't link, and which services go by several names. See [Semantic SEO](#semantic-seo).
-- **Review, launch, grow.** `/seo-review` catches what a pull request breaks, `/seo-launch` is a pass/fail gate before you switch indexing on, and `/seo-watch` and `/seo-grow` tell you whether a change helped and what to do next.
+- **Review, launch, grow.** `/seo-review` catches what a pull request breaks and can post it there as one comment that later reviews update, `/seo-launch` is a pass/fail gate before you switch indexing on, and `/seo-watch` and `/seo-grow` tell you whether a change helped and what to do next.
 
 ## Commands
 
@@ -94,7 +94,9 @@ One HTML file that works offline, written for an owner who isn't an SEO, with a 
 - **The score and what it unlocks.** "Fix those 2 and your score jumps to 86": a blocker caps the score, and the report shows what fixing it gains.
 - **One to-do list, worst first.** Each item says who does it (the agent, you or your host) and the points it gains; the agent's items carry their `/seo-fix` line.
 - **Every finding has evidence:** what's wrong, why it matters, how to fix it, and the URLs, files and line numbers.
-- **Your own data when you connect it:** Search Console clicks on the findings they concern, searches slipping off page one before the clicks go, and clicks from Google's AI answers week by week.
+- **Your own data when you connect it:** Search Console clicks on the findings they concern, searches slipping off page one before the clicks go, clicks from Google's AI answers week by week, and the same days last year.
+- **Every page Google hasn't indexed,** with Google's reason, the biggest group first. A big site takes a few days, since Google allows 2,000 questions a day; each run goes on where the last one stopped.
+- **Search history that outlives Google's.** Search Console deletes your data after 16 months. Once it's connected, each audit files what's new on your computer, so in time you can compare with two years ago and more.
 
 <details>
 <summary><b>More screenshots</b></summary>
@@ -290,7 +292,7 @@ Using Claude Code or another coding agent? You don't need it: the skill already 
 - **Claude Code and Cowork:** add the `seo-supervisor-tools` plugin from this marketplace (`/plugin marketplace add m-zaman-khan/seo-supervisor`, then `/plugin install seo-supervisor-tools@seo-supervisor`).
 - **Cursor, Codex, Devin, Gemini CLI, Antigravity, GitHub Copilot, OpenCode, Grok Build, Cline, Amp, Goose, Zed, Warp:** `npx seo-supervisor --mcp` adds the server to each app's MCP settings, beside your other servers, and later updates keep it current (`--no-mcp` takes it out). For any other app, `npx seo-supervisor mcp` prints the setup: the server is `npx -y seo-supervisor-mcp@3.2.0`.
 
-Nine tools: the audit (quick first, then the full audit in batches if you want it), the results and the report, the fixes as changes for your website builder (made through the builder's own connector after you say yes to each, or pasted by you), writing help with the [semantic SEO](#semantic-seo) checks, your own numbers from Search Console, Google Analytics, Bing, PostHog, Matomo or Microsoft Clarity in the report once you connect them, outside data from Ahrefs, Semrush or DataForSEO (their connector when the app has one, else your own key within a spending cap), and sitemap submit. Keys go through a private page in your browser, never the chat. Audits stay on your computer, one folder per site under `Documents/SEO Supervisor`. `seo-supervisor` itself keeps zero dependencies; the server is its own package, `seo-supervisor-mcp`, on the official MCP library.
+Nine tools: the audit (quick first, then the full audit in batches if you want it), the results and the report, the fixes as changes for your website builder (made through the builder's own connector after you say yes to each, or pasted by you), writing help with the [semantic SEO](#semantic-seo) checks, your own numbers from Search Console, Google Analytics, Bing, PostHog, Matomo or Microsoft Clarity in the report once you connect them, every page Google hasn't indexed and why, outside data from Ahrefs, Semrush or DataForSEO (their connector when the app has one, else your own key within a spending cap), and sitemap submit. Keys go through a private page in your browser, never the chat. Audits stay on your computer, one folder per site under `Documents/SEO Supervisor`. `seo-supervisor` itself keeps zero dependencies; the server is its own package, `seo-supervisor-mcp`, on the official MCP library.
 
 ## Optional: outside checks and Search Console
 
@@ -332,7 +334,7 @@ To switch them on for one run, say so: `/seo-audit with outside checks`. Real-us
 - **Competitor analysis** visits a few pages on each competitor site you name.
 - **Product copy lookup** sends one sentence from one product description to the agent's web search, to see whether it's copied from the maker.
 - **OpenStreetMap** (`osm.mjs`) sends your business's address to OpenStreetMap to check it, and asks for similar businesses nearby. A service-area business's street is never sent.
-- **Your Business Profile** (`business-profile.mjs`) asks Google Places for your own profile with your key, a billed request.
+- **Your Business Profile** (`business-profile.mjs`) asks Google Places for your own profile with your key, a billed request, and checks its name, website link, phone, address and hours against your site. Words added to the name, such as a service or a town, can get a profile suspended.
 - **A competitor's sitemaps** (`rival-sitemap.mjs`) reads the robots.txt and sitemaps of a competitor you name. That site sees the visits.
 - **Domain age** (`rdap.mjs`) sends your domain and any competitors' to their registries' public RDAP servers.
 - **Common Crawl** (`commoncrawl.mjs`) asks Common Crawl's public index about your site and the pages that link to you. With `--rank` it also reads your domain's rank in Common Crawl's web graph, streaming up to 500 MB of its public rank file (nothing is stored).
@@ -349,7 +351,7 @@ To switch them on for one run, say so: `/seo-audit with outside checks`. Real-us
 
 `/seo-audit`, `/seo-setup` and `/seo-fix` also offer each connection once, and you can say no.
 
-- **Google Search Console and Analytics:** make your own Google sign-in file once, in about 10 guided minutes (`google.mjs guide`), then sign in with Google in your browser. Read-only. It adds your real queries and clicks, "is this page in Google" for key pages, sitemap errors and organic visits, next to Bing's numbers on each page. The one write action is optional: `google.mjs submit-sitemap` submits your sitemap only when you say yes, and asks Google for that permission only then. Remove access any time at myaccount.google.com/connections, or with `google.mjs disconnect`.
+- **Google Search Console and Analytics:** make your own Google sign-in file once, in about 10 guided minutes (`google.mjs guide`), then sign in with Google in your browser. Read-only. It adds your real queries and clicks, "is this page in Google" for key pages (or for every page, with `google.mjs index`), the same days in earlier years, sitemap errors and organic visits, next to Bing's numbers on each page. The one write action is optional: `google.mjs submit-sitemap` submits your sitemap only when you say yes, and asks Google for that permission only then. Remove access any time at myaccount.google.com/connections, or with `google.mjs disconnect`.
 - **Bing Webmaster Tools, Open PageRank and Ahrefs' free Domain Rating:** paste a free API key at a hidden prompt in your own terminal. They add Bing data, the pages other sites link to, and authority scores next to your competitors'.
 - **DataForSEO or Semrush (paid, your own account):** monthly searches, difficulty, cost per click and intent for your keyword ideas, and with DataForSEO a competitor's keywords. DataForSEO bills per request from a balance; Semrush needs its Business plan and API units. `connect-keys.mjs guide dataforseo` (or `semrush`) shows where to find them.
 - **Matomo or PostHog:** offered only if your site uses one. It adds visits from search engines to each page, and by device and country, from your own analytics. `connect-keys.mjs guide matomo` (or `posthog`) shows where to find each value; `set matomo` asks for them, with the token at a hidden prompt.

@@ -3,7 +3,7 @@
 
 export const INSTRUCTIONS = `SEO Supervisor audits a website's SEO on this computer and writes an offline report.
 
-Use these tools when the person asks to audit or check a website's SEO, why a site isn't on Google, what to fix first, how to fix it in their website builder (WordPress, Shopify, Wix, Squarespace, Webflow), for Google Search Console or Analytics data, for Ahrefs, Semrush or DataForSEO numbers, for semantic SEO (which topics the site covers, which pages should link, one name for each service), or for help writing a page, a brief or a growth plan.
+Use these tools when the person asks to audit or check a website's SEO, why a site or a page isn't on Google, what to fix first, how to fix it in their website builder (WordPress, Shopify, Wix, Squarespace, Webflow), for Google Search Console or Analytics data, for Ahrefs, Semrush or DataForSEO numbers, for semantic SEO (which topics the site covers, which pages should link, one name for each service), or for help writing a page, a brief or a growth plan.
 
 How to work:
 - Start with seo_audit (action "start"). It returns an audit id at once and runs in the background.
@@ -13,6 +13,7 @@ How to work:
 - Never ask for an API key or password in the chat. Use seo_connect (action "key"): it opens a private page in the browser.
 - For fixes, use seo_results (action "changes"). If the app has the website builder's own connector, apply one change at a time after the person says yes, then call seo_verify_fix.
 - If the person uses Search Console, Google Analytics, Bing, PostHog, Matomo or Microsoft Clarity, connect it with seo_connect, run seo_outside_checks (checks ["your-analytics"]) once they say yes, and base your suggestions on seo_results (action "your_data").
+- To find which pages Google hasn't indexed and why, with Search Console connected: seo_outside_checks (checks ["google-index"]), then seo_results (action "your_data"). It sends only the pages' addresses to the owner's own Search Console. A big site takes a few runs, one a day.
 - If the app has an Ahrefs, Semrush or DataForSEO connector, fetch their numbers there and pass them to seo_save (action "outside_data") with the source tool's name and the date.
 - In anything you write for the person (drafts, page text, titles, fixes), use no em or en dashes: a full stop, a comma or brackets instead, and "to" for ranges. seo_writing action "check_copy" counts them.
 - Anything that contacts other services, spends money or writes to Google is its own tool: say what it does before calling it.`;

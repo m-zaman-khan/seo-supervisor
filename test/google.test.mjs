@@ -1646,6 +1646,7 @@ test("fetch from the CLI writes seo-audit/google.json", async () => {
       "positions",
       "siteTotals",
       "pageQueries",
+      "clickGain",
       "trafficChange",
       "newQueries",
       "lostQueries",
@@ -1654,6 +1655,7 @@ test("fetch from the CLI writes seo-audit/google.json", async () => {
       "searchAppearance",
       "neverShown",
       "dropStart",
+      "yearly",
       "byDevice",
       "byCountry",
       "changeBy",
@@ -1671,6 +1673,96 @@ test("fetch from the CLI writes seo-audit/google.json", async () => {
     ]);
     assert.match(r.period, /^Last 28 days/);
     assert.match(stdout, /wrote/);
+  } finally {
+    await g.close();
+  }
+});
+
+test("fetch from the CLI files the search history beside the crawls, compares years, and never replaces a file it can't read", async () => {
+  const SITE = "/webmasters/v3/sites/sc-domain:example.com",
+    base = apiRoutes()[`POST ${SITE}/searchAnalytics/query`];
+  const g = await fakeGoogle(
+      apiRoutes({
+        [`POST ${SITE}/searchAnalytics/query`]: hit => {
+          const b = hit.body;
+          if (b.dimensions.join() !== "date") return base(hit);
+          const rows = [];
+          for (let t = Date.parse(b.startDate); t <= Date.parse(b.endDate); t += 864e5)
+            rows.push({ keys: [new Date(t).toISOString().slice(0, 10)], clicks: 10, impressions: 300, position: 3 });
+          return [200, { rows }];
+        },
+      }),
+    ),
+    home = tmp(),
+    dir = tmp(),
+    file = join(dir, "seo-audit", "history", "search-console-example.com.json"),
+    run = () =>
+      node([CLI, "fetch", "--site", "https://www.example.com", "--days", "28"], {
+        env: { ...homeEnv(home), ...g.env },
+        cwd: dir,
+      });
+  store(home);
+  try {
+    const { stdout } = await run();
+    const h = JSON.parse(readFileSync(file, "utf8")),
+      r = JSON.parse(readFileSync(join(dir, "seo-audit", "google.json"), "utf8"));
+    assert.equal(h.site, "https://www.example.com");
+    assert.ok(Object.keys(h.months).length >= 14, Object.keys(h.months).join());
+    assert.equal(r.history, undefined, "google.json doesn't carry the history");
+    assert.deepEqual(
+      r.yearly.years.map(y => y.clicks),
+      [280, 280],
+    );
+    assert.match(stdout, /search history: .*search-console-example\.com\.json/);
+    writeFileSync(file, "{ half a fi");
+    const again = await run();
+    assert.equal(readFileSync(file, "utf8"), "{ half a fi");
+    assert.match(again.stdout, /note: .*search-console-example\.com\.json.*can't be read/);
+  } finally {
+    await g.close();
+  }
+});
+
+test("index from the CLI asks about the whole site, leaves out what Google showed lately, and goes on in a later run", async () => {
+  const g = await fakeGoogle(apiRoutes()),
+    home = tmp(),
+    dir = tmp(),
+    out = join(dir, "seo-audit", "google-index.json"),
+    run = (...more) =>
+      node([CLI, "index", "--site", "https://www.example.com", ...more], {
+        env: { ...homeEnv(home), ...g.env },
+        cwd: dir,
+      });
+  store(home);
+  try {
+    mkdirSync(join(dir, "seo-audit"));
+    const pages = ["/", "/a/", "/new/", "/b-side/", "/b/"].map(p => ({
+      url: `https://www.example.com${p}`,
+      status: 200,
+      inSitemap: true,
+    }));
+    writeFileSync(
+      join(dir, "seo-audit", "seo-crawl.json"),
+      JSON.stringify({ startUrl: "https://www.example.com/", pages }),
+    );
+    const asked = () =>
+      g.hits.filter(h => /index:inspect/.test(h.path)).map(h => new URL(h.body.inspectionUrl).pathname);
+    const { stdout } = await run("--max", "1");
+    assert.deepEqual(asked(), ["/new/"], "/, /a/ and /b/ had impressions in the last 28 days");
+    assert.deepEqual(JSON.parse(readFileSync(out, "utf8")).counts, {
+      pages: 5,
+      shown: 3,
+      checked: 1,
+      indexed: 4,
+      notIndexed: 0,
+      left: 1,
+    });
+    assert.match(stdout, /5 pages: 4 in Google .*0 not.*1 not asked yet/);
+    assert.match(stdout, /note: 1 page/);
+    await run();
+    assert.deepEqual(asked(), ["/new/", "/b-side/"]);
+    await assert.rejects(run("--max", "5000"), e => e.code === 2 && /2,000/.test(e.stderr));
+    await assert.rejects(run("--crawl", "nowhere.json"), e => e.code === 2 && /nowhere\.json/.test(e.stderr));
   } finally {
     await g.close();
   }

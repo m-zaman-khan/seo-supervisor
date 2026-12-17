@@ -12,6 +12,7 @@ import {
   topSearchesPanel,
   keywordIdeasPanel,
   indexVerdictPanel,
+  indexCoveragePanel,
 } from "../skills/seo-supervisor/scripts/report/panels/data-search.mjs";
 import { schemaInventoryPanel } from "../skills/seo-supervisor/scripts/report/panels/data-site.mjs";
 import { connectionPanels } from "../skills/seo-supervisor/scripts/report/panels/connections.mjs";
@@ -24,6 +25,7 @@ const PANELS = {
   topSearchesPanel,
   keywordIdeasPanel,
   indexVerdictPanel,
+  indexCoveragePanel,
   schemaInventoryPanel,
 };
 const TABS = ["search-ai", "speed", "links", "site-content", "since"];
@@ -346,6 +348,10 @@ test("text from logs, Search Console and the crawl is escaped on the page and in
     inspection: [
       { url: "https://x.com/" + x, verdict: "PASS", coverageState: x, lastCrawlTime: "2026-11-01T00:00:00Z" },
     ],
+    indexCoverage: {
+      counts: { pages: 2, indexed: 1, notIndexed: 1, left: 0 },
+      reasons: [{ reason: x, count: 1, labels: { fix: 1 }, pages: [{ url: "https://x.com/" + x, why: x }] }],
+    },
     pages: [{ url: "https://x.com/" + x, schema: [x], schemaOther: [] }],
   };
   for (const [name, panel] of Object.entries(PANELS)) {
@@ -488,4 +494,45 @@ test("render() reads the folder's files: a brand split only google.json has reac
   const { md } = render(scored, { dir, mdFile: "seo-audit.md" });
   assert.match(String(md), /Brand searches, as Google labels them: 1 clicks/);
   assert.doesNotMatch(String(render(scored, { dir: tmp(), mdFile: "seo-audit.md" }).md), /Brand searches/);
+});
+
+test("the pages Google hasn't indexed, grouped by its reason, from google-index.json", () => {
+  const dir = tmp(),
+    of = (n, label, why) =>
+      Array.from({ length: n }, (_, i) => ({
+        url: `https://acme.test/${label}-${i}/`,
+        label,
+        why,
+        lastCrawlTime: null,
+      }));
+  const file = {
+    source: "google-index",
+    site: "https://acme.test",
+    date: "2026-12-17",
+    counts: { pages: 1240, shown: 900, checked: 200, indexed: 1050, notIndexed: 50, left: 140 },
+    reasons: [
+      {
+        reason: "Crawled - currently not indexed",
+        count: 14,
+        labels: { fix: 12, check: 2 },
+        pages: [...of(2, "check", "Common."), ...of(12, "fix", "Make it <b>more</b> useful.")],
+      },
+      { reason: "Page with redirect", count: 1, labels: { expected: 1 }, pages: of(1, "expected", "It redirects.") },
+    ],
+    pages: {},
+  };
+  writeFileSync(join(dir, "google-index.json"), JSON.stringify(file));
+  const { raw } = loadSources({ site: { url: "https://acme.test" }, run: { date: "2026-12-17" } }, dir);
+  const vm = indexCoveragePanel({ raw }),
+    { html, md } = draw(vm);
+  assert.equal(vm.tab, "search-ai");
+  for (const t of [html, md]) {
+    assert.match(t, /1,050 of 1,240 pages/);
+    assert.match(t, /140 (haven't|haven&#39;t) been asked/);
+    assert.match(t, /12 to fix, 2 to check/);
+    assert.ok(t.indexOf("Crawled - currently") < t.indexOf("Page with redirect"));
+  }
+  assert.ok(!html.includes("<b>more</b>"), "escaped");
+  assert.ok(md.includes("fix-11"), "the Markdown lists more than the page");
+  assert.equal(indexCoveragePanel({ raw: {} }), null);
 });

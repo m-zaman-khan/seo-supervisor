@@ -9,6 +9,7 @@ allowed-tools:
   - Bash(node ${CLAUDE_PLUGIN_ROOT}/skills/seo-supervisor/scripts/content-scan.mjs *)
   - Bash(node ${CLAUDE_PLUGIN_ROOT}/skills/seo-supervisor/scripts/gsc-import.mjs *)
   - Bash(node ${CLAUDE_PLUGIN_ROOT}/skills/seo-supervisor/scripts/google.mjs fetch *)
+  - Bash(node ${CLAUDE_PLUGIN_ROOT}/skills/seo-supervisor/scripts/google.mjs index *)
   - Bash(node ${CLAUDE_PLUGIN_ROOT}/skills/seo-supervisor/scripts/keyword-ideas.mjs *)
   - Bash(node ${CLAUDE_PLUGIN_ROOT}/skills/seo-supervisor/scripts/links-import.mjs *)
   - Bash(node ${CLAUDE_PLUGIN_ROOT}/skills/seo-supervisor/scripts/log-scan.mjs *)
@@ -31,6 +32,7 @@ Use the **seo-supervisor** skill in **audit** mode for this project. Follow its 
 
 Finish with the score and band (and, while blockers are open, the score fixing them unlocks and who has to do it), the verdict, counts by severity, the top three problems and both report paths. Then open the question box. Beside the fix and any open decisions, these are the offers, once each and only where they fit:
 - the data connections not set up yet (`/seo-connect`; record the answers in `seo-audit/settings.json`)
+- every page Google hasn't indexed, by its reason (`google.mjs index`), when Google is connected and the site has more than 20 pages
 - GitHub issues for the open findings (`issues.mjs`: a dry run first, `--yes` only after the owner's yes)
 - the AI answer check, for any site: whether ChatGPT, Perplexity or Gemini cite or name it, who they cite instead, and possible wrong facts about it (the owner's own key, at their cost)
 - the geo-grid, for a local business: where it shows up around town (the owner's own Google key)

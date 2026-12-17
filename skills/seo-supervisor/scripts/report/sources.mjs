@@ -64,9 +64,11 @@ const SOURCES = /** @type {[string, string, string[][]][]} */ ([
       ["searchAppearance"],
       ["neverShown"],
       ["dropStart"],
+      ["yearly"],
       ["changeBy"],
     ],
   ],
+  ["google-index.json", "Google's URL Inspection", [["indexCoverage=*"]]],
   [
     "keys.json",
     "your connected services",

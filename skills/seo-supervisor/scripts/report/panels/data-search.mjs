@@ -487,6 +487,57 @@ export function indexVerdictPanel({ raw }) {
   };
 }
 
+// indexCoverage is google-index.json whole (google.mjs index): every page the site wants in Google, by Google's reason.
+export function indexCoveragePanel({ raw }) {
+  const x = obj(raw.indexCoverage),
+    n = obj(x?.counts);
+  if (!n || ![n.pages, n.indexed, n.notIndexed, n.left].every(isCount)) return null;
+  const RANK = ["fix", "check", "expected"],
+    WORDS = { fix: "to fix", check: "to check", expected: "as expected" };
+  const reasons = arr(x.reasons)
+    .filter(r => isText(r.reason) && isCount(r.count))
+    .map(r => ({
+      ...r,
+      pages: arr(r.pages)
+        .filter(p => isText(p.url))
+        .sort((a, b) => RANK.indexOf(a.label) - RANK.indexOf(b.label)),
+      split: RANK.filter(l => isCount(r.labels?.[l]) && r.labels[l] > 0)
+        .map(l => `${num(r.labels[l])} ${WORDS[l]}`)
+        .join(", "),
+    }));
+  return {
+    tab: "search-ai",
+    cls: "indexcoverage",
+    title: "Pages Google hasn't indexed",
+    count: plural(n.notIndexed, "page"),
+    blocks: [
+      {
+        p: `${fromLine(raw, "indexCoverage")} ${num(n.indexed)} of ${num(n.pages)} pages the site wants in Google are there: Google showed them in the last 4 weeks, or its URL Inspection says they're indexed. ${num(n.notIndexed)} aren't${n.left ? `, and ${num(n.left)} haven't been asked about yet` : ""}. The split into fix, check and expected is our own, from what the crawl saw. Information only: the pages to fix are also a finding.`.trim(),
+      },
+      reasons.length > 0 && {
+        head: ["Google's reason", "Pages", "Checked against the crawl"],
+        align: ["---", "--:", "---"],
+        rows: reasons.map(r => [r.reason, num(r.count), r.split]),
+      },
+      ...reasons.map(r => ({
+        sub: `${r.reason} (${num(r.count)})`,
+        heading: `${r.reason} (${num(r.count)})`,
+        blocks: [
+          {
+            cap: 10,
+            rows: r.pages
+              .slice(0, MD_MAX)
+              .map(p => [{ code: notePath(p.url) }, isText(p.why) ? p.why : undefined, ": "]),
+          },
+          r.pages.length > 10 && {
+            page: [`${num(r.pages.length - 10)} more in `, { code: "seo-audit/google-index.json" }, "."],
+          },
+        ],
+      })),
+    ],
+  };
+}
+
 // googleUpdates.updates[].impact, from google-updates.mjs --site: timing beside each update, never a cause.
 const signedPct = p => `${p > 0 ? "+" : p < 0 ? "−" : ""}${num(Math.abs(p))}%`;
 export function updateImpactPanel({ raw }) {

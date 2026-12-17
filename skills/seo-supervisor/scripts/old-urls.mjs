@@ -11,11 +11,9 @@ import { isMain } from "./lib/is-main.mjs";
 import { parseArgs } from "./lib/args.mjs";
 import { Fail, runMain, warnProxy } from "./lib/cli.mjs";
 import { parseCsv, toCsv } from "./lib/csv.mjs";
-import { parseRobots } from "./lib/robots.mjs";
-import { createFetcher, mapOrigin, slashOnly, urlOr } from "./crawl/fetch.mjs";
-import { findSitemaps } from "./checks/sitemap.mjs";
+import { mapOrigin, slashOnly, urlOr } from "./crawl/fetch.mjs";
+import { siteSitemaps } from "./crawl/site-sitemaps.mjs";
 import { FILE, PROBE, parseLogLines } from "./log-scan.mjs";
-import { VERSION } from "./update-check.mjs";
 import { crawlSuggester } from "./lib/suggest.mjs";
 import { siteUrls } from "./commoncrawl.mjs";
 import { GA, SCOPES, explain, session, whoOf } from "./google/session.mjs";
@@ -30,7 +28,6 @@ import {
   searchConsole,
 } from "./google/search-console.mjs";
 
-const UA = "seo-supervisor-crawler/" + VERSION;
 const GA_API = {
   name: "Google Analytics Data API",
   where: "Google Analytics → Admin → Property access management",
@@ -265,19 +262,7 @@ export async function oldUrlList({
   let incomplete = null;
   if (sitemap) {
     const origin = new URL(site).origin,
-      f = createFetcher({ startOrigin: origin, ua: UA, toCrawl: u => u });
-    let urls = typeof sitemap === "string" ? [new URL(sitemap, origin).href] : [];
-    if (!urls.length) {
-      const r = await f.follow(origin + "/robots.txt", undefined, 5);
-      if (r.status === 200 && !/^\s*</.test(r.body)) urls = parseRobots(r.body).sitemaps;
-    }
-    const sm = await findSitemaps(urls.length ? urls : [origin + "/sitemap.xml"], urls.length > 0, {
-      startOrigin: origin,
-      notes,
-      fetchSitemap: f.fetchSitemap,
-      toCrawl: u => u,
-      conc: 2,
-    });
+      sm = await siteSitemaps(origin, notes, typeof sitemap === "string" ? [new URL(sitemap, origin).href] : []);
     for (const e of sm.entries) put(e.loc, null, "sitemap");
     // Fail closed: a sitemap file that didn't load holds an unknown number of old URLs.
     const why = [

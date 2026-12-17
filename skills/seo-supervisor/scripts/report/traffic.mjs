@@ -201,6 +201,22 @@ export function searchTraffic({ raw }, { linked }) {
     const types = byClicks(raw.searchTypes).filter(([k]) => GTYPE[k]),
       devices = byClicks(raw.byDevice, "impressions"),
       countries = byClicks(raw.byCountry).slice(0, 10);
+    const years = (Array.isArray(raw.yearly?.years) ? raw.yearly.years : []).filter(
+        y => obj(y) && isDay(y.from) && isDay(y.to) && Number.isFinite(y.clicks),
+      ),
+      span = years.length > 1 ? (Date.parse(years[0].to) - Date.parse(years[0].from)) / 864e5 + 1 : 0,
+      since = y => {
+        const p = y.clicks ? Math.round((100 * (years[0].clicks - y.clicks)) / y.clicks) : 0;
+        return p ? ` (${p > 0 ? "+" : "−"}${Math.abs(p)}% since)` : "";
+      };
+    const yearMonths = (Array.isArray(raw.yearly?.pages?.months) ? raw.yearly.pages.months : []).filter(m =>
+        isDay(`${m}-01`),
+      ),
+      yearDrops = (Array.isArray(raw.yearly?.pages?.drops) ? raw.yearly.pages.drops : [])
+        .filter(d => obj(d) && d.path)
+        .slice(0, 5),
+      inMonths = () =>
+        `${yearMonths.map(m => fmtDate(`${m}-01`, false).replace(/^\d+ /, "")).join(" and ")} ${yearMonths.at(-1).slice(0, 4)}`;
     const anomalies = (Array.isArray(raw.anomalies) ? raw.anomalies : []).filter(
       a => obj(a) && isDay(a.from) && isDay(a.to) && a.what && a.url,
     );
@@ -208,6 +224,14 @@ export function searchTraffic({ raw }, { linked }) {
       now &&
         days > 0 &&
         `Search clicks: ${move("clicks")} · impressions: ${move("impressions")} vs the previous ${days} days`,
+      years.length > 1 &&
+        `Search clicks against the same ${span} days in earlier years: ${num(years[0].clicks)} now · ${years
+          .slice(1)
+          .map(y => `${num(y.clicks)} in ${y.to.slice(0, 4)}${since(y)}`)
+          .join(" · ")}`,
+      yearDrops.length &&
+        yearMonths.length &&
+        `Pages with fewer search clicks than a year before (${inMonths()}): ${yearDrops.map(d => `${d.path} ${num(n(d, "before"))} → ${num(n(d, "after"))}`).join(" · ")}`,
       drops.length &&
         `Biggest drops in search clicks: ${drops.map(d => `${d.path} ${num(n(d, "before"))} → ${num(n(d, "after"))}${typeof d.reason === "string" && d.reason ? ` (${d.reason})` : ""}`).join(" · ")}`,
       types.length &&

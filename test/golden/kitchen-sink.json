@@ -4191,6 +4191,24 @@
     { "url": "https://www.example.com/boilers/combi/", "verdict": "NEUTRAL", "coverageState": "Crawled - currently not indexed", "lastCrawlTime": "2026-11-02T10:00:00Z" },
     { "url": "https://www.example.com/plumber-zurich/", "verdict": "PASS", "coverageState": "Submitted and indexed", "lastCrawlTime": "2026-11-15T09:30:00Z", "googleCanonical": "https://www.example.com/zurich/", "userCanonical": "https://www.example.com/plumber-zurich/" }
   ],
+  "indexCoverage": {
+    "source": "google-index",
+    "site": "https://www.example.com",
+    "date": "2026-11-19",
+    "counts": { "pages": 1240, "shown": 900, "checked": 310, "indexed": 1192, "notIndexed": 18, "left": 30 },
+    "reasons": [
+      { "reason": "Crawled - currently not indexed", "count": 16, "labels": { "fix": 14, "check": 2 }, "pages": [{ "url": "https://www.example.com/boilers/combi/", "label": "fix", "why": "Google found it but left it out, though the site wants it found.", "lastCrawlTime": "2026-11-02T10:00:00Z" }, { "url": "https://www.example.com/plumber-bern/", "label": "check", "why": "Google found it but left it out.", "lastCrawlTime": null }] },
+      { "reason": "URL is unknown to Google", "count": 2, "labels": { "check": 2 }, "pages": [{ "url": "https://www.example.com/blog/new-post/", "label": "check", "why": "Google hasn't found it yet.", "lastCrawlTime": null }] }
+    ],
+    "pages": {}
+  },
+  "yearly": {
+    "years": [
+      { "from": "2026-08-20", "to": "2026-11-17", "clicks": 980, "impressions": 45200 },
+      { "from": "2025-08-21", "to": "2025-11-18", "clicks": 1400, "impressions": 39000 }
+    ],
+    "pages": { "months": ["2026-09", "2026-10"], "drops": [{ "path": "/boilers/combi/", "before": 210, "after": 95 }] }
+  },
   "logScan": {
     "source": "server-logs",
     "since": null,

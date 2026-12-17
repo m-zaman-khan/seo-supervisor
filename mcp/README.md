@@ -14,6 +14,8 @@
 
 `seo_audit`, `seo_results`, `seo_writing`, `seo_save`, `seo_verify_fix`, `seo_outside_checks`, `seo_outside_data`, `seo_connect`, `seo_submit_sitemap`. The audit runs in the background and reports through `seo_results`; anything that contacts other services, spends money or writes to Google is its own tool, so the app asks you first. Keys go through a private page in your browser, never the chat.
 
+With Search Console connected, ask "Which of my pages isn't Google indexing?" to get every page Google left out, grouped by its reason. A big site takes a few days, since Google allows 2,000 questions a day.
+
 Semantic SEO is part of `seo_writing`. Ask "How is our semantic SEO?" after an audit to see which customer questions the site answers, which pages don't fit it, which pages belong together but don't link, and which services go by several names. They're suggestions and never change the score.
 
 It speaks both MCP versions apps use today (2025-11-25 and 2026-07-28), on the official MCP library.

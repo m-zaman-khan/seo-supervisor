@@ -38,8 +38,9 @@ const titles = list => (Array.isArray(list) ? list.map(f => f?.title).filter(Boo
 /** @param {string} audit @returns {string | null} */
 export function yourData(audit) {
   const g = read(join(audit, "google.json")),
-    k = read(join(audit, "keys.json"));
-  if (!g && !k) return null;
+    k = read(join(audit, "keys.json")),
+    x = read(join(audit, "google-index.json"));
+  if (!g && !k && !x?.counts) return null;
   const L = [
     "The owner's own numbers, fetched from their accounts. They explain the report; they never change the score.",
   ];
@@ -52,6 +53,16 @@ export function yourData(audit) {
       "",
       `Search Console (${g.period || "the last 90 days"}): ${num(clicks)} clicks, shown ${num(shown)} times${was?.clicks ? `; clicks ${pct(was.clicks, clicks)} against ${was.from} to ${was.to}` : ""}.`,
     );
+    const [year, ...before] = Array.isArray(g.yearly?.years) ? g.yearly.years : [];
+    if (before.length)
+      L.push(
+        `The same days in earlier years: ${before.map(y => `${num(y.clicks)} clicks in ${String(y.to).slice(0, 4)}${y.clicks ? ` (${pct(y.clicks, year.clicks)} since)` : ""}`).join("; ")}.`,
+      );
+    const lost = (Array.isArray(g.yearly?.pages?.drops) ? g.yearly.pages.drops : []).slice(0, TOP);
+    if (lost.length)
+      L.push(
+        `Pages with fewer clicks than a year before: ${lost.map(d => `${d.path} ${num(d.before)} to ${num(d.after)}`).join(", ")}.`,
+      );
     const searches = (Array.isArray(g.queries) ? g.queries : []).slice(0, TOP);
     if (searches.length) L.push("Top searches:", ...searches.map(q => `- ${searchRow(q)}`));
     const pages = top(g.traffic, "clicks");
@@ -62,14 +73,28 @@ export function yourData(audit) {
       );
     const slipping = (Array.isArray(g.slippingQueries) ? g.slippingQueries : []).map(q => q?.query).filter(Boolean);
     if (slipping.length) L.push(`Searches slipping down the results: ${slipping.slice(0, TOP).join(", ")}.`);
-    const visits = top(g.analytics, "visits");
+    const visits = top(g.analytics, "sessions");
     if (visits.length)
       L.push(
         "Google Analytics, visits from search by landing page:",
-        ...visits.map(([p, v]) => `- ${pathOf(p)}: ${num(v.visits)}`),
+        ...visits.map(([p, v]) => `- ${pathOf(p)}: ${num(v.sessions)}`),
       );
     const seen = titles(g.findings);
     if (seen.length) L.push("What Search Console shows:", ...seen.slice(0, 8).map(t => `- ${t}`));
+  }
+  if (x?.counts) {
+    const n = x.counts;
+    L.push(
+      "",
+      `Pages in Google (${x.date}): ${num(n.indexed)} of ${num(n.pages)} pages are, ${num(n.notIndexed)} aren't${n.left ? `, ${num(n.left)} not asked yet (run google-index again)` : ""}.`,
+      ...(x.reasons || []).slice(0, TOP).map(
+        r =>
+          `- ${num(r.count)}: ${r.reason}, like ${(r.pages || [])
+            .slice(0, 3)
+            .map(p => pathOf(p.url))
+            .join(", ")}`,
+      ),
+    );
   }
   if (k) {
     const bing = k.bing;
@@ -114,7 +139,9 @@ export function yourData(audit) {
     const seen = titles(k.findings);
     if (seen.length) L.push("", "What the other accounts show:", ...seen.slice(0, 8).map(t => `- ${t}`));
   }
-  const notes = [...(g?.notes || []), ...(k?.notes || [])].filter(n => typeof n === "string").slice(0, 4);
+  const notes = [...(x?.notes || []), ...(g?.notes || []), ...(k?.notes || [])]
+    .filter(n => typeof n === "string")
+    .slice(0, 4);
   if (notes.length) L.push("", "Notes:", ...notes.map(n => `- ${n.length > 220 ? n.slice(0, 219) + "…" : n}`));
   const text = L.join("\n");
   return text.length > BUDGET ? text.slice(0, BUDGET - 1) + "…" : text;
@@ -122,6 +149,6 @@ export function yourData(audit) {
 
 /** One line for the status summary. @param {string} audit */
 export const yourDataNote = audit =>
-  existsSync(join(audit, "google.json")) || existsSync(join(audit, "keys.json"))
+  ["google.json", "keys.json", "google-index.json"].some(f => existsSync(join(audit, f)))
     ? 'The owner\'s own numbers (Search Console, Analytics and the other connected accounts) are in the report; seo_results action "your_data" gives them, to base suggestions on.'
     : null;

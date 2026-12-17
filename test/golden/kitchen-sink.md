@@ -467,6 +467,10 @@ Pages people click more often than your other pages at the same position: our ow
 
 Search clicks: 1,240 → 980 (−21%) · impressions: 41,000 → 45,200 (+10%) vs the previous 90 days
 
+Search clicks against the same 90 days in earlier years: 980 now · 1,400 in 2025 (−30% since)
+
+Pages with fewer search clicks than a year before (Sept and Oct 2026): /boilers/combi/ 210 → 95
+
 Biggest drops in search clicks: /boilers/combi/ 210 → 90 · /plumber-uster/ 60 → 20
 
 Clicks from other Google results: Discover 300 · Google Images 120 · Google Lens and Circle to Search 8 (last 3 months)
@@ -533,6 +537,24 @@ Brand searches, as Google labels them: 60 → 80 clicks (+33%); other searches: 
 | --- | ---: | ---: | ---: | ---: |
 | 2026-05-22 to 2026-08-19 | 60 | 1,000 | 1,200 | 50,000 |
 | Last 3 months | 80 | 1,200 | 900 | 44,000 |
+
+### Pages Google hasn't indexed
+
+1,192 of 1,240 pages the site wants in Google are there: Google showed them in the last 4 weeks, or its URL Inspection says they're indexed. 18 aren't, and 30 haven't been asked about yet. The split into fix, check and expected is our own, from what the crawl saw. Information only: the pages to fix are also a finding.
+
+| Google's reason | Pages | Checked against the crawl |
+| --- | --: | --- |
+| Crawled - currently not indexed | 16 | 14 to fix, 2 to check |
+| URL is unknown to Google | 2 | 2 to check |
+
+#### Crawled - currently not indexed (16)
+
+- `/boilers/combi/`: Google found it but left it out, though the site wants it found.
+- `/plumber-bern/`: Google found it but left it out.
+
+#### URL is unknown to Google (2)
+
+- `/blog/new-post/`: Google hasn't found it yet.
 
 ### Google's index verdict on key pages
 

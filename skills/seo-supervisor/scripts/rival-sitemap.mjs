@@ -6,14 +6,10 @@ import { dirname, join, resolve } from "node:path";
 import { isMain } from "./lib/is-main.mjs";
 import { parseArgs } from "./lib/args.mjs";
 import { Fail, runMain, warnProxy } from "./lib/cli.mjs";
-import { parseRobots } from "./lib/robots.mjs";
-import { createFetcher } from "./crawl/fetch.mjs";
-import { findSitemaps } from "./checks/sitemap.mjs";
+import { UA, siteSitemaps } from "./crawl/site-sitemaps.mjs";
 import { sectionOf } from "./checks/content.mjs";
-import { VERSION } from "./update-check.mjs";
 
-const UA = "seo-supervisor-crawler/" + VERSION,
-  KEEP = 500; // added and removed URLs kept in the file, a local cap
+const KEEP = 500; // added and removed URLs kept in the file, a local cap
 const USAGE = `usage: node rival-sitemap.mjs --rival https://www.rival.com [--out seo-audit/rivals/<host>.json] [--yes]
   Saves the URLs in the rival's sitemaps, and compares them with the snapshot already at --out.`;
 const fail = msg => {
@@ -66,17 +62,8 @@ async function main(argv) {
     );
     return 0;
   }
-  const f = createFetcher({ startOrigin: origin, ua: UA, toCrawl: u => u }),
-    notes = [];
-  const robots = await f.follow(origin + "/robots.txt", undefined, 5);
-  const listed = robots.status === 200 && !/^\s*</.test(robots.body) ? parseRobots(robots.body).sitemaps : [];
-  const sm = await findSitemaps(listed.length ? listed : [origin + "/sitemap.xml"], listed.length > 0, {
-    startOrigin: origin,
-    notes,
-    fetchSitemap: f.fetchSitemap,
-    toCrawl: u => u,
-    conc: 2,
-  });
+  const notes = [],
+    sm = await siteSitemaps(origin, notes);
   const urls = [...new Map(sm.entries.map(e => [e.loc, { loc: e.loc, lastmod: e.lastmod || null }])).values()];
   if (!urls.length) notes.push(`No sitemap of ${origin} listed any address.`);
   let before = null;
