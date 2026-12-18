@@ -953,6 +953,7 @@ test("Search Console: site totals from one query with no dimensions, and whether
       h.path.endsWith("/searchAnalytics/query") &&
       h.body.type === "web" &&
       !h.body.dimensions.length &&
+      !h.body.scope &&
       h.body.startDate === now,
   );
   assert.equal(total.length, 1, "one for this period; the period before's is the search types' comparison");

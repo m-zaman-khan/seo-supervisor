@@ -41,6 +41,7 @@ import {
   readDeviceAndCountry,
   readBrandSplit,
   readSitemaps,
+  readGenerativeAi,
 } from "./google/search-reads.mjs";
 import {
   readAnalytics,
@@ -180,6 +181,7 @@ export async function fetchGoogle({
   const brandSplit = await readBrandSplit(c, days, prevStart, prevEnd, queries, queriesRead, names, before);
   const inspection = await inspectPages(c, crawl, inspect, traffic, urls, trafficChange?.drops);
   const sitemaps = await readSitemaps(c);
+  const aiReports = await readGenerativeAi(c);
   const { analytics, gaProp, gaRead, gaCut } = await readAnalytics(c, scope, ga4Property);
   const analyticsDetail = await readAnalyticsDetail(c, gaProp, gaRead);
   const siteSearch = await readSiteSearch(c, gaProp, gaRead);
@@ -229,6 +231,7 @@ export async function fetchGoogle({
     siteSearch,
     keyEventNames,
     missingVisits,
+    aiReports,
     anomalies,
     findings,
     notes,

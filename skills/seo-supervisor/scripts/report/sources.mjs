@@ -66,6 +66,7 @@ const SOURCES = /** @type {[string, string, string[][]][]} */ ([
       ["dropStart"],
       ["yearly"],
       ["clickGain"],
+      ["aiReports"],
       ["changeBy"],
     ],
   ],

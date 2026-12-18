@@ -501,6 +501,41 @@ export async function readBrandSplit(
   return brandSplit;
 }
 
+// Google's AI features in web search (AI Overviews, AI Mode): clicks and impressions with no position or searches, from
+// 18 May 2026, in gsc-import's AI report shape. No rows means no AI impressions, so no report.
+// https://developers.google.com/search/blog/2026/12/search-console-api-ai-platforms
+export const AI_FROM = "2026-05-18";
+export async function readGenerativeAi({ attempt, notes, sa, pathOf, startDate, endDate }) {
+  if (endDate < AI_FROM) return null;
+  const from = startDate < AI_FROM ? AI_FROM : startDate,
+    ai = body => sa({ startDate: from, scope: "generativeAi", ...body });
+  let report = null;
+  await attempt("the clicks from Google's AI features in Search Console", SC_API, async () => {
+    const t = (await ai({})).rows?.[0];
+    if (!t?.impressions) return;
+    const pages = {};
+    for (const r of (await ai({ dimensions: ["page"], rowLimit: 1000 })).rows || []) {
+      const p = pathOf(r.keys[0]);
+      if (p)
+        pages[p] = {
+          impressions: (pages[p]?.impressions || 0) + r.impressions,
+          clicks: (pages[p]?.clicks || 0) + r.clicks,
+        };
+    }
+    const daily = ((await ai({ dimensions: ["date"], rowLimit: 25000 })).rows || [])
+      .map(r => ({ date: r.keys[0], clicks: r.clicks, impressions: r.impressions }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    report = {
+      google: { clicks: t.clicks, impressions: t.impressions, pages, daily, from, source: "search-console-api" },
+    };
+    if (from !== startDate)
+      notes.push(
+        `Search Console has the clicks from Google's AI features (AI Overviews and AI Mode) from 18 May 2026 only, so those numbers start then, not on ${startDate}.`,
+      );
+  });
+  return report;
+}
+
 export async function readSitemaps({ g, attempt, notes, prop, scBase }) {
   const sitemaps = [];
   await attempt("the sitemaps in Search Console", SC_API, async () => {

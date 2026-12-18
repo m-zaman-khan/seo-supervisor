@@ -569,6 +569,19 @@ const typeRows = {
   discover: { "": TOTAL(300, 9000), page: [PAGE("https://www.example.com/b/", 250, 7000, 0)] },
   news: { "": TOTAL(0, 40), page: [] },
 };
+// Generative AI features in web search, as the API gives them: no position. Only from 18 May 2026.
+const aiRows = {
+  "": [{ clicks: 30, impressions: 2000, ctr: 0.015 }],
+  page: [
+    { keys: ["https://www.example.com/a/"], clicks: 20, impressions: 1200, ctr: 0.0167 },
+    { keys: ["http://example.com/a/"], clicks: 1, impressions: 100, ctr: 0.01 },
+    { keys: ["https://www.example.com/b/"], clicks: 9, impressions: 700, ctr: 0.0129 },
+  ],
+  date: [
+    { keys: ["2026-11-02"], clicks: 4, impressions: 300, ctr: 0.013 },
+    { keys: ["2026-11-01"], clicks: 3, impressions: 200, ctr: 0.015 },
+  ],
+};
 const deviceRows = [
   ["MOBILE", 100, 4000],
   ["DESKTOP", 50, 2000],
@@ -648,6 +661,7 @@ function apiRoutes(over = {}) {
     ],
     [`POST ${SITE}/searchAnalytics/query`]: ({ body }) => {
       const d = body.dimensions.join(",");
+      if (body.scope === "generativeAi") return [200, { rows: aiRows[d] || [] }];
       if (body.type !== "web") return [200, { rows: typeRows[body.type]?.[d] || [] }];
       if (d === "device" || d === "country") return [200, { rows: d === "device" ? deviceRows : countryRows }];
       if (d === "searchAppearance") return [200, { rows: appearanceRows }];
@@ -1667,6 +1681,7 @@ test("fetch from the CLI writes seo-audit/google.json", async () => {
       "siteSearch",
       "keyEventNames",
       "missingVisits",
+      "aiReports",
       "anomalies",
       "findings",
       "notes",
@@ -1763,6 +1778,56 @@ test("index from the CLI asks about the whole site, leaves out what Google showe
     assert.deepEqual(asked(), ["/new/", "/b-side/"]);
     await assert.rejects(run("--max", "5000"), e => e.code === 2 && /2,000/.test(e.stderr));
     await assert.rejects(run("--crawl", "nowhere.json"), e => e.code === 2 && /nowhere\.json/.test(e.stderr));
+  } finally {
+    await g.close();
+  }
+});
+
+test("fetch: clicks and impressions from Google's AI features, by page and by day, in the AI report's shape", async () => {
+  const g = await fakeGoogle(apiRoutes()),
+    home = tmp();
+  store(home);
+  try {
+    const r = await fetchWith(g, home);
+    assert.deepEqual(r.aiReports.google, {
+      clicks: 30,
+      impressions: 2000,
+      pages: { "/a/": { impressions: 1300, clicks: 21 }, "/b/": { impressions: 700, clicks: 9 } },
+      daily: [
+        { date: "2026-11-01", clicks: 3, impressions: 200 },
+        { date: "2026-11-02", clicks: 4, impressions: 300 },
+      ],
+      from: r.aiReports.google.from,
+      source: "search-console-api",
+    });
+    const asked = g.hits
+      .filter(h => h.body?.scope === "generativeAi")
+      .map(h => [h.body.type, h.body.dimensions.join()]);
+    assert.deepEqual(asked, [
+      ["web", ""],
+      ["web", "page"],
+      ["web", "date"],
+    ]);
+    const long = await fetchWith(g, home, { days: 480 });
+    assert.equal(long.aiReports.google.from, "2026-05-18", "Google has this data from 18 May 2026 only");
+    assert.match(long.notes.join(), /AI features[^.]* from 18 May 2026/);
+  } finally {
+    await g.close();
+  }
+});
+
+test("fetch: no AI rows means no AI report, not a report of zero", async () => {
+  const SITE = "/webmasters/v3/sites/sc-domain:example.com",
+    base = apiRoutes()[`POST ${SITE}/searchAnalytics/query`];
+  const g = await fakeGoogle(
+      apiRoutes({
+        [`POST ${SITE}/searchAnalytics/query`]: hit => (hit.body.scope ? [200, {}] : base(hit)),
+      }),
+    ),
+    home = tmp();
+  store(home);
+  try {
+    assert.equal((await fetchWith(g, home)).aiReports, null);
   } finally {
     await g.close();
   }
