@@ -49,17 +49,27 @@ function fakeGoogle(siteUrl) {
               ? [{ keys: [siteUrl], clicks: 42, impressions: 900, ctr: 0.046, position: 3.1 }]
               : d === "query"
                 ? [{ keys: ["bicycle repair near me"], clicks: 42, impressions: 900, ctr: 0.046, position: 3.1 }]
-                : d === "query,page"
+                : d === "date" && body.dimensionFilterGroups?.[0]?.filters?.some(f => f.dimension === "query")
                   ? [
                       {
-                        keys: ["bicycle repair near me", siteUrl],
-                        clicks: 42,
-                        impressions: 900,
-                        ctr: 0.046,
-                        position: 3.1,
+                        keys: [new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10)],
+                        clicks: 2,
+                        impressions: 30,
+                        ctr: 0.07,
+                        position: 4.2,
                       },
                     ]
-                  : [];
+                  : d === "query,page"
+                    ? [
+                        {
+                          keys: ["bicycle repair near me", siteUrl],
+                          clicks: 42,
+                          impressions: 900,
+                          ctr: 0.046,
+                          position: 3.1,
+                        },
+                      ]
+                    : [];
         return send(200, { rows: rows.slice(body.startRow || 0) });
       }
       if (path.endsWith("/sitemaps")) return send(200, { sitemap: [] });
@@ -213,6 +223,37 @@ test(
     const no = await bare("seo_outside_checks", { checks: ["google-index"], folder: none });
     assert.equal(no.isError, true);
     assert.match(text(no), /seo_connect/);
+  },
+);
+
+test(
+  "rankings follows the owner's target searches from Search Console, and keeps them for the next run",
+  { skip: SKIP, timeout: 300000 },
+  async () => {
+    const { call, folder } = await audited(signedIn(), google.env);
+    const none = await call("seo_outside_checks", { checks: ["rankings"], folder });
+    assert.equal(none.isError, true);
+    assert.match(text(none), /phrases/);
+    const started = await call("seo_outside_checks", {
+      checks: ["rankings"],
+      folder,
+      phrases: ["Bicycle repair near me", "puncture repair"],
+    });
+    assert.equal(started.isError, false, text(started));
+    const r = await done(call, folder, text(started).match(/\bid ([\w-]{8})\b/)?.[1]);
+    assert.equal(r.isError, false, text(r));
+    const j = JSON.parse(readFileSync(join(folder, "rankings.json"), "utf8"));
+    assert.deepEqual(
+      j.phrases.map(p => [p.phrase, p.position]),
+      [
+        ["bicycle repair near me", 4.2],
+        ["puncture repair", 4.2],
+      ],
+    );
+    assert.match(text(await call("seo_results", { action: "your_data", folder })), /Target searches/);
+    const again = await call("seo_outside_checks", { checks: ["rankings"], folder });
+    assert.equal(again.isError, false, "the last run's searches are tracked again");
+    await done(call, folder, text(again).match(/\bid ([\w-]{8})\b/)?.[1]);
   },
 );
 

@@ -1,7 +1,7 @@
 // @ts-check
 // seo_outside_checks (checks that contact others) and seo_outside_data (paid calls to SEO data companies): each its own
 // tool, so the app asks the owner before it runs; annotations are hints, never the gate.
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import * as z from "zod";
@@ -33,6 +33,10 @@ const CHECKS = {
     flags: [],
     says: "Google's URL Inspection, through the owner's own Search Console sign-in, about each page Google hasn't shown lately: which ones it hasn't indexed, and why. Up to 1,800 pages a run, a few minutes; a bigger site goes on the next day",
   },
+  rankings: {
+    flags: [],
+    says: "the owner's own Search Console, read-only, for the target searches in phrases (up to 50): each one's average position day by day, now against four weeks before. Never Google's results page itself. Without phrases, the searches tracked last time",
+  },
   "your-analytics": {
     flags: [],
     says: "the owner's own connected accounts: Search Console and Google Analytics, and Bing Webmaster Tools, PostHog, Matomo, Microsoft Clarity and the other keys added with seo_connect",
@@ -46,7 +50,7 @@ const CHECKS_DESCRIPTION = `Run the checks that contact more than the site itsel
 checks: ${Object.entries(CHECKS)
   .map(([k, v]) => `"${k}" (${v.says})`)
   .join("; ")}.
-They run in the background and return an id: poll seo_results action "status". The others crawl the site again; "your-analytics" and "google-index" only fetch the owner's own data into the report, for the suggestions.`;
+They run in the background and return an id: poll seo_results action "status". The others crawl the site again; "your-analytics", "google-index" and "rankings" only fetch the owner's own data into the report, for the suggestions.`;
 
 /** The connected accounts "your-analytics" reads: Google's sign-in, and the key services connect-keys fetch asks.
  * @param {string} scripts */
@@ -90,6 +94,11 @@ export function register(server, ctx) {
         checks: z.array(z.enum(/** @type {[string, ...string[]]} */ (Object.keys(CHECKS)))).min(1),
         site: z.string().optional(),
         folder: z.string().optional(),
+        phrases: z
+          .array(z.string())
+          .max(50)
+          .optional()
+          .describe('For "rankings": the target searches, like "boiler repair leeds"'),
       }),
       annotations: {
         title: "Run checks that contact other services",
@@ -135,6 +144,29 @@ export function register(server, ctx) {
           });
         says.push(`the owner's own accounts: ${data.map(d => d.label).join(", ")}`);
       }
+      if (args.checks.includes("rankings")) {
+        if (!(await connected(s)).google) return reply(NO_GOOGLE, true);
+        let phrases = (args.phrases || []).map(p => p.replace(/\|/g, " ").trim()).filter(Boolean);
+        if (!phrases.length)
+          try {
+            phrases = JSON.parse(readFileSync(join(audit, "rankings.json"), "utf8")).phrases.map(p => p.phrase);
+          } catch {}
+        if (!phrases.length)
+          return reply(
+            'Give phrases: the searches to track, like ["boiler repair leeds", "combi boiler price"]. Ask the owner which searches matter most to them.',
+            true,
+          );
+        data.push({
+          script: join(s, "rank-track.mjs"),
+          args: [
+            `--site=${new URL(url).origin}`,
+            `--phrases=${phrases.join("|")}`,
+            `--out=${join(audit, "rankings.json")}`,
+          ],
+          soft: true,
+          label: "the target searches in Search Console",
+        });
+      }
       if (args.checks.includes("google-index")) {
         if (!(await connected(s)).google) return reply(NO_GOOGLE, true);
         data.push({
@@ -169,6 +201,7 @@ export function register(server, ctx) {
               ]
             : []),
           ...data,
+          ...(data.length ? [{ script: join(s, "page-cleanup.mjs"), args: ["--crawl", crawl] }] : []),
           {
             script: join(s, "render-report.mjs"),
             args: [input, "--out", join(audit, "report.html"), "--with-data"],

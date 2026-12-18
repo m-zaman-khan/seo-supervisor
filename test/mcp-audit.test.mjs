@@ -62,6 +62,19 @@ test(
   },
 );
 
+test(
+  "every audit also lists the pages to improve, merge or remove, and cleanup reads them out",
+  { skip: SKIP, timeout: 200000 },
+  async () => {
+    const started = await call("seo_audit", { action: "start", site: site.url });
+    await finished(site.url, idOf(started));
+    const r = await call("seo_results", { action: "cleanup", site: site.url });
+    assert.equal(r.isError, false, text(r));
+    assert.match(text(r), /Pages to improve, merge or remove|No page needs it/);
+    assert.match(text(r), /never changes|nothing changes/i);
+  },
+);
+
 test("findings come in pages under the concise budget, and one finding in full", { skip: SKIP }, async () => {
   const page = text(await call("seo_results", { action: "findings", site: site.url }));
   assert.ok(page.length < 8000, `${page.length} characters`);

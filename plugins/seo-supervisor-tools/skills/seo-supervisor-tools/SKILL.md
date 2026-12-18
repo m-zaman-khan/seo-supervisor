@@ -31,6 +31,8 @@ In Claude Desktop chat, a plugin's own tools don't run. If `seo_audit` isn't ava
 - Paid calls: `seo_results` with `action: "cost"` first, tell the person the cost, and call `seo_outside_data` only after they say yes. It refuses anything over the cap they set.
 - Google Search Console and Analytics: `seo_connect` with `action: "google"`. Bing, PostHog, Matomo and Microsoft Clarity: `action: "key"`.
 - The person's own numbers: once an account is connected and they say yes, `seo_outside_checks` with `checks: ["your-analytics"]` fetches them into the report; `seo_results` with `action: "your_data"` gives them to you, to base suggestions on.
+- Their target searches: with Search Console connected and their yes, `seo_outside_checks` with `checks: ["rankings"]` and `phrases` (the searches they name) follows each one's average position from their own account; `your_data` gives it. Never check Google's results page itself: Google's spam policies forbid it.
+- Pages to clean up: after an audit, `seo_results` with `action: "cleanup"` lists the pages to improve, merge, keep out of Google or remove, with the facts and a suggestion. Ask about each page in the question tool, improving first, and change nothing without their yes.
 
 ## Checks that contact others
 

@@ -12,10 +12,16 @@ import { openPath } from "../open.mjs";
 import { changesText } from "../changes.mjs";
 import { nextRules } from "../full-audit.mjs";
 import { costText } from "../outside-data.mjs";
-import { yourData } from "../your-data.mjs";
+import { cleanupText, yourData } from "../your-data.mjs";
 
 const STEP = {
-  audit: ["crawling the site", "comparing with the last audit", "writing the report", "writing the fix kit"],
+  audit: [
+    "crawling the site",
+    "comparing with the last audit",
+    "listing pages to improve, merge or remove",
+    "writing the report",
+    "writing the fix kit",
+  ],
 };
 
 const DESCRIPTION = `Read an audit's progress and results. Read-only.
@@ -28,6 +34,7 @@ action "changes": the fixes as changes for the owner's website builder (page, fi
 action "cost": a dry run of a paid request: DataForSEO or Semrush (what "keywords", with seeds or the keyword ideas) or Ahrefs (what "backlinks", "refdomains" or "organic"): what it would ask, what it costs, and the owner's cap. Nothing is sent.
 action "next_rules": the full audit, after the quick one: the next batch of rules to judge, with the site's pages. Judge them, save with seo_save action "judgements", repeat until every batch is saved.
 action "your_data": the owner's own numbers (Search Console searches and pages, Google Analytics, Bing, PostHog, Matomo, Microsoft Clarity) that seo_outside_checks "your-analytics" fetched, to base suggestions on.
+action "cleanup": the pages to improve, merge, keep out of Google or remove, each with its facts and a suggestion; the owner decides each one.
 action "open_report": opens the HTML report in the browser.
 response_format "detailed" gives more per finding.`;
 
@@ -50,6 +57,7 @@ export function register(server, ctx) {
           "next_rules",
           "cost",
           "your_data",
+          "cleanup",
           "open_report",
         ]),
         site: z.string().optional(),
@@ -101,6 +109,8 @@ export function register(server, ctx) {
             yourData(audit) ??
               'None of the owner\'s own numbers are here yet. Connect their accounts (seo_connect action "google" or "key"), then run seo_outside_checks with checks ["your-analytics"].',
           );
+        case "cleanup":
+          return reply(cleanupText(audit));
         case "open_report": {
           const file = join(audit, "report.html");
           if (!existsSync(file)) return reply(`No report yet in ${audit}. Run an audit first.`, true);

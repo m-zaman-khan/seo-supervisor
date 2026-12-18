@@ -39,8 +39,9 @@ const titles = list => (Array.isArray(list) ? list.map(f => f?.title).filter(Boo
 export function yourData(audit) {
   const g = read(join(audit, "google.json")),
     k = read(join(audit, "keys.json")),
-    x = read(join(audit, "google-index.json"));
-  if (!g && !k && !x?.counts) return null;
+    x = read(join(audit, "google-index.json")),
+    ranks = Array.isArray(read(join(audit, "rankings.json"))?.phrases) ? read(join(audit, "rankings.json")) : null;
+  if (!g && !k && !x?.counts && !ranks) return null;
   const L = [
     "The owner's own numbers, fetched from their accounts. They explain the report; they never change the score.",
   ];
@@ -81,6 +82,22 @@ export function yourData(audit) {
       );
     const seen = titles(g.findings);
     if (seen.length) L.push("What Search Console shows:", ...seen.slice(0, 8).map(t => `- ${t}`));
+  }
+  if (ranks) {
+    const moved = p =>
+      Number.isFinite(p.change) && p.change
+        ? `, ${p.change > 0 ? "up" : "down"} ${Math.abs(p.change)} in four weeks`
+        : "";
+    L.push(
+      "",
+      `Target searches (Google's average position, ${ranks.date}):`,
+      ...ranks.phrases
+        .slice(0, 20)
+        .map(
+          p =>
+            `- "${p.phrase}": ${Number.isFinite(p.position) ? `${p.position}${moved(p)}${p.page ? `, ${pathOf(p.page)}` : ""}` : "no data"}`,
+        ),
+    );
   }
   if (x?.counts) {
     const n = x.counts;
@@ -147,8 +164,31 @@ export function yourData(audit) {
   return text.length > BUDGET ? text.slice(0, BUDGET - 1) + "…" : text;
 }
 
+/** The page cleanup list (page-cleanup.mjs) as text for the chat, each page the owner's decision. @param {string} audit */
+export function cleanupText(audit) {
+  const c = read(join(audit, "page-cleanup.json"));
+  if (!Array.isArray(c?.pages)) return 'There\'s no cleanup list yet. Run an audit first (seo_audit action "start").';
+  const notes = (c.notes || []).filter(n => typeof n === "string").map(n => `Note: ${n}`);
+  if (!c.pages.length)
+    return [
+      "No page needs it: no page is thin, a near copy, competing with another or left out of Google.",
+      ...notes,
+    ].join("\n");
+  const say = p =>
+    p.action === "merge" && p.into ? `merge into ${p.into}` : p.action === "noindex" ? "keep out of Google" : p.action;
+  const text = [
+    `Pages to improve, merge or remove (${c.pages.length}). Suggestions only: nothing changes until the owner picks.`,
+    ...c.pages.slice(0, 40).map(p => `- ${p.path}: ${say(p)}. ${(p.facts || []).join(" · ")}`),
+    ...(c.pages.length > 40 ? [`And ${c.pages.length - 40} more in page-cleanup.json.`] : []),
+    "",
+    'Google says "deleting the unhelpful content can help the good content on your site perform better", but that "Deleting content is a last resort": offer improving first. Ask the owner about each page in the app\'s question tool (improve, merge, keep out of Google or remove, the suggestion first), and change nothing without their yes.',
+    ...notes,
+  ].join("\n");
+  return text.length > BUDGET ? text.slice(0, BUDGET - 1) + "…" : text;
+}
+
 /** One line for the status summary. @param {string} audit */
 export const yourDataNote = audit =>
-  ["google.json", "keys.json", "google-index.json"].some(f => existsSync(join(audit, f)))
+  ["google.json", "keys.json", "google-index.json", "rankings.json"].some(f => existsSync(join(audit, f)))
     ? 'The owner\'s own numbers (Search Console, Analytics and the other connected accounts) are in the report; seo_results action "your_data" gives them, to base suggestions on.'
     : null;
