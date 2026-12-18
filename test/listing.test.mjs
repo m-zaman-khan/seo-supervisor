@@ -17,7 +17,18 @@ test("npm shows the whole description, and finds the package by what people type
   assert.match(pkg.description, /^SEO audits and safe fixes for AI coding agents\./);
   assert.match(pkg.description, /Zero dependencies\.$/);
   assert.deepEqual(pkg.dependencies ?? {}, {}, "it says zero dependencies");
-  for (const k of ["seo-checker", "website-audit", "local-seo", "json-ld", "cursor", "codex", "mcp"])
+  for (const k of [
+    "seo-checker",
+    "website-audit",
+    "local-seo",
+    "json-ld",
+    "cursor",
+    "codex",
+    "mcp",
+    "ai-seo",
+    "geo",
+    "aeo",
+  ])
     assert.ok(pkg.keywords.includes(k), k);
   assert.deepEqual(pkg.author, { name: AUTHOR, url: SITE });
 });
@@ -34,7 +45,15 @@ test("the MCP package can be listed in the official MCP Registry", () => {
     { registryType: "npm", identifier: pkg.name, version: pkg.version, transport: { type: "stdio" } },
   ]);
   assert.ok(pkg.description.length <= 170, `${pkg.description.length} characters`);
-  for (const k of ["model-context-protocol", "claude-desktop", "seo-tool", "website-audit", "ahrefs", "semrush"])
+  for (const k of [
+    "model-context-protocol",
+    "claude-desktop",
+    "seo-tool",
+    "website-audit",
+    "ahrefs",
+    "semrush",
+    "ai-seo",
+  ])
     assert.ok(pkg.keywords.includes(k), k);
 });
 

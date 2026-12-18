@@ -185,6 +185,32 @@ The agent judges the meaning; a script counts the names and checks that each sug
 
 In a chat app, ask "How is our semantic SEO?" once the audit is done.
 
+## AI SEO (GEO, AEO)
+
+Getting found and cited in AI answers, such as ChatGPT, Perplexity, Gemini and Google's AI Overviews and AI Mode. People call it AI SEO, GEO (generative engine optimization) or AEO (answer engine optimization). Google says "there's no universally agreed term" and that "the SEO guidance we've given over the years remains valid" for its AI features ([1 Dec 2026](https://developers.google.com/search/blog/2026/12/the-ai-search-conversation)). So SEO Supervisor checks the SEO first, then what's specific to AI:
+
+| Part | What you get | Where |
+| --- | --- | --- |
+| AI crawlers | Which AI search and training crawlers your robots.txt lets in, and whether your firewall turns them away anyway | `/seo-audit` |
+| Cited or not | Whether ChatGPT, Perplexity and Gemini cite you or name you for your own questions, who they cite instead, and wrong facts about you | `/seo-audit` (your own key, at your cost) |
+| Your AI clicks | Clicks and impressions from Google's AI Overviews and AI Mode, week by week, from your own Search Console; Bing's AI citations from its export | `/seo-connect`, then `/seo-audit` |
+| Visits from AI | Visitors that ChatGPT, Perplexity, Claude, Gemini and others sent, from Google Analytics or your server logs | `/seo-audit` |
+| Citable pages | The answer first, in the searcher's words, with facts and sources an AI can quote, and content that's yours | `/seo-audit`, `/seo-write`, `/seo-rewrite` |
+| AI agents | Pages an AI agent can browse and use: real buttons and links, named fields, llms.txt, Markdown copies done right | `/seo-audit` |
+
+What it won't do: give you an "AI visibility score". No AI company publishes one, so any number would be made up.
+
+**Other names for what it already does:**
+
+- **E-E-A-T** (experience, expertise, authoritativeness, trust): who wrote the advice and when, and the trust signals a visitor looks for.
+- **Keyword cannibalization:** two of your pages competing for one search, and which one should win.
+- **Content decay:** searches slipping off page one, pages losing clicks, and the same months a year before.
+- **Programmatic SEO:** town or product pages built from one template that differ only by a name, which Google can treat as doorway pages.
+- **Log file analysis and crawl budget:** what Googlebot and the AI crawlers ask for in your server logs, and the requests wasted on parameters, redirects and missing pages.
+- **Link reclamation:** pages other sites link to that are now broken, with where each should redirect.
+- **Content pruning:** pages to improve, merge, keep out of Google or remove, each with the facts behind it (clicks, links from other sites, Google's index verdict). Google says deleting unhelpful pages can help the rest of the site, but as "a last resort", so every page is your decision.
+- **Rank tracking:** your target searches' position day by day, from your own Search Console, kept past Google's 16 months. It never checks Google's results page itself, which Google's spam policies forbid.
+
 ## Starting from zero
 
 New site, or an old app that never had any SEO? `/seo-setup` works out what kind of site it is, proposes every page's title, description, schema and target phrase on a Plan tab, and builds it once you approve. Risky changes each need their own yes, and it proves the result with an audit: the score before and after.

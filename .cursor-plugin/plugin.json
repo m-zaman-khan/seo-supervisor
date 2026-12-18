@@ -8,7 +8,7 @@
   "homepage": "https://seo-supervisor.zamankhan.dev/",
   "repository": "https://github.com/m-zaman-khan/seo-supervisor",
   "license": "MIT",
-  "keywords": ["seo", "technical-seo", "semantic-seo", "seo-audit", "crawler", "structured-data", "core-web-vitals", "ai-search", "nextjs"],
+  "keywords": ["seo", "technical-seo", "semantic-seo", "ai-seo", "geo", "aeo", "seo-audit", "crawler", "structured-data", "core-web-vitals", "ai-search", "nextjs"],
   "logo": "assets/logo/icon.svg",
   "hooks": ".cursor-plugin/hooks.json"
 }
