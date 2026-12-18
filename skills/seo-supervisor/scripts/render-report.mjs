@@ -46,6 +46,7 @@ import { markdown } from "./report/markdown.mjs";
 import { byTab, cardParts, deeper, panelHtml, panelMd, topicHtml } from "./report/panel.mjs";
 import { glanceHtml } from "./report/glance.mjs";
 import { searchGlance } from "./report/glance-search.mjs";
+import { rankCard } from "./report/rank-cleanup.mjs";
 import { siteGlance } from "./report/glance-site.mjs";
 import { speedGlance, linksGlance } from "./report/glance-more.mjs";
 
@@ -276,6 +277,8 @@ export function render(raw, { dir = process.cwd(), mdFile = null, withData = fal
       alias: { "Structured data": "Content and writing" },
     },
   };
+  // The tracked searches are a card of their own, so they open the tab when nothing else does.
+  if (!tabs[S] && rankCard(m.raw)) tabs[S] = [];
   const topicTab = id => topicHtml(tabs[id], GLANCE[id] ? glanceHtml(GLANCE[id]()) : "", TOPIC[id]);
   // The topic tabs that have something to show, in this order.
   const topics = /** @type {[string, string][]} */ ([

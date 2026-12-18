@@ -380,7 +380,7 @@ test("a topic tab opens with tiles and charts, then every panel as a closed row 
   // The widest chart takes the three small ones beside it; every row of the board is 6 columns wide.
   assert.match(
     ai,
-    /<div class="board"><article class="gcard s4 r3"><h3>Pages with the most clicks<\/h3>[\s\S]*?<\/article><article class="gcard s2"><h3>How high you show/,
+    /<div class="board">(?:<article class="gcard s6"><h3>Your target searches<\/h3>[\s\S]*?<\/article>)?<article class="gcard s4 r3"><h3>Pages with the most clicks<\/h3>[\s\S]*?<\/article><article class="gcard s2"><h3>How high you show/,
   );
   assert.ok(!/<details class="fold[^"]*" open/.test(ai), "every row starts closed");
   assert.match(ai, /<summary><span>Top searches and pages<\/span><span class="n">3 searches<\/span>/);

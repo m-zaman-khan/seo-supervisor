@@ -21,6 +21,7 @@ import {
 import { needsYou, ownLabel } from "./model.mjs";
 import { effortOf, groupsMd, nextStep, winOf } from "./findings.mjs";
 import { GAIN_SUB, gainIf, gainNote, gainShort, gainsOf } from "./gain.mjs";
+import { cleanupMd } from "./rank-cleanup.mjs";
 import { SCORE_HOW, actions, hostLine, keyNumbers, plainParts, scopeText } from "./overview.mjs";
 
 /**
@@ -231,8 +232,8 @@ export function markdown(
     if (rc) L.push(`**Check the fix yourself.** ${noteCode(rc.command)} ${rc.hint}`, "");
   }
   L.push(...panels("findings"));
-  if (decisions.length || tasks.length) {
-    L.push("## Decisions", "");
+  if (decisions.length || tasks.length || cleanupMd(raw).length) {
+    L.push("## Decisions", "", ...cleanupMd(raw));
     for (const d of decisions) {
       L.push(`### ${d.id ? `${noteMd(d.id)}: ` : ""}${mdSafe(d.question)}`, "");
       if (d.context) L.push(mdSafe(d.context), "");

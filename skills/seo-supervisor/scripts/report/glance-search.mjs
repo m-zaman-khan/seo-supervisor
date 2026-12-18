@@ -1,5 +1,6 @@
 // @ts-check
 // The Search & AI tab's tiles and charts. Searches, pages, hosts and bot names come from outside, so each is escaped.
+import { rankCard } from "./rank-cleanup.mjs";
 import { aboveCurve } from "./ctr-curve.mjs";
 import { esc, fmtDate, num, obj, plural, isCount, isText, notePath } from "./format.mjs";
 import { periodOf, sameSource } from "./sources.mjs";
@@ -228,6 +229,7 @@ export function searchGlance({ raw, findings }, parts) {
   return {
     kpis,
     cards: [
+      rankCard(raw),
       ...outsideCards(raw),
       parts.pages && {
         t: "Pages with the most clicks",

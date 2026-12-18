@@ -4202,6 +4202,25 @@
     ],
     "pages": {}
   },
+  "rankings": {
+    "source": "rankings",
+    "site": "https://www.example.com",
+    "date": "2026-11-17",
+    "period": "Last 90 days, 2026-08-20 to 2026-11-17",
+    "phrases": [
+      { "phrase": "boiler repair <b>zurich</b>", "page": "https://www.example.com/boilers/repair/", "position": 3.2, "before": 6.8, "change": 3.6, "clicks": 412, "since": "2026-02-02", "daily": [{ "date": "2026-11-15", "position": 4, "clicks": 3, "impressions": 90 }, { "date": "2026-11-16", "position": 3.5, "clicks": 4, "impressions": 95 }, { "date": "2026-11-17", "position": 3.2, "clicks": 5, "impressions": 99 }] },
+      { "phrase": "blocked drain uster", "position": null, "daily": [], "since": null }
+    ]
+  },
+  "pageCleanup": {
+    "source": "page-cleanup",
+    "site": "https://www.example.com",
+    "date": "2026-11-17",
+    "pages": [
+      { "path": "/offers/<spring>/", "action": "remove", "facts": ["no impressions in Google in the last 90 days", "60 words of its own"] },
+      { "path": "/blog/boiler-sizes-2/", "action": "merge", "into": "/blog/boiler-sizes/", "facts": ["88% the same as /blog/boiler-sizes/"] }
+    ]
+  },
   "clickGain": {
     "days": 30,
     "rates": [{ "position": "6 to 10", "rate": 0.0308, "pages": 4 }],

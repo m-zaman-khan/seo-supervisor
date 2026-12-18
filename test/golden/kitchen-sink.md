@@ -428,6 +428,13 @@ Some findings show a command to check the fix yourself, once it's live. They're 
 
 ## Decisions
 
+### Pages to improve, merge or remove
+
+Google: "deleting the unhelpful content can help the good content on your site perform better", but "Deleting content is a last resort". Each page is your decision; nothing changes until you say which.
+
+- `/offers/<spring>/`: no impressions in Google in the last 90 days · 60 words of its own. Suggested: remove.
+- `/blog/boiler-sizes-2/`: 88% the same as /blog/boiler-sizes/. Suggested: merge into `/blog/boiler-sizes/`.
+
 ### Keep the 80 town pages live while they're rewritten?
 
 They're linked from the footer & the service-area map.
@@ -463,6 +470,15 @@ Information only: nothing here changes the score.
 ### Clicks from Google's AI answers, by week
 
 Weeks from 24 Oct: 30, 42, 58, 80 clicks.
+
+### Your target searches
+
+Google's average position, last 90 days, from your Search Console. An average over everyone who saw your site, not one results page.
+
+| Search | Now | 4 weeks ago | Change | Page |
+| --- | ---: | ---: | --- | --- |
+| boiler repair \<b\>zurich\</b\> | 3.2 | 6.8 | up 3.6 | `/boilers/repair/` |
+| blocked drain uster | no data |  |  |  |
 
 ### Slipping in search
 

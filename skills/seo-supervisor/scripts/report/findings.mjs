@@ -24,6 +24,7 @@ import {
 import { ownLabel } from "./model.mjs";
 import { actions, isOwnersCall } from "./overview.mjs";
 import { gainLine, gainOf } from "./gain.mjs";
+import { cleanupHtml, cleanupPages } from "./rank-cleanup.mjs";
 
 // A finding's optional effort; an unknown value shows nothing.
 const EFFORT = { quick: "under 30 minutes", hours: "an hour or two", "half-day": "half a day or more" };
@@ -170,9 +171,12 @@ export function findingTabs(m, { trafficHtml, clarityHtml }) {
   </article>`;
   };
   const decisionsHtml = () =>
-    decisions.length || tasks.length
+    cleanupHtml(m.raw, head) +
+    (decisions.length || tasks.length
       ? `${head("Your decisions", "Only you can make these calls. The agent won't change them without your go-ahead.")}<div class="cards qcards">${decisions.map(decisionHtml).join("")}${tasksHtml()}</div>`
-      : `<section class="panel empty-state"><h2>No decisions needed</h2><p>Nothing in this audit needs an owner's call.</p></section>`;
+      : cleanupPages(m.raw).length
+        ? ""
+        : `<section class="panel empty-state"><h2>No decisions needed</h2><p>Nothing in this audit needs an owner's call.</p></section>`);
   const changesHtml = () =>
     fixed.length
       ? `${head("Fixed and verified", `${plural(fixed.length, "fix", "fixes")} in this audit, each checked after the change.`)}<ol class="changes">${fixed
@@ -220,6 +224,6 @@ export function findingTabs(m, { trafficHtml, clarityHtml }) {
     passedHtml,
     limitsHtml,
     recheckNote,
-    decisionCount: decisions.length + tasks.length,
+    decisionCount: decisions.length + tasks.length + cleanupPages(m.raw).length,
   };
 }

@@ -1,5 +1,6 @@
 // @ts-check
 // The newer topic-tab cards as Markdown lines, by tab id, from the same helpers the HTML cards use.
+import { rankMd } from "./rank-cleanup.mjs";
 import { cellMd, fmtDate, mdSafe, noteCode, notePath, num } from "./format.mjs";
 import { weeksOf } from "./glance.mjs";
 import { aiDays, slippingOf } from "./glance-search.mjs";
@@ -26,6 +27,7 @@ export function glanceMd({ raw, findings = [] }) {
       "",
     );
   }
+  search.push(...rankMd(raw));
   const slipping = slippingOf(raw);
   if (slipping.length)
     search.push(
