@@ -107,11 +107,11 @@ async function runGrid({
       throw new Refused(
         "Google has no map position for this business: a business that hides its address (a service-area business) has none. Pass --center latitude,longitude, the middle of the area you serve.",
       );
-    // Places coordinates may be cached for 30 days at most (Service Specific Terms 14.3).
+    // Places coordinates may be cached for 30 days at most (Service Specific Terms 15.3).
     // https://cloud.google.com/maps-platform/terms/maps-service-terms
     center = { lat: at.latitude, lng: at.longitude };
     notes.push(
-      `The grid's centre came from Google's Places API, and Google's terms let you keep those coordinates for 30 days at most (Service Specific Terms 14.3). Delete this file by ${new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10)}, or run again with --center.`,
+      `The grid's centre came from Google's Places API, and Google's terms let you keep those coordinates for 30 days at most (Service Specific Terms 15.3). Delete this file by ${new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10)}, or run again with --center.`,
     );
   }
   // The bias circle is the largest that fits each point's square, so neighbouring circles touch without overlapping.

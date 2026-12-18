@@ -318,9 +318,10 @@ export function diffCrawls(oldReport, newReport) {
     if (both("words")) compared.add("words");
     if (both("description") && (o.description || "") !== (n.description || ""))
       change(n.description ? changed : regressions, "description-changed", o.description, n.description);
-    // A sitemap lastmod that moved while the title, description, H1, main text and schema types stayed: Google uses
-    // lastmod only when it's consistently accurate, and a significant change is to the main content or structured
-    // data. https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap
+    // A sitemap lastmod that moved while the title, description, H1, main text, schema types and the number of links
+    // stayed: Google uses lastmod only when it's consistently accurate, and a significant change is to "the main
+    // content, the structured data, or links on the page".
+    // https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap
     if (both("lastmod") && both("textHash")) {
       compared.add("lastmod");
       const day = v => (typeof v === "string" ? v.slice(0, 10) : ""),
@@ -332,7 +333,8 @@ export function diffCrawls(oldReport, newReport) {
         (o.title || "") === (n.title || "") &&
         (o.description || "") === (n.description || "") &&
         (o.h1Text || "") === (n.h1Text || "") &&
-        types(o) === types(n)
+        types(o) === types(n) &&
+        (o.linksOut ?? null) === (n.linksOut ?? null)
       )
         regressions.push({ path, kind: "lastmod-without-change", before: day(o.lastmod), after: day(n.lastmod) });
     }

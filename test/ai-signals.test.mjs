@@ -349,16 +349,25 @@ test("log-scan counts visits from Google Search by landing page, from Google's d
     line("5.5.5.6", BROWSER, "/old/", 301, "https://www.google.com/", 6),
     line("5.5.5.7", BROWSER, "/y/", 200, "https://www.google.evil.example/", 7),
     line("5.5.5.8", BROWSER, "/z/", 200, "https://google.com.br/", 8),
+    line("5.5.5.9", BROWSER, "/guide/?googsrc=ai-uk", 200, "https://www.google.co.uk/", 9),
+    line("5.5.5.10", BROWSER, "/pricing/?googsrc=ai-uk&x=1", 200, "-", 10),
   ]);
   assert.deepEqual(
     r.googleReferrals,
     {
-      visits: 4,
+      visits: 6,
       topPages: [
-        { path: "/pricing/", visits: 2 },
-        { path: "/guide/", visits: 1 },
+        { path: "/pricing/", visits: 3 },
+        { path: "/guide/", visits: 2 },
         { path: "/z/", visits: 1 },
       ],
+      aiFeaturesUk: {
+        visits: 2,
+        topPages: [
+          { path: "/guide/", visits: 1 },
+          { path: "/pricing/", visits: 1 },
+        ],
+      },
     },
     "images and files, Gmail, redirects and look-alike hosts aren't Google Search landings",
   );

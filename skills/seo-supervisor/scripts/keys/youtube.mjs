@@ -26,7 +26,7 @@ export const youtube = {
 // channels.list costs 1 unit of 10,000 a day; search.list has its own bucket of 100 calls a day, so a run makes at
 // most YT_TOPICS searches. The key goes in the X-Goog-Api-Key header, as Google suggests, so it stays out of addresses
 // and logs. Redirects aren't followed, so the key never reaches another address, and it's never printed.
-// https://cloud.google.com/docs/authentication/api-keys-use
+// https://docs.cloud.google.com/docs/authentication/api-keys-use
 export const YT_TOPICS = 5;
 const CHANNEL_ID = /^UC[\w-]{22}$/;
 export async function fetchYoutube(key, base, { topics, channel }, notes) {

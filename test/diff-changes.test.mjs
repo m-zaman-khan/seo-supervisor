@@ -619,6 +619,12 @@ test("a sitemap lastmod that moved while the page didn't change is a regression;
       page("/c/", "2026-10-01"),
     ]),
   );
+  // Google counts a change to the links on the page as significant too.
+  const links = diffCrawls(
+    crawl([page("/a/", "2026-10-01", { linksOut: 12 })]),
+    crawl([page("/a/", "2026-11-27", { linksOut: 15 })]),
+  );
+  assert.deepEqual(kinds(links.regressions), [], "new links are a real edit");
   const moved = d.regressions.filter(c => c.kind === "lastmod-without-change");
   assert.deepEqual(
     moved.map(c => [c.path, c.before, c.after]),

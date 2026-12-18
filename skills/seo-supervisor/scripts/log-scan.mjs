@@ -221,8 +221,10 @@ async function main(argv) {
   // Google Search, Images and Discover send a Google domain or the Android app as Referer. Only landing pages count:
   // Google Images loads full-size files with the same Referer.
   // https://developers.google.com/search/docs/monitor-debug/identify-google-search-traffic
+  // In the UK, a click from Google's AI features carries googsrc=ai-uk, with or without the Referer.
   const GOOGLE_HOST = /^(www\.)?google\.(com|[a-z]{2}|com?\.[a-z]{2})$/,
-    GOOGLE_APP = /^android-app:\/\/com\.google\.android\.googlequicksearchbox(\/|$)/i;
+    GOOGLE_APP = /^android-app:\/\/com\.google\.android\.googlequicksearchbox(\/|$)/i,
+    GOOGLE_AI_UK = /[?&]googsrc=ai-uk(&|$)/i;
 
   const hostOf = s => {
     try {
@@ -270,6 +272,7 @@ async function main(argv) {
   const bots = {},
     referrals = {},
     google = new Map(),
+    googleAiUk = new Map(),
     period = { from: null, to: null },
     notes = [];
   const stats = { files: files.length, lines: 0, parsed: 0, unparsed: 0, beforeSince: 0, undated: 0 };
@@ -355,8 +358,11 @@ async function main(argv) {
       const pages = (referrals[source] ||= new Map());
       pages.set(page, (pages.get(page) || 0) + 1);
     }
-    if ((GOOGLE_HOST.test(host) || GOOGLE_APP.test(String(r.referer ?? ""))) && !FILE.test(page))
+    const aiUk = GOOGLE_AI_UK.test(path);
+    if ((GOOGLE_HOST.test(host) || GOOGLE_APP.test(String(r.referer ?? "")) || aiUk) && !FILE.test(page)) {
       google.set(page, (google.get(page) || 0) + 1);
+      if (aiUk) googleAiUk.set(page, (googleAiUk.get(page) || 0) + 1);
+    }
   };
   for (const f of files) {
     const input = f.endsWith(".gz") ? pipeline(createReadStream(f), createGunzip(), () => {}) : createReadStream(f);
@@ -688,11 +694,12 @@ async function main(argv) {
           ", ",
         )}) in these logs. That's common and not a problem by itself; if the site wants to be cited in AI answers, check robots.txt and the firewall let them in (MAP-06).`,
     );
+  const visitsOf = m => ({
+    visits: [...m.values()].reduce((a, b) => a + b, 0),
+    topPages: top(m, v => v, 10).map(([path, visits]) => ({ path, visits })),
+  });
   const googleReferrals = google.size
-    ? {
-        visits: [...google.values()].reduce((a, b) => a + b, 0),
-        topPages: top(google, v => v, 10).map(([path, visits]) => ({ path, visits })),
-      }
+    ? { ...visitsOf(google), ...(googleAiUk.size && { aiFeaturesUk: visitsOf(googleAiUk) }) }
     : null;
   if (!googleReferrals)
     notes.push(

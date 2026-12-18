@@ -186,7 +186,7 @@ export function localPanels({ raw }) {
                     .join(""),
                 )
                 .join("") +
-              `</div><p class="gg-credit">Places data: Google Maps</p></figure>`,
+              `</div><p class="gg-credit">Places data: <span translate="no">Google Maps</span></p></figure>`,
           )
           .join("") +
         `</div>${grid.notes.map(t => `<p class="cnote">${esc(t)}</p>`).join("")}</div>`,

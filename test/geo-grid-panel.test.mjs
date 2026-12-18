@@ -59,7 +59,11 @@ test("the geo-grid panel draws each keyword's grid with positions, the centre ou
   assert.match(html, /Top 3 at 6 of 25 spots · top 10 at 21 · not in the top 20 at 3 · 1 not checked/);
   assert.match(html, /title="2 km north, 2 km west: position 1"/, "the corner square says where it is");
   assert.match(html, /title="Your business: position 5"/);
-  assert.match(html, /Places data: Google Maps/);
+  assert.match(
+    html,
+    /Places data: <span translate="no">Google Maps<\/span>/,
+    "Google asks that browsers don't translate it",
+  );
   for (const t of ["1–3", "4–10", "11–20", "Not in the top 20", "Not checked"]) assert.ok(html.includes(t), t);
   assert.match(html, /role="img" aria-label="plumber &lt;img src=x onerror=alert\(1\)&gt;: top 3 at 6 of 25 spots/);
   assert.doesNotMatch(html, /<img src=x/);

@@ -96,7 +96,8 @@ export function scSession(opts) {
  * @param {string} prop @param {URL} origin @param {any} body
  */
 export function onSite(prop, origin, body) {
-  // Google allows no extra filter on these, so they stay property-wide.
+  // Kept property-wide as first built. Google's reference names one limit: brandedClassification can't share a request
+  // with a query filter. Add the host filter to these only after a live call shows it works.
   const limited =
     [
       ...(body?.dimensions || []),

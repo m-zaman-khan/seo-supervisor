@@ -17,7 +17,7 @@ export const CHECKS = {
 export const PSI_ENDPOINT = "https://www.googleapis.com/pagespeedonline/v5/runPagespeed";
 // The key goes in the X-Goog-Api-Key header, not ?key=, where it would end up in logs and proxies. Every Google API
 // accepts the header, though PageSpeed's and CrUX's docs show ?key=.
-// https://cloud.google.com/docs/authentication/api-keys-use
+// https://docs.cloud.google.com/docs/authentication/api-keys-use
 const keyed = key => (key ? { "X-Goog-Api-Key": key } : {});
 export const CRUX_HISTORY_ENDPOINT = "https://chromeuxreport.googleapis.com/v1/records:queryHistoryRecord";
 

@@ -134,7 +134,9 @@ export function analyticsTwice(html) {
 // Formats documented as secret (sources at secret-key-exposed). Keys made for browsers are left out on purpose: Google
 // and Firebase API keys, Firebase web config, Stripe publishable keys, Supabase publishable and anon keys. So are Stripe
 // test keys, which tutorials show and which can't move money, and Stripe organization keys, whose live form isn't
-// documented. A Supabase service-role key is a JWT whose role claim is service_role; the anon key is a JWT too.
+// documented. A Supabase service-role key is a JWT whose role claim is service_role; the anon key is a JWT too. Google
+// says a key allowed to use the Gemini Developer API is a secret, but an AIza key doesn't show what it's allowed to use,
+// so that's left to the rule's owner check.
 // https://firebase.google.com/docs/projects/api-keys
 // https://supabase.com/docs/guides/auth/jwt-fields
 const KEYS = [

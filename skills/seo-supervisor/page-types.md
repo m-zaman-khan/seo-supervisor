@@ -119,6 +119,6 @@ Report what's wrong as owner items with `fixBy: "owner"`. Never machine-translat
 **Google features that show only in some regions** (Google's "Regional differences in Search experience", developers.google.com/search/docs/appearance/aggregator-features, checked 21 Nov 2026):
 - **EEA:** aggregator and supplier units for hotels, flights, ground transport, local businesses, things to do and products; structured data carousels, which need structured data markup; job sites features; and an "ecosystem carousel" next to weather, sports, finance and translate answers.
 - **Türkiye:** places sites features, with links to aggregator sites for hotels and local businesses, and structured data carousels for hotels, local businesses and vacation rentals.
-- **South Africa:** a badge and refinement chip for South African businesses on some kinds of searches, and structured data carousels.
+- **South Africa:** a badge and refinement chip for South African businesses on some kinds of searches, aggregator and supplier units for hotels and flights, and structured data carousels.
 
 Results checked from one country can look different from another, so record the market with the results (`strategy.md`). Never promise one of these features outside its region.

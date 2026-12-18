@@ -16,7 +16,7 @@ export const googleplaces = {
   guide: [
     "Google's Places API (New) lets geo-grid.mjs check where your business appears in the list Google returns for a keyword near each point of a grid around it. It uses your own Google Maps Platform key. Asking for place IDs only, as geo-grid does, is listed as free without limit on Google's price list (read 22 Nov 2026).",
     "1. Open https://console.cloud.google.com and pick or create a project.",
-    "2. Turn on billing for the project: https://console.cloud.google.com/projectselector/billing. Google requires billing for the Places API even when your use stays within the free amounts.",
+    "2. Turn on billing for the project: https://console.cloud.google.com/projectselector/billing. Google requires billing for the Places API even when your use stays within the free amounts; its no-cost Demo Key is for prototyping, at 100 requests a day, too few for a grid.",
     "3. Open https://console.cloud.google.com/apis/library/places.googleapis.com and click Enable. Check that it says Places API (New). It can take a few minutes to start working.",
     "4. Open Google Maps Platform → Keys & Credentials (https://console.cloud.google.com/projectselector/google/maps-apis/credentials) and click Create credentials → API key. Under API restrictions, keep only Places API (New) selected, so the key can't be used for anything else.",
     `5. Copy the key, then in your own terminal run: ${setLine("googleplaces")}`,

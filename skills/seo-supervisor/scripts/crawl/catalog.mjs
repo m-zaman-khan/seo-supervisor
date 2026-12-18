@@ -1234,8 +1234,8 @@ export const CHECKS = {
     "Google renders pages with their CSS and JavaScript, so a blocked stylesheet or script can make a page look broken or empty to Google. Images are fetched by Googlebot-Image, which follows its own group in robots.txt, or `User-agent: *` when it has none, never Googlebot's: a `*` rule can keep the site's images out of Google Images while Googlebot still crawls the pages.",
     `Remove the Disallow rules that cover these files. To keep images out of Google Images on purpose, give Googlebot-Image a group of its own; this check leaves those alone. ${RECRAWL}`,
   ],
-  // Google skips lines it can't read but forgives a missing colon and a few misspellings; RFC 9309 crawlers don't.
-  // https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt
+  // Google skips lines it can't read; its open-source parser forgives a missing colon and a few misspellings, which
+  // RFC 9309 crawlers don't. https://github.com/google/robotstxt
   "robots-line-ignored": [
     "MAP-05",
     "low",
@@ -1753,7 +1753,7 @@ Object.assign(CHECKS, {
     "SHOP-05",
     "medium",
     n => `${n} adult product page(s) don't label their products as adult in the schema`,
-    'These pages label themselves adult for SafeSearch (`<meta name="rating" content="adult">`), but their Product schema has no `hasAdultConsideration`. Google says adult products must use it to label them, and they\'re subject to age and country restrictions.',
+    'These pages label themselves adult for SafeSearch (`<meta name="rating" content="adult">`), but their Product schema has no `hasAdultConsideration`. Google says adult products must use it to label them, or the adult attribute in a Merchant Center feed, and they\'re subject to age and country restrictions.',
     'Add `"hasAdultConsideration": "https://schema.org/SexualContentConsideration"` to each adult Product. It\'s the only value Google Search supports.',
   ],
   "product-h1-reused": [

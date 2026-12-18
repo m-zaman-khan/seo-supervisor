@@ -237,7 +237,8 @@ test("log-scan names Google's other crawlers and fetchers by their own row, and 
   for (const [ua, name] of Object.entries(cases)) assert.equal(who(ua), name, ua);
   const RANGES = "https://developers.google.com/static/crawling/ipranges/";
   const lists = n => DATA.find(b => b.name === n)?.ips || [];
-  assert.deepEqual(lists("Storebot-Google"), [`${RANGES}common-crawlers.json`]);
+  // Moved from the common crawlers to the special-case list in Dec 2026.
+  assert.deepEqual(lists("Storebot-Google"), [`${RANGES}special-crawlers.json`]);
   assert.deepEqual(lists("AdsBot-Google"), [`${RANGES}special-crawlers.json`]);
   // Moved from the special-case list to the user-triggered fetchers on 23 Nov 2026.
   assert.ok(lists("APIs-Google").every(u => u.includes("user-triggered-fetchers")) && lists("APIs-Google").length);

@@ -120,7 +120,7 @@ export function refusal(id, s, status, body, retry, host, moved) {
     if (/SERVICE_DISABLED/.test(why) || /has not been used|is disabled/i.test(msg))
       return `Places API (New) isn't turned on in the key's Google Cloud project. Open console.cloud.google.com/apis/library/places.googleapis.com and click Enable, wait a few minutes, then run again.`;
     if (/BILLING_DISABLED/.test(why) || /billing/i.test(msg))
-      return `Google says billing isn't turned on for the key's Google Cloud project. Google requires it for the Places API even when your use stays within the free amounts. Turn it on at console.cloud.google.com/billing, then run again.`;
+      return `Google says billing isn't turned on for the key's Google Cloud project. Google requires it for the Places API even when your use stays within the free amounts (its Demo Key, for prototyping, allows 100 requests a day, too few for a grid). Turn it on at console.cloud.google.com/billing, then run again.`;
     if (status === 404)
       return `Google has no place with this place ID (404): it's mistyped, or out of date (a place ID can change when a business moves or Google updates its data). Find the current one at https://developers.google.com/maps/documentation/javascript/examples/places-placeid-finder or with geo-grid.mjs --find.`;
   }
