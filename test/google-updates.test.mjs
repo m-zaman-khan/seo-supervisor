@@ -3,7 +3,13 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { FEED, rankingUpdates, updateImpact, updatesIn } from "../skills/seo-supervisor/scripts/google-updates.mjs";
+import {
+  FEED,
+  announcedUpdates,
+  rankingUpdates,
+  updateImpact,
+  updatesIn,
+} from "../skills/seo-supervisor/scripts/google-updates.mjs";
 import { SKILL, SCRIPTS, node, tmp } from "./helpers.mjs";
 
 const SCRIPT = join(SCRIPTS, "google-updates.mjs");
@@ -78,6 +84,67 @@ test("ranking updates whose rollout overlaps the window, oldest first, with Goog
     "no end yet: still rolling out",
   );
   assert.equal(FEED, "https://status.search.google.com/incidents.json");
+});
+
+// As Google writes them: a preannounced update keeps the day it was announced as its begin, and says later when it
+// was released. https://status.search.google.com/incidents.json
+const said = (when, text) => ({ when, created: when, text, status: "SERVICE_INFORMATION" });
+const PRE = [
+  {
+    ...incident("core-dec", "December 2026 core update", "2026-11-24T08:00:00+00:00", "2026-12-18T10:09:00+00:00"),
+    updates: [
+      said("2026-12-18T10:09:53+00:00", "The rollout was complete as of December 18, 2026."),
+      said(
+        "2026-12-16T16:35:47+00:00",
+        "Released the December 2026 core update on December 2, 2026. This core update applies",
+      ),
+      said(
+        "2026-11-24T15:03:11+00:00",
+        "Preannounced the December 2026 core update, which focuses on multiple improvements",
+      ),
+    ],
+  },
+  {
+    ...incident("core-jan", "January 2027 core update", "2026-12-16T18:00:00+00:00"),
+    updates: [
+      said(
+        "2026-12-16T22:51:05+00:00",
+        "Preannounced the January 2027 core update, which focuses on freshness. This update is scheduled to be released in January 2027.",
+      ),
+    ],
+  },
+  {
+    ...incident("core-feb", "February 2027 core update", "2027-01-20T18:00:00+00:00"),
+    updates: [
+      said("2027-01-28T09:00:00+00:00", "Released the February 2027 core update. The rollout may take up to 2 weeks."),
+      said("2027-01-20T18:00:00+00:00", "Preannounced the February 2027 core update."),
+    ],
+  },
+  {
+    ...incident("spam-dec", "December 2026 spam update", "2026-12-08T08:29:00+00:00", "2026-12-09T12:45:00+00:00"),
+    updates: [said("2026-12-08T08:29:00+00:00", "Released the December 2026 spam update, which applies globally.")],
+  },
+];
+
+test("a preannounced update starts when Google released it, and one not released yet isn't rolling out", () => {
+  assert.deepEqual(
+    rankingUpdates(PRE, { from: "2026-11-20", to: "2027-02-28" }).map(u => [u.name, u.start, u.end]),
+    [
+      ["December 2026 core update", "2026-12-02", "2026-12-18"],
+      ["December 2026 spam update", "2026-12-08", "2026-12-09"],
+      ["February 2027 core update", "2027-01-28", null],
+    ],
+    "the day in Google's words wins, else the day it said so; never the day it was announced",
+  );
+  assert.deepEqual(rankingUpdates(PRE, { from: "2026-11-24", to: "2026-12-01" }), [], "announced isn't rolling out");
+  assert.deepEqual(announcedUpdates(PRE), [
+    {
+      name: "January 2027 core update",
+      announced: "2026-12-16",
+      said: "This update is scheduled to be released in January 2027.",
+      url: "https://status.search.google.com/incidents/core-jan",
+    },
+  ]);
 });
 
 test("odd entries in the feed are skipped, not a crash", () => {
@@ -521,4 +588,25 @@ test("with no updates in the period the line says none were announced", async ()
     r.overview.includes(line) && r.md.includes(line),
     r.md.split("\n").find(l => l.startsWith("Google")),
   );
+});
+
+test("an update Google announced and hasn't released is named as not rolling out yet, escaped", async () => {
+  const r = await render({
+    from: "2026-12-01",
+    to: "2026-12-18",
+    updates: [],
+    announced: [
+      {
+        name: "January 2027 <b>core</b> update",
+        announced: "2026-12-16",
+        said: "This update is scheduled to be released in January 2027.",
+        url: "https://status.search.google.com/incidents/core-jan",
+      },
+    ],
+  });
+  const line =
+    "Google ranking updates in this period: none rolled out between 1 Dec and 18 Dec 2026. Announced on 16 Dec 2026, not rolling out yet: January 2027 &lt;b&gt;core&lt;/b&gt; update (This update is scheduled to be released in January 2027.)";
+  assert.ok(r.overview.includes(line), r.overview.slice(r.overview.indexOf("Google ranking"), 2000));
+  assert.ok(!r.html.includes("<b>core</b>"), "escaped");
+  assert.match(r.md, /Announced on 16 Dec 2026, not rolling out yet: January 2027 \\<b\\>core\\<\/b\\> update/);
 });

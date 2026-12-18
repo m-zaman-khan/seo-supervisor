@@ -31,9 +31,28 @@ const ymd = t => {
   return isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
 };
 
-const isRanking = i =>
+export const isRanking = i =>
   i?.service_name === "Ranking" ||
   (Array.isArray(i?.affected_products) && i.affected_products.some(p => p?.title === "Ranking"));
+
+// A preannounced update keeps the day it was announced as its begin; a later message says when it was released, in
+// its words ("Released the December 2026 core update on December 2, 2026") or by its date.
+const PRE = /\bpreannounc/i,
+  OUT = /\b(released|began rolling out|started rolling out)\b/i;
+export const said = i =>
+  (Array.isArray(i?.updates) ? i.updates : [])
+    .filter(u => typeof u?.text === "string" && ymd(u.when ?? u.created))
+    .sort((a, b) => String(a.when ?? a.created).localeCompare(String(b.when ?? b.created)));
+/** The day the rollout began, or null for an update announced and not released yet. */
+export function rolloutStart(i) {
+  const all = said(i);
+  if (!all.some(u => PRE.test(u.text))) return ymd(i.begin);
+  const out = all.find(u => OUT.test(u.text) && !PRE.test(u.text));
+  if (!out) return null;
+  const on = /\bon ([A-Z][a-z]+ \d{1,2}, \d{4})\b/.exec(out.text)?.[1];
+  return (on && ymd(Date.parse(`${on} UTC`))) || ymd(out.when ?? out.created);
+}
+const link = (i, feed) => (i.id ? new URL(`incidents/${encodeURIComponent(i.id)}`, feed).href : null);
 
 /** Ranking incidents whose rollout overlaps from..to (inclusive dates), oldest first. */
 export function rankingUpdates(incidents, { from, to, feed = FEED }) {
@@ -41,13 +60,27 @@ export function rankingUpdates(incidents, { from, to, feed = FEED }) {
     .filter(isRanking)
     .map(i => ({
       name: String(i.external_desc || "").trim(),
-      start: ymd(i.begin),
+      start: rolloutStart(i),
       end: i.end ? ymd(i.end) : null,
-      url: i.id ? new URL(`incidents/${encodeURIComponent(i.id)}`, feed).href : null,
+      url: link(i, feed),
     }))
     .filter(u => u.name && u.start && u.start <= to && (u.end ?? "9999-12-31") >= from)
     .sort((a, b) => a.start.localeCompare(b.start));
 }
+
+/** Ranking updates Google has announced and not released yet, with its sentence on when. */
+export const announcedUpdates = (incidents, feed = FEED) =>
+  incidents
+    .filter(i => isRanking(i) && !i.end && rolloutStart(i) === null && String(i.external_desc || "").trim())
+    .map(i => {
+      const first = said(i)[0];
+      return {
+        name: String(i.external_desc).trim(),
+        announced: ymd(first.when ?? first.created),
+        said: first.text.match(/[^.]*\bscheduled\b[^.]*\./i)?.[0].trim() ?? null,
+        url: link(i, feed),
+      };
+    });
 
 // RSS 2.0 holding only the latest 10 posts, hence the note on older periods.
 export const BLOG = "https://developers.google.com/search/blog/feed.xml";
@@ -311,6 +344,7 @@ async function main(argv) {
     );
 
   let updates = rankingUpdates(list, { from, to, feed });
+  const announced = announcedUpdates(list, feed);
   // The feed holds 12 months; claim no more.
   const covered = from < back(FEED_DAYS) ? back(FEED_DAYS) : from;
   const notes =
@@ -363,6 +397,7 @@ async function main(argv) {
           from: covered,
           to,
           updates,
+          ...(announced.length ? { announced } : {}),
           ...(posts ? { posts } : {}),
           ...(news ? { news } : {}),
           ...(note ? { note } : {}),
@@ -379,6 +414,8 @@ async function main(argv) {
     console.log(`  ${u.name}: ${u.start}${u.end ? ` to ${u.end}` : ", still rolling out"}`);
     if (u.impact) console.log(impactLines(u.impact).join("\n"));
   }
+  for (const u of announced)
+    console.log(`  announced on ${u.announced}, not rolling out yet: ${u.name}.${u.said ? ` ${u.said}` : ""}`);
   if (site && updates.length)
     console.log(
       "These are dates and numbers, not causes: a change can come from the site, the season or the searches.",

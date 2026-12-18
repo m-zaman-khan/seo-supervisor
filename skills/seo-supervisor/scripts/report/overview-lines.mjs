@@ -143,11 +143,18 @@ export function overviewLines({ raw, lighthouse }) {
     const list = g.updates
       .filter(u => obj(u) && u.name && isDay(u.start))
       .map(u => `${name(u)} (${span(u.start, u.end)})`);
-    const none =
-      isDay(g.from) && isDay(g.to)
-        ? `none were announced between ${day(g.from, g.from.slice(0, 4) !== g.to.slice(0, 4))} and ${day(g.to, true)}`
-        : "none were announced";
-    return `Google ranking updates in this period: ${list.length ? list.join(" · ") : none}${g.note ? `. ${text(g.note)}` : ""}`;
+    const soon = (Array.isArray(g.announced) ? g.announced : [])
+      .filter(u => obj(u) && u.name && isDay(u.announced))
+      .map(
+        u =>
+          `Announced on ${day(u.announced, true)}, not rolling out yet: ${name(u)}${u.said ? ` (${text(u.said)})` : ""}`,
+      );
+    const verb = soon.length ? "rolled out" : "were announced",
+      none =
+        isDay(g.from) && isDay(g.to)
+          ? `none ${verb} between ${day(g.from, g.from.slice(0, 4) !== g.to.slice(0, 4))} and ${day(g.to, true)}`
+          : `none ${verb}`;
+    return `Google ranking updates in this period: ${list.length ? list.join(" · ") : none}${soon.length ? `. ${soon.join(". ")}` : ""}${g.note ? `. ${text(g.note)}` : ""}`;
   }
   // --desktop: origin field data, else the first page's, plus the desktop trend.
   function desktopSpeedText() {
