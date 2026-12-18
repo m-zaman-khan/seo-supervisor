@@ -3,7 +3,7 @@
   "name": "io.github.m-zaman-khan/seo-supervisor",
   "title": "SEO Supervisor",
   "description": "Audit a website's SEO on your own computer and get the fixes, from Claude Desktop or any MCP app.",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "repository": {
     "url": "https://github.com/m-zaman-khan/seo-supervisor",
     "source": "github"
@@ -13,7 +13,7 @@
     {
       "registryType": "npm",
       "identifier": "seo-supervisor-mcp",
-      "version": "3.2.0",
+      "version": "3.2.1",
       "transport": {
         "type": "stdio"
       }

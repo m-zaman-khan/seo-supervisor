@@ -87,7 +87,7 @@ import { USAGE, FLAGS, BOOLEANS } from "./crawl/options.mjs";
 
 warnProxy(); // once, before any request
 
-const VERSION = "3.2.0";
+const VERSION = "3.2.1";
 const UA = "seo-supervisor-crawler/" + VERSION;
 
 // ---------- args ----------

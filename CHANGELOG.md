@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 3.2.1 (2026-12-18)
+
+What your own Search Console can tell you, and what to do with the weak pages: search history past 16 months, every page Google hasn't indexed, the clicks a fix could win, your target searches day by day, and a page cleanup list; plus the rules re-checked against Google's pages of December 2026.
 
 - **Semantic SEO: links by meaning, and one name for each thing.** Two new checks beside the topic coverage map and the site focus check (`/seo-grow topics`). Links by meaning pairs pages that belong together but use different words ("boiler service" and "yearly heating check"), which the word-matching link ideas can't see, and names the sentence and the words to link. One name for each thing lists the services or products whose titles and H1s use several names, and the owner picks the main one. The agent judges the meaning; the new `topic-facts.mjs` counts the names and leaves out any link that already exists or whose sentence isn't on the page. It reads the crawl and contacts nothing. In the chat apps it's `seo_writing` `check_topics`. Suggestions only: they never change the score or the site.
 - **Every page Google hasn't indexed, and why.** New `google.mjs index` takes every page the site wants in Google, not only 20 key pages. Pages Google showed in the last 4 weeks count as indexed; it asks Search Console's URL Inspection about the rest, up to 1,800 a run within Google's 2,000 a day, and the next run goes on where the last one stopped. The answer is grouped by Google's own reason, biggest group first, with each page marked fix, check or expected against the crawl, in a new "Pages Google hasn't indexed" panel. Later runs ask again about the pages that were out. In the chat apps it's `seo_outside_checks` `google-index`.

@@ -1,6 +1,6 @@
 {
   "name": "seo-supervisor",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "SEO audits and safe fixes for AI coding agents. Crawls any site, checks technical, local and AI search SEO, and writes a scored offline report. Zero dependencies.",
   "type": "module",
   "bin": {

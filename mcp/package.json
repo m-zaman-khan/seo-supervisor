@@ -1,7 +1,7 @@
 {
   "name": "seo-supervisor-mcp",
   "mcpName": "io.github.m-zaman-khan/seo-supervisor",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "SEO Supervisor as an MCP server: audit a site's SEO and get the fixes from Claude Desktop, Cursor, Codex or any MCP app. Runs on your own computer.",
   "type": "module",
   "bin": {
